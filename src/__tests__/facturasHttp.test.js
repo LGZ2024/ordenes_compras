@@ -632,6 +632,29 @@ describeDb('facturas HTTP', () => {
     expect(resent.body.data.estado).toBe('pendiente_revision')
   })
 
+  it('update bloquea si la orden ya cerro facturacion', async () => {
+    const fx = await crearFixtureFacturas()
+    const gestion = await login(fx.usuarioGestion)
+    const created = await req(
+      'POST',
+      '/api/facturas',
+      gestion,
+      payloadDe(fx, folioUnico(), [
+        { concepto_orden_id: fx.conceptoOrden.id, cantidad: 1, precio_unitario: 100 }
+      ])
+    )
+    expect(created.status).toBe(201)
+    const id = created.body.data.id
+
+    await OrdenCompra.update(
+      { facturacion_cerrada_en: new Date() },
+      { where: { id: fx.orden.id } }
+    )
+    const patch = await req('PATCH', `/api/facturas/${id}`, gestion, { folio: folioUnico() })
+    expect(patch.status).toBe(409)
+    expect(patch.body.message).toContain('ya fue cerrada')
+  })
+
   it('permite cancelar en borrador, pendiente y rechazada; bloquea aprobada y transiciones invalidas', async () => {
     const fx = await crearFixtureFacturas()
     const gestion = await login(fx.usuarioGestion)

@@ -379,6 +379,10 @@ export async function updateFactura(id, data, userId) {
       }
       const orden = await cargarOrdenConSolicitud(factura.orden_compra_id, transaction)
       await getUserEmpresa(orden.solicitud.empresa_id, userId)
+      validarFacturaContraOrden(
+        { empresa_id: factura.empresa_id, proveedor_id: factura.proveedor_id },
+        orden
+      )
 
       const fechaEmision = data.fecha_emision ?? factura.fecha_emision
       const fechaVencimiento = data.fecha_vencimiento ?? factura.fecha_vencimiento
