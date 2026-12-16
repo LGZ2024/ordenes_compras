@@ -832,6 +832,19 @@ export async function sendFactura(id, userId) {
     const recibidoPorConcepto = new Map(
       recibidos.map((row) => [Number(row.concepto_orden_id), Number(row.recibido)])
     )
+    const [comprometidos] = await sequelize.query(
+      `SELECT cf.concepto_orden_id, COALESCE(SUM(cf.cantidad), 0) AS cantidad
+       FROM conceptos_factura cf
+       JOIN facturas_proveedor f ON f.id = cf.factura_id
+       WHERE f.orden_compra_id = :ordenId
+         AND f.estado IN ('aprobada', 'pendiente_revision')
+         AND f.id <> :facturaId
+       GROUP BY cf.concepto_orden_id`,
+      { replacements: { ordenId: orden.id, facturaId: factura.id }, transaction }
+    )
+    const comprometidoPorConcepto = new Map(
+      comprometidos.map((row) => [Number(row.concepto_orden_id), Number(row.cantidad)])
+    )
     const conceptosOrden = await ConceptoOrdenCompra.findAll({
       where: { orden_compra_id: orden.id },
       attributes: ['id', 'cantidad'],
@@ -849,6 +862,10 @@ export async function sendFactura(id, userId) {
       }
       if (cantidad > ordenado) {
         throw new ValidationError('La cantidad facturada excede la cantidad ordenada')
+      }
+      const comprometido = comprometidoPorConcepto.get(concepto.concepto_orden_id) || 0
+      if (round4(comprometido + cantidad) > round4(recibido)) {
+        throw new ValidationError('La cantidad facturada acumulada excede la cantidad recibida')
       }
     }
 

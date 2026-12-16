@@ -529,16 +529,17 @@ describeDb('facturas HTTP', () => {
       ])
     )
     expect(second.status).toBe(201)
-    expect((await req('POST', `/api/facturas/${second.body.data.id}/enviar`, gestion)).status).toBe(
-      200
-    )
+    // cap acumulativo en enviar: aprobada6 + esta5 > recibido10 ->400 (ya no llega a aprobar)
+    const secondSend = await req('POST', `/api/facturas/${second.body.data.id}/enviar`, gestion)
+    expect(secondSend.status).toBe(400)
+    expect(secondSend.body.message).toContain('acumulada')
 
     const secondId = second.body.data.id
     const over = await req('POST', `/api/facturas/${secondId}/aprobar`, aprobador)
-    expect(over.status).toBe(400)
+    expect(over.status).toBe(409)
 
     const factura = await FacturaProveedor.findByPk(secondId)
-    expect(factura.estado).toBe('pendiente_revision')
+    expect(factura.estado).toBe('borrador')
     expect(factura.revisado_por).toBeNull()
     expect(factura.fecha_revision).toBeNull()
     const presupuesto = await presupuestoDe(fx)
@@ -653,6 +654,30 @@ describeDb('facturas HTTP', () => {
     const patch = await req('PATCH', `/api/facturas/${id}`, gestion, { folio: folioUnico() })
     expect(patch.status).toBe(409)
     expect(patch.body.message).toContain('ya fue cerrada')
+  })
+
+  it('enviar bloquea cuando el acumulado supera lo recibido', async () => {
+    const fx = await crearFixtureFacturas()
+    const gestion = await login(fx.usuarioGestion)
+
+    const crearYEnviar = async (cantidad) => {
+      const created = await req(
+        'POST',
+        '/api/facturas',
+        gestion,
+        payloadDe(fx, folioUnico(), [
+          { concepto_orden_id: fx.conceptoOrden.id, cantidad, precio_unitario: 100 }
+        ])
+      )
+      expect(created.status).toBe(201)
+      return req('POST', `/api/facturas/${created.body.data.id}/enviar`, gestion)
+    }
+
+    // recibido = 10 (fixture): 6 + 6 superaría el cap acumulado
+    expect((await crearYEnviar(6)).status).toBe(200)
+    const segunda = await crearYEnviar(6)
+    expect(segunda.status).toBe(400)
+    expect(segunda.body.message).toContain('acumulada')
   })
 
   it('permite cancelar en borrador, pendiente y rechazada; bloquea aprobada y transiciones invalidas', async () => {
