@@ -688,6 +688,7 @@ export async function cancelFactura(id, userId, motivo) {
     if (!['borrador', 'pendiente_revision', 'rechazada'].includes(factura.estado)) {
       throw new ConflictError('No se puede cancelar una factura en este estado')
     }
+    const anterior = factura.estado
     await factura.update(
       {
         estado: 'cancelada',
@@ -698,7 +699,7 @@ export async function cancelFactura(id, userId, motivo) {
     )
     await escribirHistorialFactura(
       factura.id,
-      factura.estado,
+      anterior,
       'cancelada',
       userId,
       motivo,

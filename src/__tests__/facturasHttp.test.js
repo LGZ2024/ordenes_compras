@@ -661,6 +661,10 @@ describeDb('facturas HTTP', () => {
     expect(cancelDraft.status).toBe(200)
     expect(cancelDraft.body.data.estado).toBe('cancelada')
     expect(cancelDraft.body.data.motivo_cancelacion).toBe('Duplicada')
+    const histCancel = cancelDraft.body.data.historial.find(
+      (h) => h.estado_nuevo === 'cancelada'
+    )
+    expect(histCancel.estado_anterior).toBe('borrador')
     expect(
       (await req('POST', `/api/facturas/${draft1}/cancelar`, gestion, { motivo: 'Otra vez' }))
         .status
