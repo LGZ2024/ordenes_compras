@@ -68,11 +68,27 @@ export async function getUsuario(id, transaction) {
   return usuario
 }
 
+async function assertUsuarioDisponible({ usuario, correo }, excludeId = null) {
+  const whereUsuario = { usuario }
+  if (excludeId != null) whereUsuario.id = { [Op.ne]: excludeId }
+  if (await Usuario.findOne({ where: whereUsuario })) {
+    throw new ConflictError(`El usuario ${usuario} ya existe`)
+  }
+  if (correo) {
+    const whereCorreo = { correo }
+    if (excludeId != null) whereCorreo.id = { [Op.ne]: excludeId }
+    if (await Usuario.findOne({ where: whereCorreo })) {
+      throw new ConflictError(`El correo ${correo} ya está registrado`)
+    }
+  }
+}
+
 export async function createUsuario(data) {
   const rol = await Rol.findByPk(data.rol_id)
   if (!rol || !rol.activo) {
     throw new ValidationError('El rol seleccionado no existe o está inactivo')
   }
+  await assertUsuarioDisponible({ usuario: data.usuario, correo: data.correo })
 
   const { empresa_ids, ...usuarioData } = data
   try {
@@ -114,6 +130,13 @@ export async function updateUsuario(id, data, currentUserId) {
     if (!rol || !rol.activo) {
       throw new ValidationError('El rol seleccionado no existe o está inactivo')
     }
+  }
+
+  if (data.usuario !== undefined || data.correo !== undefined) {
+    await assertUsuarioDisponible(
+      { usuario: data.usuario ?? usuario.usuario, correo: data.correo ?? usuario.correo },
+      usuario.id
+    )
   }
 
   const { password, empresa_ids, ...fields } = data

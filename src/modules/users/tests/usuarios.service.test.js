@@ -60,7 +60,10 @@ describeDb('usuarios service', () => {
         password: 'Secret123!',
         rol_id: rol.id
       })
-    ).rejects.toMatchObject({ statusCode: 409 })
+    ).rejects.toMatchObject({
+      statusCode: 409,
+      message: `El usuario dup-${suffix} ya existe`
+    })
 
     await expect(
       createUsuario({
@@ -70,7 +73,10 @@ describeDb('usuarios service', () => {
         password: 'Secret123!',
         rol_id: rol.id
       })
-    ).rejects.toMatchObject({ statusCode: 409 })
+    ).rejects.toMatchObject({
+      statusCode: 409,
+      message: `El correo dup-${suffix}@example.com ya está registrado`
+    })
   })
 
   it('blocks self-deactivation through update', async () => {
