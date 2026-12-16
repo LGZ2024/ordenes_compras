@@ -47,7 +47,6 @@ export const createProductoSchema = z.object({
   nombre: z.string().trim().min(1).max(150),
   descripcion: z.string().trim().max(2000).nullable().optional(),
   unidad_medida_id: idSchema,
-  precio_referencia: z.number().min(0).nullable().optional(),
   moneda: z
     .string()
     .trim()
@@ -68,7 +67,6 @@ export const createServicioSchema = z.object({
   nombre: z.string().trim().min(1).max(150),
   descripcion: z.string().trim().max(2000).nullable().optional(),
   unidad_medida_id: idSchema.nullable().optional(),
-  precio_referencia: z.number().min(0).nullable().optional(),
   moneda: z
     .string()
     .trim()

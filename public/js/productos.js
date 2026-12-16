@@ -56,7 +56,6 @@
         <td>${escapeHtml(row.sku || '')}</td>
         <td>${escapeHtml(row.nombre)}</td>
         <td>${escapeHtml(row.unidadMedida ? row.unidadMedida.nombre : '')}</td>
-        <td>${row.precio_referencia ?? '—'}</td>
         <td>${escapeHtml(row.clasificacion)}</td>
         <td>${row.activo ? 'Sí' : 'No'}</td>
         <td>
@@ -97,7 +96,6 @@
     document.getElementById('producto-nombre').value = data.nombre
     document.getElementById('producto-descripcion').value = data.descripcion || ''
     document.getElementById('producto-unidad').value = data.unidad_medida_id
-    document.getElementById('producto-precio').value = data.precio_referencia ?? ''
     document.getElementById('producto-moneda').value = data.moneda
     document.getElementById('producto-clasificacion').value = data.clasificacion
     document.getElementById('producto-inventario').checked = data.controla_inventario
@@ -108,13 +106,11 @@
   form.addEventListener('submit', async (event) => {
     event.preventDefault()
     const id = document.getElementById('producto-id').value
-    const precio = document.getElementById('producto-precio').value
     const payload = {
       sku: document.getElementById('producto-sku').value || null,
       nombre: document.getElementById('producto-nombre').value,
       descripcion: document.getElementById('producto-descripcion').value || null,
       unidad_medida_id: Number(document.getElementById('producto-unidad').value),
-      precio_referencia: precio === '' ? null : Number(precio),
       moneda: document.getElementById('producto-moneda').value,
       clasificacion: document.getElementById('producto-clasificacion').value,
       controla_inventario: document.getElementById('producto-inventario').checked,

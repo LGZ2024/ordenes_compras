@@ -28,10 +28,6 @@ const modelConfig = {
     type: DataTypes.INTEGER,
     allowNull: true
   },
-  precio_referencia: {
-    type: DataTypes.DECIMAL(14, 4),
-    allowNull: true
-  },
   moneda: {
     type: DataTypes.CHAR(3),
     allowNull: false,

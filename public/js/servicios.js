@@ -55,7 +55,6 @@
         <td>${row.id}</td>
         <td>${escapeHtml(row.codigo || '')}</td>
         <td>${escapeHtml(row.nombre)}</td>
-        <td>${row.precio_referencia ?? '—'}</td>
         <td>${escapeHtml(row.moneda || '')}</td>
         <td>${row.activo ? 'Sí' : 'No'}</td>
         <td>
@@ -96,7 +95,6 @@
     document.getElementById('servicio-nombre').value = data.nombre
     document.getElementById('servicio-descripcion').value = data.descripcion || ''
     document.getElementById('servicio-unidad').value = data.unidad_medida_id ?? ''
-    document.getElementById('servicio-precio').value = data.precio_referencia ?? ''
     document.getElementById('servicio-moneda').value = data.moneda
     document.getElementById('servicio-activo').checked = data.activo
     dialog.showModal()
@@ -105,14 +103,12 @@
   form.addEventListener('submit', async (event) => {
     event.preventDefault()
     const id = document.getElementById('servicio-id').value
-    const precio = document.getElementById('servicio-precio').value
     const unidad = document.getElementById('servicio-unidad').value
     const payload = {
       codigo: document.getElementById('servicio-codigo').value || null,
       nombre: document.getElementById('servicio-nombre').value,
       descripcion: document.getElementById('servicio-descripcion').value || null,
       unidad_medida_id: unidad ? Number(unidad) : null,
-      precio_referencia: precio === '' ? null : Number(precio),
       moneda: document.getElementById('servicio-moneda').value,
       activo: document.getElementById('servicio-activo').checked
     }

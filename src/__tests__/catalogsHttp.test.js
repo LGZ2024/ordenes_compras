@@ -243,6 +243,7 @@ describeDb('global catalogs HTTP', () => {
         })
       })
       expect(prodNulls.status).toBe(201)
+      expect((await prodNulls.json()).data).not.toHaveProperty('precio_referencia')
 
       const monedaNoSimbolo = await fetch(`${base}/api/monedas`, {
         method: 'POST',
@@ -267,6 +268,7 @@ describeDb('global catalogs HTTP', () => {
         })
       })
       expect(servicioNulls.status).toBe(201)
+      expect((await servicioNulls.json()).data).not.toHaveProperty('precio_referencia')
 
       // Important#1: list must include unidad_medida for productos
       const listProd = await (
