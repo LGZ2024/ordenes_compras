@@ -29,12 +29,23 @@ describeDb('users/RBAC seeder', () => {
     await upRecepciones({ context })
     const firstRoles = await Rol.count()
     const firstPermisos = await Permiso.count()
+    const admin = await Rol.findOne({ where: { nombre: 'admin' } })
+    const adminLinks = await RolPermiso.count({ where: { rol_id: admin.id } })
     await upUsers({ context })
 
-    const admin = await Rol.findOne({ where: { nombre: 'admin' } })
+    // idempotencia: la segunda corrida no agrega roles, permisos ni vínculos
     expect(await Rol.count()).toBe(firstRoles)
     expect(await Permiso.count()).toBe(firstPermisos)
-    expect(await RolPermiso.count({ where: { rol_id: admin.id } })).toBe(19)
+    expect(await RolPermiso.count({ where: { rol_id: admin.id } })).toBe(adminLinks)
+
+    // el seeder sí vincula al admin sus3 permisos base
+    const base = await Permiso.findAll({
+      where: { nombre: ['usuarios:gestionar', 'roles:gestionar', 'permisos:gestionar'] }
+    })
+    expect(base).toHaveLength(3)
+    expect(
+      await RolPermiso.count({ where: { rol_id: admin.id, permiso_id: base.map((p) => p.id) } })
+    ).toBe(3)
   })
 
   it('skips the admin user when SEED_ADMIN_PASSWORD is shorter than 8', async () => {
