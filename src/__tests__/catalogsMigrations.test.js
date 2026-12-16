@@ -45,17 +45,25 @@ describeDb('catalogs migration', () => {
       expect(rows[0].Null).toBe('NO')
     }
 
-    // minor#13: the four CHECK constraints from the schema
+    // CHECKs vigentes (los de precio_referencia se eliminaron con la columna)
     const [checks] = await sequelize.query(
-      "SELECT COUNT(*) AS n FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND CONSTRAINT_NAME IN ('chk_monedas_decimales','chk_condiciones_dias','chk_productos_precio','chk_servicios_precio')"
+      "SELECT COUNT(*) AS n FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND CONSTRAINT_NAME IN ('chk_monedas_decimales','chk_condiciones_dias')"
     )
-    expect(Number(checks[0].n)).toBe(4)
+    expect(Number(checks[0].n)).toBe(2)
 
     // minor#13: FKs from productos to empresas/unidades/monedas
     const [fks] = await sequelize.query(
       "SELECT COUNT(*) AS n FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'productos' AND REFERENCED_TABLE_NAME IS NOT NULL"
     )
     expect(Number(fks[0].n)).toBe(3)
+
+    // moneda de facturas referencia el catalogo (resto de tablas ya lo tenian)
+    const [facFk] = await sequelize.query(
+      `SELECT COUNT(*) AS n FROM information_schema.KEY_COLUMN_USAGE
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'facturas_proveedor'
+         AND COLUMN_NAME = 'moneda' AND REFERENCED_TABLE_NAME = 'monedas'`
+    )
+    expect(Number(facFk[0].n)).toBe(1)
 
     // minor#13: unidades/condiciones column uniques (schema auto-names)
     const [uni] = await sequelize.query(
