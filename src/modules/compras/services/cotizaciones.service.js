@@ -112,7 +112,7 @@ const assertCitasValidas = async (solicitudId, conceptosInput) => {
   if (!citados.length) return
   const propios = await ConceptoSolicitud.findAll({
     where: { solicitud_id: solicitudId },
-    attributes: ['id', 'cantidad']
+    attributes: ['id', 'cantidad', 'tipo_concepto', 'producto_id', 'servicio_id']
   })
   const porId = new Map(propios.map((concepto) => [Number(concepto.id), concepto]))
   for (const concepto of citados) {
@@ -124,6 +124,16 @@ const assertCitasValidas = async (solicitudId, conceptosInput) => {
       throw new ValidationError(
         'La cantidad no puede exceder la cantidad del renglón de la solicitud'
       )
+    }
+    if (concepto.tipo_concepto !== propio.tipo_concepto) {
+      throw new ValidationError('El tipo de concepto debe coincidir con el renglón de la solicitud')
+    }
+    const referencia =
+      concepto.tipo_concepto === 'producto' ? concepto.producto_id : concepto.servicio_id
+    const referenciaPropia =
+      propio.tipo_concepto === 'producto' ? propio.producto_id : propio.servicio_id
+    if (Number(referencia) !== Number(referenciaPropia)) {
+      throw new ValidationError('El producto/servicio debe coincidir con el renglón de la solicitud')
     }
   }
 }

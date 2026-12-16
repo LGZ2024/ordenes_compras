@@ -475,6 +475,32 @@ describeDb('cotizaciones HTTP', () => {
       })
       expect(exceedCite.status).toBe(400)
 
+      // 2f) producto citado distinto al renglón ->400 (opción B)
+      const productoAlt = await Producto.create({
+        empresa_id: empresaA.id,
+        nombre: `Cot Prod Alt ${suffix}`,
+        clasificacion: 'P',
+        unidad_medida_id: unidad.id
+      })
+      const wrongProduct = await fetch(`${base}/api/cotizaciones`, {
+        method: 'POST',
+        headers: cotS.headers,
+        body: buildCreate({
+          conceptos: [
+            {
+              concepto_solicitud_id: ownConceptoA.id,
+              descripcion: 'X',
+              tipo_concepto: 'producto',
+              producto_id: productoAlt.id,
+              cantidad: 1,
+              precio_unitario: 1
+            }
+          ]
+        })
+      })
+      expect(wrongProduct.status).toBe(400)
+      expect((await wrongProduct.json()).message).toContain('coincidir')
+
       // 2f) update MXN→extranjera sin tipo_cambio →400 (I17)
       const usdTc = await fetch(`${base}/api/cotizaciones/${cot.id}`, {
         method: 'PATCH',
