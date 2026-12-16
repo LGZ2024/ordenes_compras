@@ -108,14 +108,16 @@ const assertSolicitudCotizable = async (solicitudId, userId) => {
 }
 
 const assertCitasValidas = async (solicitudId, conceptosInput) => {
-  const citados = conceptosInput.filter((concepto) => concepto.concepto_solicitud_id != null)
-  if (!citados.length) return
+  const sinCita = conceptosInput.filter((concepto) => concepto.concepto_solicitud_id == null)
+  if (sinCita.length) {
+    throw new ValidationError('Todos los conceptos deben citar un renglón de la solicitud')
+  }
   const propios = await ConceptoSolicitud.findAll({
     where: { solicitud_id: solicitudId },
     attributes: ['id', 'cantidad', 'tipo_concepto', 'producto_id', 'servicio_id']
   })
   const porId = new Map(propios.map((concepto) => [Number(concepto.id), concepto]))
-  for (const concepto of citados) {
+  for (const concepto of conceptosInput) {
     const propio = porId.get(Number(concepto.concepto_solicitud_id))
     if (!propio) {
       throw new ValidationError('El renglón citado no pertenece a la solicitud')

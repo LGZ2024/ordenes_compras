@@ -195,6 +195,7 @@ describeDb('ordenes HTTP', () => {
           ...overrides,
           conceptos: [
             {
+              concepto_solicitud_id: sol.conceptos[0].id,
               descripcion: `Cot ${n}`,
               tipo_concepto: 'producto',
               producto_id: producto.id,
@@ -356,6 +357,7 @@ describeDb('ordenes HTTP', () => {
           fecha_cotizacion: '2026-12-10',
           conceptos: [
             {
+              concepto_solicitud_id: solB.conceptos[0].id,
               descripcion: 'Libre',
               tipo_concepto: 'producto',
               producto_id: producto.id,
@@ -419,6 +421,7 @@ describeDb('ordenes HTTP', () => {
           condicion_pago_id: cond.id,
           conceptos: [
             {
+              concepto_solicitud_id: sol.conceptos[0].id,
               descripcion: 'QuoteC',
               tipo_concepto: 'producto',
               producto_id: producto.id,

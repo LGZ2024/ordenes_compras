@@ -176,7 +176,7 @@ describeDb('cotizaciones HTTP', () => {
       tipo_concepto: 'producto',
       producto_id: producto.id,
       descripcion: 'Renglón ops',
-      cantidad: 2,
+      cantidad: 10,
       unidad_medida_id: unidad.id,
       precio_estimado: 10
     })
@@ -186,6 +186,15 @@ describeDb('cotizaciones HTTP', () => {
       producto_id: producto.id,
       descripcion: 'Renglón A',
       cantidad: 5,
+      unidad_medida_id: unidad.id,
+      precio_estimado: 10
+    })
+    const ownConceptoGrande = await ConceptoSolicitud.create({
+      solicitud_id: solicitudA.id,
+      tipo_concepto: 'producto',
+      producto_id: producto.id,
+      descripcion: 'Renglón grande',
+      cantidad: 10,
       unidad_medida_id: unidad.id,
       precio_estimado: 10
     })
@@ -227,8 +236,9 @@ describeDb('cotizaciones HTTP', () => {
       }
     }
 
-    const buildCreate = (overrides = {}) =>
-      JSON.stringify({
+    const buildCreate = (overrides = {}) => {
+      const { concepto_solicitud_id: citaForzada, ...resto } = overrides
+      return JSON.stringify({
         solicitud_id: solicitudA.id,
         proveedor_id: proveedor.id,
         fecha_cotizacion: '2026-12-10',
@@ -237,6 +247,7 @@ describeDb('cotizaciones HTTP', () => {
         condicion_pago_id: cond.id,
         conceptos: [
           {
+            concepto_solicitud_id: citaForzada ?? ownConceptoGrande.id,
             descripcion: 'Tornillería',
             tipo_concepto: 'producto',
             producto_id: producto.id,
@@ -254,8 +265,9 @@ describeDb('cotizaciones HTTP', () => {
             ]
           }
         ],
-        ...overrides
+        ...resto
       })
+    }
 
     try {
       const adminS = await login(admin)
@@ -317,6 +329,7 @@ describeDb('cotizaciones HTTP', () => {
         body: buildCreate({
           conceptos: [
             {
+              concepto_solicitud_id: ownConceptoGrande.id,
               descripcion: 'Honorarios',
               tipo_concepto: 'producto',
               producto_id: producto.id,
@@ -353,6 +366,7 @@ describeDb('cotizaciones HTTP', () => {
         body: buildCreate({
           conceptos: [
             {
+              concepto_solicitud_id: ownConceptoGrande.id,
               descripcion: 'Exento',
               tipo_concepto: 'producto',
               producto_id: producto.id,
@@ -384,6 +398,7 @@ describeDb('cotizaciones HTTP', () => {
         body: buildCreate({
           conceptos: [
             {
+              concepto_solicitud_id: ownConceptoGrande.id,
               descripcion: 'Cuota unitaria',
               tipo_concepto: 'producto',
               producto_id: producto.id,
@@ -416,6 +431,7 @@ describeDb('cotizaciones HTTP', () => {
         body: buildCreate({
           conceptos: [
             {
+              concepto_solicitud_id: ownConceptoGrande.id,
               descripcion: 'Base falsa',
               tipo_concepto: 'producto',
               producto_id: producto.id,
@@ -500,6 +516,25 @@ describeDb('cotizaciones HTTP', () => {
       })
       expect(wrongProduct.status).toBe(400)
       expect((await wrongProduct.json()).message).toContain('coincidir')
+
+      // 2g) concepto sin cita ->400 (cita obligatoria)
+      const sinCita = await fetch(`${base}/api/cotizaciones`, {
+        method: 'POST',
+        headers: cotS.headers,
+        body: buildCreate({
+          conceptos: [
+            {
+              descripcion: 'Libre',
+              tipo_concepto: 'producto',
+              producto_id: producto.id,
+              cantidad: 1,
+              precio_unitario: 1
+            }
+          ]
+        })
+      })
+      expect(sinCita.status).toBe(400)
+      expect((await sinCita.json()).message).toContain('citar un renglón')
 
       // 2f) update MXN→extranjera sin tipo_cambio →400 (I17)
       const usdTc = await fetch(`${base}/api/cotizaciones/${cot.id}`, {
@@ -634,6 +669,7 @@ describeDb('cotizaciones HTTP', () => {
         body: JSON.stringify({
           conceptos: [
             {
+              concepto_solicitud_id: ownConceptoGrande.id,
               descripcion: 'Tornillería',
               tipo_concepto: 'producto',
               producto_id: producto.id,
@@ -787,7 +823,7 @@ describeDb('cotizaciones HTTP', () => {
       const cotOpsRes = await fetch(`${base}/api/cotizaciones`, {
         method: 'POST',
         headers: cotS.headers,
-        body: buildCreate({ solicitud_id: solicitudOps.id })
+        body: buildCreate({ solicitud_id: solicitudOps.id, concepto_solicitud_id: opsConcepto.id })
       })
       expect(cotOpsRes.status).toBe(201)
       const cotOps = (await cotOpsRes.json()).data
@@ -819,14 +855,16 @@ describeDb('cotizaciones HTTP', () => {
               descripcion: 'Renglon race',
               tipo_concepto: 'producto',
               producto_id: producto.id,
-              cantidad: 1,
+              cantidad: 10,
               precio_estimado: 10
             }
           ]
         })
       })
       expect(raceSolRes.status).toBe(201)
-      const raceId = (await raceSolRes.json()).data.id
+      const raceSolData = (await raceSolRes.json()).data
+      const raceId = raceSolData.id
+      const raceConceptoId = raceSolData.conceptos[0].id
       const raceApr = await fetch(`${base}/api/solicitudes/${raceId}/aprobar`, {
         method: 'POST',
         headers: adminS.headers
@@ -838,7 +876,11 @@ describeDb('cotizaciones HTTP', () => {
         const qr = await fetch(`${base}/api/cotizaciones`, {
           method: 'POST',
           headers: cotS.headers,
-          body: buildCreate({ solicitud_id: raceId, numero_cotizacion: `RACE-${i}` })
+          body: buildCreate({
+            solicitud_id: raceId,
+            concepto_solicitud_id: raceConceptoId,
+            numero_cotizacion: `RACE-${i}`
+          })
         })
         expect(qr.status).toBe(201)
         raceQuotes.push((await qr.json()).data.id)
@@ -915,7 +957,11 @@ describeDb('cotizaciones HTTP', () => {
       const createPending = fetch(`${base}/api/cotizaciones`, {
         method: 'POST',
         headers: cotS.headers,
-        body: buildCreate({ solicitud_id: raceId, numero_cotizacion: 'RACE-CREATE' })
+        body: buildCreate({
+          solicitud_id: raceId,
+          concepto_solicitud_id: raceConceptoId,
+          numero_cotizacion: 'RACE-CREATE'
+        })
       })
       await new Promise((resolve) => setTimeout(resolve, 300))
       await sequelize.query(
