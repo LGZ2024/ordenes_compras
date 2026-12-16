@@ -638,13 +638,14 @@ describeDb('app views HTTP', () => {
         redirect: 'manual'
       })
       expect(solicitudesViewForApprover.status).toBe(200)
-      expect(await solicitudesViewForApprover.text()).not.toContain('Nueva solicitud')
+      // la capacidad real es el botón de alta (el título del diálogo es markup estático)
+      expect(await solicitudesViewForApprover.text()).not.toContain('id="solicitudes-nueva"')
       const cotizacionesViewForApprover = await fetch(`${base}/app/cotizaciones`, {
         headers: purchaseApprover.headers,
         redirect: 'manual'
       })
       expect(cotizacionesViewForApprover.status).toBe(200)
-      expect(await cotizacionesViewForApprover.text()).not.toContain('Nueva cotización')
+      expect(await cotizacionesViewForApprover.text()).not.toContain('id="cotizaciones-nueva"')
       expect(limitedHtml).not.toContain('/app/recepciones')
 
       const bounced = await fetch(`${base}/app/usuarios`, {
