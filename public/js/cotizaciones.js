@@ -189,12 +189,12 @@
     div.className = 'cotizacion-concepto concepto-card'
     div.innerHTML = `
       <div class="accion-fila">
-        <select data-con-tipo>
+        <select data-con-tipo disabled>
           <option value="producto">Producto</option>
           <option value="servicio">Servicio</option>
         </select>
-        <select data-con-ref required></select>
-        <input type="text" data-con-descripcion placeholder="Descripción" value="${escapeHtml(fila.descripcion || '')}" required>
+        <select data-con-ref required disabled></select>
+        <input type="text" data-con-descripcion placeholder="Descripción" value="${escapeHtml(fila.descripcion || '')}" required readonly>
         <input type="number" data-con-cantidad placeholder="Cant." min="0.01" step="0.01" value="${fila.cantidad ?? ''}" required>
         <input type="number" data-con-precio placeholder="Precio" min="0" step="0.0001" value="${fila.precio_unitario ?? ''}" required>
         <button type="button" data-con-impuesto>+ Impuesto</button>

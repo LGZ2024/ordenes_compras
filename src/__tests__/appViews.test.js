@@ -258,6 +258,7 @@ describe('view sources', () => {
     expect(read('src/emails/index.js')).not.toContain('solicitudTemplate')
     expect(html).toContain('id="ord-descargar-pdf"')
     expect(js).toContain('ord-descargar-pdf')
+    expect(js.match(/\/api\/ordenes\/\$\{o\.id\}\/pdf/g) || []).toHaveLength(1)
     expect(read('src/modules/compras/routes/ordenes.routes.js')).toContain('/:id/pdf')
     expect(read('src/modules/compras/services/ordenes.service.js')).toContain('getOrdenPdf')
     expect(js).toContain('canManage')

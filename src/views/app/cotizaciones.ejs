@@ -71,7 +71,13 @@
           #cotizacion-dialog select:focus,
           #cotizacion-dialog input:focus { outline: 2px solid #4a90d9; border-color: transparent; }
           #cotizacion-dialog select:disabled,
-          #cotizacion-dialog input:disabled { background: #e9ecef; color: #6c757d; cursor: not-allowed; }
+          #cotizacion-dialog input:disabled,
+          #cotizacion-dialog textarea:disabled {
+            background-color: #f5f5f5;
+            color: #6c757d;
+            cursor: not-allowed;
+            border-color: #e9ecef;
+          }
           #cotizacion-dialog .renglones-preview {
             margin-top: 12px; border: 1px solid #dbe4f0; border-radius: 8px; overflow: hidden; font-size: 0.85rem;
           }
