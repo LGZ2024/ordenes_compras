@@ -2,7 +2,6 @@ import { envs } from '../config/env.mjs'
 import nodemailer from 'nodemailer'
 import logger from '../shared/utils/logger.js'
 import { ValidationError } from '../shared/utils/CustomError.js'
-import { getStatusColor, getAdditionalDetails } from './helpers.js'
 import { ordenCompraTemplate } from './templates/ordenCompra.template.js'
 
 const createTransporter = () => {
@@ -117,9 +116,7 @@ export const enviarCorreo = async (params) => {
     token,
     usuario,
     data,
-    folio,
-    getStatusColor,
-    getAdditionalDetails
+    folio
   })
 
   const message = {
