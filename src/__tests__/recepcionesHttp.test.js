@@ -25,6 +25,7 @@ import { Proveedor } from '../models/proveedores.js'
 import { Producto } from '../models/productos.js'
 import { UnidadMedida } from '../models/unidades_medidas.js'
 import { CondicionPago } from '../models/condiciones_pago.js'
+import { Almacen } from '../models/almacenes.js'
 
 const describeDb = process.env.RUN_DB_TESTS === '1' ? describe : describe.skip
 
@@ -875,6 +876,45 @@ describeDb('recepciones HTTP', () => {
       } finally {
         spy.mockRestore()
       }
+
+      // almacen_id: válido persiste; de otra empresa ->400
+      const { orden: ordenAlm, sol: solAlm } = await crearOCEnviada(S, 2)
+      const almacenOk = await Almacen.create({
+        empresa_id: solAlm.empresa_id,
+        codigo: `ALMX${suffix}`,
+        nombre: `Rcp Alm ${suffix}`
+      })
+      const almRes = await fetch(`${base}/api/recepciones`, {
+        method: 'POST',
+        headers: S,
+        body: JSON.stringify({
+          orden_compra_id: ordenAlm.id,
+          almacen_id: almacenOk.id,
+          fecha_recepcion: '2026-12-11',
+          conceptos: [{ concepto_orden_id: ordenAlm.conceptos[0].id, cantidad_recibida: 1 }]
+        })
+      })
+      expect(almRes.status).toBe(201)
+      expect((await almRes.json()).data.almacen_id).toBe(almacenOk.id)
+
+      const otraEmpresa = await Empresa.create({ nombre: `Rcp Emp X ${suffix}` })
+      const almacenAjeno = await Almacen.create({
+        empresa_id: otraEmpresa.id,
+        codigo: `ALMX${suffix}`,
+        nombre: `Rcp Alm X ${suffix}`
+      })
+      const almAjenoRes = await fetch(`${base}/api/recepciones`, {
+        method: 'POST',
+        headers: S,
+        body: JSON.stringify({
+          orden_compra_id: ordenAlm.id,
+          almacen_id: almacenAjeno.id,
+          fecha_recepcion: '2026-12-11',
+          conceptos: [{ concepto_orden_id: ordenAlm.conceptos[0].id, cantidad_recibida: 1 }]
+        })
+      })
+      expect(almAjenoRes.status).toBe(400)
+      expect((await almAjenoRes.json()).message).toContain('almacén')
     } finally {
       server.close()
     }

@@ -6,6 +6,7 @@ import { OrdenCompra } from '../../../models/ordenes_compra.js'
 import { ConceptoOrdenCompra } from '../../../models/conceptos_orden_compra.js'
 import { SolicitudCompra } from '../../../models/solicitudes_compras.js'
 import { Proveedor } from '../../../models/proveedores.js'
+import { Almacen } from '../../../models/almacenes.js'
 import { Usuario } from '../../../models/usuarios.js'
 import { HistorialEstado } from '../../../models/historial_estados.js'
 import { parseListQuery } from '../../../shared/utils/listQuery.js'
@@ -134,6 +135,14 @@ const cargarOrdenEnviada = async (
   return orden
 }
 
+const assertAlmacenDeOrden = async (almacenId, orden, transaction) => {
+  if (almacenId == null) return
+  const almacen = await Almacen.findByPk(almacenId, { transaction })
+  if (!almacen || !almacen.activo || Number(almacen.empresa_id) !== Number(orden.solicitud.empresa_id)) {
+    throw new ValidationError('El almacén no pertenece a la empresa de la orden')
+  }
+}
+
 const validarLineas = async (orden, lineas, excludeId, transaction) => {
   const ids = lineas.map((l) => l.concepto_orden_id)
   if (new Set(ids).size !== ids.length) {
@@ -176,12 +185,14 @@ export async function createRecepcion(data, userId) {
     try {
       return await sequelize.transaction(async (transaction) => {
         const orden = await cargarOrdenEnviada(data.orden_compra_id, userId, transaction)
+        await assertAlmacenDeOrden(data.almacen_id, orden, transaction)
         await validarLineas(orden, data.conceptos, null, transaction)
 
         const folio = await nextFolioRecepcion(transaction)
         const recepcion = await Recepcion.create(
           {
             orden_compra_id: orden.id,
+            almacen_id: data.almacen_id ?? null,
             folio,
             fecha_recepcion: data.fecha_recepcion,
             observaciones: data.observaciones ?? null,
@@ -240,6 +251,11 @@ export async function updateRecepcion(id, data, userId) {
       'Solo se pueden modificar recepciones de ordenes enviadas'
     )
     // paridad trg_recepciones_validacion_bu (la orden ya está lockeada arriba)
+
+    if (data.almacen_id !== undefined) {
+      await assertAlmacenDeOrden(data.almacen_id, orden, transaction)
+      recepcion.almacen_id = data.almacen_id
+    }
 
     if (data.conceptos) {
       await validarLineas(orden, data.conceptos, recepcion.id, transaction)

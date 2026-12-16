@@ -14,6 +14,7 @@ const conceptoRecepcionInput = z.object({
 // El cliente NUNCA envía estado: el servicio lo recalcula (spec)
 export const createRecepcionSchema = z.object({
   orden_compra_id: idSchema,
+  almacen_id: idSchema.nullable().optional(),
   fecha_recepcion: fechaIsoSchema,
   observaciones: z.string().trim().nullable().optional(),
   conceptos: z.array(conceptoRecepcionInput).min(1)
@@ -21,9 +22,16 @@ export const createRecepcionSchema = z.object({
 
 export const updateRecepcionSchema = z
   .object({
+    almacen_id: idSchema.nullable().optional(),
     observaciones: z.string().trim().nullable().optional(),
     conceptos: z.array(conceptoRecepcionInput).min(1).optional()
   })
-  .refine((data) => data.observaciones !== undefined || data.conceptos !== undefined, {
-    message: 'Debe enviar observaciones o conceptos para actualizar'
-  })
+  .refine(
+    (data) =>
+      data.observaciones !== undefined ||
+      data.conceptos !== undefined ||
+      data.almacen_id !== undefined,
+    {
+      message: 'Debe enviar observaciones, almacen o conceptos para actualizar'
+    }
+  )
