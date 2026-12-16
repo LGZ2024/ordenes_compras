@@ -244,7 +244,13 @@ describeDb('precios proveedor HTTP', () => {
       const ops = await (
         await fetch(`${base}/api/productos/opciones`, { headers: provS.headers })
       ).json()
-      expect(Object.keys(ops.data[0]).sort()).toEqual(['empresa', 'id', 'nombre', 'sku'])
+      expect(Object.keys(ops.data[0]).sort()).toEqual([
+        'empresa',
+        'id',
+        'nombre',
+        'sku',
+        'unidad_medida_id'
+      ])
 
       // 6) negative price -> 400 (Zod; schema CHECK is the backstop)
       const badPrice = await fetch(rowsUrl, {
