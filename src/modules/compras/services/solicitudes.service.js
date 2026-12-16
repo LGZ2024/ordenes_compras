@@ -185,7 +185,7 @@ export async function createSolicitud(data, userId) {
     await assertRepartoValido(data.distribuciones, data.empresa_id)
   }
 
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
     try {
       return await sequelize.transaction(async (transaction) => {
         const folio = await nextFolio(transaction)
@@ -230,7 +230,7 @@ export async function createSolicitud(data, userId) {
         return getSolicitud(solicitud.id, userId, transaction)
       })
     } catch (error) {
-      if (error?.name === 'SequelizeUniqueConstraintError' && attempt === 0) continue
+      if (error?.name === 'SequelizeUniqueConstraintError' && attempt < 4) continue
       throw toConflict(error, 'No se pudo generar el folio, intente de nuevo')
     }
   }

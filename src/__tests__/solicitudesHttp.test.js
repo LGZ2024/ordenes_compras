@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it } from '@jest/globals'
+import { afterAll, describe, expect, it, jest } from '@jest/globals'
 import express from 'express'
 import cookieParser from 'cookie-parser'
 import sequelize from '../db/db.js'
@@ -217,6 +217,21 @@ describeDb('solicitudes HTTP', () => {
       expect(created2.status).toBe(201)
       const sol2Body = (await created2.json()).data
       expect(sol2Body.folio).not.toBe(createdBody.folio)
+
+      // 2c) retry de folio:2 colisiones seguidas → reintenta hasta crear
+      const dupError = () =>
+        Object.assign(new Error('folio dup'), { name: 'SequelizeUniqueConstraintError' })
+      const createSpy = jest
+        .spyOn(SolicitudCompra, 'create')
+        .mockRejectedValueOnce(dupError())
+        .mockRejectedValueOnce(dupError())
+      const retryRes = await fetch(`${base}/api/solicitudes`, {
+        method: 'POST',
+        headers: userS.headers,
+        body: buildCreate({ descripcion: `Sol E2E retry ${suffix}` })
+      })
+      createSpy.mockRestore()
+      expect(retryRes.status).toBe(201)
 
       // 3) composite-FK validations
       const wrongCentro = await fetch(`${base}/api/solicitudes`, {
