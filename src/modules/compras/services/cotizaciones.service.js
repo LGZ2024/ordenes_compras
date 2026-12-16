@@ -220,6 +220,13 @@ export async function createCotizacion(data, userId) {
       if (!solicitudActual || !['aprobada', 'en_cotizacion'].includes(solicitudActual.estado)) {
         throw new ConflictError('La solicitud cambio de estado, intente de nuevo')
       }
+      const duplicada = await Cotizacion.findOne({
+        where: { solicitud_id: solicitudActual.id, proveedor_id: proveedor.id },
+        transaction
+      })
+      if (duplicada) {
+        throw new ConflictError('El proveedor ya tiene una cotización para esta solicitud')
+      }
 
       const cotizacion = await Cotizacion.create(
         {

@@ -39,6 +39,19 @@ describeDb('cotizaciones migration', () => {
     )
     expect(selIdx.length).toBeGreaterThan(0)
 
+    // Unique real: solicitud + proveedor + versión (sin id en la llave)
+    const [verIdx] = await sequelize.query(
+      `SELECT COLUMN_NAME FROM information_schema.STATISTICS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'cotizaciones'
+         AND INDEX_NAME = 'uq_cotizacion_solicitud_proveedor_version'
+       ORDER BY SEQ_IN_INDEX`
+    )
+    expect(verIdx.map((c) => c.COLUMN_NAME)).toEqual([
+      'solicitud_id',
+      'proveedor_id',
+      'numero_version'
+    ])
+
     // One selected per solicitud is enforced by the DB itself
     setupAssociations()
     const suffix = Date.now()

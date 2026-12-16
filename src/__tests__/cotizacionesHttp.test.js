@@ -67,6 +67,9 @@ describeDb('cotizaciones HTTP', () => {
       nombre: `Centro Cot B ${suffix}`
     })
     const proveedor = await Proveedor.create({ razon_social: `Cot Prov ${suffix}` })
+    let provN = 0
+    const nuevoProveedor = () =>
+      Proveedor.create({ razon_social: `Cot Prov ${suffix} ${++provN}` })
     const unidad = await UnidadMedida.create({
       codigo: `COTU${suffix % 10000000}`,
       nombre: `Unidad Cot ${suffix}`
@@ -305,6 +308,15 @@ describeDb('cotizaciones HTTP', () => {
       expect(Number(cot.conceptos[0].precio_unitario)).toBe(5.5)
       expect(cot.conceptos[0].unidadMedida.id).toBe(unidad.id)
       expect(Number(cot.conceptos[0].impuestosDetalle[0].importe)).toBe(8.8)
+
+      // 2a2) segunda cotización mismo par solicitud+proveedor ->409
+      const dup = await fetch(`${base}/api/cotizaciones`, {
+        method: 'POST',
+        headers: cotS.headers,
+        body: buildCreate({ descripcion: 'Duplicada' })
+      })
+      expect(dup.status).toBe(409)
+      expect((await dup.json()).message).toContain('ya tiene una cotización')
       await ProveedorProducto.update(
         { precio_unitario: 20 },
         { where: { proveedor_id: proveedor.id, producto_id: producto.id } }
@@ -327,6 +339,7 @@ describeDb('cotizaciones HTTP', () => {
         method: 'POST',
         headers: cotS.headers,
         body: buildCreate({
+          proveedor_id: (await nuevoProveedor()).id,
           conceptos: [
             {
               concepto_solicitud_id: ownConceptoGrande.id,
@@ -364,6 +377,7 @@ describeDb('cotizaciones HTTP', () => {
         method: 'POST',
         headers: cotS.headers,
         body: buildCreate({
+          proveedor_id: (await nuevoProveedor()).id,
           conceptos: [
             {
               concepto_solicitud_id: ownConceptoGrande.id,
@@ -396,6 +410,7 @@ describeDb('cotizaciones HTTP', () => {
         method: 'POST',
         headers: cotS.headers,
         body: buildCreate({
+          proveedor_id: (await nuevoProveedor()).id,
           conceptos: [
             {
               concepto_solicitud_id: ownConceptoGrande.id,
@@ -429,6 +444,7 @@ describeDb('cotizaciones HTTP', () => {
         method: 'POST',
         headers: cotS.headers,
         body: buildCreate({
+          proveedor_id: (await nuevoProveedor()).id,
           conceptos: [
             {
               concepto_solicitud_id: ownConceptoGrande.id,
@@ -549,6 +565,7 @@ describeDb('cotizaciones HTTP', () => {
         method: 'POST',
         headers: cotS.headers,
         body: buildCreate({
+          proveedor_id: (await nuevoProveedor()).id,
           fecha_vigencia: null,
           dias_entrega: null,
           condicion_pago_id: null
@@ -589,7 +606,7 @@ describeDb('cotizaciones HTTP', () => {
       const cotHRes = await fetch(`${base}/api/cotizaciones`, {
         method: 'POST',
         headers: cotS.headers,
-        body: buildCreate({})
+        body: buildCreate({ proveedor_id: (await nuevoProveedor()).id })
       })
       expect(cotHRes.status).toBe(201)
       const cotH = (await cotHRes.json()).data
@@ -698,7 +715,7 @@ describeDb('cotizaciones HTTP', () => {
       const cot2Res = await fetch(`${base}/api/cotizaciones`, {
         method: 'POST',
         headers: cotS.headers,
-        body: buildCreate({})
+        body: buildCreate({ proveedor_id: (await nuevoProveedor()).id })
       })
       expect(cot2Res.status).toBe(201)
       const cot2 = (await cot2Res.json()).data
@@ -873,11 +890,15 @@ describeDb('cotizaciones HTTP', () => {
 
       const raceQuotes = []
       for (let i = 0; i < 5; i++) {
+        const raceProv = await Proveedor.create({
+          razon_social: `Cot Prov RACE ${i} ${suffix}`
+        })
         const qr = await fetch(`${base}/api/cotizaciones`, {
           method: 'POST',
           headers: cotS.headers,
           body: buildCreate({
             solicitud_id: raceId,
+            proveedor_id: raceProv.id,
             concepto_solicitud_id: raceConceptoId,
             numero_cotizacion: `RACE-${i}`
           })

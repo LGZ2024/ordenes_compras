@@ -409,12 +409,13 @@ describeDb('ordenes HTTP', () => {
       await sequelize.query(
         `UPDATE solicitudes_compra SET estado = 'en_cotizacion' WHERE id = ${sol.id}`
       )
+      const quoteCProv = await Proveedor.create({ razon_social: `Ord Prov C ${suffix}` })
       const quoteCRes = await fetch(`${base}/api/cotizaciones`, {
         method: 'POST',
         headers: S,
         body: JSON.stringify({
           solicitud_id: sol.id,
-          proveedor_id: proveedor.id,
+          proveedor_id: quoteCProv.id,
           fecha_cotizacion: '2026-12-11',
           fecha_vigencia: '2026-12-31',
           dias_entrega: 5,

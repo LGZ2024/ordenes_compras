@@ -130,6 +130,11 @@ export const Cotizacion = sequelize.define('cotizaciones', cotizacionesConfig, {
       unique: true,
       fields: ['id', 'solicitud_id', 'proveedor_id']
     },
+    {
+      name: 'uq_cotizacion_solicitud_proveedor_version',
+      unique: true,
+      fields: ['solicitud_id', 'proveedor_id', 'numero_version']
+    },
     { name: 'uq_cotizacion_version_hija', unique: true, fields: ['cotizacion_anterior_id'] },
     {
       name: 'idx_cotizacion_version_anterior',
