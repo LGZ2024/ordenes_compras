@@ -1,0 +1,327 @@
+/* ============================================
+   Componente de Importación de Archivos Excel
+   Estándar para todos los módulos
+   ============================================ */
+
+/* Modal Premium */
+.import-modal .modal-content {
+  border: none;
+  border-radius: 15px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15);
+  overflow: hidden;
+}
+
+.import-modal .modal-header {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  border: none;
+  padding: 1.5rem;
+}
+
+.import-modal .modal-header .modal-title {
+  font-weight: 600;
+  font-size: 1.25rem;
+  display: flex;
+  align-items: center;
+}
+
+.import-modal .modal-header .modal-title i {
+  margin-right: 0.75rem;
+  font-size: 1.5rem;
+}
+
+.import-modal .modal-header .close {
+  color: white;
+  text-shadow: none;
+  opacity: 0.8;
+  transition: opacity 0.3s ease;
+}
+
+.import-modal .modal-header .close:hover {
+  opacity: 1;
+}
+
+.import-modal .modal-body {
+  padding: 2rem;
+}
+
+.import-modal .modal-footer {
+  border-top: 1px solid #e9ecef;
+  padding: 1rem 2rem;
+}
+
+/* Drop Zone */
+.import-drop-zone {
+  border: 2px dashed #cbd5e0;
+  border-radius: 12px;
+  padding: 2rem;
+  text-align: center;
+  background: #f7fafc;
+  transition: all 0.3s ease;
+  cursor: pointer;
+  position: relative;
+}
+
+.import-drop-zone:hover {
+  border-color: #667eea;
+  background: #edf2f7;
+}
+
+.import-drop-zone.drag-over {
+  border-color: #667eea;
+  background: #e6fffa;
+  transform: scale(1.02);
+}
+
+.import-drop-zone.has-file {
+  border-color: #48bb78;
+  background: #f0fff4;
+}
+
+.import-drop-zone i {
+  font-size: 3rem;
+  color: #a0aec0;
+  margin-bottom: 1rem;
+  transition: color 0.3s ease;
+}
+
+.import-drop-zone:hover i,
+.import-drop-zone.drag-over i {
+  color: #667eea;
+}
+
+.import-drop-zone.has-file i {
+  color: #48bb78;
+}
+
+.import-drop-zone p {
+  margin: 0;
+  color: #718096;
+  font-size: 0.95rem;
+}
+
+.import-drop-zone .file-name {
+  font-weight: 600;
+  color: #2d3748;
+  margin-top: 0.5rem;
+}
+
+.import-drop-zone input[type='file'] {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* Campos adicionales */
+.import-additional-fields {
+  margin-top: 1.5rem;
+}
+
+.import-additional-fields .form-group {
+  margin-bottom: 1rem;
+}
+
+.import-additional-fields label {
+  font-weight: 500;
+  color: #4a5568;
+  margin-bottom: 0.5rem;
+  display: block;
+}
+
+.import-additional-fields .form-control,
+.import-additional-fields .form-select {
+  border-radius: 8px;
+  border: 1px solid #cbd5e0;
+  padding: 0.625rem 0.875rem;
+  transition: border-color 0.3s ease;
+}
+
+.import-additional-fields .form-control:focus,
+.import-additional-fields .form-select:focus {
+  border-color: #667eea;
+  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+}
+
+/* Barra de Progreso */
+.import-progress {
+  margin-top: 1.5rem;
+  display: none;
+}
+
+.import-progress.active {
+  display: block;
+}
+
+.import-progress .progress {
+  height: 24px;
+  border-radius: 12px;
+  background-color: #e2e8f0;
+  overflow: hidden;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+
+.import-progress .progress-bar {
+  background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+  border-radius: 12px;
+  transition: width 0.3s ease;
+  font-weight: 600;
+  font-size: 0.875rem;
+  line-height: 24px;
+}
+
+.import-progress .progress-bar.progress-bar-striped {
+  background-image: linear-gradient(
+    45deg,
+    rgba(255, 255, 255, 0.15) 25%,
+    transparent 25%,
+    transparent 50%,
+    rgba(255, 255, 255, 0.15) 50%,
+    rgba(255, 255, 255, 0.15) 75%,
+    transparent 75%,
+    transparent
+  );
+  background-size: 1rem 1rem;
+}
+
+/* Resultados */
+.import-results {
+  margin-top: 1.5rem;
+  display: none;
+}
+
+.import-results.active {
+  display: block;
+}
+
+.import-results .alert {
+  border-radius: 12px;
+  border: none;
+  padding: 1.25rem;
+  margin-bottom: 0;
+}
+
+.import-results .alert-success {
+  background: linear-gradient(135deg, #48bb78 0%, #38a169 100%);
+  color: white;
+}
+
+.import-results .alert-danger {
+  background: linear-gradient(135deg, #f56565 0%, #e53e3e 100%);
+  color: white;
+}
+
+.import-results .alert-title {
+  font-weight: 600;
+  font-size: 1.1rem;
+  margin-bottom: 0.75rem;
+  display: flex;
+  align-items: center;
+}
+
+.import-results .alert-title i {
+  margin-right: 0.5rem;
+  font-size: 1.25rem;
+}
+
+.import-results .stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.import-results .stat-item {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 8px;
+  padding: 0.75rem;
+  text-align: center;
+}
+
+.import-results .stat-label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  opacity: 0.9;
+  margin-bottom: 0.25rem;
+}
+
+.import-results .stat-value {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.import-results .error-download {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+.import-results .error-download .btn {
+  background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  color: white;
+  border-radius: 8px;
+  padding: 0.5rem 1rem;
+  transition: all 0.3s ease;
+}
+
+.import-results .error-download .btn:hover {
+  background: rgba(255, 255, 255, 0.3);
+  transform: translateY(-2px);
+}
+
+/* Botones Premium */
+.import-modal .btn-premium {
+  border-radius: 8px;
+  padding: 0.625rem 1.5rem;
+  font-weight: 600;
+  transition: all 0.3s ease;
+  border: none;
+}
+
+.import-modal .btn-import {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+}
+
+.import-modal .btn-import:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+}
+
+.import-modal .btn-import:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.import-modal .btn-cancel {
+  background: #e2e8f0;
+  color: #4a5568;
+}
+
+.import-modal .btn-cancel:hover {
+  background: #cbd5e0;
+}
+
+/* Responsive */
+@media (max-width: 576px) {
+  .import-modal .modal-body {
+    padding: 1.5rem;
+  }
+
+  .import-drop-zone {
+    padding: 1.5rem;
+  }
+
+  .import-drop-zone i {
+    font-size: 2.5rem;
+  }
+
+  .import-results .stats-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <%- include('../partials/head') %>
+</head>
+<body>
+  <%- include('../partials/topbar') %>
+  <div class="app-shell">
+    <%- include('../partials/sidebar') %>
+    <main class="app-content" data-view="presupuestos-view">
+      <h1>Presupuestos</h1>
+
+      <div class="view-toolbar">
+        <select id="presupuestos-empresa">
+          <option value="">Todas las empresas</option>
+        </select>
+        <input type="number" id="presupuestos-anio" placeholder="Año" min="2000" step="1">
+        <% if ((locals.viewPermisos || []).includes('presupuestos:gestionar')) { %>
+          <button type="button" id="presupuestos-nueva">Nuevo presupuesto</button>
+        <% } %>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table" id="presupuestos-table">
+          <thead>
+            <tr>
+              <th>Empresa</th>
+              <th>Centro</th>
+              <th>Periodo</th>
+              <th>Asignado</th>
+              <th>Reservado</th>
+              <th>Comprometido</th>
+              <th>Real</th>
+              <th>Disponible</th>
+              <th>Estado</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <div class="empty-state" aria-hidden="true">Sin registros</div>
+      </div>
+
+      <div class="pagination">
+        <button type="button" id="presupuestos-prev">Anterior</button>
+        <span id="presupuestos-page">1</span>
+        <button type="button" id="presupuestos-next">Siguiente</button>
+      </div>
+
+      <dialog id="presupuesto-dialog">
+        <form id="presupuesto-form" method="dialog">
+          <input type="hidden" id="presupuesto-id">
+          <label>Empresa
+            <select id="presupuesto-empresa" required></select>
+          </label>
+          <label>Centro de costo
+            <select id="presupuesto-centro" required></select>
+          </label>
+          <label>Año
+            <input type="number" id="presupuesto-anio" min="2000" step="1" required>
+          </label>
+          <label>Periodo
+            <select id="presupuesto-mes">
+              <option value="0">Anual (mes0)</option>
+              <option value="1">Enero</option>
+              <option value="2">Febrero</option>
+              <option value="3">Marzo</option>
+              <option value="4">Abril</option>
+              <option value="5">Mayo</option>
+              <option value="6">Junio</option>
+              <option value="7">Julio</option>
+              <option value="8">Agosto</option>
+              <option value="9">Septiembre</option>
+              <option value="10">Octubre</option>
+              <option value="11">Noviembre</option>
+              <option value="12">Diciembre</option>
+            </select>
+          </label>
+          <label>Monto asignado (MXN)
+            <input type="number" id="presupuesto-monto" min="0" step="0.01" required>
+          </label>
+          <label class="presupuesto-activo-field" style="display: none">
+            <input type="checkbox" id="presupuesto-activo"> Activo
+          </label>
+
+          <div class="dialog-actions">
+            <button type="button" id="presupuesto-cancelar">Cancelar</button>
+            <button type="submit">Guardar</button>
+          </div>
+        </form>
+      </dialog>
+
+      <dialog id="movimientos-dialog">
+        <h3 id="movimientos-titulo"></h3>
+        <div class="table-wrap">
+          <table class="data-table" id="movimientos-table">
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Tipo</th>
+                <th>Entidad</th>
+                <th>Monto</th>
+                <th>Usuario</th>
+                <th>Comentario</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+          <div class="empty-state" aria-hidden="true">Sin movimientos</div>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" id="movimientos-cerrar">Cerrar</button>
+        </div>
+      </dialog>
+    </main>
+  </div>
+  <%- include('../partials/bottom-scripts') %>
+  <script src="/js/presupuestos.js"></script>
+</body>
+</html>

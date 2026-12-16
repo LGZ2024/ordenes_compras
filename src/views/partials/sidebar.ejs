@@ -1,0 +1,72 @@
+<nav class="app-sidebar" aria-label="Principal">
+  <button type="button" id="btn-collapse" aria-label="Contraer menú" title="Contraer menú">
+    <i class="fa fa-bars" aria-hidden="true"></i>
+  </button>
+  <ul>
+    <% const currentPath = locals.current || '' %>
+    <% const permisos = locals.viewPermisos || [] %>
+    <% const seccionSistema = ['usuarios:gestionar', 'roles:gestionar', 'permisos:gestionar'] %>
+    <% const seccionCatalogos = ['proveedores:gestionar', 'productos:gestionar', 'servicios:gestionar', 'unidades_medida:gestionar', 'almacenes:gestionar', 'centros_costos:gestionar', 'condiciones_pago:gestionar', 'monedas:gestionar'] %>
+    <% if (seccionSistema.some((p) => permisos.includes(p))) { %>
+      <li class="nav-section">Sistema</li>
+    <% } %>
+    <% if (permisos.includes('usuarios:gestionar')) { %>
+      <li<%- currentPath === '/app/usuarios' ? ' class="active"' : '' %>><a href="/app/usuarios" title="Usuarios" aria-label="Usuarios"><i class="fa fa-users" aria-hidden="true"></i><span class="nav-label">Usuarios</span></a></li>
+    <% } %>
+    <% if (permisos.includes('roles:gestionar')) { %>
+      <li<%- currentPath === '/app/roles' ? ' class="active"' : '' %>><a href="/app/roles" title="Roles" aria-label="Roles"><i class="fa fa-shield" aria-hidden="true"></i><span class="nav-label">Roles</span></a></li>
+    <% } %>
+    <% if (permisos.includes('permisos:gestionar')) { %>
+      <li<%- currentPath === '/app/permisos' ? ' class="active"' : '' %>><a href="/app/permisos" title="Permisos" aria-label="Permisos"><i class="fa fa-key" aria-hidden="true"></i><span class="nav-label">Permisos</span></a></li>
+    <% } %>
+    <% if (seccionCatalogos.some((p) => permisos.includes(p))) { %>
+      <li class="nav-section">Catálogos</li>
+    <% } %>
+    <% if (permisos.includes('proveedores:gestionar')) { %>
+      <li<%- currentPath === '/app/proveedores' ? ' class="active"' : '' %>><a href="/app/proveedores" title="Proveedores" aria-label="Proveedores"><i class="fa fa-truck" aria-hidden="true"></i><span class="nav-label">Proveedores</span></a></li>
+    <% } %>
+    <% if (permisos.includes('productos:gestionar')) { %>
+      <li<%- currentPath === '/app/productos' ? ' class="active"' : '' %>><a href="/app/productos" title="Productos" aria-label="Productos"><i class="fa fa-cube" aria-hidden="true"></i><span class="nav-label">Productos</span></a></li>
+    <% } %>
+    <% if (permisos.includes('servicios:gestionar')) { %>
+      <li<%- currentPath === '/app/servicios' ? ' class="active"' : '' %>><a href="/app/servicios" title="Servicios" aria-label="Servicios"><i class="fa fa-wrench" aria-hidden="true"></i><span class="nav-label">Servicios</span></a></li>
+    <% } %>
+    <% if (permisos.includes('unidades_medida:gestionar')) { %>
+      <li<%- currentPath === '/app/unidades-medida' ? ' class="active"' : '' %>><a href="/app/unidades-medida" title="Unidades de medida" aria-label="Unidades de medida"><i class="fa fa-arrows-h" aria-hidden="true"></i><span class="nav-label">Unidades</span></a></li>
+    <% } %>
+    <% if (permisos.includes('almacenes:gestionar')) { %>
+      <li<%- currentPath === '/app/almacenes' ? ' class="active"' : '' %>><a href="/app/almacenes" title="Almacenes" aria-label="Almacenes"><i class="fa fa-building" aria-hidden="true"></i><span class="nav-label">Almacenes</span></a></li>
+    <% } %>
+    <% if (permisos.includes('centros_costos:gestionar')) { %>
+      <li<%- currentPath === '/app/centros-costos' ? ' class="active"' : '' %>><a href="/app/centros-costos" title="Centros de costo" aria-label="Centros de costo"><i class="fa fa-calculator" aria-hidden="true"></i><span class="nav-label">Centros de costo</span></a></li>
+    <% } %>
+    <% if (permisos.includes('condiciones_pago:gestionar')) { %>
+      <li<%- currentPath === '/app/condiciones-pago' ? ' class="active"' : '' %>><a href="/app/condiciones-pago" title="Condiciones de pago" aria-label="Condiciones de pago"><i class="fa fa-credit-card" aria-hidden="true"></i><span class="nav-label">Condiciones de pago</span></a></li>
+    <% } %>
+    <% if (permisos.includes('monedas:gestionar')) { %>
+      <li<%- currentPath === '/app/monedas' ? ' class="active"' : '' %>><a href="/app/monedas" title="Monedas" aria-label="Monedas"><i class="fa fa-money" aria-hidden="true"></i><span class="nav-label">Monedas</span></a></li>
+    <% } %>
+    <% const seccionCompras = ['solicitudes:gestionar', 'solicitudes:aprobar', 'cotizaciones:gestionar', 'cotizaciones:seleccionar', 'presupuestos:gestionar', 'ordenes:gestionar', 'ordenes:aprobar', 'recepciones:gestionar'] %>
+    <% if (seccionCompras.some((p) => permisos.includes(p))) { %>
+      <li class="nav-section">Compras</li>
+    <% } %>
+    <% if (permisos.includes('solicitudes:gestionar') || permisos.includes('solicitudes:aprobar')) { %>
+      <li<%- currentPath === '/app/solicitudes' ? ' class="active"' : '' %>><a href="/app/solicitudes" title="Solicitudes" aria-label="Solicitudes"><i class="fa fa-shopping-cart" aria-hidden="true"></i><span class="nav-label">Solicitudes</span></a></li>
+    <% } %>
+    <% if (permisos.includes('cotizaciones:gestionar') || permisos.includes('cotizaciones:seleccionar')) { %>
+      <li<%- currentPath === '/app/cotizaciones' ? ' class="active"' : '' %>><a href="/app/cotizaciones" title="Cotizaciones" aria-label="Cotizaciones"><i class="fa fa-exchange" aria-hidden="true"></i><span class="nav-label">Cotizaciones</span></a></li>
+    <% } %>
+    <% if (permisos.includes('presupuestos:gestionar')) { %>
+      <li<%- currentPath === '/app/presupuestos' ? ' class="active"' : '' %>><a href="/app/presupuestos" title="Presupuestos" aria-label="Presupuestos"><i class="fa fa-balance-scale" aria-hidden="true"></i><span class="nav-label">Presupuestos</span></a></li>
+    <% } %>
+    <% if (permisos.includes('ordenes:gestionar') || permisos.includes('ordenes:aprobar')) { %>
+      <li<%- currentPath === '/app/ordenes' ? ' class="active"' : '' %>><a href="/app/ordenes" title="Órdenes" aria-label="Órdenes"><i class="fa fa-clipboard" aria-hidden="true"></i><span class="nav-label">Órdenes</span></a></li>
+    <% } %>
+    <% if (permisos.includes('recepciones:gestionar')) { %>
+      <li<%- currentPath === '/app/recepciones' ? ' class="active"' : '' %>><a href="/app/recepciones" title="Recepciones" aria-label="Recepciones"><i class="fa fa-inbox" aria-hidden="true"></i><span class="nav-label">Recepciones</span></a></li>
+    <% } %>
+    <% if (permisos.includes('facturas:gestionar') || permisos.includes('facturas:aprobar')) { %>
+      <li><a href="/app/facturas" title="Facturas" aria-label="Facturas"><i class="fa fa-file-text-o" aria-hidden="true"></i><span class="nav-label">Facturas</span></a></li>
+      <!-- facturas:gestionar --><!-- facturas:aprobar --><% } %>
+  </ul>
+</nav>

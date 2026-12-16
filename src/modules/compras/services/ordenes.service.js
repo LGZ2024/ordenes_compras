@@ -1,0 +1,1127 @@
+import { Op } from 'sequelize'
+import sequelize from '../../../db/db.js'
+import { OrdenCompra } from '../../../models/ordenes_compra.js'
+import { OrdenAprobacion } from '../../../models/orden_aprobaciones.js'
+import { ConceptoOrdenCompra } from '../../../models/conceptos_orden_compra.js'
+import { ConceptoOrdenImpuesto } from '../../../models/conceptos_orden_impuestos.js'
+import { Cotizacion } from '../../../models/cotizaciones.js'
+import { ConceptoCotizacion } from '../../../models/conceptos_cotizacion.js'
+import { ConceptoCotizacionImpuesto } from '../../../models/conceptos_cotizacion_impuestos.js'
+import { SolicitudCompra } from '../../../models/solicitudes_compras.js'
+import { DistribucionCentroCosto } from '../../../models/distribuciones_centro_costo.js'
+import { PresupuestoCentroCosto } from '../../../models/presupuestos_centro_costo.js'
+import { HistorialEstado } from '../../../models/historial_estados.js'
+import { Proveedor } from '../../../models/proveedores.js'
+import { Empresa } from '../../../models/empresas.js'
+import { Rol } from '../../../models/roles.js'
+import { Permiso } from '../../../models/permisos.js'
+import { Usuario } from '../../../models/usuarios.js'
+import { registrarMovimiento } from './presupuestos.service.js'
+import { parseListQuery } from '../../../shared/utils/listQuery.js'
+import { assertEmpresaAsignada, empresaScope } from '../../../shared/utils/empresaAccess.js'
+import { toConflict } from '../../../shared/utils/toConflict.js'
+import {
+  ConflictError,
+  ForbiddenError,
+  InternalServerError,
+  NotFoundError,
+  ValidationError
+} from '../../../shared/utils/CustomError.js'
+import logger from '../../../shared/utils/logger.js'
+import { enviarCorreo } from '../../../emails/index.js'
+import { generarOrdenPdf } from '../../../emails/ordenCompraPdf.js'
+import { CondicionPago } from '../../../models/condiciones_pago.js'
+
+const round4 = (value) => Number(value.toFixed(4))
+
+const ordenInclude = [
+  {
+    model: SolicitudCompra,
+    as: 'solicitud',
+    attributes: ['id', 'folio', 'estado', 'empresa_id', 'fecha_requerida', 'fecha_solicitud']
+  },
+  {
+    model: Proveedor,
+    as: 'proveedor',
+    attributes: ['id', 'razon_social', 'nombre_comercial', 'correo']
+  },
+  {
+    model: Cotizacion,
+    as: 'cotizacion',
+    attributes: ['id', 'numero_cotizacion', 'moneda', 'tipo_cambio_mxn', 'fecha_vigencia']
+  },
+  {
+    model: ConceptoOrdenCompra,
+    as: 'conceptos',
+    include: [{ model: ConceptoOrdenImpuesto, as: 'impuestosDetalle' }]
+  },
+  {
+    model: OrdenAprobacion,
+    as: 'aprobaciones',
+    attributes: ['id', 'nivel', 'aprobador_id', 'estado', 'fecha_decision', 'comentario'],
+    include: [{ model: Usuario, as: 'aprobador', attributes: ['id', 'nombre_completo'] }]
+  }
+]
+
+const nextFolioOrden = async (transaction) => {
+  const year = new Date().getFullYear()
+  // SQL crudo a propósito: incluye filas soft-deleted para no reusar folios
+  const [rows] = await sequelize.query('SELECT folio FROM ordenes_compra WHERE folio LIKE :pat', {
+    replacements: { pat: `OC-${year}-%` },
+    transaction
+  })
+  const max = rows.reduce((acc, row) => {
+    const n = Number(String(row.folio).split('-')[2])
+    return Number.isInteger(n) && n > acc ? n : acc
+  }, 0)
+  return `OC-${year}-${String(max + 1).padStart(4, '0')}`
+}
+
+export async function getOrden(id, userId, transaction) {
+  const orden = await OrdenCompra.findByPk(id, { include: ordenInclude, transaction })
+  if (!orden) throw new NotFoundError('Orden no encontrada', { id })
+  await assertEmpresaAsignada(orden.solicitud.empresa_id, userId)
+  // Historial de la orden + de sus decisiones de aprobación (spec: detalle con historial)
+  const aprobIds = (orden.aprobaciones || []).map((a) => a.id)
+  const whereHistorial = aprobIds.length
+    ? {
+        [Op.or]: [
+          { entidad: 'orden_compra', entidad_id: id },
+          { entidad: 'orden_aprobacion', entidad_id: aprobIds }
+        ]
+      }
+    : { entidad: 'orden_compra', entidad_id: id }
+  const historial = await HistorialEstado.findAll({
+    where: whereHistorial,
+    order: [
+      ['fecha', 'DESC'],
+      ['id', 'DESC']
+    ],
+    transaction
+  })
+  return { ...orden.toJSON(), historial }
+}
+
+// Copia una linea de cotizacion a orden: catalogo/precio inmutables del servidor,
+// cantidades editables <= cotizada, impuestos prorrateados (paridad trg_concepto_orden_catalogo)
+const buildConceptosOrden = async (items, cotizacion, ordenId, transaction) => {
+  let subtotal = 0
+  let impuestosTotal = 0
+  let retencionesTotal = 0
+
+  for (const item of items) {
+    const cc = await ConceptoCotizacion.findOne({
+      where: { id: item.concepto_cotizacion_id, cotizacion_id: cotizacion.id },
+      transaction
+    })
+    if (!cc) {
+      throw new ValidationError('El renglon no pertenece a la cotizacion seleccionada')
+    }
+    if (!(Number(item.cantidad) > 0 && Number(item.cantidad) <= Number(cc.cantidad))) {
+      throw new ValidationError('La cantidad no puede exceder la cantidad cotizada')
+    }
+
+    // Redondeo half-up a4 dec exacto (paridad ROUND de MySQL): el producto se
+    // computa en enteros (cant2dec × precio4dec = unidades de1e-6) y se redondea
+    // con +50/100 → enteros de1e-4. Evita el caso half-case0.25×1.0002=0.25005
+    // donde ROUND(MySQL)=0.2501 pero toFixed(JS)=0.2500 → CHECK violation →500.
+    const cantInt = BigInt(Math.round(Number(item.cantidad) * 100))
+    const precioInt = BigInt(Math.round(Number(cc.precio_unitario) * 10000))
+    const base4 = (cantInt * precioInt + 50n) / 100n
+    const base = Number(base4) / 10000
+    const ratio = Number(item.cantidad) / Number(cc.cantidad)
+    const ccImpuestos = await ConceptoCotizacionImpuesto.findAll({
+      where: { concepto_cotizacion_id: cc.id },
+      transaction
+    })
+
+    let impuestosSum = 0
+    let retencionesSum = 0
+    const detalle = []
+    for (const imp of ccImpuestos) {
+      const baseProrrateada = round4(Number(imp.base) * ratio)
+      let importe = 0
+      if (imp.tipo_factor === 'tasa') {
+        importe = round4((baseProrrateada * Number(imp.tasa_cuota)) / 100)
+      } else if (imp.tipo_factor === 'cuota') {
+        importe = round4(baseProrrateada * Number(imp.tasa_cuota))
+      }
+      if (imp.tipo_impuesto === 'retencion') {
+        retencionesSum += importe
+      } else {
+        impuestosSum += importe
+      }
+      detalle.push({
+        concepto_cotizacion_impuesto_id: imp.id,
+        codigo_impuesto: imp.codigo_impuesto,
+        tipo_impuesto: imp.tipo_impuesto,
+        tipo_factor: imp.tipo_factor,
+        tasa_cuota: imp.tasa_cuota,
+        base: baseProrrateada,
+        importe
+      })
+    }
+    impuestosSum = round4(impuestosSum)
+    retencionesSum = round4(retencionesSum)
+    const total4 =
+      base4 + BigInt(Math.round(impuestosSum * 10000)) - BigInt(Math.round(retencionesSum * 10000))
+    const total = Number(total4) / 10000
+
+    const conceptoOrden = await ConceptoOrdenCompra.create(
+      {
+        orden_compra_id: ordenId,
+        cotizacion_id: cotizacion.id,
+        concepto_cotizacion_id: cc.id,
+        descripcion: cc.descripcion,
+        tipo_concepto: cc.tipo_concepto,
+        producto_id: cc.producto_id,
+        servicio_id: cc.servicio_id,
+        cantidad: item.cantidad,
+        unidad_medida_id: cc.unidad_medida_id,
+        precio_unitario: cc.precio_unitario,
+        impuestos: impuestosSum,
+        retenciones: retencionesSum,
+        total
+      },
+      { transaction }
+    )
+    for (const fila of detalle) {
+      await ConceptoOrdenImpuesto.create(
+        { ...fila, concepto_orden_id: conceptoOrden.id },
+        { transaction }
+      )
+    }
+
+    subtotal += base
+    impuestosTotal += impuestosSum
+    retencionesTotal += retencionesSum
+  }
+
+  return {
+    subtotal: round4(subtotal),
+    impuestos: round4(impuestosTotal),
+    retenciones: round4(retencionesTotal),
+    total: round4(round4(subtotal) + round4(impuestosTotal) - round4(retencionesTotal))
+  }
+}
+
+export async function createOrden(data, userId) {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      return await sequelize.transaction(async (transaction) => {
+        // Orden de locks global solicitud→quote→(lecturas): evita deadlock con
+        // decidirAprobacion/seleccionar (review: lock-order inversion →1213 →500)
+        const quoteInicial = await Cotizacion.findByPk(data.cotizacion_id, {
+          attributes: ['id', 'solicitud_id'],
+          transaction
+        })
+        if (!quoteInicial) {
+          throw new NotFoundError('Cotización no encontrada', { id: data.cotizacion_id })
+        }
+        const solicitud = await SolicitudCompra.findByPk(quoteInicial.solicitud_id, {
+          transaction,
+          lock: transaction.LOCK.UPDATE
+        })
+        if (!solicitud) {
+          throw new NotFoundError('Solicitud no encontrada', { id: quoteInicial.solicitud_id })
+        }
+        const cotizacion = await Cotizacion.findByPk(data.cotizacion_id, {
+          include: [{ model: SolicitudCompra, as: 'solicitud' }],
+          transaction,
+          lock: transaction.LOCK.UPDATE
+        })
+        if (!cotizacion || cotizacion.solicitud_id !== solicitud.id) {
+          throw new NotFoundError('Cotización no encontrada', { id: data.cotizacion_id })
+        }
+        await assertEmpresaAsignada(cotizacion.solicitud.empresa_id, userId)
+
+        if (cotizacion.estado !== 'seleccionada') {
+          throw new ValidationError(
+            'La orden debe usar la cotizacion seleccionada de una solicitud validada'
+          )
+        }
+        if (cotizacion.solicitud.estado !== 'proveedor_seleccionado') {
+          throw new ConflictError('La solicitud ya no esta disponible para generar una orden')
+        }
+        if (cotizacion.fecha_vigencia && cotizacion.fecha_vigencia < data.fecha_orden) {
+          throw new ValidationError('La cotizacion esta vencida para la fecha de la orden')
+        }
+
+        // Sin FOR UPDATE: el lock de solicitud serializa creates concurrentes;
+        // uq_orden_cotizacion_activa es el backstop
+        const ordenActiva = await OrdenCompra.findOne({
+          where: {
+            solicitud_id: cotizacion.solicitud_id,
+            estado: { [Op.notIn]: ['cancelada', 'rechazada'] }
+          },
+          transaction
+        })
+        if (ordenActiva) {
+          throw new ConflictError('La solicitud ya tiene una orden de compra activa')
+        }
+
+        const folio = await nextFolioOrden(transaction)
+        const orden = await OrdenCompra.create(
+          {
+            folio,
+            solicitud_id: cotizacion.solicitud_id,
+            proveedor_id: cotizacion.proveedor_id,
+            cotizacion_id: cotizacion.id,
+            fecha_orden: data.fecha_orden,
+            subtotal: 0,
+            impuestos: 0,
+            retenciones: 0,
+            total: 0,
+            moneda: cotizacion.moneda,
+            tipo_cambio_mxn: cotizacion.tipo_cambio_mxn,
+            condicion_pago_id: cotizacion.condicion_pago_id,
+            fecha_entrega: data.fecha_entrega ?? null,
+            estado: 'borrador',
+            elaborado_por: userId
+          },
+          { transaction }
+        )
+
+        const totales = await buildConceptosOrden(data.conceptos, cotizacion, orden.id, transaction)
+        Object.assign(orden, totales)
+        orden.updated_at = new Date()
+        await orden.save({ transaction })
+        await writeHistorialOrden(
+          'orden_compra',
+          orden.id,
+          null,
+          'borrador',
+          userId,
+          'Orden creada',
+          transaction
+        )
+
+        return getOrden(orden.id, userId, transaction)
+      })
+    } catch (error) {
+      // Reintentar en transacción nueva: con REPEATABLE-READ la consulta MAX+1
+      // conserva snapshot viejo; repetir dentro de la misma tx reutiliza el folio.
+      if (error?.name === 'SequelizeUniqueConstraintError' && attempt === 0) continue
+      throw toConflict(error, 'No se pudo generar el folio, intente de nuevo')
+    }
+  }
+  throw new ConflictError('No se pudo generar el folio, intente de nuevo')
+}
+
+export async function listOrdenes(query, userId) {
+  const scope = await empresaScope(userId, query.empresa_id)
+  const { page, limit, offset, where, order } = parseListQuery(query, {
+    allowedFilters: ['estado'],
+    allowedSorts: ['id', 'fecha_orden', 'folio'],
+    defaultSort: [['id', 'DESC']]
+  })
+
+  if (scope.vacio) return { rows: [], count: 0, page, limit }
+  const solicitudes = await SolicitudCompra.findAll({
+    attributes: ['id'],
+    where: { empresa_id: scope.ids }
+  })
+  const solicitudIds = solicitudes.map((s) => s.id)
+  if (!solicitudIds.length) return { rows: [], count: 0, page, limit }
+  where.solicitud_id = solicitudIds
+
+  if (query.search) {
+    const term = `%${query.search}%`
+    // Sin $solicitud.folio$: el count con limit rompe el alias del join (Sequelize)
+    const foliosMatch = await SolicitudCompra.findAll({
+      attributes: ['id'],
+      where: { folio: { [Op.like]: term } }
+    })
+    where[Op.or] = [{ folio: { [Op.like]: term } }, { solicitud_id: foliosMatch.map((s) => s.id) }]
+  }
+
+  const { rows, count } = await OrdenCompra.findAndCountAll({
+    where,
+    order,
+    limit,
+    offset,
+    include: ordenInclude
+  })
+  return { rows, count, page, limit }
+}
+
+export async function updateOrden(id, data, userId) {
+  return sequelize.transaction(async (transaction) => {
+    const orden = await OrdenCompra.findByPk(id, {
+      include: ordenInclude,
+      transaction,
+      lock: transaction.LOCK.UPDATE
+    })
+    if (!orden) throw new NotFoundError('Orden no encontrada', { id })
+    await assertEmpresaAsignada(orden.solicitud.empresa_id, userId)
+    if (orden.estado !== 'borrador') {
+      throw new ConflictError('Solo se puede editar una orden en borrador')
+    }
+
+    if (data.fecha_orden !== undefined) orden.fecha_orden = data.fecha_orden
+    if (data.fecha_entrega !== undefined) orden.fecha_entrega = data.fecha_entrega
+
+    if (data.conceptos) {
+      const conceptosPrevios = await ConceptoOrdenCompra.findAll({
+        where: { orden_compra_id: orden.id },
+        attributes: ['id'],
+        transaction
+      })
+      const previosIds = conceptosPrevios.map((c) => c.id)
+      if (previosIds.length) {
+        await ConceptoOrdenImpuesto.destroy({
+          where: { concepto_orden_id: previosIds },
+          transaction
+        })
+        await ConceptoOrdenCompra.destroy({
+          where: { id: previosIds },
+          force: true,
+          transaction
+        })
+      }
+      const cotizacion = await Cotizacion.findByPk(orden.cotizacion_id, { transaction })
+      const totales = await buildConceptosOrden(data.conceptos, cotizacion, orden.id, transaction)
+      Object.assign(orden, totales)
+    }
+
+    orden.updated_at = new Date()
+    await orden.save({ transaction })
+    return getOrden(orden.id, userId, transaction)
+  })
+}
+
+export async function deleteOrden(id, userId) {
+  return sequelize.transaction(async (transaction) => {
+    const orden = await OrdenCompra.findByPk(id, {
+      include: ordenInclude,
+      transaction,
+      lock: transaction.LOCK.UPDATE
+    })
+    if (!orden) throw new NotFoundError('Orden no encontrada', { id })
+    await assertEmpresaAsignada(orden.solicitud.empresa_id, userId)
+    if (orden.estado !== 'borrador') {
+      throw new ConflictError('Solo se puede eliminar una orden en borrador')
+    }
+    const conceptos = await ConceptoOrdenCompra.findAll({
+      where: { orden_compra_id: orden.id },
+      attributes: ['id'],
+      transaction
+    })
+    const conceptoIds = conceptos.map((c) => c.id)
+    if (conceptoIds.length) {
+      await ConceptoOrdenImpuesto.destroy({
+        where: { concepto_orden_id: conceptoIds },
+        transaction
+      })
+      await ConceptoOrdenCompra.destroy({ where: { id: conceptoIds }, force: true, transaction })
+    }
+    await orden.destroy({ transaction })
+    return orden
+  })
+}
+
+// ============ Aprobaciones multi-nivel + transiciones + compromiso ============
+
+const writeHistorialOrden = (
+  entidad,
+  entidadId,
+  anterior,
+  nuevo,
+  userId,
+  comentario,
+  transaction
+) =>
+  HistorialEstado.create(
+    {
+      entidad,
+      entidad_id: entidadId,
+      estado_anterior: anterior,
+      estado_nuevo: nuevo,
+      usuario_id: userId,
+      comentario: comentario ?? null
+    },
+    { transaction }
+  )
+
+// Paridad schema: lookup presupuesto mensual -> anual (mes=0), activo, empresa
+const findPresupuestoDestino = async (solicitud, centroCostoId, transaction) => {
+  const fecha = solicitud.fecha_requerida || solicitud.fecha_solicitud
+  const anio = Number(String(fecha).slice(0, 4))
+  const mes = Number(String(fecha).slice(5, 7))
+  const mensual = await PresupuestoCentroCosto.findOne({
+    where: {
+      empresa_id: solicitud.empresa_id,
+      centro_costo_id: centroCostoId,
+      anio,
+      mes,
+      activo: true
+    },
+    transaction
+  })
+  if (mensual) return mensual
+  return PresupuestoCentroCosto.findOne({
+    where: {
+      empresa_id: solicitud.empresa_id,
+      centro_costo_id: centroCostoId,
+      anio,
+      mes: 0,
+      activo: true
+    },
+    transaction
+  })
+}
+
+// Paridad trg_ordenes_presupuesto_au: libera reserva viva + compromete por distribución
+const compromisoPresupuestal = async (orden, userId, transaction) => {
+  const [reservas] = await sequelize.query(
+    `SELECT presupuesto_id,
+       SUM(CASE WHEN tipo = 'reservado' THEN monto
+                WHEN tipo = 'liberacion_reserva' THEN -monto ELSE 0 END) AS vivo
+     FROM movimientos_presupuesto
+     WHERE entidad = 'solicitud' AND entidad_id = :solicitudId
+     GROUP BY presupuesto_id
+     HAVING vivo > 0`,
+    { replacements: { solicitudId: orden.solicitud_id }, transaction }
+  )
+  for (const fila of reservas) {
+    await registrarMovimiento(
+      {
+        presupuesto_id: fila.presupuesto_id,
+        tipo: 'liberacion_reserva',
+        entidad: 'solicitud',
+        entidad_id: orden.solicitud_id,
+        monto: Number(fila.vivo),
+        usuario_id: userId,
+        comentario: 'Liberacion de reserva al generar la orden'
+      },
+      transaction
+    )
+  }
+
+  const conceptosOrden = await ConceptoOrdenCompra.findAll({
+    where: { orden_compra_id: orden.id },
+    transaction
+  })
+  const totales = new Map() // presupuestoId -> monto
+  for (const conceptoOrden of conceptosOrden) {
+    const cc = await ConceptoCotizacion.findByPk(conceptoOrden.concepto_cotizacion_id, {
+      transaction
+    })
+    if (!cc || !cc.concepto_solicitud_id) {
+      // paridad trg_ordenes_presupuesto_au: sin cita al renglón de solicitud no hay compromiso posible
+      throw new ValidationError(
+        'Los conceptos de la orden deben corresponder a conceptos validos de la cotizacion'
+      )
+    }
+    const dists = await DistribucionCentroCosto.findAll({
+      where: { concepto_solicitud_id: cc.concepto_solicitud_id },
+      transaction
+    })
+    if (!dists.length) continue
+    const baseMonto =
+      round4(Number(conceptoOrden.cantidad) * Number(conceptoOrden.precio_unitario)) +
+      Number(conceptoOrden.impuestos)
+    for (const dist of dists) {
+      const destino = await findPresupuestoDestino(
+        orden.solicitud,
+        dist.centro_costo_id,
+        transaction
+      )
+      if (!destino) continue
+      const monto = baseMonto * Number(orden.tipo_cambio_mxn) * (Number(dist.porcentaje) / 100)
+      totales.set(destino.id, (totales.get(destino.id) || 0) + monto)
+    }
+  }
+  for (const [presupuestoId, monto] of totales) {
+    const redondeado = Math.round(monto * 100) / 100
+    if (redondeado > 0) {
+      await registrarMovimiento(
+        {
+          presupuesto_id: presupuestoId,
+          tipo: 'comprometido',
+          orden_compra_id: orden.id,
+          entidad: 'orden',
+          entidad_id: orden.id,
+          monto: redondeado,
+          usuario_id: userId,
+          comentario: 'Compromiso presupuestal al generar la orden'
+        },
+        transaction
+      )
+    }
+  }
+}
+
+export async function asignarAprobaciones(ordenId, data, userId) {
+  return sequelize.transaction(async (transaction) => {
+    const orden = await OrdenCompra.findByPk(ordenId, {
+      include: [{ model: SolicitudCompra, as: 'solicitud', attributes: ['id', 'empresa_id'] }],
+      transaction,
+      lock: transaction.LOCK.UPDATE
+    })
+    if (!orden) throw new NotFoundError('Orden no encontrada', { id: ordenId })
+    await assertEmpresaAsignada(orden.solicitud.empresa_id, userId)
+    if (orden.estado !== 'borrador') {
+      throw new ConflictError('Solo se pueden asignar aprobadores en borrador')
+    }
+
+    const niveles = data.aprobadores.map((a) => a.nivel).sort((a, b) => a - b)
+    const consecutivos =
+      new Set(niveles).size === niveles.length && niveles.every((nivel, i) => nivel === i + 1)
+    if (!consecutivos) {
+      throw new ValidationError('Los niveles de aprobacion deben ser consecutivos desde el1')
+    }
+
+    for (const a of data.aprobadores) {
+      const [candidato] = await sequelize.query(
+        `SELECT u.id FROM usuarios u
+         JOIN usuario_empresas ue ON ue.usuario_id = u.id AND ue.empresa_id = :empresa
+         JOIN rol_permisos rp ON rp.rol_id = u.rol_id
+         JOIN permisos p ON p.id = rp.permiso_id AND p.nombre = 'ordenes:aprobar'
+         WHERE u.id = :id AND u.activo = true`,
+        {
+          replacements: { empresa: orden.solicitud.empresa_id, id: a.aprobador_id },
+          transaction
+        }
+      )
+      if (!candidato.length) {
+        throw new ValidationError(
+          'El aprobador debe ser usuario activo de la empresa con permiso de aprobacion'
+        )
+      }
+    }
+
+    await OrdenAprobacion.destroy({ where: { orden_compra_id: orden.id }, transaction })
+    await OrdenAprobacion.bulkCreate(
+      data.aprobadores.map((a) => ({
+        orden_compra_id: orden.id,
+        aprobador_id: a.aprobador_id,
+        nivel: a.nivel,
+        estado: 'pendiente'
+      })),
+      { transaction }
+    )
+    return getOrden(orden.id, userId, transaction)
+  })
+}
+
+export async function enviarAprobacion(ordenId, userId) {
+  return sequelize.transaction(async (transaction) => {
+    const orden = await OrdenCompra.findByPk(ordenId, {
+      include: ordenInclude,
+      transaction,
+      lock: transaction.LOCK.UPDATE
+    })
+    if (!orden) throw new NotFoundError('Orden no encontrada', { id: ordenId })
+    await assertEmpresaAsignada(orden.solicitud.empresa_id, userId)
+    if (orden.estado !== 'borrador') {
+      throw new ConflictError('Solo se puede enviar a aprobacion una orden en borrador')
+    }
+
+    const conceptos = await ConceptoOrdenCompra.count({
+      where: { orden_compra_id: orden.id },
+      transaction
+    })
+    if (!conceptos) {
+      throw new ValidationError('La orden requiere al menos un concepto para solicitar aprobacion')
+    }
+
+    const aprobaciones = await OrdenAprobacion.findAll({
+      where: { orden_compra_id: orden.id },
+      order: [['nivel', 'ASC']],
+      transaction
+    })
+    const nivelesOk =
+      aprobaciones.length > 0 &&
+      aprobaciones.every((a, i) => a.estado === 'pendiente' && a.nivel === i + 1)
+    if (!nivelesOk) {
+      throw new ValidationError('La orden requiere niveles de aprobacion consecutivos y pendientes')
+    }
+
+    const anterior = orden.estado
+    orden.estado = 'pendiente_aprobacion'
+    orden.updated_at = new Date()
+    await orden.save({ transaction })
+    await writeHistorialOrden(
+      'orden_compra',
+      orden.id,
+      anterior,
+      'pendiente_aprobacion',
+      userId,
+      'Enviada a aprobacion',
+      transaction
+    )
+    return getOrden(orden.id, userId, transaction)
+  })
+}
+
+export async function decidirAprobacion(ordenId, nivel, data, userId) {
+  return sequelize.transaction(async (transaction) => {
+    const orden = await OrdenCompra.findByPk(ordenId, {
+      include: ordenInclude,
+      transaction,
+      lock: transaction.LOCK.UPDATE
+    })
+    if (!orden) throw new NotFoundError('Orden no encontrada', { id: ordenId })
+    await assertEmpresaAsignada(orden.solicitud.empresa_id, userId)
+    if (orden.estado !== 'pendiente_aprobacion') {
+      throw new ConflictError(
+        'Solo se pueden registrar decisiones mientras la orden esta pendiente de aprobacion'
+      )
+    }
+
+    const aprobacion = await OrdenAprobacion.findOne({
+      where: { orden_compra_id: orden.id, nivel },
+      transaction,
+      lock: transaction.LOCK.UPDATE
+    })
+    if (!aprobacion) throw new NotFoundError('Nivel de aprobacion no encontrado', { nivel })
+    if (Number(aprobacion.aprobador_id) !== Number(userId)) {
+      throw new ForbiddenError('Solo el aprobador asignado de este nivel puede decidir')
+    }
+    if (aprobacion.estado !== 'pendiente') {
+      throw new ConflictError('La decision de aprobacion no permite esta transicion')
+    }
+
+    const [anterioresNoAprobados] = await sequelize.query(
+      `SELECT COUNT(*) AS n FROM orden_aprobaciones
+       WHERE orden_compra_id = :orden AND nivel < :nivel AND estado <> 'aprobada'`,
+      { replacements: { orden: orden.id, nivel }, transaction }
+    )
+    if (Number(anterioresNoAprobados[0].n) > 0) {
+      throw new ConflictError('Primero deben aprobarse los niveles anteriores de la orden')
+    }
+
+    aprobacion.estado = data.estado
+    aprobacion.fecha_decision = new Date()
+    aprobacion.comentario = data.comentario ?? null
+    await aprobacion.save({ transaction })
+    await writeHistorialOrden(
+      'orden_aprobacion',
+      aprobacion.id,
+      'pendiente',
+      data.estado,
+      userId,
+      data.comentario ?? null,
+      transaction
+    )
+
+    if (data.estado === 'rechazada') {
+      const anterior = orden.estado
+      orden.estado = 'rechazada'
+      orden.updated_at = new Date()
+      await orden.save({ transaction })
+      await writeHistorialOrden(
+        'orden_compra',
+        orden.id,
+        anterior,
+        'rechazada',
+        userId,
+        'Aprobacion rechazada',
+        transaction
+      )
+      return getOrden(orden.id, userId, transaction)
+    }
+
+    const [pendientes] = await sequelize.query(
+      `SELECT COUNT(*) AS n FROM orden_aprobaciones
+       WHERE orden_compra_id = :orden AND estado = 'pendiente'`,
+      { replacements: { orden: orden.id }, transaction }
+    )
+    if (Number(pendientes[0].n) === 0) {
+      // Última aprobación -> generar + compromiso presupuestal (mismo tx)
+      const anterior = orden.estado
+      orden.estado = 'generada'
+      orden.updated_at = new Date()
+      await orden.save({ transaction })
+      await writeHistorialOrden(
+        'orden_compra',
+        orden.id,
+        anterior,
+        'generada',
+        userId,
+        'Orden generada',
+        transaction
+      )
+      await compromisoPresupuestal(orden, userId, transaction)
+
+      if (orden.solicitud.estado === 'proveedor_seleccionado') {
+        const solicitud = await SolicitudCompra.findByPk(orden.solicitud_id, {
+          transaction,
+          lock: transaction.LOCK.UPDATE
+        })
+        if (solicitud && solicitud.estado === 'proveedor_seleccionado') {
+          solicitud.estado = 'orden_generada'
+          solicitud.updated_at = new Date()
+          await solicitud.save({ transaction })
+          await writeHistorialOrden(
+            'solicitud',
+            solicitud.id,
+            'proveedor_seleccionado',
+            'orden_generada',
+            userId,
+            'Orden de compra generada',
+            transaction
+          )
+        }
+      }
+    }
+
+    return getOrden(orden.id, userId, transaction)
+  })
+}
+
+export async function enviarOrden(id, userId) {
+  return sequelize.transaction(async (transaction) => {
+    const orden = await OrdenCompra.findByPk(id, {
+      include: ordenInclude,
+      transaction,
+      lock: transaction.LOCK.UPDATE
+    })
+    if (!orden) throw new NotFoundError('Orden no encontrada', { id })
+    await assertEmpresaAsignada(orden.solicitud.empresa_id, userId)
+    if (orden.estado !== 'generada') {
+      throw new ConflictError('Solo se puede enviar una orden generada')
+    }
+    const anterior = orden.estado
+    orden.estado = 'enviada'
+    orden.updated_at = new Date()
+    await orden.save({ transaction })
+    await writeHistorialOrden(
+      'orden_compra',
+      orden.id,
+      anterior,
+      'enviada',
+      userId,
+      null,
+      transaction
+    )
+
+    const solicitud = await SolicitudCompra.findByPk(orden.solicitud_id, {
+      transaction,
+      lock: transaction.LOCK.UPDATE
+    })
+    if (solicitud && solicitud.estado === 'orden_generada') {
+      solicitud.estado = 'enviada_proveedor'
+      solicitud.updated_at = new Date()
+      await solicitud.save({ transaction })
+      await writeHistorialOrden(
+        'solicitud',
+        solicitud.id,
+        'orden_generada',
+        'enviada_proveedor',
+        userId,
+        'Orden enviada al proveedor',
+        transaction
+      )
+    }
+    return getOrden(orden.id, userId, transaction)
+  })
+}
+
+export async function completarOrden(id, userId) {
+  return sequelize.transaction(async (transaction) => {
+    const orden = await OrdenCompra.findByPk(id, {
+      include: ordenInclude,
+      transaction,
+      lock: transaction.LOCK.UPDATE
+    })
+    if (!orden) throw new NotFoundError('Orden no encontrada', { id })
+    await assertEmpresaAsignada(orden.solicitud.empresa_id, userId)
+    if (orden.estado !== 'enviada') {
+      throw new ConflictError('Solo se puede completar una orden enviada')
+    }
+    // Paridad trg_ordenes_validacion_bu: todas las cantidades recibidas (módulo recepciones)
+    const conceptosVivos = await ConceptoOrdenCompra.findAll({
+      where: { orden_compra_id: orden.id },
+      transaction
+    })
+    for (const concepto of conceptosVivos) {
+      const [rows] = await sequelize.query(
+        `SELECT COALESCE(SUM(cr.cantidad_recibida), 0) AS recibido
+         FROM conceptos_recepcion cr
+         JOIN recepciones r ON r.id = cr.recepcion_id
+         WHERE cr.concepto_orden_id = :co
+           AND r.orden_compra_id = :ord
+           AND r.estado <> 'rechazada'
+           AND r.deleted_at IS NULL`,
+        { replacements: { co: concepto.id, ord: orden.id }, transaction }
+      )
+      if (Number(rows[0].recibido) < Number(concepto.cantidad)) {
+        throw new ValidationError('La orden no tiene todas las cantidades recibidas')
+      }
+    }
+    const anterior = orden.estado
+    orden.estado = 'completada'
+    orden.updated_at = new Date()
+    await orden.save({ transaction })
+    await writeHistorialOrden(
+      'orden_compra',
+      orden.id,
+      anterior,
+      'completada',
+      userId,
+      null,
+      transaction
+    )
+
+    const solicitud = await SolicitudCompra.findByPk(orden.solicitud_id, {
+      transaction,
+      lock: transaction.LOCK.UPDATE
+    })
+    if (solicitud && solicitud.estado === 'enviada_proveedor') {
+      solicitud.estado = 'completada'
+      solicitud.updated_at = new Date()
+      await solicitud.save({ transaction })
+      await writeHistorialOrden(
+        'solicitud',
+        solicitud.id,
+        'enviada_proveedor',
+        'completada',
+        userId,
+        'Orden completada',
+        transaction
+      )
+    }
+    return getOrden(orden.id, userId, transaction)
+  })
+}
+
+const construirDatosOrden = async (orden) => {
+  const condicion = orden.condicion_pago_id
+    ? await CondicionPago.findByPk(orden.condicion_pago_id)
+    : null
+  return {
+    folio: orden.folio,
+    fechaOrden: orden.fecha_orden,
+    fechaEntrega: orden.fecha_entrega || null,
+    proveedor: orden.proveedor.razon_social,
+    condicion: condicion?.nombre || null,
+    moneda: orden.moneda,
+    conceptos: (orden.conceptos || []).map((c) => ({
+      descripcion: c.descripcion,
+      cantidad: c.cantidad,
+      precioUnitario: c.precio_unitario,
+      total: c.total
+    })),
+    subtotal: orden.subtotal,
+    impuestos: orden.impuestos,
+    retenciones: orden.retenciones,
+    total: orden.total
+  }
+}
+
+export async function getOrdenPdf(ordenId, userId) {
+  const orden = await getOrden(ordenId, userId)
+  const data = await construirDatosOrden(orden)
+  const pdf = await generarOrdenPdf(data)
+  return { folio: orden.folio, pdf }
+}
+
+export async function enviarOrdenProveedor(ordenId, userId) {
+  const orden = await getOrden(ordenId, userId)
+  if (!['generada', 'enviada'].includes(orden.estado)) {
+    throw new ConflictError('Solo se puede enviar la orden en estado generada o enviada')
+  }
+  if (!orden.proveedor?.correo) {
+    throw new ValidationError('El proveedor no tiene correo registrado')
+  }
+
+  const data = await construirDatosOrden(orden)
+
+  const pdf = await generarOrdenPdf(data)
+  let resultado
+  try {
+    resultado = await enviarCorreo({
+      type: 'ordenCompra',
+      email: orden.proveedor.correo,
+      folio: orden.folio,
+      nombre: orden.proveedor.razon_social,
+      data,
+      attachments: [
+        { filename: `OrdenCompra-${orden.folio}.pdf`, content: pdf }
+      ]
+    })
+  } catch (error) {
+    throw new InternalServerError(`No se pudo enviar el correo al proveedor: ${error.message}`)
+  }
+
+  try {
+    await writeHistorialOrden(
+      'orden_compra',
+      orden.id,
+      orden.estado,
+      orden.estado,
+      userId,
+      'Correo enviado al proveedor'
+    )
+  } catch (error) {
+    // el correo ya salió: no fallar la petición ni provocar reenvíos
+    logger.error('Historial de correo al proveedor no registrado', {
+      ordenId: orden.id,
+      error: error.message
+    })
+  }
+  return { success: true, messageId: resultado.messageId }
+}
+
+export async function cancelarOrden(id, userId) {
+  return sequelize.transaction(async (transaction) => {
+    const orden = await OrdenCompra.findByPk(id, {
+      include: ordenInclude,
+      transaction,
+      lock: transaction.LOCK.UPDATE
+    })
+    if (!orden) throw new NotFoundError('Orden no encontrada', { id })
+    await assertEmpresaAsignada(orden.solicitud.empresa_id, userId)
+    if (!['borrador', 'pendiente_aprobacion'].includes(orden.estado)) {
+      throw new ConflictError(
+        'Solo se puede cancelar una orden en borrador o pendiente de aprobacion'
+      )
+    }
+    const anterior = orden.estado
+    orden.estado = 'cancelada'
+    orden.updated_at = new Date()
+    await orden.save({ transaction })
+    await writeHistorialOrden(
+      'orden_compra',
+      orden.id,
+      anterior,
+      'cancelada',
+      userId,
+      null,
+      transaction
+    )
+    return getOrden(orden.id, userId, transaction)
+  })
+}
+
+export async function ordenesOpcionesSolicitudes(userId) {
+  const scope = await empresaScope(userId, undefined)
+  if (scope.vacio) return []
+
+  const solicitudes = await SolicitudCompra.findAll({
+    where: { empresa_id: scope.ids, estado: 'proveedor_seleccionado' },
+    attributes: ['id', 'folio', 'empresa_id'],
+    order: [['id', 'DESC']]
+  })
+  if (!solicitudes.length) return []
+  const solicitudIds = solicitudes.map((s) => s.id)
+
+  // Cotizaciones seleccionadas de esas solicitudes
+  const hoy = new Date().toISOString().slice(0, 10)
+  const quotes = await Cotizacion.findAll({
+    where: {
+      solicitud_id: solicitudIds,
+      estado: 'seleccionada',
+      // vigentes: sin fecha o no vencidas (evita entradas muertas que harían400)
+      [Op.or]: [{ fecha_vigencia: null }, { fecha_vigencia: { [Op.gte]: hoy } }]
+    },
+    attributes: [
+      'id',
+      'solicitud_id',
+      'proveedor_id',
+      'numero_cotizacion',
+      'moneda',
+      'tipo_cambio_mxn',
+      'condicion_pago_id',
+      'fecha_vigencia'
+    ],
+    include: [
+      {
+        model: Proveedor,
+        as: 'proveedor',
+        attributes: ['id', 'razon_social']
+      }
+    ]
+  })
+  if (!quotes.length) return []
+
+  // Excluir solicitudes con orden activa (evita entradas que harían409)
+  const conOrden = await OrdenCompra.findAll({
+    where: {
+      solicitud_id: solicitudIds,
+      estado: { [Op.notIn]: ['cancelada', 'rechazada'] }
+    },
+    attributes: ['solicitud_id']
+  })
+  const bloqueadas = new Set(conOrden.map((o) => o.solicitud_id))
+  const quotesValidas = quotes.filter((q) => !bloqueadas.has(q.solicitud_id))
+  if (!quotesValidas.length) return []
+  const quoteIds = quotesValidas.map((q) => q.id)
+
+  const conceptos = await ConceptoCotizacion.findAll({
+    where: { cotizacion_id: quoteIds },
+    attributes: [
+      'id',
+      'cotizacion_id',
+      'concepto_solicitud_id',
+      'descripcion',
+      'cantidad',
+      'tipo_concepto',
+      'producto_id',
+      'servicio_id',
+      'precio_unitario',
+      'unidad_medida_id'
+    ]
+  })
+
+  const solicitudesPorId = new Map(solicitudes.map((s) => [s.id, s]))
+  const conceptosPorQuote = new Map()
+  for (const concepto of conceptos) {
+    const key = concepto.cotizacion_id
+    if (!conceptosPorQuote.has(key)) conceptosPorQuote.set(key, [])
+    conceptosPorQuote.get(key).push(concepto.toJSON())
+  }
+
+  return quotesValidas.map((quote) => {
+    const solicitud = solicitudesPorId.get(quote.solicitud_id)
+    return {
+      solicitud_id: quote.solicitud_id,
+      folio: solicitud.folio,
+      empresa_id: solicitud.empresa_id,
+      proveedor: quote.proveedor,
+      cotizacion: {
+        id: quote.id,
+        numero_cotizacion: quote.numero_cotizacion,
+        moneda: quote.moneda,
+        tipo_cambio_mxn: quote.tipo_cambio_mxn,
+        condicion_pago_id: quote.condicion_pago_id,
+        fecha_vigencia: quote.fecha_vigencia
+      },
+      conceptos: conceptosPorQuote.get(quote.id) || []
+    }
+  })
+}
+
+export async function ordenesAprobadoresOpciones(empresaId, userId) {
+  await assertEmpresaAsignada(empresaId, userId)
+  return Usuario.findAll({
+    where: { activo: true },
+    attributes: ['id', 'usuario', 'nombre_completo'],
+    include: [
+      {
+        model: Empresa,
+        as: 'empresas',
+        where: { id: empresaId },
+        required: true,
+        attributes: []
+      },
+      {
+        model: Rol,
+        as: 'rol',
+        required: true,
+        include: [
+          {
+            model: Permiso,
+            as: 'permisos',
+            where: { nombre: 'ordenes:aprobar' },
+            required: true,
+            attributes: []
+          }
+        ]
+      }
+    ],
+    order: [['nombre_completo', 'ASC']]
+  })
+}

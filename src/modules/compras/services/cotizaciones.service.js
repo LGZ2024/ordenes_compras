@@ -1,0 +1,595 @@
+import { Op } from 'sequelize'
+import sequelize from '../../../db/db.js'
+import { Cotizacion } from '../../../models/cotizaciones.js'
+import { OrdenCompra } from '../../../models/ordenes_compra.js'
+import { ConceptoCotizacion } from '../../../models/conceptos_cotizacion.js'
+import { ConceptoCotizacionImpuesto } from '../../../models/conceptos_cotizacion_impuestos.js'
+import { ConceptoSolicitud } from '../../../models/conceptos_solicituds.js'
+import { SolicitudCompra } from '../../../models/solicitudes_compras.js'
+import { Proveedor } from '../../../models/proveedores.js'
+import { CondicionPago } from '../../../models/condiciones_pago.js'
+import { HistorialEstado } from '../../../models/historial_estados.js'
+import { UnidadMedida } from '../../../models/unidades_medidas.js'
+import { parseListQuery } from '../../../shared/utils/listQuery.js'
+import { assertEmpresaAsignada, empresaScope } from '../../../shared/utils/empresaAccess.js'
+import { toConflict } from '../../../shared/utils/toConflict.js'
+import { ConflictError, NotFoundError, ValidationError } from '../../../shared/utils/CustomError.js'
+
+const round4 = (value) => Number(value.toFixed(4))
+
+const cotizacionInclude = [
+  { model: SolicitudCompra, as: 'solicitud', attributes: ['id', 'folio', 'estado', 'empresa_id'] },
+  {
+    model: Proveedor,
+    as: 'proveedor',
+    attributes: ['id', 'razon_social', 'nombre_comercial']
+  },
+  { model: CondicionPago, as: 'condicionPago', attributes: ['id', 'nombre'] }
+]
+
+const detailInclude = [
+  ...cotizacionInclude,
+  {
+    model: ConceptoCotizacion,
+    as: 'conceptos',
+    include: [
+      { model: ConceptoCotizacionImpuesto, as: 'impuestosDetalle' },
+      { model: UnidadMedida, as: 'unidadMedida', attributes: ['id', 'codigo', 'nombre'] },
+      { model: ConceptoSolicitud, as: 'conceptoSolicitud', attributes: ['id', 'descripcion'] }
+    ]
+  }
+]
+
+const writeHistorial = (entidad, entidadId, anterior, nuevo, userId, comentario, transaction) =>
+  HistorialEstado.create(
+    {
+      entidad,
+      entidad_id: entidadId,
+      estado_anterior: anterior,
+      estado_nuevo: nuevo,
+      usuario_id: userId,
+      comentario: comentario ?? null
+    },
+    { transaction }
+  )
+
+const importeDeImpuesto = (impuesto) => {
+  if (impuesto.tipo_factor === 'exento') return 0
+  if (impuesto.tipo_factor === 'cuota') return round4(impuesto.base * impuesto.tasa_cuota)
+  return round4((impuesto.base * impuesto.tasa_cuota) / 100)
+}
+
+const buildConceptos = (conceptosInput) =>
+  conceptosInput.map((concepto) => {
+    const base = round4(concepto.cantidad * concepto.precio_unitario)
+    // I11: el servidor deriva la base; el `base` del cliente se ignora
+    const impuestos = (concepto.impuestos || []).map((impuesto) => ({
+      ...impuesto,
+      base,
+      importe: importeDeImpuesto({ ...impuesto, base })
+    }))
+    const impuestosSum = round4(
+      impuestos
+        .filter((imp) => imp.tipo_impuesto === 'traslado')
+        .reduce((acc, imp) => acc + imp.importe, 0)
+    )
+    const retencionesSum = round4(
+      impuestos
+        .filter((imp) => imp.tipo_impuesto === 'retencion')
+        .reduce((acc, imp) => acc + imp.importe, 0)
+    )
+    return {
+      data: {
+        concepto_solicitud_id: concepto.concepto_solicitud_id ?? null,
+        unidad_medida_id: concepto.unidad_medida_id ?? null,
+        tipo_concepto: concepto.tipo_concepto,
+        producto_id: concepto.producto_id ?? null,
+        servicio_id: concepto.servicio_id ?? null,
+        descripcion: concepto.descripcion,
+        cantidad: concepto.cantidad,
+        precio_unitario: concepto.precio_unitario,
+        impuestos: impuestosSum,
+        retenciones: retencionesSum,
+        total: round4(base + impuestosSum - retencionesSum)
+      },
+      impuestos,
+      base
+    }
+  })
+
+const assertSolicitudCotizable = async (solicitudId, userId) => {
+  const solicitud = await SolicitudCompra.findByPk(solicitudId)
+  if (!solicitud) throw new NotFoundError('Solicitud no encontrada', { id: solicitudId })
+  await assertEmpresaAsignada(solicitud.empresa_id, userId)
+  if (!['aprobada', 'en_cotizacion'].includes(solicitud.estado)) {
+    throw new ValidationError('La solicitud debe estar aprobada o en cotización')
+  }
+  return solicitud
+}
+
+const assertCitasValidas = async (solicitudId, conceptosInput) => {
+  const citados = conceptosInput.filter((concepto) => concepto.concepto_solicitud_id != null)
+  if (!citados.length) return
+  const propios = await ConceptoSolicitud.findAll({
+    where: { solicitud_id: solicitudId },
+    attributes: ['id', 'cantidad']
+  })
+  const porId = new Map(propios.map((concepto) => [Number(concepto.id), concepto]))
+  for (const concepto of citados) {
+    const propio = porId.get(Number(concepto.concepto_solicitud_id))
+    if (!propio) {
+      throw new ValidationError('El renglón citado no pertenece a la solicitud')
+    }
+    if (Number(concepto.cantidad) > Number(propio.cantidad)) {
+      throw new ValidationError(
+        'La cantidad no puede exceder la cantidad del renglón de la solicitud'
+      )
+    }
+  }
+}
+
+export async function listCotizaciones(query, userId) {
+  const scope = await empresaScope(userId, query.empresa_id)
+  const { page, limit, offset, where, order } = parseListQuery(query, {
+    allowedFilters: ['estado'],
+    allowedSorts: ['id', 'fecha_cotizacion', 'numero_cotizacion'],
+    defaultSort: [['id', 'DESC']]
+  })
+
+  if (scope.vacio) return { rows: [], count: 0, page, limit }
+  const solicitudes = await SolicitudCompra.findAll({
+    attributes: ['id'],
+    where: { empresa_id: scope.ids }
+  })
+  const solicitudIds = solicitudes.map((s) => s.id)
+  if (!solicitudIds.length) return { rows: [], count: 0, page, limit }
+  where.solicitud_id = solicitudIds
+
+  if (query.search) {
+    const term = `%${query.search}%`
+    where[Op.or] = [
+      { numero_cotizacion: { [Op.like]: term } },
+      { '$proveedor.razon_social$': { [Op.like]: term } }
+    ]
+  }
+
+  const { rows, count } = await Cotizacion.findAndCountAll({
+    where,
+    order,
+    limit,
+    offset,
+    include: cotizacionInclude
+  })
+  return { rows, count, page, limit }
+}
+
+export async function getCotizacion(id, userId, transaction) {
+  const cotizacion = await Cotizacion.findByPk(id, { include: detailInclude, transaction })
+  if (!cotizacion) throw new NotFoundError('Cotización no encontrada', { id })
+  await assertEmpresaAsignada(cotizacion.solicitud.empresa_id, userId)
+  const historial = await HistorialEstado.findAll({
+    where: { entidad: 'cotizacion', entidad_id: id },
+    order: [
+      ['fecha', 'DESC'],
+      ['id', 'DESC']
+    ],
+    transaction
+  })
+  return { ...cotizacion.toJSON(), historial }
+}
+
+export async function createCotizacion(data, userId) {
+  const solicitud = await assertSolicitudCotizable(data.solicitud_id, userId)
+  await assertCitasValidas(solicitud.id, data.conceptos)
+  const proveedor = await Proveedor.findByPk(data.proveedor_id)
+  if (!proveedor) throw new NotFoundError('Proveedor no encontrado', { id: data.proveedor_id })
+  if (!proveedor.activo) throw new ValidationError('El proveedor está inactivo')
+
+  const moneda = data.moneda || 'MXN'
+  const tipoCambio = moneda === 'MXN' ? 1 : data.tipo_cambio_mxn
+  if (!tipoCambio) {
+    throw new ValidationError('tipo_cambio_mxn es requerido para monedas distintas de MXN')
+  }
+
+  const built = buildConceptos(data.conceptos)
+  const subtotal = round4(built.reduce((acc, c) => acc + c.base, 0))
+  const impuestos = round4(built.reduce((acc, c) => acc + c.data.impuestos, 0))
+  const retenciones = round4(built.reduce((acc, c) => acc + c.data.retenciones, 0))
+  const total = round4(subtotal + impuestos - retenciones)
+
+  return sequelize
+    .transaction(async (transaction) => {
+      // Re-read + lock de la solicitud dentro de tx: si cambió a rechazada/aprobada
+      // concurrentemente →409 en vez de crear con estado obsoleto (T1 TOCTOU)
+      const solicitudActual = await SolicitudCompra.findByPk(solicitud.id, {
+        transaction,
+        lock: transaction.LOCK.UPDATE
+      })
+      if (!solicitudActual || !['aprobada', 'en_cotizacion'].includes(solicitudActual.estado)) {
+        throw new ConflictError('La solicitud cambio de estado, intente de nuevo')
+      }
+
+      const cotizacion = await Cotizacion.create(
+        {
+          solicitud_id: solicitudActual.id,
+          proveedor_id: proveedor.id,
+          numero_cotizacion: data.numero_cotizacion ?? null,
+          fecha_cotizacion: data.fecha_cotizacion ?? null,
+          fecha_vigencia: data.fecha_vigencia ?? null,
+          dias_entrega: data.dias_entrega ?? null,
+          condicion_pago_id: data.condicion_pago_id ?? null,
+          moneda,
+          tipo_cambio_mxn: tipoCambio,
+          subtotal,
+          impuestos,
+          retenciones,
+          total,
+          estado: 'borrador'
+        },
+        { transaction }
+      )
+
+      for (const item of built) {
+        const concepto = await ConceptoCotizacion.create(
+          { ...item.data, cotizacion_id: cotizacion.id },
+          { transaction }
+        )
+        if (item.impuestos.length) {
+          await ConceptoCotizacionImpuesto.bulkCreate(
+            item.impuestos.map((imp) => ({ ...imp, concepto_cotizacion_id: concepto.id })),
+            { transaction }
+          )
+        }
+      }
+
+      if (solicitudActual.estado === 'aprobada') {
+        solicitudActual.estado = 'en_cotizacion'
+        solicitudActual.updated_at = new Date()
+        await solicitudActual.save({ transaction })
+        await writeHistorial(
+          'solicitud',
+          solicitudActual.id,
+          'aprobada',
+          'en_cotizacion',
+          userId,
+          'Primera cotización creada',
+          transaction
+        )
+      }
+      await writeHistorial(
+        'cotizacion',
+        cotizacion.id,
+        null,
+        'borrador',
+        userId,
+        'Cotización creada',
+        transaction
+      )
+
+      return getCotizacion(cotizacion.id, userId, transaction)
+    })
+    .catch((error) => {
+      throw toConflict(
+        error,
+        'Renglón duplicado: cada renglón de la solicitud solo se cotiza una vez'
+      )
+    })
+}
+
+export async function updateCotizacion(id, data, userId) {
+  return sequelize.transaction(async (transaction) => {
+    // Re-read + lock dentro de tx: un cambio de estado concurrente →409 (T1 TOCTOU)
+    const cotizacion = await Cotizacion.findByPk(id, {
+      include: cotizacionInclude,
+      transaction,
+      lock: transaction.LOCK.UPDATE
+    })
+    if (!cotizacion) throw new NotFoundError('Cotización no encontrada', { id })
+    await assertEmpresaAsignada(cotizacion.solicitud.empresa_id, userId)
+    if (cotizacion.estado !== 'borrador') {
+      throw new ConflictError('Solo se puede editar una cotización en borrador')
+    }
+    if (data.conceptos) {
+      await assertCitasValidas(cotizacion.solicitud_id, data.conceptos)
+    }
+
+    const moneda = data.moneda ?? cotizacion.moneda
+    let tipoCambio
+    if (moneda === 'MXN') {
+      tipoCambio = 1
+    } else if (data.tipo_cambio_mxn !== undefined && data.tipo_cambio_mxn !== null) {
+      tipoCambio = data.tipo_cambio_mxn
+    } else if (cotizacion.moneda !== 'MXN' && Number(cotizacion.tipo_cambio_mxn) > 0) {
+      tipoCambio = Number(cotizacion.tipo_cambio_mxn)
+    } else {
+      throw new ValidationError('tipo_cambio_mxn es requerido para monedas distintas de MXN')
+    }
+
+    const built = data.conceptos ? buildConceptos(data.conceptos) : null
+    const subtotal = built
+      ? round4(built.reduce((acc, c) => acc + c.base, 0))
+      : Number(cotizacion.subtotal)
+    const impuestos = built
+      ? round4(built.reduce((acc, c) => acc + c.data.impuestos, 0))
+      : Number(cotizacion.impuestos)
+    const retenciones = built
+      ? round4(built.reduce((acc, c) => acc + c.data.retenciones, 0))
+      : Number(cotizacion.retenciones)
+    const total = round4(subtotal + impuestos - retenciones)
+
+    const fields = { ...data }
+    delete fields.conceptos
+    Object.assign(cotizacion, fields, {
+      moneda,
+      tipo_cambio_mxn: tipoCambio,
+      subtotal,
+      impuestos,
+      retenciones,
+      total
+    })
+    cotizacion.updated_at = new Date()
+    await cotizacion.save({ transaction })
+
+    if (built) {
+      await ConceptoCotizacion.destroy({
+        where: { cotizacion_id: cotizacion.id },
+        force: true,
+        transaction
+      })
+      for (const item of built) {
+        const concepto = await ConceptoCotizacion.create(
+          { ...item.data, cotizacion_id: cotizacion.id },
+          { transaction }
+        )
+        if (item.impuestos.length) {
+          await ConceptoCotizacionImpuesto.bulkCreate(
+            item.impuestos.map((imp) => ({ ...imp, concepto_cotizacion_id: concepto.id })),
+            { transaction }
+          )
+        }
+      }
+    }
+    return getCotizacion(cotizacion.id, userId, transaction)
+  })
+}
+
+export async function deleteCotizacion(id, userId) {
+  return sequelize.transaction(async (transaction) => {
+    const cotizacion = await Cotizacion.findByPk(id, {
+      include: cotizacionInclude,
+      transaction,
+      lock: transaction.LOCK.UPDATE
+    })
+    if (!cotizacion) throw new NotFoundError('Cotización no encontrada', { id })
+    await assertEmpresaAsignada(cotizacion.solicitud.empresa_id, userId)
+    if (cotizacion.estado !== 'borrador') {
+      throw new ConflictError('Solo se puede eliminar una cotización en borrador')
+    }
+    const conceptos = await ConceptoCotizacion.findAll({
+      where: { cotizacion_id: cotizacion.id },
+      attributes: ['id'],
+      transaction
+    })
+    const conceptoIds = conceptos.map((concepto) => concepto.id)
+    if (conceptoIds.length) {
+      await ConceptoCotizacionImpuesto.destroy({
+        where: { concepto_cotizacion_id: conceptoIds },
+        transaction
+      })
+      await ConceptoCotizacion.destroy({ where: { id: conceptoIds }, transaction })
+    }
+    await cotizacion.destroy({ transaction })
+    return cotizacion
+  })
+}
+
+export async function seleccionarCotizacion(id, userId) {
+  return sequelize.transaction(async (transaction) => {
+    // Orden de locks global solicitud→quote (paridad createOrden/decidir; sin deadlocks)
+    const quoteInicial = await Cotizacion.findByPk(id, {
+      attributes: ['id', 'solicitud_id'],
+      transaction
+    })
+    if (!quoteInicial) throw new NotFoundError('Cotización no encontrada', { id })
+    const solicitud = await SolicitudCompra.findByPk(quoteInicial.solicitud_id, {
+      transaction,
+      lock: transaction.LOCK.UPDATE
+    })
+    if (!solicitud)
+      throw new NotFoundError('Solicitud no encontrada', { id: quoteInicial.solicitud_id })
+
+    const cotizacion = await Cotizacion.findByPk(id, {
+      include: cotizacionInclude,
+      transaction,
+      lock: transaction.LOCK.UPDATE
+    })
+    if (!cotizacion) throw new NotFoundError('Cotización no encontrada', { id })
+    await assertEmpresaAsignada(cotizacion.solicitud.empresa_id, userId)
+    if (cotizacion.estado !== 'recibida') {
+      throw new ConflictError('Solo se puede seleccionar una cotización recibida')
+    }
+    if (!['en_cotizacion', 'proveedor_seleccionado'].includes(solicitud.estado)) {
+      throw new ConflictError('La solicitud no admite cambios de cotización en su estado actual')
+    }
+
+    // Libera el UNIQUE de "una seleccionada por solicitud" y deja historial del demote (I16)
+    const anteriores = await Cotizacion.findAll({
+      where: {
+        solicitud_id: cotizacion.solicitud_id,
+        estado: 'seleccionada',
+        id: { [Op.ne]: cotizacion.id }
+      },
+      transaction
+    })
+    // Guard paridad trg_cotizacion_validacion_bu: ninguna quote ligada a una
+    // orden activa puede cambiar de estado (target ni demote)
+    const quoteIds = [cotizacion.id, ...anteriores.map((a) => a.id)]
+    const conOrdenActiva = await OrdenCompra.findAll({
+      where: {
+        cotizacion_id: quoteIds,
+        estado: { [Op.notIn]: ['cancelada', 'rechazada'] }
+      },
+      attributes: ['id'],
+      transaction
+    })
+    if (conOrdenActiva.length) {
+      throw new ConflictError('No se puede cambiar el estado de una cotizacion ligada a una orden')
+    }
+    for (const previa of anteriores) {
+      previa.estado = 'rechazada'
+      previa.updated_at = new Date()
+      await previa.save({ transaction })
+      await writeHistorial(
+        'cotizacion',
+        previa.id,
+        'seleccionada',
+        'rechazada',
+        userId,
+        'Desplazada por otra selección',
+        transaction
+      )
+    }
+
+    const anterior = cotizacion.estado
+    cotizacion.estado = 'seleccionada'
+    cotizacion.updated_at = new Date()
+    await cotizacion.save({ transaction })
+    await writeHistorial(
+      'cotizacion',
+      cotizacion.id,
+      anterior,
+      'seleccionada',
+      userId,
+      null,
+      transaction
+    )
+
+    if (solicitud.estado !== 'proveedor_seleccionado') {
+      const prev = solicitud.estado
+      solicitud.estado = 'proveedor_seleccionado'
+      solicitud.updated_at = new Date()
+      await solicitud.save({ transaction })
+      await writeHistorial(
+        'solicitud',
+        solicitud.id,
+        prev,
+        'proveedor_seleccionado',
+        userId,
+        'Cotización seleccionada',
+        transaction
+      )
+    }
+
+    return getCotizacion(cotizacion.id, userId, transaction)
+  })
+}
+
+export async function rechazarCotizacion(id, userId) {
+  return sequelize.transaction(async (transaction) => {
+    const cotizacion = await Cotizacion.findByPk(id, {
+      include: cotizacionInclude,
+      transaction,
+      lock: transaction.LOCK.UPDATE
+    })
+    if (!cotizacion) throw new NotFoundError('Cotización no encontrada', { id })
+    await assertEmpresaAsignada(cotizacion.solicitud.empresa_id, userId)
+    if (!['borrador', 'recibida'].includes(cotizacion.estado)) {
+      throw new ConflictError('Solo se puede rechazar una cotización en borrador o recibida')
+    }
+    const anterior = cotizacion.estado
+    cotizacion.estado = 'rechazada'
+    cotizacion.updated_at = new Date()
+    await cotizacion.save({ transaction })
+    await writeHistorial(
+      'cotizacion',
+      cotizacion.id,
+      anterior,
+      'rechazada',
+      userId,
+      null,
+      transaction
+    )
+    return getCotizacion(cotizacion.id, userId, transaction)
+  })
+}
+
+export async function recibirCotizacion(id, userId) {
+  return sequelize.transaction(async (transaction) => {
+    const cotizacion = await Cotizacion.findByPk(id, {
+      include: cotizacionInclude,
+      transaction,
+      lock: transaction.LOCK.UPDATE
+    })
+    if (!cotizacion) throw new NotFoundError('Cotización no encontrada', { id })
+    await assertEmpresaAsignada(cotizacion.solicitud.empresa_id, userId)
+    if (cotizacion.estado !== 'borrador') {
+      throw new ConflictError('Solo se puede recibir una cotización en borrador')
+    }
+    const totalConceptos = await ConceptoCotizacion.count({
+      where: { cotizacion_id: cotizacion.id },
+      transaction
+    })
+    if (!totalConceptos) {
+      throw new ValidationError('La cotizacion debe tener al menos un concepto antes de recibirse')
+    }
+    const faltantes = []
+    if (!cotizacion.fecha_vigencia) faltantes.push('vigencia')
+    if (cotizacion.dias_entrega == null) faltantes.push('días de entrega')
+    if (!cotizacion.condicion_pago_id) faltantes.push('condición de pago')
+    if (cotizacion.moneda !== 'MXN' && !(Number(cotizacion.tipo_cambio_mxn) > 0)) {
+      faltantes.push('tipo de cambio')
+    }
+    if (faltantes.length) {
+      throw new ValidationError(
+        `Faltan términos para recibir la cotización: ${faltantes.join(', ')}`
+      )
+    }
+    cotizacion.estado = 'recibida'
+    cotizacion.updated_at = new Date()
+    await cotizacion.save({ transaction })
+    await writeHistorial(
+      'cotizacion',
+      cotizacion.id,
+      'borrador',
+      'recibida',
+      userId,
+      null,
+      transaction
+    )
+    return getCotizacion(cotizacion.id, userId, transaction)
+  })
+}
+
+export async function solicitudesOpciones(userId) {
+  const scope = await empresaScope(userId, undefined)
+  if (scope.vacio) return []
+  const solicitudes = await SolicitudCompra.findAll({
+    where: {
+      empresa_id: scope.ids,
+      estado: { [Op.in]: ['aprobada', 'en_cotizacion'] }
+    },
+    order: [['id', 'DESC']],
+    include: [
+      {
+        model: (await import('../../../models/empresas.js')).Empresa,
+        as: 'empresa',
+        attributes: ['id', 'nombre']
+      },
+      {
+        model: ConceptoSolicitud,
+        as: 'conceptos',
+        attributes: [
+          'id',
+          'descripcion',
+          'cantidad',
+          'unidad_medida_id',
+          'precio_estimado',
+          'tipo_concepto',
+          'producto_id',
+          'servicio_id'
+        ]
+      }
+    ]
+  })
+  return solicitudes
+}

@@ -1,0 +1,343 @@
+;(function () {
+  // data-can-gestionar
+  // data-can-aprobar
+  // opciones-ordenes
+  // /enviar /aprobar /rechazar /cancelar
+  // prompt(
+  const state = {
+    page: 1,
+    limit: 10,
+    total: 0,
+    estado: '',
+    search: '',
+    opciones: [],
+    opcion: null,
+    detalle: null
+  }
+  const tbody = document.querySelector('#facturas-table tbody')
+  const pageLabel = document.getElementById('facturas-page')
+  const dialog = document.getElementById('factura-dialog')
+  const form = document.getElementById('factura-form')
+  const canManage =
+    document.querySelector('[data-view="facturas-view"]')?.dataset.canGestionar === 'true'
+  const canApprove =
+    document.querySelector('[data-view="facturas-view"]')?.dataset.canAprobar === 'true'
+  const ESTADOS = {
+    borrador: 'Borrador',
+    pendiente_revision: 'Pendiente revisión',
+    aprobada: 'Aprobada',
+    rechazada: 'Rechazada',
+    cancelada: 'Cancelada'
+  }
+
+  const escapeHtml = (value) =>
+    String(value ?? '')
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+  const money = (value) =>
+    `$${Number(value ?? 0).toLocaleString('es-MX', { minimumFractionDigits: 2 })}`
+  const toast = (text, ok = true) => {
+    if (typeof Toastify !== 'function') return
+    Toastify({ text, duration: 2500, backgroundColor: ok ? '#28a745' : '#dc3545' }).showToast()
+  }
+  const readJson = async (res) => {
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(data.message || data.error || 'Error de solicitud')
+    return data
+  }
+
+  const setEditable = (editable) => {
+    const ids = [
+      'factura-serie',
+      'factura-folio',
+      'factura-uuid',
+      'factura-fecha-emision',
+      'factura-fecha-vencimiento',
+      'factura-emision-tipo'
+    ]
+    ids.forEach((id) => {
+      document.getElementById(id).disabled = !editable
+    })
+    document.getElementById('factura-orden').disabled = true
+    document
+      .querySelectorAll('#factura-conceptos [data-cantidad], #factura-conceptos [data-precio]')
+      .forEach((input) => {
+        input.disabled = !editable
+      })
+  }
+
+  const load = async () => {
+    const params = new URLSearchParams({ page: state.page, limit: state.limit })
+    if (state.estado) params.set('estado', state.estado)
+    if (state.search) params.set('search', state.search)
+    const response = await readJson(await window.apiFetch(`/api/facturas?${params}`))
+    const data = response
+    const rows = Array.isArray(data.data) ? data.data : []
+    state.total = data.total
+
+    const maxPage = Math.max(1, Math.ceil(state.total / state.limit))
+    if (state.page > maxPage) {
+      state.page = maxPage
+      return load()
+    }
+    pageLabel.textContent = String(response.page || state.page)
+    tbody.innerHTML = rows
+      .map(
+        (f) => `
+      <tr>
+        <td><code>${escapeHtml(`${f.serie || ''}-${f.folio || ''}`)}</code></td>
+        <td>${escapeHtml(f.proveedor?.razon_social || '—')}</td>
+        <td>${escapeHtml(f.ordenCompra?.folio || '—')}</td>
+        <td>${money(f.total)}</td>
+        <td>${escapeHtml(ESTADOS[f.estado] || f.estado)}</td>
+        <td><button type="button" data-ver="${escapeHtml(f.id)}">Ver</button></td>
+      </tr>`
+      )
+      .join('')
+    document
+      .querySelector('.empty-state')
+      .setAttribute('aria-hidden', rows.length ? 'true' : 'false')
+  }
+
+  const renderLineas = (opcion, existentes = []) => {
+    const existentesPorConcepto = new Map(
+      existentes.map((linea) => [Number(linea.concepto_orden_id || linea.id), linea])
+    )
+    const cont = document.getElementById('factura-conceptos')
+    cont.innerHTML = (opcion?.conceptos || [])
+      .map((c) => {
+        const existente = existentesPorConcepto.get(Number(c.id))
+        const impuestoHtml = (c.impuestosDetalle || [])
+          .map((i) => {
+            if (i.tipo_factor === 'Exento' || i.tipo_factor === 'exento') {
+              return `${i.tipo_impuesto}: exento`
+            }
+            return `${i.tipo_impuesto}: ${i.tasa_cuota ?? i.tasa_o_cuota ?? ''}`
+          })
+          .join(', ')
+        return `<div class="accion-fila" data-factura-linea data-concepto="${c.id}" data-max="${c.cantidad}">
+        <input type="text" value="${escapeHtml(c.descripcion)}" disabled>
+        <input type="number" data-cantidad min="0" step="0.0001" max="${c.cantidad}" value="${existente ? existente.cantidad : 0}">
+        <input type="number" data-precio min="0.0001" step="0.0001" value="${existente ? existente.precio_unitario : c.precio_unitario || 0}">
+        <span>${escapeHtml(impuestoHtml || 'Sin impuesto')}</span>
+      </div>`
+      })
+      .join('')
+  }
+
+  const collectLineas = () =>
+    [...document.querySelectorAll('#factura-conceptos .accion-fila')]
+      .map((fila) => ({
+        concepto_orden_id: Number(fila.dataset.concepto),
+        cantidad: Number(fila.querySelector('[data-cantidad]').value) || 0,
+        precio_unitario: Number(fila.querySelector('[data-precio]').value) || 0
+      }))
+      .filter((fila) => fila.cantidad > 0)
+
+  const openCreate = async () => {
+    form.reset()
+    document.getElementById('factura-id').value = ''
+    document.getElementById('factura-uuid').value = ''
+    state.opcion = null
+    state.detalle = null
+
+    const response = await readJson(await window.apiFetch('/api/facturas/opciones-ordenes'))
+    state.opciones = Array.isArray(response.data) ? response.data : []
+    const select = document.getElementById('factura-orden')
+    select.disabled = false
+    select.innerHTML =
+      '<option value="">Selecciona una orden...</option>' +
+      state.opciones
+        .map(
+          (o) =>
+            `<option value="${o.id}">${escapeHtml(o.folio)} — ${escapeHtml(o.proveedor?.razon_social || '')}</option>`
+        )
+        .join('')
+    renderLineas(null)
+
+    setEditable(true)
+    document.getElementById('factura-orden').disabled = false
+    document.getElementById('factura-guardar').hidden = false
+    document.getElementById('factura-acciones').innerHTML = ''
+    if (!state.opciones.length) {
+      toast('No hay órdenes abiertas para facturar', false)
+      return
+    }
+    dialog.showModal()
+  }
+
+  const openEdit = async (id) => {
+    const response = await readJson(await window.apiFetch(`/api/facturas/${id}`))
+    const r = response.data || response
+    state.detalle = r
+
+    document.getElementById('factura-id').value = r.id
+    document.getElementById('factura-serie').value = r.serie || ''
+    document.getElementById('factura-folio').value = r.folio || ''
+    document.getElementById('factura-uuid').value = r.uuid_cfdi || ''
+    document.getElementById('factura-fecha-emision').value = String(r.fecha_emision || '').slice(
+      0,
+      10
+    )
+    document.getElementById('factura-fecha-vencimiento').value = String(
+      r.fecha_vencimiento || ''
+    ).slice(0, 10)
+    document.getElementById('factura-emision-tipo').value = r.emision_tipo || 'normal'
+
+    const select = document.getElementById('factura-orden')
+    select.disabled = true
+    select.innerHTML = r.ordenCompra
+      ? `<option value="${r.ordenCompra.id}">${escapeHtml(r.ordenCompra.folio)}</option>`
+      : '<option value="">Sin orden</option>'
+
+    const existentes = (r.conceptos || []).map((c) => ({
+      id: c.concepto_orden_id,
+      concepto_orden_id: c.concepto_orden_id,
+      cantidad: c.cantidad,
+      precio_unitario: c.precio_unitario
+    }))
+    state.opcion = {
+      id: r.ordenCompra?.id,
+      conceptos: (r.conceptos || []).map((c) => ({
+        id: c.concepto_orden_id,
+        descripcion:
+          c.conceptoOrden?.descripcion || c.descripcion || `Concepto ${c.concepto_orden_id}`,
+        cantidad: c.conceptoOrden?.cantidad || c.cantidad,
+        precio_unitario: c.precio_unitario,
+        impuestosDetalle: c.impuestosDetalle || []
+      }))
+    }
+    renderLineas(state.opcion, existentes)
+
+    const editable = canManage && ['borrador', 'rechazada'].includes(r.estado)
+    setEditable(editable)
+    document.getElementById('factura-guardar').hidden = !editable
+    document.getElementById('factura-detalle').textContent =
+      `Detalle: ${r.serie || ''}-${r.folio || ''} · ${ESTADOS[r.estado] || r.estado} · ${money(r.total)}`
+
+    const acciones = []
+    if (canManage && r.estado === 'borrador') {
+      acciones.push('<button type="button" data-factura-action="/enviar">Enviar</button>')
+    }
+    if (canApprove && r.estado === 'pendiente_revision') {
+      acciones.push('<button type="button" data-factura-action="/aprobar">Aprobar</button>')
+      acciones.push('<button type="button" data-factura-action="/rechazar">Rechazar</button>')
+    }
+    if (canManage && ['borrador', 'pendiente_revision', 'rechazada'].includes(r.estado)) {
+      acciones.push('<button type="button" data-factura-action="/cancelar">Cancelar</button>')
+    }
+    document.getElementById('factura-acciones').innerHTML = acciones.join('')
+    dialog.showModal()
+  }
+
+  const saveFactura = async () => {
+    const id = document.getElementById('factura-id').value
+    const cabecera = {
+      serie: document.getElementById('factura-serie').value,
+      folio: document.getElementById('factura-folio').value,
+      uuid_cfdi: document.getElementById('factura-uuid').value || null,
+      fecha_emision: document.getElementById('factura-fecha-emision').value,
+      fecha_vencimiento: document.getElementById('factura-fecha-vencimiento').value,
+      emision_tipo: document.getElementById('factura-emision-tipo').value || 'normal'
+    }
+    const conceptos = collectLineas()
+    if (!conceptos.length) {
+      toast('Agrega al menos un renglón', false)
+      return
+    }
+    try {
+      const body = id
+        ? { ...cabecera, conceptos }
+        : {
+            empresa_id: state.opcion?.solicitud?.empresa_id,
+            proveedor_id: state.opcion?.proveedor?.id,
+            orden_compra_id: state.opcion?.id,
+            ...cabecera,
+            conceptos
+          }
+      const response = await readJson(
+        await window.apiFetch(`/api/facturas${id ? `/${id}` : ''}`, {
+          method: id ? 'PATCH' : 'POST',
+          body
+        })
+      )
+      toast(response.message || (id ? 'Factura actualizada' : 'Factura creada'))
+      await load()
+      dialog.close()
+    } catch (error) {
+      toast(error.message || 'Error', false)
+    }
+  }
+
+  document.getElementById('factura-orden').addEventListener('change', (event) => {
+    state.opcion = state.opciones.find((o) => String(o.id) === event.target.value) || null
+    renderLineas(state.opcion)
+  })
+  tbody.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-ver]')
+    if (button) openEdit(button.dataset.ver).catch((error) => toast(error.message, false))
+  })
+  document.getElementById('factura-acciones').addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-factura-action]')
+    if (!button || !state.detalle) return
+    const action = button.dataset.facturaAction
+    let motivo
+    if (action === '/rechazar' || action === '/cancelar') {
+      motivo = prompt(action === '/rechazar' ? 'Motivo de rechazo:' : 'Motivo de cancelación:')
+      if (!motivo || motivo.trim().length < 3) {
+        toast('Ingresa un motivo de al menos 3 caracteres', false)
+        return
+      }
+    }
+    try {
+      const body = motivo ? { motivo: motivo.trim() } : undefined
+      await readJson(
+        await window.apiFetch(`/api/facturas/${state.detalle.id}${action}`, {
+          method: 'POST',
+          ...(body ? { body } : {})
+        })
+      )
+      await load()
+      dialog.close()
+      toast('Acción completada')
+    } catch (error) {
+      toast(error.message || 'Error', false)
+    }
+  })
+  document.getElementById('factura-cancelar').addEventListener('click', () => dialog.close())
+  document.getElementById('factura-guardar').addEventListener('click', () => {
+    saveFactura().catch((error) => toast(error.message, false))
+  })
+  const nuevaFacturaButton = document.getElementById('facturas-nueva')
+  if (nuevaFacturaButton) {
+    nuevaFacturaButton.addEventListener('click', () => {
+      openCreate().catch((error) => toast(error.message, false))
+    })
+  }
+  document.getElementById('facturas-search').addEventListener('input', (event) => {
+    state.search = event.target.value.trim()
+    state.page = 1
+    load().catch((error) => toast(error.message, false))
+  })
+  document.getElementById('facturas-estado').addEventListener('change', (event) => {
+    state.estado = event.target.value
+    state.page = 1
+    load().catch((error) => toast(error.message, false))
+  })
+  document.getElementById('facturas-prev').addEventListener('click', () => {
+    if (state.page > 1) {
+      state.page -= 1
+      load().catch((error) => toast(error.message, false))
+    }
+  })
+  document.getElementById('facturas-next').addEventListener('click', () => {
+    if (state.page * state.limit < state.total) {
+      state.page += 1
+      load().catch((error) => toast(error.message, false))
+    }
+  })
+  form.addEventListener('submit', (event) => event.preventDefault())
+  load().catch((error) => toast(error.message, false))
+})()

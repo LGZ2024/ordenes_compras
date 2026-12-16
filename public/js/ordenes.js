@@ -1,0 +1,512 @@
+;(function () {
+  const state = {
+    page: 1,
+    limit: 10,
+    total: 0,
+    estado: '',
+    search: '',
+    detalle: null,
+    opciones: []
+  }
+  const tbody = document.querySelector('#ordenes-table tbody')
+  const pageLabel = document.getElementById('ordenes-page')
+  const dialog = document.getElementById('orden-dialog')
+  const form = document.getElementById('orden-form')
+  const detalle = document.getElementById('orden-detalle')
+  const canManage =
+    document.querySelector('[data-view="ordenes-view"]')?.dataset.canGestionar === 'true'
+
+  const ESTADOS = {
+    borrador: 'Borrador',
+    pendiente_aprobacion: 'Pendiente de aprobación',
+    generada: 'Generada',
+    enviada: 'Enviada',
+    completada: 'Completada',
+    rechazada: 'Rechazada',
+    cancelada: 'Cancelada'
+  }
+
+  const ESTADOS_RECEPCION = {
+    parcial: 'Parcial',
+    completa: 'Completa',
+    rechazada: 'Rechazada'
+  }
+
+  const escapeHtml = (value) =>
+    String(value ?? '')
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+
+  const money = (value) =>
+    `$${Number(value ?? 0).toLocaleString('es-MX', { minimumFractionDigits: 2 })}`
+
+  const toast = (text, ok = true) => {
+    if (typeof Toastify !== 'function') return
+    Toastify({ text, duration: 2500, backgroundColor: ok ? '#28a745' : '#dc3545' }).showToast()
+  }
+
+  const readJson = async (res) => {
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) {
+      throw new Error(data.message || data.error || 'Error de solicitud')
+    }
+    return data
+  }
+
+  const load = async () => {
+    const params = new URLSearchParams({ page: state.page, limit: state.limit })
+    if (state.estado) params.set('estado', state.estado)
+    if (state.search) params.set('search', state.search)
+    const data = await readJson(await window.apiFetch(`/api/ordenes?${params}`))
+    state.total = data.total
+    const maxPage = Math.max(1, Math.ceil(state.total / state.limit))
+    if (state.page > maxPage) {
+      state.page = maxPage
+      return load()
+    }
+    pageLabel.textContent = data.page
+    tbody.innerHTML = data.data
+      .map(
+        (row) => `
+      <tr>
+        <td>${escapeHtml(row.folio)}</td>
+        <td>${escapeHtml(row.solicitud ? row.solicitud.folio : '')}</td>
+        <td>${escapeHtml(row.proveedor ? row.proveedor.razon_social : '')}</td>
+        <td>${money(row.total)}</td>
+        <td>${escapeHtml(ESTADOS[row.estado] || row.estado)}</td>
+        <td><button type="button" data-ver="${row.id}">Ver</button></td>
+      </tr>`
+      )
+      .join('')
+    state.rows = data.data
+  }
+
+  const openCreate = async () => {
+    form.reset()
+    document.getElementById('orden-quote-info').innerHTML = ''
+    document.getElementById('orden-conceptos').innerHTML = ''
+    document.getElementById('orden-fecha').value = new Date().toISOString().slice(0, 10)
+    const opciones = await readJson(await window.apiFetch('/api/ordenes/opciones-solicitudes'))
+    state.opciones = opciones.data
+    const select = document.getElementById('orden-solicitud')
+    select.innerHTML =
+      '<option value="">Seleccionar solicitud...</option>' +
+      opciones.data
+        .map(
+          (o) =>
+            `<option value="${o.solicitud_id}">${escapeHtml(o.folio)} — ${escapeHtml(o.proveedor.razon_social)}</option>`
+        )
+        .join('')
+    dialog.showModal()
+  }
+
+  document.getElementById('orden-solicitud').addEventListener('change', (event) => {
+    const opcion = state.opciones.find((o) => String(o.solicitud_id) === event.target.value)
+    const info = document.getElementById('orden-quote-info')
+    const cont = document.getElementById('orden-conceptos')
+    if (!opcion) {
+      info.innerHTML = ''
+      cont.innerHTML = ''
+      return
+    }
+    info.innerHTML = `<p><strong>Cotización:</strong> ${escapeHtml(
+      opcion.cotizacion.numero_cotizacion || `#${opcion.cotizacion.id}`
+    )} — ${escapeHtml(opcion.cotizacion.moneda)} · vigencia ${escapeHtml(
+      opcion.cotizacion.fecha_vigencia || 'sin límite'
+    )}</p>`
+    cont.innerHTML = opcion.conceptos
+      .map(
+        (c) => `
+      <div class="accion-fila" data-cc="${c.id}">
+        <input type="text" value="${escapeHtml(c.descripcion)}" disabled>
+        <input type="number" data-cc-cantidad min="0.01" step="0.01" max="${c.cantidad}" value="${c.cantidad}">
+        <input type="text" value="${money(c.precio_unitario)}" disabled>
+      </div>`
+      )
+      .join('')
+  })
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault()
+    const solicitudId = document.getElementById('orden-solicitud').value
+    const opcion = state.opciones.find((o) => String(o.solicitud_id) === solicitudId)
+    if (!opcion) {
+      toast('Selecciona una solicitud', false)
+      return
+    }
+    const conceptos = [...document.querySelectorAll('#orden-conceptos .accion-fila')].map(
+      (row) => ({
+        concepto_cotizacion_id: Number(row.dataset.cc),
+        cantidad: Number(row.querySelector('[data-cc-cantidad]').value)
+      })
+    )
+    try {
+      await readJson(
+        await window.apiFetch('/api/ordenes', {
+          method: 'POST',
+          body: {
+            cotizacion_id: opcion.cotizacion.id,
+            fecha_orden: document.getElementById('orden-fecha').value,
+            fecha_entrega: document.getElementById('orden-entrega').value || null,
+            conceptos
+          }
+        })
+      )
+      toast('Orden creada')
+      dialog.close()
+      await load()
+    } catch (error) {
+      toast(error.message, false)
+    }
+  })
+
+  const pintarDetalle = async (id) => {
+    const orden = await readJson(await window.apiFetch(`/api/ordenes/${id}`))
+    state.detalle = orden.data
+    const o = state.detalle
+    document.getElementById('detalle-ord-folio').textContent =
+      `${o.folio} — ${ESTADOS[o.estado] || o.estado}`
+    document.getElementById('orden-detalle').dataset.ordenId = String(o.id)
+    const campo = (etiqueta, valor) =>
+      `<div class="detalle-campo"><span class="etiqueta">${etiqueta}</span><span class="valor">${valor}</span></div>`
+    document.getElementById('detalle-ord-info').innerHTML = `
+      <div class="detalle-grid">
+        ${campo('Solicitud', escapeHtml(o.solicitud ? o.solicitud.folio : '—'))}
+        ${campo('Proveedor', escapeHtml(o.proveedor ? o.proveedor.razon_social : '—'))}
+        ${campo('Fecha', escapeHtml(o.fecha_orden || '—'))}
+        ${campo('Entrega', escapeHtml(o.fecha_entrega || '—'))}
+        ${campo('Moneda', escapeHtml(o.moneda))}
+      </div>`
+    document.getElementById('detalle-ord-totales').innerHTML = `
+      <div class="campo-total"><span>Subtotal</span><strong>${money(o.subtotal)}</strong></div>
+      <div class="campo-total"><span>Impuestos</span><strong>${money(o.impuestos)}</strong></div>
+      <div class="campo-total"><span>Retenciones</span><strong>${money(o.retenciones)}</strong></div>
+      <div class="campo-total destacado"><span>Total</span><strong>${money(o.total)}</strong></div>`
+    document.querySelector('#detalle-ord-conceptos tbody').innerHTML = (o.conceptos || [])
+      .map(
+        (c) => `
+      <tr>
+        <td>${escapeHtml(c.descripcion)}</td>
+        <td>${c.cantidad}</td>
+        <td>${money(c.precio_unitario)}</td>
+        <td>${money(Number(c.impuestos) - Number(c.retenciones))}</td>
+        <td>${money(c.total)}</td>
+      </tr>`
+      )
+      .join('')
+
+    const aprobaciones = o.aprobaciones || []
+    document.getElementById('detalle-aprobaciones').innerHTML = aprobaciones
+      .map(
+        (a) =>
+          `<li>Nivel ${a.nivel} — ${escapeHtml(
+            a.aprobador ? a.aprobador.nombre_completo : `#${a.aprobador_id}`
+          )}: <strong>${escapeHtml(a.estado)}</strong>${
+            a.comentario ? ` (${escapeHtml(a.comentario)})` : ''
+          }</li>`
+      )
+      .join('')
+    document.getElementById('aprobador-editor').style.display =
+      canManage && o.estado === 'borrador' ? '' : 'none'
+    if (canManage && o.estado === 'borrador') {
+      const candidatos = await readJson(
+        await window.apiFetch(
+          `/api/ordenes/aprobadores-opciones?empresa_id=${o.solicitud.empresa_id}`
+        )
+      )
+      state.candidatos = candidatos.data
+    }
+
+    document.getElementById('detalle-ord-historial').innerHTML = (o.historial || [])
+      .map(
+        (h) =>
+          `<li>${escapeHtml(h.fecha ? new Date(h.fecha).toLocaleString() : '')} — ${escapeHtml(
+            h.estado_anterior || 'inicio'
+          )} → <strong>${escapeHtml(h.estado_nuevo)}</strong>${
+            h.comentario ? ` (${escapeHtml(h.comentario)})` : ''
+          }</li>`
+      )
+      .join('')
+
+    // Recepciones de la orden (módulo recepciones)
+    const recepcionesList = document.getElementById('detalle-ord-recepciones')
+    if (recepcionesList) {
+      try {
+        const rcs = await readJson(
+          await window.apiFetch(`/api/recepciones?orden_compra_id=${o.id}`)
+        )
+        recepcionesList.innerHTML = rcs.data.length
+          ? rcs.data
+              .map(
+                (rc) =>
+                  `<li>${escapeHtml(rc.folio)} — <strong>${escapeHtml(
+                    ESTADOS_RECEPCION[rc.estado] || rc.estado
+                  )}</strong> (${escapeHtml(
+                    rc.recibidoPor ? rc.recibidoPor.nombre_completo : `#${rc.recibido_por}`
+                  )})</li>`
+              )
+              .join('')
+          : '<li>Sin recepciones</li>'
+      } catch {
+        recepcionesList.innerHTML = ''
+      }
+    }
+
+    // Botones por estado (los de aprobación ya vienen gateados por permiso en EJS)
+    document.getElementById('ord-enviar-aprobacion').style.display =
+      canManage && o.estado === 'borrador' && aprobaciones.length ? '' : 'none'
+    document.getElementById('ord-enviar').style.display =
+      canManage && o.estado === 'generada' ? '' : 'none'
+    document.getElementById('ord-completar').style.display =
+      canManage && o.estado === 'enviada' ? '' : 'none'
+    const envProvBtn = document.getElementById('ord-enviar-proveedor')
+    if (envProvBtn) {
+      envProvBtn.style.display =
+        canManage && ['generada', 'enviada'].includes(o.estado) ? '' : 'none'
+    }
+    const rcBtn = document.getElementById('ord-recepcion')
+    if (rcBtn) rcBtn.style.display = o.estado === 'enviada' ? '' : 'none'
+    document.getElementById('ord-cancelar').style.display =
+      canManage && ['borrador', 'pendiente_aprobacion'].includes(o.estado) ? '' : 'none'
+    const facturarBtn = document.getElementById('ord-facturar-cerrar')
+    if (facturarBtn) {
+      facturarBtn.dataset.ordenId = String(o.id)
+      facturarBtn.style.display =
+        o.estado === 'completada' && !o.facturacion_cerrada_en ? '' : 'none'
+    }
+    const aprobarBtn = document.getElementById('ord-aprobar')
+    const rechazarBtn = document.getElementById('ord-rechazar')
+    const decidible = o.estado === 'pendiente_aprobacion'
+    if (aprobarBtn) aprobarBtn.style.display = decidible ? '' : 'none'
+    if (rechazarBtn) rechazarBtn.style.display = decidible ? '' : 'none'
+
+    detalle.showModal()
+  }
+
+  const decidir = async (estado) => {
+    const o = state.detalle
+    const pendiente = (o.aprobaciones || [])
+      .filter((a) => a.estado === 'pendiente')
+      .sort((a, b) => a.nivel - b.nivel)[0]
+    if (!pendiente) {
+      toast('No hay niveles pendientes', false)
+      return
+    }
+    const body = { estado }
+    if (estado === 'rechazada') {
+      const comentario = prompt('Motivo del rechazo:')
+      if (!comentario || !comentario.trim()) return
+      body.comentario = comentario.trim()
+    }
+    try {
+      await readJson(
+        await window.apiFetch(`/api/ordenes/${o.id}/aprobaciones/${pendiente.nivel}/decidir`, {
+          method: 'POST',
+          body
+        })
+      )
+      toast(estado === 'aprobada' ? 'Nivel aprobado' : 'Orden rechazada')
+      await pintarDetalle(o.id)
+      await load()
+    } catch (error) {
+      toast(error.message, false)
+    }
+  }
+
+  const transicion = async (accion, mensaje, confirmar) => {
+    const o = state.detalle
+    if (confirmar && !confirm(confirmar)) return
+    try {
+      await readJson(await window.apiFetch(`/api/ordenes/${o.id}/${accion}`, { method: 'POST' }))
+      toast(mensaje)
+      await pintarDetalle(o.id)
+      await load()
+    } catch (error) {
+      toast(error.message, false)
+    }
+  }
+
+  document.getElementById('ord-enviar-aprobacion').addEventListener('click', () => {
+    transicion('enviar-aprobacion', 'Enviada a aprobación').catch((e) => toast(e.message, false))
+  })
+  document.getElementById('ord-enviar').addEventListener('click', () => {
+    transicion('enviar', 'Orden enviada').catch((e) => toast(e.message, false))
+  })
+  document.getElementById('ord-completar').addEventListener('click', () => {
+    transicion('completar', 'Orden completada', '¿Marcar como completada?').catch((e) =>
+      toast(e.message, false)
+    )
+  })
+  document.getElementById('ord-enviar-proveedor').addEventListener('click', async () => {
+    const o = state.detalle
+    if (!o) return
+    if (!confirm(`¿Enviar la orden ${o.folio} al correo del proveedor?`)) return
+    const btn = document.getElementById('ord-enviar-proveedor')
+    btn.disabled = true
+    try {
+      await readJson(
+        await window.apiFetch(`/api/ordenes/${o.id}/enviar-proveedor`, { method: 'POST' })
+      )
+      toast('Correo enviado al proveedor')
+      await pintarDetalle(o.id)
+    } catch (error) {
+      toast(error.message, false)
+    } finally {
+      btn.disabled = false
+    }
+  })
+  document.getElementById('ord-descargar-pdf').addEventListener('click', async () => {
+    const o = state.detalle
+    if (!o) return
+    try {
+      const r = await window.apiFetch(`/api/ordenes/${o.id}/pdf`)
+      if (!r.ok) {
+        const err = await r.json().catch(() => ({}))
+        throw new Error(err.message || 'No se pudo generar el PDF')
+      }
+      const blob = await r.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `OrdenCompra-${o.folio}.pdf`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(url)
+    } catch (error) {
+      toast(error.message, false)
+    }
+  })
+  const rcRecepcionBtn = document.getElementById('ord-recepcion')
+  if (rcRecepcionBtn) {
+    rcRecepcionBtn.addEventListener('click', () => {
+      const o = state.detalle
+      if (o) window.location.href = `/app/recepciones?orden=${o.id}`
+    })
+  }
+  document.getElementById('ord-cancelar').addEventListener('click', () => {
+    transicion('cancelar', 'Orden cancelada', '¿Cancelar esta orden?').catch((e) =>
+      toast(e.message, false)
+    )
+  })
+  const aprobarBtn = document.getElementById('ord-aprobar')
+  if (aprobarBtn) {
+    aprobarBtn.addEventListener('click', () => {
+      decidir('aprobada').catch((e) => toast(e.message, false))
+    })
+  }
+  const rechazarBtn = document.getElementById('ord-rechazar')
+  if (rechazarBtn) {
+    rechazarBtn.addEventListener('click', () => {
+      decidir('rechazada').catch((e) => toast(e.message, false))
+    })
+  }
+
+  document.getElementById('aprobador-agregar').addEventListener('click', () => {
+    const cont = document.getElementById('aprobador-editor')
+    const fila = document.createElement('div')
+    fila.className = 'reparto-fila'
+    fila.innerHTML = `
+      <select data-aprob-select>${state.candidatos
+        .map((u) => `<option value="${u.id}">${escapeHtml(u.nombre_completo)}</option>`)
+        .join('')}</select>
+      <input type="number" data-aprob-nivel min="1" step="1" placeholder="Nivel">
+      <button type="button" data-aprob-quitar>Quitar</button>`
+    cont.appendChild(fila)
+  })
+  document.getElementById('aprobador-editor').addEventListener('click', (event) => {
+    if (event.target.matches('[data-aprob-quitar]')) {
+      event.target.closest('.reparto-fila')?.remove()
+    }
+  })
+  document.getElementById('aprobador-guardar').addEventListener('click', async () => {
+    const o = state.detalle
+    const filas = [...document.querySelectorAll('#aprobador-editor .reparto-fila')]
+    const aprobadores = filas.map((fila) => ({
+      aprobador_id: Number(fila.querySelector('[data-aprob-select]').value),
+      nivel: Number(fila.querySelector('[data-aprob-nivel]').value)
+    }))
+    if (!aprobadores.length) {
+      toast('Agrega al menos un aprobador', false)
+      return
+    }
+    try {
+      await readJson(
+        await window.apiFetch(`/api/ordenes/${o.id}/aprobadores`, {
+          method: 'PUT',
+          body: { aprobadores }
+        })
+      )
+      toast('Aprobadores guardados')
+      await pintarDetalle(o.id)
+    } catch (error) {
+      toast(error.message, false)
+    }
+  })
+
+  document.getElementById('detalle-ord-cerrar').addEventListener('click', () => detalle.close())
+
+  // Botón "Cerrar facturación" en detalle de orden
+  const facturarCerrarBtn = document.getElementById('ord-facturar-cerrar')
+  if (facturarCerrarBtn) {
+    facturarCerrarBtn.addEventListener('click', async () => {
+      const ordenId = facturarCerrarBtn.dataset.ordenId
+      if (!ordenId) return
+      if (!confirm(`¿Cerrar facturación de la orden ${ordenId}?`)) return
+      try {
+        const r = await window.apiFetch(`/api/facturas/ordenes/${ordenId}/cerrar-facturacion`, {
+          method: 'POST'
+        })
+        toast(r.mensaje || 'Facturación cerrada')
+        // Recargar detalle después de cerrar
+        await pintarDetalle(Number(facturarCerrarBtn.dataset.ordenId))
+      } catch (err) {
+        toast(err.mensaje || 'Error al cerrar facturación', false)
+      }
+    })
+  }
+
+  const nuevaBtn = document.getElementById('ordenes-nueva')
+  if (nuevaBtn) {
+    nuevaBtn.addEventListener('click', () => {
+      openCreate().catch((error) => toast(error.message, false))
+    })
+  }
+  document.getElementById('orden-cancelar').addEventListener('click', () => dialog.close())
+
+  tbody.addEventListener('click', (event) => {
+    const ver = event.target.closest('[data-ver]')
+    if (ver) {
+      pintarDetalle(Number(ver.dataset.ver)).catch((error) => toast(error.message, false))
+    }
+  })
+
+  let searchTimer
+  document.getElementById('ordenes-search').addEventListener('input', (event) => {
+    clearTimeout(searchTimer)
+    searchTimer = setTimeout(() => {
+      state.search = event.target.value.trim()
+      state.page = 1
+      load().catch((error) => toast(error.message, false))
+    }, 300)
+  })
+  document.getElementById('ordenes-estado').addEventListener('change', (event) => {
+    state.estado = event.target.value
+    state.page = 1
+    load().catch((error) => toast(error.message, false))
+  })
+  document.getElementById('ordenes-prev').addEventListener('click', () => {
+    if (state.page > 1) state.page -= 1
+    load().catch((error) => toast(error.message, false))
+  })
+  document.getElementById('ordenes-next').addEventListener('click', () => {
+    if (state.page * state.limit < state.total) {
+      state.page += 1
+      load().catch((error) => toast(error.message, false))
+    }
+  })
+
+  load().catch((error) => toast(error.message, false))
+})()

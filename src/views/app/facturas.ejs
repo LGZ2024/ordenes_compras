@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <%- include('../partials/head') %>
+</head>
+<body>
+  <%- include('../partials/topbar') %>
+  <div class="app-shell">
+    <%- include('../partials/sidebar') %>
+    <main class="app-content" data-view="facturas-view" data-can-gestionar="<%= (locals.viewPermisos || []).includes('facturas:gestionar') %>" data-can-aprobar="<%= (locals.viewPermisos || []).includes('facturas:aprobar') %>">
+      <h1>Facturas de proveedor</h1>
+
+      <div class="view-toolbar">
+        <input type="search" id="facturas-search" placeholder="Buscar folio..." autocomplete="off">
+        <select id="facturas-estado">
+          <option value="">Todos los estados</option>
+          <option value="borrador">Borrador</option>
+          <option value="pendiente_revision">Pendiente de revisión</option>
+          <option value="aprobada">Aprobada</option>
+          <option value="rechazada">Rechazada</option>
+          <option value="cancelada">Cancelada</option>
+        </select>
+        <% if ((locals.viewPermisos || []).includes('facturas:gestionar')) { %>
+          <button type="button" id="facturas-nueva">Nueva factura</button>
+        <% } %>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table" id="facturas-table">
+          <thead>
+            <tr>
+              <th>Folio</th>
+              <th>Proveedor</th>
+              <th>Orden</th>
+              <th>Total</th>
+              <th>Estado</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <div class="empty-state" aria-hidden="true">Sin registros</div>
+      </div>
+
+      <div class="pagination">
+        <button type="button" id="facturas-prev">Anterior</button>
+        <span id="facturas-page">1</span>
+        <button type="button" id="facturas-next">Siguiente</button>
+      </div>
+
+      <dialog id="factura-dialog">
+        <form id="factura-form" method="dialog">
+          <input type="hidden" id="factura-id">
+          <label>Orden de compra
+            <select id="factura-orden" required></select>
+          </label>
+          <label>Serie CFDI
+            <input type="text" id="factura-serie" class="form-control" required maxlength="20">
+          </label>
+          <label>Folio CFDI
+            <input type="text" id="factura-folio" class="form-control" required maxlength="20">
+          </label>
+          <label>UUID CFDI
+            <input type="text" id="factura-uuid" class="form-control" maxlength="36" placeholder="UUID opcional">
+          </label>
+          <label>Fecha emisión
+            <input type="date" id="factura-fecha-emision" class="form-control" required>
+          </label>
+          <label>Fecha vencimiento
+            <input type="date" id="factura-fecha-vencimiento" class="form-control" required>
+          </label>
+          <label>Emisión tipo
+            <select id="factura-emision-tipo">
+              <option value="normal">Normal</option>
+              <option value="reimpresa">Reimpresa</option>
+              <option value="correccion">Corrección</option>
+            </select>
+          </label>
+          <fieldset>
+            <legend>Conceptos</legend>
+            <div id="factura-conceptos"></div>
+          </fieldset>
+        </form>
+        <h3 id="factura-detalle">Detalle de la factura</h3>
+        <div class="dialog-actions">
+          <button type="button" id="factura-cancelar">Cerrar</button>
+          <button type="button" id="factura-guardar" hidden>Guardar</button>
+          <div id="factura-acciones"></div>
+        </div>
+      </dialog>
+    </main>
+  </div>
+  <%- include('../partials/bottom-scripts') %>
+  <script src="/js/facturas.js"></script>
+</body>
+</html>

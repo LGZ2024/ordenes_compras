@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <%- include('../partials/head') %>
+</head>
+<body>
+  <%- include('../partials/topbar') %>
+  <div class="app-shell">
+    <%- include('../partials/sidebar') %>
+    <main class="app-content" data-view="solicitudes-view" data-can-gestionar="<%= (locals.viewPermisos || []).includes('solicitudes:gestionar') %>">
+      <h1>Solicitudes de compra</h1>
+
+      <div class="view-toolbar">
+        <input type="search" id="solicitudes-search" placeholder="Buscar folio o descripción..." autocomplete="off">
+        <select id="solicitudes-estado">
+          <option value="">Todos los estados</option>
+          <option value="pendiente_revision">Pendiente de revisión</option>
+          <option value="aprobada">Aprobada</option>
+          <option value="rechazada">Rechazada</option>
+          <option value="en_cotizacion">En cotización</option>
+          <option value="proveedor_seleccionado">Proveedor seleccionado</option>
+          <option value="orden_generada">Orden generada</option>
+          <option value="enviada_proveedor">Enviada a proveedor</option>
+          <option value="completada">Completada</option>
+        </select>
+        <% if ((locals.viewPermisos || []).includes('solicitudes:gestionar')) { %>
+          <button type="button" id="solicitudes-nueva">Nueva solicitud</button>
+        <% } %>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table" id="solicitudes-table">
+          <thead>
+            <tr>
+              <th>Folio</th>
+              <th>Fecha</th>
+              <th>Solicitante</th>
+              <th>Empresa</th>
+              <th>Centro</th>
+              <th>Estado</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <div class="empty-state" aria-hidden="true">Sin registros</div>
+      </div>
+
+      <div class="pagination">
+        <button type="button" id="solicitudes-prev">Anterior</button>
+        <span id="solicitudes-page">1</span>
+        <button type="button" id="solicitudes-next">Siguiente</button>
+      </div>
+
+      <dialog id="solicitud-dialog" style="max-width: 860px; width: 95%; border-radius: 12px; border: none; padding: 0; overflow: hidden;">
+        <style>
+          #solicitud-dialog .dlg-header {
+            background: #1a2744; color: #fff; padding: 14px 24px; display: flex; align-items: center; justify-content: space-between;
+          }
+          #solicitud-dialog .dlg-header h3 { margin: 0; font-size: 1.1rem; font-weight: 600; }
+          #solicitud-dialog .dlg-header .dlg-close { background: none; border: none; color: #fff; font-size: 1.4rem; cursor: pointer; line-height: 1; }
+          #solicitud-dialog .dlg-body { padding: 20px 24px; max-height: 70vh; overflow-y: auto; }
+          #solicitud-dialog .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 20px; }
+          #solicitud-dialog .form-grid .full { grid-column: 1 / -1; }
+          #solicitud-dialog label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; font-weight: 500; color: #495057; }
+          #solicitud-dialog select,
+          #solicitud-dialog input[type="date"],
+          #solicitud-dialog input[type="text"],
+          #solicitud-dialog input[type="number"],
+          #solicitud-dialog textarea {
+            padding: 8px 10px; border: 1px solid #ced4da; border-radius: 6px; font-size: 0.9rem; width: 100%; box-sizing: border-box;
+          }
+          #solicitud-dialog textarea { resize: vertical; min-height: 60px; }
+          #solicitud-dialog select:focus,
+          #solicitud-dialog input:focus,
+          #solicitud-dialog textarea:focus { outline: 2px solid #4a90d9; border-color: transparent; }
+          #solicitud-dialog fieldset { border: 1px solid #dee2e6; border-radius: 8px; padding: 14px; margin: 16px 0 0 0; }
+          #solicitud-dialog fieldset legend { font-weight: 600; font-size: 0.9rem; color: #1a2744; padding: 0 8px; }
+          #solicitud-dialog .conceptos-header {
+            display: grid; grid-template-columns: 110px 1fr 130px 70px 90px 100px 70px;
+            gap: 8px; margin-bottom: 8px; font-size: 0.75rem; font-weight: 600; color: #6c757d; text-transform: uppercase; letter-spacing: 0.5px;
+            padding: 0 4px;
+          }
+          #solicitud-dialog .accion-fila {
+            display: grid; grid-template-columns: 110px 1fr 130px 70px 90px 100px 70px;
+            gap: 8px; margin-bottom: 8px; padding: 8px; background: #f8f9fa; border-radius: 6px; border: 1px solid #e9ecef;
+            align-items: center;
+          }
+          #solicitud-dialog .accion-fila select,
+          #solicitud-dialog .accion-fila input { padding: 6px 8px; border: 1px solid #ced4da; border-radius: 4px; font-size: 0.85rem; width: 100%; box-sizing: border-box; }
+          #solicitud-dialog .accion-fila button[data-con-quitar] {
+            background: #dc3545; color: #fff; border: none; border-radius: 4px; padding: 6px 10px; cursor: pointer; font-size: 0.8rem;
+          }
+          #solicitud-dialog .accion-fila button[data-con-quitar]:hover { background: #c82333; }
+          #solicitud-dialog .dlg-footer { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 24px; background: #f8f9fa; border-top: 1px solid #dee2e6; }
+          #solicitud-dialog .dlg-footer button { padding: 10px 24px; border-radius: 6px; font-size: 0.9rem; cursor: pointer; font-weight: 500; }
+          #solicitud-dialog .dlg-footer #solicitud-cancelar { background: #fff; border: 1px solid #ced4da; color: #495057; }
+          #solicitud-dialog .dlg-footer button[type="submit"] { background: #0d6efd; border: 1px solid #0d6efd; color: #fff; }
+          #solicitud-dialog .dlg-footer button[type="submit"]:hover { background: #0b5ed7; }
+          #solicitud-dialog #solicitud-add-concepto {
+            background: #e7f1ff; color: #0d6efd; border: 1px dashed #0d6efd; border-radius: 6px; padding: 8px 16px; cursor: pointer; font-size: 0.85rem; font-weight: 500; width: 100%;
+          }
+          #solicitud-dialog #solicitud-add-concepto:hover { background: #d0e4ff; }
+          #solicitud-dialog .reparto-header {
+            display: grid; grid-template-columns: 1fr 120px 70px;
+            gap: 8px; margin-bottom: 8px; font-size: 0.75rem; font-weight: 600; color: #6c757d; text-transform: uppercase; letter-spacing: 0.5px;
+            padding: 0 4px;
+          }
+          #solicitud-dialog .reparto-fila {
+            display: grid; grid-template-columns: 1fr 120px 70px;
+            gap: 8px; margin-bottom: 8px; padding: 8px; background: #f8f9fa; border-radius: 6px; border: 1px solid #e9ecef;
+            align-items: center;
+          }
+          #solicitud-dialog .reparto-fila select,
+          #solicitud-dialog .reparto-fila input { padding: 6px 8px; border: 1px solid #ced4da; border-radius: 4px; font-size: 0.85rem; width: 100%; box-sizing: border-box; }
+          #solicitud-dialog .reparto-fila button[data-rep-quitar] {
+            background: #dc3545; color: #fff; border: none; border-radius: 4px; padding: 6px 10px; cursor: pointer; font-size: 0.8rem;
+          }
+          #solicitud-dialog .reparto-fila button[data-rep-quitar]:hover { background: #c82333; }
+          #solicitud-dialog .reparto-total {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 8px 4px; margin-bottom: 8px; font-size: 0.9rem;
+          }
+          #solicitud-dialog .reparto-total strong { color: #1a2744; }
+          #solicitud-dialog .reparto-aviso { font-size: 0.8rem; }
+          #solicitud-dialog .reparto-aviso.ok { color: #198754; }
+          #solicitud-dialog .reparto-aviso.error { color: #dc3545; }
+          #solicitud-dialog #solicitud-add-centro {
+            background: #e7f1ff; color: #0d6efd; border: 1px dashed #0d6efd; border-radius: 6px; padding: 8px 16px; cursor: pointer; font-size: 0.85rem; font-weight: 500; width: 100%;
+          }
+          #solicitud-dialog #solicitud-add-centro:hover { background: #d0e4ff; }
+        </style>
+        <div class="dlg-header">
+          <h3>Nueva solicitud de compra</h3>
+          <button type="button" class="dlg-close" id="solicitud-cancelar">&times;</button>
+        </div>
+        <form id="solicitud-form" method="dialog">
+          <div class="dlg-body">
+            <input type="hidden" id="solicitud-id">
+            <div class="form-grid">
+              <label>Empresa
+                <select id="solicitud-empresa" required></select>
+              </label>
+              <label>Tipo
+                <select id="solicitud-tipo">
+                  <option value="material">Material</option>
+                  <option value="servicio">Servicio</option>
+                </select>
+              </label>
+              <label>Fecha de solicitud
+                <input type="date" id="solicitud-fecha" required>
+              </label>
+              <label>Fecha requerida
+                <input type="date" id="solicitud-requerida">
+              </label>
+            </div>
+            <label style="display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; font-weight: 500; color: #495057; margin-top: 12px;">Descripción
+              <textarea id="solicitud-descripcion" required maxlength="2000" rows="2" style="padding: 8px 10px; border: 1px solid #ced4da; border-radius: 6px; font-size: 0.9rem; width: 100%; box-sizing: border-box; resize: vertical; min-height: 60px;"></textarea>
+            </label>
+            <label style="display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; font-weight: 500; color: #495057; margin-top: 12px;">Justificación
+              <textarea id="solicitud-justificacion" required maxlength="2000" rows="2" style="padding: 8px 10px; border: 1px solid #ced4da; border-radius: 6px; font-size: 0.9rem; width: 100%; box-sizing: border-box; resize: vertical; min-height: 60px;"></textarea>
+            </label>
+
+            <fieldset>
+              <legend>Conceptos</legend>
+              <div class="conceptos-header">
+                <span>Tipo</span>
+                <span>Referencia</span>
+                <span>Descripción</span>
+                <span>Cant.</span>
+                <span>Precio est.</span>
+                <span>Unidad</span>
+                <span></span>
+              </div>
+              <div id="solicitud-conceptos"></div>
+              <button type="button" id="solicitud-add-concepto">+ Agregar concepto</button>
+            </fieldset>
+
+            <fieldset style="margin-top: 16px;">
+              <legend>Distribución por centro de costo</legend>
+              <div class="reparto-header">
+                <span>Centro de costo</span>
+                <span>Porcentaje (%)</span>
+                <span></span>
+              </div>
+              <div id="solicitud-reparto"></div>
+              <div class="reparto-total">
+                <strong>Total: <span id="reparto-pct-total">0</span>%</strong>
+                <span id="reparto-pct-aviso" class="reparto-aviso"></span>
+              </div>
+              <button type="button" id="solicitud-add-centro">+ Agregar centro de costo</button>
+            </fieldset>
+          </div>
+          <div class="dlg-footer">
+            <button type="button" id="solicitud-cancelar-footer">Cancelar</button>
+            <button type="submit">Guardar</button>
+          </div>
+        </form>
+      </dialog>
+
+      <dialog id="solicitud-detalle" style="max-width: 780px; width: 95%; border-radius: 12px; border: none; padding: 0; overflow: hidden;">
+        <style>
+          #solicitud-detalle .dlg-header {
+            background: #1a2744; color: #fff; padding: 14px 24px; display: flex; align-items: center; justify-content: space-between;
+          }
+          #solicitud-detalle .dlg-header h3 { margin: 0; font-size: 1.1rem; font-weight: 600; }
+          #solicitud-detalle .dlg-header .dlg-close { background: none; border: none; color: #fff; font-size: 1.4rem; cursor: pointer; line-height: 1; }
+          #solicitud-detalle .dlg-body { padding: 20px 24px; max-height: 70vh; overflow-y: auto; }
+          #solicitud-detalle h4 { margin: 18px 0 8px; color: #1a2744; font-size: 0.95rem; }
+          #solicitud-detalle .detalle-info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 20px; }
+          #solicitud-detalle .detalle-info-grid p { margin: 0; font-size: 0.9rem; }
+          #solicitud-detalle .detalle-info-grid strong { color: #1a2744; }
+          #solicitud-detalle .detalle-info-grid .full { grid-column: 1 / -1; }
+          #solicitud-detalle #detalle-historial { margin: 0; padding-left: 18px; font-size: 0.85rem; color: #495057; }
+          #solicitud-detalle #detalle-historial li { margin-bottom: 4px; }
+          #solicitud-detalle .reparto-concepto { border: 1px solid #e9ecef; border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; background: #f8f9fa; }
+          #solicitud-detalle .reparto-concepto p { margin: 0 0 8px; font-size: 0.9rem; }
+          #solicitud-detalle .reparto-total-line { margin: 0 0 8px; font-size: 0.8rem; font-weight: 500; color: #6c757d; }
+          #solicitud-detalle .reparto-total-line.ok { color: #198754; }
+          #solicitud-detalle .reparto-total-line.error { color: #dc3545; }
+          #solicitud-detalle .reparto-fila { display: grid; grid-template-columns: 1fr 120px 70px; gap: 8px; margin-bottom: 8px; align-items: center; }
+          #solicitud-detalle .reparto-fila select,
+          #solicitud-detalle .reparto-fila input { padding: 6px 8px; border: 1px solid #ced4da; border-radius: 4px; font-size: 0.85rem; width: 100%; box-sizing: border-box; }
+          #solicitud-detalle .reparto-fila button[data-rep-quitar] { background: #dc3545; color: #fff; border: none; border-radius: 4px; padding: 6px 10px; cursor: pointer; font-size: 0.8rem; }
+          #solicitud-detalle .reparto-fila button[data-rep-quitar]:hover { background: #c82333; }
+          #solicitud-detalle button[data-rep-agregar] { background: #e7f1ff; color: #0d6efd; border: 1px dashed #0d6efd; border-radius: 6px; padding: 6px 12px; cursor: pointer; font-size: 0.8rem; font-weight: 500; }
+          #solicitud-detalle button[data-rep-agregar]:hover { background: #d0e4ff; }
+          #solicitud-detalle .detalle-reparto-acciones { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+          #solicitud-detalle .detalle-reparto-acciones button { padding: 8px 14px; border-radius: 6px; font-size: 0.85rem; cursor: pointer; font-weight: 500; }
+          #solicitud-detalle #detalle-aplicar-todos { background: #fff; border: 1px solid #ced4da; color: #495057; }
+          #solicitud-detalle #detalle-aplicar-todos:hover { background: #f1f3f5; }
+          #solicitud-detalle #detalle-guardar-reparto { background: #0d6efd; border: 1px solid #0d6efd; color: #fff; }
+          #solicitud-detalle #detalle-guardar-reparto:hover { background: #0b5ed7; }
+          #solicitud-detalle .dlg-footer { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 24px; background: #f8f9fa; border-top: 1px solid #dee2e6; }
+          #solicitud-detalle .dlg-footer button { padding: 10px 24px; border-radius: 6px; font-size: 0.9rem; cursor: pointer; font-weight: 500; }
+          #solicitud-detalle #detalle-rechazar { background: #fff; border: 1px solid #dc3545; color: #dc3545; }
+          #solicitud-detalle #detalle-rechazar:hover { background: #fdf0f1; }
+          #solicitud-detalle #detalle-aprobar { background: #198754; border: 1px solid #198754; color: #fff; }
+          #solicitud-detalle #detalle-aprobar:hover { background: #157347; }
+          #solicitud-detalle #detalle-cerrar { background: #fff; border: 1px solid #ced4da; color: #495057; }
+          #solicitud-detalle #detalle-cerrar:hover { background: #f1f3f5; }
+        </style>
+        <div class="dlg-header">
+          <h3 id="detalle-folio"></h3>
+          <button type="button" class="dlg-close" id="detalle-cerrar-x">&times;</button>
+        </div>
+        <div class="dlg-body">
+          <div id="detalle-info" class="detalle-info-grid"></div>
+          <h4>Conceptos</h4>
+          <table class="data-table" id="detalle-conceptos">
+            <thead>
+              <tr>
+                <th>Descripción</th>
+                <th>Cantidad</th>
+                <th>Unidad</th>
+                <th>Precio est.</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+          <h4>Historial</h4>
+          <ul id="detalle-historial"></ul>
+          <div id="detalle-reparto-seccion" style="display: none">
+            <h4>Reparto por centro de costo</h4>
+            <div id="detalle-reparto"></div>
+            <div class="detalle-reparto-acciones">
+              <button type="button" id="detalle-aplicar-todos">Aplicar este reparto a todos los renglones</button>
+              <button type="button" id="detalle-guardar-reparto">Guardar reparto</button>
+            </div>
+          </div>
+        </div>
+        <div class="dlg-footer">
+          <% if ((locals.viewPermisos || []).includes('solicitudes:aprobar')) { %>
+            <button type="button" id="detalle-rechazar">Rechazar</button>
+            <button type="button" id="detalle-aprobar">Aprobar</button>
+          <% } %>
+          <button type="button" id="detalle-cerrar">Cerrar</button>
+        </div>
+      </dialog>
+    </main>
+  </div>
+  <%- include('../partials/bottom-scripts') %>
+  <script src="/js/solicitudes.js"></script>
+</body>
+</html>

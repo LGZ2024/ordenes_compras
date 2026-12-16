@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <%- include('../partials/head') %>
+</head>
+<body>
+  <%- include('../partials/topbar') %>
+  <div class="app-shell">
+    <%- include('../partials/sidebar') %>
+    <main class="app-content" data-view="productos-view">
+      <h1>Productos</h1>
+
+      <div class="view-toolbar">
+        <select id="productos-empresa" aria-label="Empresa"></select>
+        <input type="search" id="productos-search" placeholder="Buscar producto..." autocomplete="off">
+        <select id="productos-activo">
+          <option value="">Todos</option>
+          <option value="true">Activos</option>
+          <option value="false">Inactivos</option>
+        </select>
+        <button type="button" id="productos-nuevo">Nuevo producto</button>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table" id="productos-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>SKU</th>
+              <th>Nombre</th>
+              <th>Unidad</th>
+              <th>Precio ref.</th>
+              <th>Clasificación</th>
+              <th>Activo</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <div class="empty-state" aria-hidden="true">Sin registros</div>
+      </div>
+
+      <div class="pagination">
+        <button type="button" id="productos-prev">Anterior</button>
+        <span id="productos-page">1</span>
+        <button type="button" id="productos-next">Siguiente</button>
+      </div>
+
+      <dialog id="producto-dialog">
+        <form id="producto-form" method="dialog">
+          <input type="hidden" id="producto-id">
+          <label>SKU
+            <input type="text" id="producto-sku" maxlength="50">
+          </label>
+          <label>Nombre
+            <input type="text" id="producto-nombre" required maxlength="150">
+          </label>
+          <label>Descripción
+            <textarea id="producto-descripcion" maxlength="2000"></textarea>
+          </label>
+          <label>Unidad de medida
+            <select id="producto-unidad" required></select>
+          </label>
+          <label>Precio de referencia
+            <input type="number" id="producto-precio" min="0" step="0.0001">
+          </label>
+          <label>Moneda
+            <select id="producto-moneda"></select>
+          </label>
+          <label>Clasificación
+            <select id="producto-clasificacion">
+              <option value="P">P — Permitido</option>
+              <option value="NP">NP — No permitido</option>
+            </select>
+          </label>
+          <label class="checkbox"><input type="checkbox" id="producto-inventario" checked> Controla inventario</label>
+          <label class="checkbox"><input type="checkbox" id="producto-activo" checked> Activo</label>
+          <div class="dialog-actions">
+            <button type="button" id="producto-cancelar">Cancelar</button>
+            <button type="submit">Guardar</button>
+          </div>
+        </form>
+      </dialog>
+    </main>
+  </div>
+  <%- include('../partials/bottom-scripts') %>
+  <script src="/js/productos.js"></script>
+</body>
+</html>

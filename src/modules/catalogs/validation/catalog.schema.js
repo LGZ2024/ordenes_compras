@@ -1,0 +1,177 @@
+import { z } from 'zod'
+import { idSchema, requireAtLeastOneKey } from '../../users/validation/common.schema.js'
+
+export const createMonedaSchema = z.object({
+  codigo: z
+    .string()
+    .trim()
+    .regex(/^[A-Z]{3}$/, 'Debe ser de3 letras mayúsculas'),
+  nombre: z.string().trim().min(1).max(80),
+  simbolo: z.string().trim().max(8).nullable().optional(),
+  decimales: z.number().int().min(0).max(4).optional(),
+  activo: z.boolean().optional()
+})
+
+export const updateMonedaSchema = createMonedaSchema
+  .partial()
+  .refine(requireAtLeastOneKey, { message: 'Debe enviar al menos un campo' })
+
+export const createUnidadMedidaSchema = z.object({
+  codigo: z
+    .string()
+    .trim()
+    .min(1)
+    .max(20)
+    .regex(/^[A-Za-z0-9_-]+$/),
+  nombre: z.string().trim().min(1).max(100),
+  activo: z.boolean().optional()
+})
+
+export const updateUnidadMedidaSchema = createUnidadMedidaSchema
+  .partial()
+  .refine(requireAtLeastOneKey, { message: 'Debe enviar al menos un campo' })
+
+export const createCondicionPagoSchema = z.object({
+  nombre: z.string().trim().min(1).max(100),
+  dias_credito: z.number().int().min(0).nullable().optional(),
+  activo: z.boolean().optional()
+})
+
+export const updateCondicionPagoSchema = createCondicionPagoSchema
+  .partial()
+  .refine(requireAtLeastOneKey, { message: 'Debe enviar al menos un campo' })
+
+export const createProductoSchema = z.object({
+  empresa_id: idSchema,
+  sku: z.string().trim().min(1).max(50).nullable().optional(),
+  nombre: z.string().trim().min(1).max(150),
+  descripcion: z.string().trim().max(2000).nullable().optional(),
+  unidad_medida_id: idSchema,
+  precio_referencia: z.number().min(0).nullable().optional(),
+  moneda: z
+    .string()
+    .trim()
+    .regex(/^[A-Z]{3}$/)
+    .optional(),
+  controla_inventario: z.boolean().optional(),
+  clasificacion: z.enum(['P', 'NP']),
+  activo: z.boolean().optional()
+})
+
+export const updateProductoSchema = createProductoSchema
+  .partial()
+  .refine(requireAtLeastOneKey, { message: 'Debe enviar al menos un campo' })
+
+export const createServicioSchema = z.object({
+  empresa_id: idSchema,
+  codigo: z.string().trim().min(1).max(50).nullable().optional(),
+  nombre: z.string().trim().min(1).max(150),
+  descripcion: z.string().trim().max(2000).nullable().optional(),
+  unidad_medida_id: idSchema.nullable().optional(),
+  precio_referencia: z.number().min(0).nullable().optional(),
+  moneda: z
+    .string()
+    .trim()
+    .regex(/^[A-Z]{3}$/)
+    .optional(),
+  activo: z.boolean().optional()
+})
+
+export const updateServicioSchema = createServicioSchema
+  .partial()
+  .refine(requireAtLeastOneKey, { message: 'Debe enviar al menos un campo' })
+
+export const createAlmacenSchema = z.object({
+  empresa_id: idSchema,
+  codigo: z.string().trim().min(1).max(30),
+  nombre: z.string().trim().min(1).max(150),
+  activo: z.boolean().optional()
+})
+
+export const updateAlmacenSchema = createAlmacenSchema
+  .partial()
+  .refine(requireAtLeastOneKey, { message: 'Debe enviar al menos un campo' })
+
+export const createCentroCostoSchema = z.object({
+  empresa_id: idSchema,
+  clave: z.string().trim().min(1).max(30),
+  nombre: z.string().trim().min(1).max(150),
+  activo: z.boolean().optional()
+})
+
+export const updateCentroCostoSchema = createCentroCostoSchema
+  .partial()
+  .refine(requireAtLeastOneKey, { message: 'Debe enviar al menos un campo' })
+
+export const createProveedorSchema = z.object({
+  razon_social: z.string().trim().min(1).max(200),
+  nombre_comercial: z.string().trim().max(200).nullable().optional(),
+  rfc: z.string().trim().max(20).nullable().optional(),
+  contacto: z.string().trim().max(150).nullable().optional(),
+  telefono: z.string().trim().max(30).nullable().optional(),
+  correo: z.string().trim().max(150).nullable().optional(),
+  direccion: z.string().trim().max(250).nullable().optional(),
+  ciudad: z.string().trim().max(100).nullable().optional(),
+  estado: z.string().trim().max(100).nullable().optional(),
+  condicion_pago_id: idSchema.nullable().optional(),
+  cuenta_bancaria: z.string().trim().max(50).nullable().optional(),
+  activo: z.boolean().optional()
+})
+
+export const updateProveedorSchema = createProveedorSchema
+  .partial()
+  .refine(requireAtLeastOneKey, { message: 'Debe enviar al menos un campo' })
+
+const precioBase = {
+  codigo_producto_proveedor: z.string().trim().max(80).nullable().optional(),
+  precio_unitario: z.number().min(0).nullable().optional(),
+  moneda: z
+    .string()
+    .trim()
+    .regex(/^[A-Z]{3}$/)
+    .optional(),
+  dias_entrega: z.number().int().min(0).nullable().optional(),
+  cantidad_minima: z.number().min(0).nullable().optional()
+}
+
+export const createProveedorProductoSchema = z.object({
+  producto_id: idSchema,
+  ...precioBase
+})
+
+export const updateProveedorProductoSchema = z
+  .object({
+    codigo_producto_proveedor: precioBase.codigo_producto_proveedor,
+    precio_unitario: precioBase.precio_unitario,
+    moneda: precioBase.moneda,
+    dias_entrega: precioBase.dias_entrega,
+    cantidad_minima: precioBase.cantidad_minima,
+    activo: z.boolean().optional()
+  })
+  .refine(requireAtLeastOneKey, { message: 'Debe enviar al menos un campo' })
+
+export const createProveedorServicioSchema = z.object({
+  servicio_id: idSchema,
+  codigo_servicio_proveedor: z.string().trim().max(80).nullable().optional(),
+  precio_unitario: z.number().min(0).nullable().optional(),
+  moneda: z
+    .string()
+    .trim()
+    .regex(/^[A-Z]{3}$/)
+    .optional(),
+  dias_entrega: z.number().int().min(0).nullable().optional()
+})
+
+export const updateProveedorServicioSchema = z
+  .object({
+    codigo_servicio_proveedor: z.string().trim().max(80).nullable().optional(),
+    precio_unitario: z.number().min(0).nullable().optional(),
+    moneda: z
+      .string()
+      .trim()
+      .regex(/^[A-Z]{3}$/)
+      .optional(),
+    dias_entrega: z.number().int().min(0).nullable().optional(),
+    activo: z.boolean().optional()
+  })
+  .refine(requireAtLeastOneKey, { message: 'Debe enviar al menos un campo' })

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <%- include('../partials/head') %>
+</head>
+<body>
+  <%- include('../partials/topbar') %>
+  <div class="app-shell">
+    <%- include('../partials/sidebar') %>
+    <main class="app-content usuarios-view" data-view="usuarios-view">
+      <h1>Usuarios</h1>
+
+      <div class="view-toolbar">
+        <input type="search" id="usuarios-search" placeholder="Buscar usuario..." autocomplete="off">
+        <select id="usuarios-activo">
+          <option value="">Todos</option>
+          <option value="true">Activos</option>
+          <option value="false">Inactivos</option>
+        </select>
+        <button type="button" id="usuarios-nuevo">Nuevo usuario</button>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table" id="usuarios-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Usuario</th>
+              <th>Nombre</th>
+              <th>Correo</th>
+              <th>Rol</th>
+              <th>Activo</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <div class="empty-state" aria-hidden="true">Sin registros</div>
+      </div>
+
+      <div class="pagination">
+        <button type="button" id="usuarios-prev">Anterior</button>
+        <span id="usuarios-page">1</span>
+        <button type="button" id="usuarios-next">Siguiente</button>
+      </div>
+
+      <dialog id="usuario-dialog">
+        <form id="usuario-form" method="dialog">
+          <input type="hidden" id="usuario-id">
+          <label>Nombre completo
+            <input type="text" id="usuario-nombre" required minlength="3" maxlength="150">
+          </label>
+          <label>Usuario
+            <input type="text" id="usuario-login" required minlength="3" maxlength="50">
+          </label>
+          <label>Correo
+            <input type="email" id="usuario-correo" maxlength="150">
+          </label>
+          <label>Departamento
+            <input type="text" id="usuario-departamento" maxlength="100">
+          </label>
+          <label>Rol
+            <select id="usuario-rol" required></select>
+          </label>
+          <label>Contraseña
+            <input type="password" id="usuario-password" minlength="8" maxlength="72">
+          </label>
+          <label class="checkbox"><input type="checkbox" id="usuario-activo" checked> Activo</label>
+          <fieldset>
+            <legend>Empresas</legend>
+            <div id="usuario-empresas"></div>
+          </fieldset>
+          <div class="dialog-actions">
+            <button type="button" id="usuario-cancelar">Cancelar</button>
+            <button type="submit" id="usuario-guardar">Guardar</button>
+          </div>
+        </form>
+      </dialog>
+    </main>
+  </div>
+  <%- include('../partials/bottom-scripts') %>
+  <script src="/js/usuarios.js"></script>
+</body>
+</html>

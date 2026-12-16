@@ -1,0 +1,448 @@
+import { Op } from 'sequelize'
+import sequelize from '../../../db/db.js'
+import { Recepcion } from '../../../models/recepciones.js'
+import { ConceptoRecepcion } from '../../../models/conceptos_recepcion.js'
+import { OrdenCompra } from '../../../models/ordenes_compra.js'
+import { ConceptoOrdenCompra } from '../../../models/conceptos_orden_compra.js'
+import { SolicitudCompra } from '../../../models/solicitudes_compras.js'
+import { Proveedor } from '../../../models/proveedores.js'
+import { Usuario } from '../../../models/usuarios.js'
+import { HistorialEstado } from '../../../models/historial_estados.js'
+import { parseListQuery } from '../../../shared/utils/listQuery.js'
+import { assertEmpresaAsignada, empresaScope } from '../../../shared/utils/empresaAccess.js'
+import { ConflictError, NotFoundError, ValidationError } from '../../../shared/utils/CustomError.js'
+
+const writeHistorialRecepcion = (
+  entidad,
+  entidadId,
+  anterior,
+  nuevo,
+  userId,
+  comentario,
+  transaction
+) =>
+  HistorialEstado.create(
+    {
+      entidad,
+      entidad_id: entidadId,
+      estado_anterior: anterior,
+      estado_nuevo: nuevo,
+      usuario_id: userId,
+      comentario: comentario ?? null
+    },
+    { transaction }
+  )
+
+const nextFolioRecepcion = async (transaction) => {
+  const year = new Date().getFullYear()
+  // SQL crudo a propósito: incluye filas soft-deleted para no reusar folios
+  const [rows] = await sequelize.query('SELECT folio FROM recepciones WHERE folio LIKE :pat', {
+    replacements: { pat: `REC-${year}-%` },
+    transaction
+  })
+  const max = rows.reduce((acc, row) => {
+    const n = Number(String(row.folio).split('-')[2])
+    return Number.isInteger(n) && n > acc ? n : acc
+  }, 0)
+  return `REC-${year}-${String(max + 1).padStart(4, '0')}`
+}
+
+const esUniqueFolio = (error) => {
+  if (error?.name !== 'SequelizeUniqueConstraintError') return false
+  const paths = [
+    ...Object.keys(error.fields || {}),
+    ...(error.errors || []).map((item) => item.path)
+  ]
+  return (
+    paths.includes('folio') ||
+    String(error.original?.sqlMessage || error.message || '').includes('uq_recepciones_folio')
+  )
+}
+
+// Ruling R1: pendiente = cantidad - Σ cantidad_recibida (recepciones vivas NO rechazadas)
+const recibidoExcluyendo = async (conceptoOrdenId, ordenId, excludeId, transaction) => {
+  const [rows] = await sequelize.query(
+    `SELECT COALESCE(SUM(cr.cantidad_recibida), 0) AS recibido
+     FROM conceptos_recepcion cr
+     JOIN recepciones r ON r.id = cr.recepcion_id
+     WHERE cr.concepto_orden_id = :co
+       AND r.orden_compra_id = :ord
+       AND r.estado <> 'rechazada'
+       AND r.deleted_at IS NULL
+       AND (:excl IS NULL OR r.id <> :excl)`,
+    {
+      replacements: { co: conceptoOrdenId, ord: ordenId, excl: excludeId ?? null },
+      transaction
+    }
+  )
+  return Number(rows[0].recibido)
+}
+
+const pendienteDe = async (concepto, ordenId, excludeId, transaction) => {
+  const recibido = await recibidoExcluyendo(concepto.id, ordenId, excludeId, transaction)
+  // centavos: comparación entera, sin drift de float
+  return Math.round(Number(concepto.cantidad) * 100) - Math.round(recibido * 100)
+}
+
+// Estado siempre auto: rechazada = ninguna línea recibida; completa = cobertura acumulada
+// de la OC (las otras recepciones + las propias); si no, parcial
+const recalcularEstado = async (recepcion, transaction) => {
+  const lineas = await ConceptoRecepcion.findAll({
+    where: { recepcion_id: recepcion.id },
+    transaction
+  })
+  const conRecibido = lineas.some((l) => Number(l.cantidad_recibida) > 0)
+  if (!conRecibido) return 'rechazada'
+
+  const conceptos = await ConceptoOrdenCompra.findAll({
+    where: { orden_compra_id: recepcion.orden_compra_id },
+    transaction
+  })
+  for (const concepto of conceptos) {
+    const propias = lineas
+      .filter((l) => l.concepto_orden_id === concepto.id)
+      .reduce((acc, l) => acc + Number(l.cantidad_recibida), 0)
+    const ajenas = await recibidoExcluyendo(
+      concepto.id,
+      recepcion.orden_compra_id,
+      recepcion.id,
+      transaction
+    )
+    const ordenadoC = Math.round(Number(concepto.cantidad) * 100)
+    const recibidoC = Math.round(propias * 100) + Math.round(ajenas * 100)
+    if (recibidoC < ordenadoC) return 'parcial'
+  }
+  return 'completa'
+}
+
+const cargarOrdenEnviada = async (
+  ordenId,
+  userId,
+  transaction,
+  mensaje = 'Solo se permiten recepciones para ordenes enviadas'
+) => {
+  const orden = await OrdenCompra.findByPk(ordenId, {
+    include: [{ model: SolicitudCompra, as: 'solicitud', attributes: ['id', 'empresa_id'] }],
+    transaction,
+    lock: transaction.LOCK.UPDATE
+  })
+  if (!orden) throw new NotFoundError('Orden no encontrada', { id: ordenId })
+  await assertEmpresaAsignada(orden.solicitud.empresa_id, userId)
+  if (orden.estado !== 'enviada') {
+    throw new ConflictError(mensaje)
+  }
+  return orden
+}
+
+const validarLineas = async (orden, lineas, excludeId, transaction) => {
+  const ids = lineas.map((l) => l.concepto_orden_id)
+  if (new Set(ids).size !== ids.length) {
+    throw new ValidationError('No se puede repetir un concepto en la recepción')
+  }
+  const conceptos = await ConceptoOrdenCompra.findAll({
+    where: { id: ids, orden_compra_id: orden.id },
+    transaction
+  })
+  if (conceptos.length !== new Set(ids).size) {
+    throw new ValidationError('Los conceptos deben pertenecer a la orden')
+  }
+  for (const linea of lineas) {
+    const concepto = conceptos.find((c) => c.id === linea.concepto_orden_id)
+    const pendienteC = await pendienteDe(concepto, orden.id, excludeId, transaction)
+    const recibidaC = Math.round(Number(linea.cantidad_recibida) * 100)
+    if (recibidaC > pendienteC) {
+      throw new ValidationError('La cantidad recibida excede la cantidad ordenada')
+    }
+  }
+  return conceptos
+}
+
+const recepcionInclude = [
+  {
+    model: OrdenCompra,
+    as: 'orden',
+    attributes: ['id', 'folio', 'estado', 'solicitud_id']
+  },
+  {
+    model: Usuario,
+    as: 'recibidoPor',
+    attributes: ['id', 'nombre_completo']
+  },
+  { model: ConceptoRecepcion, as: 'conceptos' }
+]
+
+export async function createRecepcion(data, userId) {
+  for (let intento = 0; intento < 2; intento += 1) {
+    try {
+      return await sequelize.transaction(async (transaction) => {
+        const orden = await cargarOrdenEnviada(data.orden_compra_id, userId, transaction)
+        await validarLineas(orden, data.conceptos, null, transaction)
+
+        const folio = await nextFolioRecepcion(transaction)
+        const recepcion = await Recepcion.create(
+          {
+            orden_compra_id: orden.id,
+            folio,
+            fecha_recepcion: data.fecha_recepcion,
+            observaciones: data.observaciones ?? null,
+            recibido_por: userId,
+            estado: 'parcial'
+          },
+          { transaction }
+        )
+
+        await ConceptoRecepcion.bulkCreate(
+          data.conceptos.map((linea) => ({
+            ...linea,
+            recepcion_id: recepcion.id,
+            orden_compra_id: orden.id
+          })),
+          { transaction }
+        )
+
+        const estado = await recalcularEstado(recepcion, transaction)
+        recepcion.estado = estado
+        recepcion.updated_at = new Date()
+        await recepcion.save({ transaction })
+        await writeHistorialRecepcion(
+          'recepcion',
+          recepcion.id,
+          null,
+          estado,
+          userId,
+          'Recepcion creada',
+          transaction
+        )
+
+        return getRecepcion(recepcion.id, userId, transaction)
+      })
+    } catch (error) {
+      // Retry outside transaction: REPEATABLE-READ keeps MAX(folio) snapshot stale
+      // after a concurrent insert, so retrying inside the same tx repeats collision.
+      if (esUniqueFolio(error) && intento === 0) continue
+      if (esUniqueFolio(error)) {
+        throw new ConflictError('No se pudo generar el folio, intente de nuevo')
+      }
+      throw error
+    }
+  }
+  throw new ConflictError('No se pudo generar el folio, intente de nuevo')
+}
+
+export async function updateRecepcion(id, data, userId) {
+  return sequelize.transaction(async (transaction) => {
+    const recepcion = await Recepcion.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE })
+    if (!recepcion) throw new NotFoundError('Recepcion no encontrada', { id })
+    const orden = await cargarOrdenEnviada(
+      recepcion.orden_compra_id,
+      userId,
+      transaction,
+      'Solo se pueden modificar recepciones de ordenes enviadas'
+    )
+    // paridad trg_recepciones_validacion_bu (la orden ya está lockeada arriba)
+
+    if (data.conceptos) {
+      await validarLineas(orden, data.conceptos, recepcion.id, transaction)
+      await ConceptoRecepcion.destroy({
+        where: { recepcion_id: recepcion.id },
+        force: true,
+        transaction
+      })
+      await ConceptoRecepcion.bulkCreate(
+        data.conceptos.map((linea) => ({
+          ...linea,
+          recepcion_id: recepcion.id,
+          orden_compra_id: orden.id
+        })),
+        { transaction }
+      )
+    }
+
+    const anterior = recepcion.estado
+    const estado = await recalcularEstado(recepcion, transaction)
+    if (data.observaciones !== undefined) recepcion.observaciones = data.observaciones
+    recepcion.estado = estado
+    recepcion.updated_at = new Date()
+    await recepcion.save({ transaction })
+    if (estado !== anterior) {
+      await writeHistorialRecepcion(
+        'recepcion',
+        recepcion.id,
+        anterior,
+        estado,
+        userId,
+        null,
+        transaction
+      )
+    }
+
+    return getRecepcion(recepcion.id, userId, transaction)
+  })
+}
+
+export async function deleteRecepcion(id, userId) {
+  return sequelize.transaction(async (transaction) => {
+    const recepcion = await Recepcion.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE })
+    if (!recepcion) throw new NotFoundError('Recepcion no encontrada', { id })
+    await cargarOrdenEnviada(
+      recepcion.orden_compra_id,
+      userId,
+      transaction,
+      'Solo se pueden modificar recepciones de ordenes enviadas'
+    )
+    // sin delete físico (paridad trg_recepciones_validacion_bd): soft-delete
+    await recepcion.destroy({ transaction })
+    return { id: recepcion.id }
+  })
+}
+
+export async function getRecepcion(id, userId, transaction) {
+  const recepcion = await Recepcion.findByPk(id, {
+    include: [
+      {
+        model: OrdenCompra,
+        as: 'orden',
+        attributes: ['id', 'folio', 'estado', 'solicitud_id'],
+        include: [{ model: SolicitudCompra, as: 'solicitud', attributes: ['id', 'empresa_id'] }]
+      },
+      {
+        model: Usuario,
+        as: 'recibidoPor',
+        attributes: ['id', 'nombre_completo']
+      },
+      {
+        model: ConceptoRecepcion,
+        as: 'conceptos',
+        include: [
+          {
+            model: ConceptoOrdenCompra,
+            as: 'conceptoOrden',
+            attributes: ['id', 'descripcion', 'cantidad']
+          }
+        ]
+      }
+    ],
+    transaction
+  })
+  if (!recepcion) throw new NotFoundError('Recepcion no encontrada', { id })
+  await assertEmpresaAsignada(recepcion.orden.solicitud.empresa_id, userId)
+  const historial = await HistorialEstado.findAll({
+    where: { entidad: 'recepcion', entidad_id: recepcion.id },
+    order: [
+      ['fecha', 'DESC'],
+      ['id', 'DESC']
+    ],
+    transaction
+  })
+  return { ...recepcion.toJSON(), historial }
+}
+
+export async function listRecepciones(query, userId) {
+  const scope = await empresaScope(userId, query.empresa_id)
+  const { page, limit, offset, where, order } = parseListQuery(query, {
+    allowedFilters: ['estado', 'orden_compra_id'],
+    allowedSorts: ['id', 'fecha_recepcion', 'folio'],
+    defaultSort: [['id', 'DESC']]
+  })
+
+  if (scope.vacio) return { rows: [], count: 0, page, limit }
+
+  const ordenes = await OrdenCompra.findAll({
+    attributes: ['id'],
+    include: [
+      {
+        model: SolicitudCompra,
+        as: 'solicitud',
+        attributes: [],
+        required: true,
+        where: { empresa_id: scope.ids }
+      }
+    ]
+  })
+  const ordenIds = ordenes.map((o) => o.id)
+  if (!ordenIds.length) return { rows: [], count: 0, page, limit }
+
+  if (query.orden_compra_id) {
+    const requested = Number(query.orden_compra_id)
+    if (!ordenIds.includes(requested)) return { rows: [], count: 0, page, limit }
+    where.orden_compra_id = requested
+  } else {
+    where.orden_compra_id = ordenIds
+  }
+
+  if (query.search) {
+    where.folio = { [Op.like]: `%${query.search}%` }
+  }
+
+  const { rows, count } = await Recepcion.findAndCountAll({
+    where,
+    order,
+    limit,
+    offset,
+    include: recepcionInclude.filter((inc) => inc.as !== 'conceptos')
+  })
+  return { rows, count, page, limit }
+}
+
+export async function recepcionesOpcionesOrdenes(query, userId) {
+  const scope = await empresaScope(userId, query.empresa_id)
+  if (scope.vacio) return []
+
+  const ordenes = await OrdenCompra.findAll({
+    where: { estado: 'enviada' },
+    attributes: ['id', 'folio', 'fecha_orden'],
+    order: [['id', 'DESC']],
+    include: [
+      {
+        model: SolicitudCompra,
+        as: 'solicitud',
+        attributes: ['id', 'folio', 'empresa_id'],
+        required: true,
+        where: { empresa_id: scope.ids }
+      },
+      { model: Proveedor, as: 'proveedor', attributes: ['id', 'razon_social'] },
+      {
+        model: ConceptoOrdenCompra,
+        as: 'conceptos',
+        attributes: ['id', 'descripcion', 'cantidad']
+      }
+    ]
+  })
+  if (!ordenes.length) return []
+
+  const ordenIds = ordenes.map((orden) => orden.id)
+  const [recibidos] = await sequelize.query(
+    `SELECT cr.concepto_orden_id, SUM(cr.cantidad_recibida) AS recibido
+     FROM conceptos_recepcion cr
+     JOIN recepciones r ON r.id = cr.recepcion_id
+     WHERE r.orden_compra_id IN (:ordenIds)
+       AND r.estado <> 'rechazada'
+       AND r.deleted_at IS NULL
+     GROUP BY cr.concepto_orden_id`,
+    { replacements: { ordenIds } }
+  )
+  const recibidoPorConcepto = new Map(
+    recibidos.map((row) => [Number(row.concepto_orden_id), Number(row.recibido)])
+  )
+
+  return ordenes
+    .map((orden) => {
+      const conceptos = (orden.conceptos || [])
+        .map((concepto) => {
+          const pendienteC =
+            Math.round(Number(concepto.cantidad) * 100) -
+            Math.round((recibidoPorConcepto.get(concepto.id) || 0) * 100)
+          return { ...concepto.toJSON(), pendiente: Math.max(0, pendienteC) / 100 }
+        })
+        .filter((concepto) => concepto.pendiente > 0)
+      return {
+        id: orden.id,
+        folio: orden.folio,
+        fecha_orden: orden.fecha_orden,
+        solicitud: orden.solicitud,
+        proveedor: orden.proveedor,
+        conceptos
+      }
+    })
+    .filter((orden) => orden.conceptos.length > 0)
+}

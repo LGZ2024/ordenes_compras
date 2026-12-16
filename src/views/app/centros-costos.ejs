@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <%- include('../partials/head') %>
+</head>
+<body>
+  <%- include('../partials/topbar') %>
+  <div class="app-shell">
+    <%- include('../partials/sidebar') %>
+    <main class="app-content" data-view="centros-costos-view">
+      <h1>Centros de costo</h1>
+
+      <div class="view-toolbar">
+        <select id="centros-empresa" aria-label="Empresa"></select>
+        <input type="search" id="centros-search" placeholder="Buscar centro..." autocomplete="off">
+        <select id="centros-activo">
+          <option value="">Todos</option>
+          <option value="true">Activos</option>
+          <option value="false">Inactivos</option>
+        </select>
+        <button type="button" id="centros-nuevo">Nuevo centro</button>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table" id="centros-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Clave</th>
+              <th>Nombre</th>
+              <th>Activo</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <div class="empty-state" aria-hidden="true">Sin registros</div>
+      </div>
+
+      <div class="pagination">
+        <button type="button" id="centros-prev">Anterior</button>
+        <span id="centros-page">1</span>
+        <button type="button" id="centros-next">Siguiente</button>
+      </div>
+
+      <dialog id="centro-dialog">
+        <form id="centro-form" method="dialog">
+          <input type="hidden" id="centro-id">
+          <label>Clave
+            <input type="text" id="centro-clave" required maxlength="30">
+          </label>
+          <label>Nombre
+            <input type="text" id="centro-nombre" required maxlength="150">
+          </label>
+          <label class="checkbox"><input type="checkbox" id="centro-activo" checked> Activo</label>
+          <div class="dialog-actions">
+            <button type="button" id="centro-cancelar">Cancelar</button>
+            <button type="submit">Guardar</button>
+          </div>
+        </form>
+      </dialog>
+    </main>
+  </div>
+  <%- include('../partials/bottom-scripts') %>
+  <script src="/js/centros-costos.js"></script>
+</body>
+</html>

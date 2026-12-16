@@ -1,0 +1,78 @@
+import { Op } from 'sequelize'
+import { Almacen } from '../../../models/almacenes.js'
+import { Empresa } from '../../../models/empresas.js'
+import { parseListQuery } from '../../../shared/utils/listQuery.js'
+import { toConflict } from '../../../shared/utils/toConflict.js'
+import { assertEmpresaAsignada, empresaScope } from '../../../shared/utils/empresaAccess.js'
+import { NotFoundError } from '../../../shared/utils/CustomError.js'
+
+const almacenInclude = [{ model: Empresa, as: 'empresa', attributes: ['id', 'nombre'] }]
+
+export async function listAlmacenes(query, userId) {
+  const scope = await empresaScope(userId, query.empresa_id)
+  const { page, limit, offset, where, order } = parseListQuery(query, {
+    allowedFilters: ['activo'],
+    allowedSorts: ['id', 'codigo', 'nombre'],
+    defaultSort: [['id', 'DESC']]
+  })
+
+  if (where.activo !== undefined) {
+    where.activo = where.activo === true || ['true', '1'].includes(String(where.activo))
+  }
+  if (query.search) {
+    const term = `%${query.search}%`
+    where[Op.or] = [{ nombre: { [Op.like]: term } }, { codigo: { [Op.like]: term } }]
+  }
+
+  if (scope.vacio) return { rows: [], count: 0, page, limit }
+  where.empresa_id = scope.ids
+
+  const { rows, count } = await Almacen.findAndCountAll({
+    where,
+    order,
+    limit,
+    offset,
+    include: almacenInclude
+  })
+  return { rows, count, page, limit }
+}
+
+export async function getAlmacen(id, userId) {
+  const almacen = await Almacen.findByPk(id, { include: almacenInclude })
+  if (!almacen) throw new NotFoundError('Almacén no encontrado', { id })
+  await assertEmpresaAsignada(almacen.empresa_id, userId)
+  return almacen
+}
+
+export async function createAlmacen(data, userId) {
+  await assertEmpresaAsignada(data.empresa_id, userId)
+  try {
+    const almacen = await Almacen.create(data)
+    return getAlmacen(almacen.id, userId)
+  } catch (error) {
+    throw toConflict(error, 'El código de almacén ya existe para esta empresa')
+  }
+}
+
+export async function updateAlmacen(id, data, userId) {
+  const almacen = await getAlmacen(id, userId)
+  if (data.empresa_id !== undefined) {
+    await assertEmpresaAsignada(data.empresa_id, userId)
+  }
+  Object.assign(almacen, data)
+  almacen.updated_at = new Date()
+  try {
+    await almacen.save()
+    return getAlmacen(id, userId)
+  } catch (error) {
+    throw toConflict(error, 'El código de almacén ya existe para esta empresa')
+  }
+}
+
+export async function deactivateAlmacen(id, userId) {
+  const almacen = await getAlmacen(id, userId)
+  almacen.activo = false
+  almacen.updated_at = new Date()
+  await almacen.save()
+  return almacen
+}

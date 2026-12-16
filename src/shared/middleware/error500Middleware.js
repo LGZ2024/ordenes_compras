@@ -1,0 +1,87 @@
+import logger from '../utils/logger.js'
+import { CustomError } from '../utils/CustomError.js'
+import { envs } from '../../config/env.mjs'
+
+export const error404 = async (req, res, _next) => {
+  res.status(404).render('errorPage', {
+    codeError: '404',
+    title: '404 - Página no encontrada',
+    errorMsg: 'La página que buscas no fue encontrada.'
+  })
+}
+
+export const errorHandler = (err, req, res, _next) => {
+  const correlationId = req.correlationId
+  const errorContext = {
+    correlationId,
+    url: req.originalUrl,
+    method: req.method,
+    userId: req.session?.user?.id,
+    userRole: req.session?.user?.rol,
+    ip: req.ip,
+    userAgent: req.headers['user-agent']
+  }
+
+  logger.logError(err, errorContext)
+
+  const withCorrelation = (payload) => ({
+    ...payload,
+    correlationId
+  })
+
+  // Errores conocidos
+  if (err instanceof CustomError) {
+    return res.status(err.statusCode).json(
+      withCorrelation({
+        error: err.errorCode,
+        message: err.message,
+        details: envs.MODE === 'development' ? err.details : undefined,
+        timestamp: err.timestamp
+      })
+    )
+  }
+
+  // Error de Sequelize
+  if (err.name === 'SequelizeValidationError') {
+    return res.status(400).json(
+      withCorrelation({
+        error: 'VALIDATION_ERROR',
+        message: 'Error de validación en la base de datos',
+        details: err.errors.map((e) => ({
+          field: e.path,
+          message: e.message
+        }))
+      })
+    )
+  }
+
+  if (err.name === 'SequelizeForeignKeyConstraintError') {
+    return res.status(400).json(
+      withCorrelation({
+        error: 'VALIDATION_ERROR',
+        message: 'Referencia inválida: el registro relacionado no existe',
+        timestamp: new Date().toISOString()
+      })
+    )
+  }
+
+  if (err.name === 'SequelizeUniqueConstraintError') {
+    return res.status(409).json(
+      withCorrelation({
+        error: 'CONFLICT',
+        message: 'El registro ya existe (valor duplicado)',
+        timestamp: new Date().toISOString()
+      })
+    )
+  }
+
+  // Error no controlado
+  const statusCode = err.statusCode || 500
+  return res.status(statusCode).json(
+    withCorrelation({
+      error: 'INTERNAL_SERVER_ERROR',
+      message: envs.MODE === 'production' ? 'Error interno del servidor' : err.message,
+      timestamp: new Date().toISOString()
+    })
+  )
+}

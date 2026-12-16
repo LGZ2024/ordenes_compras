@@ -1,0 +1,19 @@
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script nonce="<%= locals.nonce %>">
+  try {
+    if (localStorage.getItem('sidebar-collapsed') === '1') {
+      document.documentElement.dataset.sidebar = 'collapsed'
+    }
+  } catch (error) {
+    /* storage no disponible */
+  }
+</script>
+<title>Sistema — Órdenes de Compra</title>
+<link rel="icon" type="image/webp" href="/images/LogoTransp.webp">
+<link rel="stylesheet" href="/vendors/toastify/toastify.min.css">
+<link rel="stylesheet" href="/vendors/font-awesome/css/font-awesome.min.css">
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/dashboard.css">
+<link rel="stylesheet" href="/css/app-shell.css">

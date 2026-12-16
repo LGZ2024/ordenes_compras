@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <%- include('../partials/head') %>
+</head>
+<body>
+  <%- include('../partials/topbar') %>
+  <div class="app-shell">
+    <%- include('../partials/sidebar') %>
+    <main class="app-content" data-view="servicios-view">
+      <h1>Servicios</h1>
+
+      <div class="view-toolbar">
+        <select id="servicios-empresa" aria-label="Empresa"></select>
+        <input type="search" id="servicios-search" placeholder="Buscar servicio..." autocomplete="off">
+        <select id="servicios-activo">
+          <option value="">Todos</option>
+          <option value="true">Activos</option>
+          <option value="false">Inactivos</option>
+        </select>
+        <button type="button" id="servicios-nuevo">Nuevo servicio</button>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table" id="servicios-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Código</th>
+              <th>Nombre</th>
+              <th>Precio ref.</th>
+              <th>Moneda</th>
+              <th>Activo</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <div class="empty-state" aria-hidden="true">Sin registros</div>
+      </div>
+
+      <div class="pagination">
+        <button type="button" id="servicios-prev">Anterior</button>
+        <span id="servicios-page">1</span>
+        <button type="button" id="servicios-next">Siguiente</button>
+      </div>
+
+      <dialog id="servicio-dialog">
+        <form id="servicio-form" method="dialog">
+          <input type="hidden" id="servicio-id">
+          <label>Código
+            <input type="text" id="servicio-codigo" maxlength="50">
+          </label>
+          <label>Nombre
+            <input type="text" id="servicio-nombre" required maxlength="150">
+          </label>
+          <label>Descripción
+            <textarea id="servicio-descripcion" maxlength="2000"></textarea>
+          </label>
+          <label>Unidad de medida
+            <select id="servicio-unidad"><option value="">Sin unidad</option></select>
+          </label>
+          <label>Precio de referencia
+            <input type="number" id="servicio-precio" min="0" step="0.0001">
+          </label>
+          <label>Moneda
+            <select id="servicio-moneda"></select>
+          </label>
+          <label class="checkbox"><input type="checkbox" id="servicio-activo" checked> Activo</label>
+          <div class="dialog-actions">
+            <button type="button" id="servicio-cancelar">Cancelar</button>
+            <button type="submit">Guardar</button>
+          </div>
+        </form>
+      </dialog>
+    </main>
+  </div>
+  <%- include('../partials/bottom-scripts') %>
+  <script src="/js/servicios.js"></script>
+</body>
+</html>

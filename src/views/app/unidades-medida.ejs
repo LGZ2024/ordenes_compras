@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <%- include('../partials/head') %>
+</head>
+<body>
+  <%- include('../partials/topbar') %>
+  <div class="app-shell">
+    <%- include('../partials/sidebar') %>
+    <main class="app-content" data-view="unidades-medida-view">
+      <h1>Unidades de medida</h1>
+
+      <div class="view-toolbar">
+        <input type="search" id="unidades-search" placeholder="Buscar unidad..." autocomplete="off">
+        <select id="unidades-activo">
+          <option value="">Todas</option>
+          <option value="true">Activas</option>
+          <option value="false">Inactivas</option>
+        </select>
+        <button type="button" id="unidades-nueva">Nueva unidad</button>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table" id="unidades-table">
+          <thead>
+            <tr>
+              <th>Código</th>
+              <th>Nombre</th>
+              <th>Activo</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <div class="empty-state" aria-hidden="true">Sin registros</div>
+      </div>
+
+      <div class="pagination">
+        <button type="button" id="unidades-prev">Anterior</button>
+        <span id="unidades-page">1</span>
+        <button type="button" id="unidades-next">Siguiente</button>
+      </div>
+
+      <dialog id="unidad-dialog">
+        <form id="unidad-form" method="dialog">
+          <input type="hidden" id="unidad-id">
+          <label>Código
+            <input type="text" id="unidad-codigo" required maxlength="20" placeholder="PZ">
+          </label>
+          <label>Nombre
+            <input type="text" id="unidad-nombre" required maxlength="100">
+          </label>
+          <label class="checkbox"><input type="checkbox" id="unidad-activo" checked> Activa</label>
+          <div class="dialog-actions">
+            <button type="button" id="unidad-cancelar">Cancelar</button>
+            <button type="submit">Guardar</button>
+          </div>
+        </form>
+      </dialog>
+    </main>
+  </div>
+  <%- include('../partials/bottom-scripts') %>
+  <script src="/js/unidades-medida.js"></script>
+</body>
+</html>

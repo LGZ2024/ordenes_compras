@@ -1,0 +1,785 @@
+;(function () {
+  const state = { page: 1, limit: 10, search: '', estado: '', total: 0, detalleId: null }
+  const tbody = document.querySelector('#solicitudes-table tbody')
+  const pageLabel = document.getElementById('solicitudes-page')
+  const dialog = document.getElementById('solicitud-dialog')
+  const form = document.getElementById('solicitud-form')
+  const detalle = document.getElementById('solicitud-detalle')
+  const canManage =
+    document.querySelector('[data-view="solicitudes-view"]')?.dataset.canGestionar === 'true'
+
+  const ESTADOS = {
+    pendiente_revision: 'Pendiente',
+    aprobada: 'Aprobada',
+    rechazada: 'Rechazada',
+    en_cotizacion: 'En cotización',
+    proveedor_seleccionado: 'Proveedor seleccionado',
+    orden_generada: 'Orden generada',
+    enviada_proveedor: 'Enviada a proveedor',
+    completada: 'Completada'
+  }
+
+  const escapeHtml = (value) =>
+    String(value ?? '')
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+
+  const toast = (text, ok = true) => {
+    if (typeof Toastify !== 'function') return
+    Toastify({ text, duration: 2500, style: { background: ok ? '#28a745' : '#dc3545' } }).showToast()
+  }
+
+  const readJson = async (res) => {
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) {
+      throw new Error(data.message || data.error || 'Error de solicitud')
+    }
+    return data
+  }
+
+  const load = async () => {
+    const params = new URLSearchParams({ page: state.page, limit: state.limit })
+    if (state.search) params.set('search', state.search)
+    if (state.estado) params.set('estado', state.estado)
+    const data = await readJson(await window.apiFetch(`/api/solicitudes?${params}`))
+    state.total = data.total
+    const maxPage = Math.max(1, Math.ceil(state.total / state.limit))
+    if (state.page > maxPage) {
+      state.page = maxPage
+      return load()
+    }
+    pageLabel.textContent = data.page
+    tbody.innerHTML = data.data
+      .map(
+        (row) => `
+      <tr>
+        <td>${escapeHtml(row.folio)}</td>
+        <td>${escapeHtml(row.fecha_solicitud)}</td>
+        <td>${escapeHtml(row.solicitante ? row.solicitante.nombre_completo : '')}</td>
+        <td>${escapeHtml(row.empresa ? row.empresa.nombre : '')}</td>
+        <td>${escapeHtml(row.centroCosto ? row.centroCosto.clave : '')}</td>
+        <td>${escapeHtml(ESTADOS[row.estado] || row.estado)}</td>
+        <td>
+          <button type="button" data-ver="${row.id}">Ver</button>
+          ${
+            canManage && row.estado === 'pendiente_revision'
+              ? `<button type="button" data-editar="${row.id}">Editar</button>
+                 <button type="button" data-eliminar="${row.id}">Eliminar</button>`
+              : ''
+          }
+        </td>
+      </tr>`
+      )
+      .join('')
+  }
+
+  const fillRefOptions = async (row, tipo) => {
+    const select = row.querySelector('[data-con-ref]')
+    const endpoint = tipo === 'producto' ? '/api/productos/opciones' : '/api/servicios/opciones'
+    const opciones = await readJson(await window.apiFetch(endpoint))
+    select.innerHTML = opciones.data
+      .map((item) => {
+        const code = item.sku || item.codigo || ''
+        return `<option value="${item.id}">${escapeHtml(code ? `${code} — ${item.nombre}` : item.nombre)}</option>`
+      })
+      .join('')
+  }
+
+  const getTipoGeneral = () => document.getElementById('solicitud-tipo').value
+
+  const tipoConceptoOptions = () => {
+    const tipo = getTipoGeneral()
+    if (tipo === 'material') {
+      return '<option value="producto">Producto</option>'
+    }
+    return '<option value="servicio">Servicio</option>'
+  }
+
+  const addConceptoRow = (fila = {}) => {
+    const cont = document.getElementById('solicitud-conceptos')
+    const div = document.createElement('div')
+    div.className = 'accion-fila'
+    div.innerHTML = `
+      <select data-con-tipo>
+        ${tipoConceptoOptions()}
+      </select>
+      <select data-con-ref required></select>
+      <input type="text" data-con-descripcion placeholder="Descripción" value="${escapeHtml(fila.descripcion || '')}" required>
+      <input type="number" data-con-cantidad placeholder="Cant." min="0.01" step="0.01" value="${fila.cantidad ?? ''}" required>
+      <input type="number" data-con-precio placeholder="Precio est." min="0" step="0.01" value="${fila.precio_estimado ?? ''}">
+      <select data-con-unidad></select>
+      <button type="button" data-con-quitar>Quitar</button>`
+    cont.appendChild(div)
+
+    const tipoSelect = div.querySelector('[data-con-tipo]')
+    if (fila.tipo_concepto) tipoSelect.value = fila.tipo_concepto
+
+    tipoSelect.addEventListener('change', () => {
+      fillRefOptions(div, tipoSelect.value).catch((error) => toast(error.message, false))
+    })
+
+    Promise.all([
+      fillRefOptions(div, tipoSelect.value).then(() => {
+        const refId = fila.tipo_concepto === 'servicio' ? fila.servicio_id : fila.producto_id
+        if (refId) div.querySelector('[data-con-ref]').value = String(refId)
+      }),
+      window
+        .apiFetch('/api/unidades-medida/opciones')
+        .then(readJson)
+        .then((opciones) => {
+          div.querySelector('[data-con-unidad]').innerHTML =
+            '<option value="">Sin unidad</option>' +
+            opciones.data
+              .map((u) => `<option value="${u.id}">${escapeHtml(u.nombre)}</option>`)
+              .join('')
+          if (fila.unidad_medida_id) {
+            div.querySelector('[data-con-unidad]').value = String(fila.unidad_medida_id)
+          }
+        })
+    ]).catch((error) => toast(error.message, false))
+  }
+
+  const updateConceptoTipos = () => {
+    const opcionesHtml = tipoConceptoOptions()
+    document.querySelectorAll('#solicitud-conceptos [data-con-tipo]').forEach((select) => {
+      select.innerHTML = opcionesHtml
+      fillRefOptions(select.closest('.accion-fila'), select.value).catch(() => {})
+    })
+  }
+
+  // Distribución por centro de costo
+  let centrosDisponibles = []
+
+  const repartoRowHtml = (centros, dist = {}) => `
+    <div class="reparto-fila">
+      <select data-rep-centro>
+        <option value="">Selecciona centro...</option>
+        ${centros
+          .map(
+            (c) =>
+              `<option value="${c.id}"${String(dist.centro_costo_id) === String(c.id) ? ' selected' : ''}>${escapeHtml(c.clave)} — ${escapeHtml(c.nombre)}</option>`
+          )
+          .join('')}
+      </select>
+      <input type="number" data-rep-pct min="0" max="100" step="0.01" placeholder="%" value="${dist.porcentaje ?? ''}">
+      <button type="button" data-rep-quitar>Quitar</button>
+    </div>`
+
+  const loadCentrosDistribucion = async (empresaId) => {
+    const repartoCont = document.getElementById('solicitud-reparto')
+    if (!empresaId) {
+      centrosDisponibles = []
+      if (repartoCont) repartoCont.innerHTML = ''
+      updateRepartoTotal()
+      return
+    }
+    try {
+      const opciones = await readJson(
+        await window.apiFetch(`/api/centros-costos/opciones?empresa_id=${empresaId}`)
+      )
+      centrosDisponibles = opciones.data || []
+      if (repartoCont) repartoCont.innerHTML = ''
+      updateRepartoTotal()
+    } catch (error) {
+      toast(error.message, false)
+    }
+  }
+
+  const updateRepartoTotal = () => {
+    const total = [...document.querySelectorAll('#solicitud-reparto [data-rep-pct]')]
+      .reduce((sum, input) => sum + (Number(input.value) || 0), 0)
+    const totalEl = document.getElementById('reparto-pct-total')
+    const avisoEl = document.getElementById('reparto-pct-aviso')
+    if (totalEl) totalEl.textContent = total.toFixed(2).replace(/\.00$/, '')
+    if (avisoEl) {
+      if (total > 100) {
+        avisoEl.textContent = '⚠️ Excede 100%'
+        avisoEl.className = 'reparto-aviso error'
+      } else if (total === 100) {
+        avisoEl.textContent = '✓ Completo'
+        avisoEl.className = 'reparto-aviso ok'
+      } else {
+        avisoEl.textContent = `Falta ${(100 - total).toFixed(2).replace(/\.00$/, '')}%`
+        avisoEl.className = 'reparto-aviso'
+      }
+    }
+  }
+
+  const updateRepartoSelects = () => {
+    const selects = [...document.querySelectorAll('#solicitud-reparto [data-rep-centro]')]
+    const seleccionados = new Set(
+      selects.map((s) => s.value).filter((v) => v !== '')
+    )
+    selects.forEach((select) => {
+      const valorActual = select.value
+      ;[...select.options].forEach((opt) => {
+        if (opt.value === '') return
+        if (opt.value === valorActual) {
+          opt.disabled = false
+        } else {
+          opt.disabled = seleccionados.has(opt.value)
+        }
+      })
+    })
+  }
+
+  const addRepartoRow = (dist = {}) => {
+    const cont = document.getElementById('solicitud-reparto')
+    if (!centrosDisponibles.length) {
+      toast('Selecciona primero una empresa con centros de costo', false)
+      return
+    }
+    const div = document.createElement('div')
+    div.innerHTML = repartoRowHtml(centrosDisponibles, dist)
+    const row = div.firstElementChild
+    cont.appendChild(row)
+    row.querySelector('[data-rep-pct]').addEventListener('input', updateRepartoTotal)
+    row.querySelector('[data-rep-centro]').addEventListener('change', updateRepartoSelects)
+    updateRepartoSelects()
+    updateRepartoTotal()
+  }
+
+  const getRepartoData = () => {
+    return [...document.querySelectorAll('#solicitud-reparto .reparto-fila')]
+      .map((fila) => ({
+        centro_costo_id: Number(fila.querySelector('[data-rep-centro]').value),
+        porcentaje: Number(fila.querySelector('[data-rep-pct]').value)
+      }))
+      .filter((r) => r.centro_costo_id && r.porcentaje > 0)
+  }
+
+  const validateReparto = () => {
+    const filas = [...document.querySelectorAll('#solicitud-reparto .reparto-fila')]
+    if (filas.length === 0) return { ok: true, message: '' }
+    const datos = getRepartoData()
+    // Validar centros duplicados
+    const ids = datos.map((r) => r.centro_costo_id)
+    const duplicados = ids.filter((id, i) => ids.indexOf(id) !== i)
+    if (duplicados.length > 0) {
+      return { ok: false, message: 'No puedes seleccionar el mismo centro de costo dos veces' }
+    }
+    const total = datos.reduce((sum, r) => sum + r.porcentaje, 0)
+    if (Math.abs(total - 100) > 0.01) {
+      return { ok: false, message: `La distribución debe sumar exactamente 100% (actual: ${total.toFixed(2)}%)` }
+    }
+    return { ok: true, message: '' }
+  }
+
+  const fillEmpresas = async (selectedId) => {
+    const opciones = await readJson(await window.apiFetch('/api/empresas/opciones'))
+    const select = document.getElementById('solicitud-empresa')
+    select.innerHTML = opciones.data
+      .map((e) => `<option value="${e.id}">${escapeHtml(e.nombre)}</option>`)
+      .join('')
+    if (selectedId) select.value = String(selectedId)
+    return select.value
+  }
+
+  const openCreate = async () => {
+    form.reset()
+    document.getElementById('solicitud-id').value = ''
+    document.getElementById('solicitud-fecha').value = new Date().toISOString().slice(0, 10)
+    const titulo = document.querySelector('#solicitud-dialog .dlg-header h3')
+    if (titulo) titulo.textContent = 'Nueva solicitud de compra'
+    const conceptosCont = document.getElementById('solicitud-conceptos')
+    const repartoCont = document.getElementById('solicitud-reparto')
+    if (conceptosCont) conceptosCont.innerHTML = ''
+    if (repartoCont) repartoCont.innerHTML = ''
+    const empresaId = await fillEmpresas()
+    await loadCentrosDistribucion(empresaId)
+    addConceptoRow()
+    addRepartoRow()
+    dialog.showModal()
+  }
+
+  const openEdit = async (id) => {
+    const sol = await readJson(await window.apiFetch(`/api/solicitudes/${id}`))
+    const datos = sol.data
+    form.reset()
+    document.getElementById('solicitud-id').value = String(datos.id)
+    document.getElementById('solicitud-fecha').value = datos.fecha_solicitud
+    document.getElementById('solicitud-requerida').value = datos.fecha_requerida || ''
+    document.getElementById('solicitud-descripcion').value = datos.descripcion
+    document.getElementById('solicitud-justificacion').value = datos.justificacion
+    document.getElementById('solicitud-tipo').value = datos.tipo
+    const titulo = document.querySelector('#solicitud-dialog .dlg-header h3')
+    if (titulo) titulo.textContent = 'Editar solicitud de compra'
+
+    const conceptosCont = document.getElementById('solicitud-conceptos')
+    const repartoCont = document.getElementById('solicitud-reparto')
+    if (conceptosCont) conceptosCont.innerHTML = ''
+    if (repartoCont) repartoCont.innerHTML = ''
+
+    const empresaId = await fillEmpresas(datos.empresa_id)
+    await loadCentrosDistribucion(empresaId)
+    for (const concepto of datos.conceptos || []) addConceptoRow(concepto)
+
+    const conceptos = datos.conceptos || []
+    const repartos = conceptos.map((concepto) =>
+      (concepto.distribuciones || [])
+        .map((dist) => `${dist.centro_costo_id}:${Number(dist.porcentaje)}`)
+        .sort()
+        .join('|')
+    )
+    if (new Set(repartos).size > 1) {
+      toast(
+        'Los conceptos tenían repartos distintos; se mostrará el del primer concepto y se unificará al guardar'
+      )
+    }
+    const base = (conceptos[0] && conceptos[0].distribuciones) || []
+    if (base.length) {
+      for (const dist of base) {
+        addRepartoRow({
+          centro_costo_id: dist.centro_costo_id,
+          porcentaje: Number(dist.porcentaje)
+        })
+      }
+    } else {
+      addRepartoRow()
+    }
+    dialog.showModal()
+  }
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault()
+    const id = document.getElementById('solicitud-id').value
+    const conceptos = [...document.querySelectorAll('#solicitud-conceptos .accion-fila')].map(
+      (row) => {
+        const tipo = row.querySelector('[data-con-tipo]').value
+        const refId = Number(row.querySelector('[data-con-ref]').value)
+        const unidad = row.querySelector('[data-con-unidad]').value
+        const precio = row.querySelector('[data-con-precio]').value
+        return {
+          descripcion: row.querySelector('[data-con-descripcion]').value,
+          tipo_concepto: tipo,
+          producto_id: tipo === 'producto' ? refId : null,
+          servicio_id: tipo === 'servicio' ? refId : null,
+          cantidad: Number(row.querySelector('[data-con-cantidad]').value),
+          unidad_medida_id: unidad ? Number(unidad) : null,
+          precio_estimado: precio === '' ? null : Number(precio)
+        }
+      }
+    )
+    const distribuciones = getRepartoData()
+    const payload = {
+      empresa_id: Number(document.getElementById('solicitud-empresa').value),
+      centro_costo_id: distribuciones.length > 0 ? distribuciones[0].centro_costo_id : null,
+      tipo: document.getElementById('solicitud-tipo').value,
+      fecha_solicitud: document.getElementById('solicitud-fecha').value,
+      fecha_requerida: document.getElementById('solicitud-requerida').value || null,
+      descripcion: document.getElementById('solicitud-descripcion').value,
+      justificacion: document.getElementById('solicitud-justificacion').value,
+      conceptos,
+      distribuciones
+    }
+
+    // Validar distribución si hay filas
+    const repartoValidacion = validateReparto()
+    if (!repartoValidacion.ok) {
+      toast(repartoValidacion.message, false)
+      return
+    }
+
+    // Validar que centro_costo_id esté presente
+    if (!payload.centro_costo_id) {
+      toast('Agrega al menos un centro de costo en la distribución', false)
+      return
+    }
+
+    try {
+      if (id) {
+        await readJson(
+          await window.apiFetch(`/api/solicitudes/${id}`, { method: 'PATCH', body: payload })
+        )
+        toast('Solicitud actualizada')
+      } else {
+        await readJson(await window.apiFetch('/api/solicitudes', { method: 'POST', body: payload }))
+        toast('Solicitud creada')
+      }
+      dialog.close()
+      await load()
+    } catch (error) {
+      toast(error.message, false)
+    }
+  })
+
+  const openDetalle = async (id) => {
+    const sol = await readJson(await window.apiFetch(`/api/solicitudes/${id}`))
+    state.detalleId = sol.data.id
+    document.getElementById('detalle-folio').textContent =
+      `${sol.data.folio} — ${ESTADOS[sol.data.estado] || sol.data.estado}`
+    document.getElementById('detalle-info').innerHTML = `
+      <p><strong>Solicitante:</strong> ${escapeHtml(sol.data.solicitante ? sol.data.solicitante.nombre_completo : '')}</p>
+      <p><strong>Empresa:</strong> ${escapeHtml(sol.data.empresa ? sol.data.empresa.nombre : '')}</p>
+      <p><strong>Tipo:</strong> ${escapeHtml(sol.data.tipo)}</p>
+      <p><strong>Fecha:</strong> ${escapeHtml(sol.data.fecha_solicitud)}</p>
+      <p><strong>Fecha requerida:</strong> ${escapeHtml(sol.data.fecha_requerida || '—')}</p>
+      <p class="full"><strong>Descripción:</strong> ${escapeHtml(sol.data.descripcion)}</p>
+      <p class="full"><strong>Justificación:</strong> ${escapeHtml(sol.data.justificacion)}</p>
+      ${sol.data.motivo_rechazo ? `<p class="full"><strong>Motivo de rechazo:</strong> ${escapeHtml(sol.data.motivo_rechazo)}</p>` : ''}`
+
+    document.querySelector('#detalle-conceptos tbody').innerHTML = (sol.data.conceptos || [])
+      .map(
+        (c) => `
+      <tr>
+        <td>${escapeHtml(c.descripcion)}</td>
+        <td>${c.cantidad}</td>
+        <td>${escapeHtml(c.unidadMedida ? c.unidadMedida.nombre : '—')}</td>
+        <td>${c.precio_estimado ?? '—'}</td>
+      </tr>`
+      )
+      .join('')
+
+    document.getElementById('detalle-historial').innerHTML = (sol.data.historial || [])
+      .map(
+        (h) =>
+          `<li>${escapeHtml(h.fecha ? new Date(h.fecha).toLocaleString() : '')} — ${escapeHtml(h.estado_anterior || 'inicio')} → <strong>${escapeHtml(h.estado_nuevo)}</strong>${h.comentario ? ` (${escapeHtml(h.comentario)})` : ''}</li>`
+      )
+      .join('')
+
+    const decidible = sol.data.estado === 'pendiente_revision'
+    const aprobarBtn = document.getElementById('detalle-aprobar')
+    if (aprobarBtn) aprobarBtn.style.display = decidible ? '' : 'none'
+    const rechazarBtn = document.getElementById('detalle-rechazar')
+    if (rechazarBtn) rechazarBtn.style.display = decidible ? '' : 'none'
+    if (decidible && canManage) {
+      await renderReparto(sol.data)
+    } else {
+      document.getElementById('detalle-reparto-seccion').style.display = 'none'
+    }
+    detalle.showModal()
+  }
+
+  const repartoCentros = []
+
+  const repartoRow = (centros, dist = {}) => `
+    <div class="reparto-fila">
+      <select data-rep-centro>
+        ${centros
+          .map(
+            (c) =>
+              `<option value="${c.id}"${String(dist.centro_costo_id) === String(c.id) ? ' selected' : ''}>${escapeHtml(c.clave)} — ${escapeHtml(c.nombre)}</option>`
+          )
+          .join('')}
+      </select>
+      <input type="number" data-rep-pct min="0.01" max="100" step="0.01" placeholder="%" value="${dist.porcentaje ?? ''}" required>
+      <button type="button" data-rep-quitar>Quitar</button>
+    </div>`
+
+  const syncRepartoConceptoSelects = (conceptoEl) => {
+    const selects = [...conceptoEl.querySelectorAll('[data-rep-centro]')]
+    const seleccionados = new Set(selects.map((select) => select.value).filter((valor) => valor !== ''))
+    selects.forEach((select) => {
+      const valorActual = select.value
+      ;[...select.options].forEach((opt) => {
+        if (opt.value === '') return
+        opt.disabled = opt.value !== valorActual && seleccionados.has(opt.value)
+      })
+    })
+  }
+
+  const updateRepartoConceptoTotal = (conceptoEl) => {
+    const filas = [...conceptoEl.querySelectorAll('.reparto-fila')]
+    const destino = conceptoEl.querySelector('.reparto-total-line')
+    if (!destino) return
+    if (!filas.length) {
+      destino.textContent = 'Sin centros de costo'
+      destino.className = 'reparto-total-line error'
+      return
+    }
+    const total = filas.reduce(
+      (suma, fila) => suma + Number(fila.querySelector('[data-rep-pct]').value || 0),
+      0
+    )
+    if (Math.abs(total - 100) <= 0.001) {
+      destino.textContent = `Total: ${total.toFixed(2)}% — completo`
+      destino.className = 'reparto-total-line ok'
+    } else if (total < 100) {
+      destino.textContent = `Total: ${total.toFixed(2)}% — faltan ${(100 - total).toFixed(2)}%`
+      destino.className = 'reparto-total-line error'
+    } else {
+      destino.textContent = `Total: ${total.toFixed(2)}% — excede ${(total - 100).toFixed(2)}%`
+      destino.className = 'reparto-total-line error'
+    }
+  }
+
+  const renderReparto = async (sol) => {
+    const seccion = document.getElementById('detalle-reparto-seccion')
+    const cont = document.getElementById('detalle-reparto')
+    const opciones = await readJson(
+      await window.apiFetch(`/api/centros-costos/opciones?empresa_id=${sol.empresa.id}`)
+    )
+    repartoCentros.splice(0, repartoCentros.length, ...opciones.data)
+    seccion.style.display = ''
+    cont.innerHTML = (sol.conceptos || [])
+      .map((c) => {
+        const dists = c.distribuciones || []
+        return `
+      <div class="reparto-concepto" data-concepto="${c.id}">
+        <p><strong>${escapeHtml(c.descripcion)}</strong></p>
+        <div class="reparto-filas">
+          ${dists.map((d) => repartoRow(repartoCentros, d)).join('')}
+        </div>
+        <p class="reparto-total-line"></p>
+        <button type="button" data-rep-agregar>+ Agregar centro</button>
+      </div>`
+      })
+      .join('')
+    cont.querySelectorAll('.reparto-concepto').forEach((conceptoEl) => {
+      syncRepartoConceptoSelects(conceptoEl)
+      updateRepartoConceptoTotal(conceptoEl)
+    })
+  }
+
+  document.getElementById('detalle-reparto').addEventListener('click', (event) => {
+    const concepto = event.target.closest('.reparto-concepto')
+    if (!concepto) return
+    if (event.target.matches('[data-rep-agregar]')) {
+      concepto
+        .querySelector('.reparto-filas')
+        .insertAdjacentHTML('beforeend', repartoRow(repartoCentros))
+      syncRepartoConceptoSelects(concepto)
+      updateRepartoConceptoTotal(concepto)
+    }
+    if (event.target.matches('[data-rep-quitar]')) {
+      event.target.closest('.reparto-fila')?.remove()
+      syncRepartoConceptoSelects(concepto)
+      updateRepartoConceptoTotal(concepto)
+    }
+  })
+
+  document.getElementById('detalle-reparto').addEventListener('change', (event) => {
+    if (event.target.matches('[data-rep-centro]')) {
+      syncRepartoConceptoSelects(event.target.closest('.reparto-concepto'))
+    }
+  })
+
+  document.getElementById('detalle-reparto').addEventListener('input', (event) => {
+    if (event.target.matches('[data-rep-pct]')) {
+      updateRepartoConceptoTotal(event.target.closest('.reparto-concepto'))
+    }
+  })
+
+  document.getElementById('detalle-aplicar-todos').addEventListener('click', () => {
+    const conceptos = [...document.querySelectorAll('#detalle-reparto .reparto-concepto')]
+    if (conceptos.length < 2) {
+      toast('Solo hay un renglón, no hay que replicar')
+      return
+    }
+    // Estado VIVO del primer renglón: clonar innerHTML pierde select/input (.value)
+    const filasOrigen = [...conceptos[0].querySelectorAll('.reparto-fila')].map((fila) => ({
+      centro_costo_id: Number(fila.querySelector('[data-rep-centro]').value),
+      porcentaje: Number(fila.querySelector('[data-rep-pct]').value)
+    }))
+    if (
+      !filasOrigen.length ||
+      filasOrigen.some((fila) => !fila.centro_costo_id || !fila.porcentaje)
+    ) {
+      toast('Define primero el reparto completo del primer renglón', false)
+      return
+    }
+    const sumaOrigen = filasOrigen.reduce((suma, fila) => suma + fila.porcentaje, 0)
+    if (Math.abs(sumaOrigen - 100) > 0.001) {
+      toast('El reparto del primer renglón debe sumar 100% antes de replicar', false)
+      return
+    }
+    for (let i = 1; i < conceptos.length; i++) {
+      conceptos[i].querySelector('.reparto-filas').innerHTML = filasOrigen
+        .map((dist) => repartoRow(repartoCentros, dist))
+        .join('')
+      syncRepartoConceptoSelects(conceptos[i])
+      updateRepartoConceptoTotal(conceptos[i])
+    }
+    toast('Replicado a todos los renglones — revisa y guarda')
+  })
+
+  document.getElementById('detalle-guardar-reparto').addEventListener('click', async () => {
+    const distribuciones = []
+    const sumas = new Map()
+    for (const concepto of document.querySelectorAll('#detalle-reparto .reparto-concepto')) {
+      const conceptoId = Number(concepto.dataset.concepto)
+      const centrosVistos = new Set()
+      for (const fila of concepto.querySelectorAll('.reparto-fila')) {
+        const porcentaje = Number(fila.querySelector('[data-rep-pct]').value)
+        const centroId = Number(fila.querySelector('[data-rep-centro]').value)
+        if (!centroId) {
+          toast('Selecciona un centro de costo en todos los renglones', false)
+          return
+        }
+        if (!(porcentaje > 0)) {
+          toast('Los porcentajes deben ser mayores a 0', false)
+          return
+        }
+        if (centrosVistos.has(centroId)) {
+          const texto = fila.querySelector('[data-rep-centro]').selectedOptions[0]?.textContent || ''
+          toast(`Centro repetido en el mismo concepto: ${texto}`, false)
+          return
+        }
+        centrosVistos.add(centroId)
+        distribuciones.push({
+          concepto_solicitud_id: conceptoId,
+          centro_costo_id: centroId,
+          porcentaje
+        })
+        sumas.set(conceptoId, (sumas.get(conceptoId) || 0) + porcentaje)
+      }
+    }
+    for (const suma of sumas.values()) {
+      if (Math.abs(suma - 100) > 0.001) {
+        toast('Cada renglón debe repartir exactamente 100%', false)
+        return
+      }
+    }
+    if (!distribuciones.length) {
+      toast('Agrega al menos un centro por renglón', false)
+      return
+    }
+    try {
+      await readJson(
+        await window.apiFetch(`/api/solicitudes/${state.detalleId}/distribuciones`, {
+          method: 'PUT',
+          body: { distribuciones }
+        })
+      )
+      toast('Reparto guardado')
+      await openDetalle(state.detalleId)
+    } catch (error) {
+      toast(error.message, false)
+    }
+  })
+
+  document.getElementById('detalle-cerrar').addEventListener('click', () => detalle.close())
+  document.getElementById('detalle-cerrar-x').addEventListener('click', () => detalle.close())
+
+  const aprobarBtnDetalle = document.getElementById('detalle-aprobar')
+  if (aprobarBtnDetalle) {
+    aprobarBtnDetalle.addEventListener('click', async () => {
+      if (!confirm('¿Aprobar esta solicitud?')) return
+      try {
+        await readJson(
+          await window.apiFetch(`/api/solicitudes/${state.detalleId}/aprobar`, { method: 'POST' })
+        )
+        toast('Solicitud aprobada')
+        detalle.close()
+        await load()
+      } catch (error) {
+        toast(error.message, false)
+      }
+    })
+  }
+
+  const rechazarBtnDetalle = document.getElementById('detalle-rechazar')
+  if (rechazarBtnDetalle) {
+    rechazarBtnDetalle.addEventListener('click', async () => {
+      const motivo = prompt('Motivo del rechazo:')
+      if (!motivo || !motivo.trim()) return
+      try {
+        await readJson(
+          await window.apiFetch(`/api/solicitudes/${state.detalleId}/rechazar`, {
+            method: 'POST',
+            body: { motivo_rechazo: motivo.trim() }
+          })
+        )
+        toast('Solicitud rechazada')
+        detalle.close()
+        await load()
+      } catch (error) {
+        toast(error.message, false)
+      }
+    })
+  }
+
+  const nuevaBtn = document.getElementById('solicitudes-nueva')
+  if (nuevaBtn) {
+    nuevaBtn.addEventListener('click', () => {
+      openCreate().catch((error) => toast(error.message, false))
+    })
+  }
+  document.getElementById('solicitud-cancelar').addEventListener('click', () => dialog.close())
+  document.getElementById('solicitud-cancelar-footer').addEventListener('click', () => dialog.close())
+  document
+    .getElementById('solicitud-add-concepto')
+    .addEventListener('click', () => addConceptoRow())
+
+  document.getElementById('solicitud-empresa').addEventListener('change', async (event) => {
+    try {
+      await loadCentrosDistribucion(event.target.value)
+    } catch (error) {
+      toast(error.message, false)
+    }
+  })
+
+  document.getElementById('solicitud-tipo').addEventListener('change', () => {
+    updateConceptoTipos()
+  })
+
+  document.getElementById('solicitud-conceptos').addEventListener('click', (event) => {
+    if (event.target.matches('[data-con-quitar]')) {
+      event.target.closest('.accion-fila')?.remove()
+    }
+  })
+
+  document.getElementById('solicitud-add-centro').addEventListener('click', () => {
+    addRepartoRow()
+  })
+
+  document.getElementById('solicitud-reparto').addEventListener('click', (event) => {
+    if (event.target.matches('[data-rep-quitar]')) {
+      event.target.closest('.reparto-fila')?.remove()
+      updateRepartoSelects()
+      updateRepartoTotal()
+    }
+  })
+
+  tbody.addEventListener('click', (event) => {
+    const ver = event.target.closest('[data-ver]')
+    const editar = event.target.closest('[data-editar]')
+    const eliminar = event.target.closest('[data-eliminar]')
+    if (ver) {
+      openDetalle(Number(ver.dataset.ver)).catch((error) => toast(error.message, false))
+    }
+    if (editar) {
+      openEdit(Number(editar.dataset.editar)).catch((error) => toast(error.message, false))
+    }
+    if (eliminar) {
+      if (!confirm('¿Eliminar esta solicitud? Solo pendientes de revisión.')) return
+      window
+        .apiFetch(`/api/solicitudes/${eliminar.dataset.eliminar}`, { method: 'DELETE' })
+        .then(readJson)
+        .then(() => {
+          toast('Solicitud eliminada')
+          return load()
+        })
+        .catch((error) => toast(error.message, false))
+    }
+  })
+
+  let searchTimer
+  document.getElementById('solicitudes-search').addEventListener('input', (event) => {
+    clearTimeout(searchTimer)
+    searchTimer = setTimeout(() => {
+      state.search = event.target.value.trim()
+      state.page = 1
+      load().catch((error) => toast(error.message, false))
+    }, 300)
+  })
+  document.getElementById('solicitudes-estado').addEventListener('change', (event) => {
+    state.estado = event.target.value
+    state.page = 1
+    load().catch((error) => toast(error.message, false))
+  })
+  document.getElementById('solicitudes-prev').addEventListener('click', () => {
+    if (state.page > 1) state.page -= 1
+    load().catch((error) => toast(error.message, false))
+  })
+  document.getElementById('solicitudes-next').addEventListener('click', () => {
+    if (state.page * state.limit < state.total) {
+      state.page += 1
+      load().catch((error) => toast(error.message, false))
+    }
+  })
+
+  load().catch((error) => toast(error.message, false))
+})()

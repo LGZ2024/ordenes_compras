@@ -1,0 +1,233 @@
+import { Op } from 'sequelize'
+import { Usuario } from '../../../../models/usuarios.js'
+import { Rol } from '../../../../models/roles.js'
+import { Permiso } from '../../../../models/permisos.js'
+import { Modulo } from '../../../../models/modulos.js'
+import { Accion } from '../../../../models/acciones.js'
+import { Empresa } from '../../../../models/empresas.js'
+import { UsuarioEmpresa } from '../../../../models/usuario_empresas.js'
+import { RolPermiso } from '../../../../models/rol_permisos.js'
+import { PermisoAccion } from '../../../../models/permiso_acciones.js'
+import { Producto } from '../../../../models/productos.js'
+import { Servicio } from '../../../../models/servicios.js'
+import { Almacen } from '../../../../models/almacenes.js'
+import { CentroCosto } from '../../../../models/centros_costos.js'
+import { Proveedor } from '../../../../models/proveedores.js'
+import { Moneda } from '../../../../models/monedas.js'
+import { UnidadMedida } from '../../../../models/unidades_medidas.js'
+import { ProveedorProducto } from '../../../../models/proveedor_productos.js'
+import { ProveedorServicio } from '../../../../models/proveedor_servicios.js'
+import { SolicitudCompra } from '../../../../models/solicitudes_compras.js'
+import { HistorialEstado } from '../../../../models/historial_estados.js'
+import { Cotizacion } from '../../../../models/cotizaciones.js'
+import { ConceptoCotizacion } from '../../../../models/conceptos_cotizacion.js'
+import { ConceptoCotizacionImpuesto } from '../../../../models/conceptos_cotizacion_impuestos.js'
+import { PresupuestoCentroCosto } from '../../../../models/presupuestos_centro_costo.js'
+import { MovimientoPresupuesto } from '../../../../models/movimientos_presupuesto.js'
+import { OrdenCompra } from '../../../../models/ordenes_compra.js'
+import { OrdenAprobacion } from '../../../../models/orden_aprobaciones.js'
+import { ConceptoOrdenCompra } from '../../../../models/conceptos_orden_compra.js'
+import { ConceptoOrdenImpuesto } from '../../../../models/conceptos_orden_impuestos.js'
+import { Recepcion } from '../../../../models/recepciones.js'
+import { ConceptoRecepcion } from '../../../../models/conceptos_recepcion.js'
+import { FacturaProveedor } from '../../../../models/facturas_proveedor.js'
+import { ConceptoFactura } from '../../../../models/conceptos_factura.js'
+import { ConceptoFacturaImpuesto } from '../../../../models/conceptos_factura_impuestos.js'
+
+const likeAny = (field, prefixes) => ({
+  [Op.or]: prefixes.map((prefix) => ({ [field]: { [Op.like]: `${prefix}%` } }))
+})
+
+export async function cleanupFixtures(prefixes) {
+  if (!prefixes?.length) return
+
+  const usuarios = await Usuario.findAll({ where: likeAny('usuario', prefixes) })
+  const roles = await Rol.findAll({ where: likeAny('nombre', prefixes) })
+  const permisos = await Permiso.findAll({ where: likeAny('nombre', prefixes) })
+  const modulos = await Modulo.findAll({ where: likeAny('nombre', prefixes) })
+  const acciones = await Accion.findAll({ where: likeAny('nombre', prefixes) })
+  const empresas = await Empresa.findAll({ where: likeAny('nombre', prefixes) })
+
+  const usuarioIds = usuarios.map((usuario) => usuario.id)
+  const rolIds = roles.map((rol) => rol.id)
+  const permisoIds = permisos.map((permiso) => permiso.id)
+  const moduloIds = modulos.map((modulo) => modulo.id)
+  const accionIds = acciones.map((accion) => accion.id)
+  const empresaIds = empresas.map((empresa) => empresa.id)
+
+  // Solicitudes de prueba (paranoid): forzar borrado físico; historial sin FK se limpia aparte
+  const solicitudes = await SolicitudCompra.findAll({
+    where: likeAny('descripcion', prefixes),
+    attributes: ['id'],
+    paranoid: false
+  })
+  const solicitudIds = solicitudes.map((s) => s.id)
+  if (solicitudIds.length) {
+    // Órdenes y sus hijos ANTES que cotizaciones: conceptos_orden_impuestos
+    // referencia conceptos_cotizacion_impuestos (FK RESTRICT)
+    const ordenes = await OrdenCompra.findAll({
+      where: { solicitud_id: solicitudIds },
+      attributes: ['id'],
+      paranoid: false
+    })
+    const ordenIds = ordenes.map((o) => o.id)
+    if (ordenIds.length) {
+      // Recepciones y líneas ANTES que conceptos_orden (FK RESTRICT conceptos_recepcion)
+      const recepciones = await Recepcion.findAll({
+        where: { orden_compra_id: ordenIds },
+        attributes: ['id'],
+        paranoid: false
+      })
+      const recepcionIds = recepciones.map((r) => r.id)
+      if (recepcionIds.length) {
+        await ConceptoRecepcion.destroy({
+          where: { recepcion_id: recepcionIds },
+          force: true
+        })
+        await HistorialEstado.destroy({
+          where: { entidad: 'recepcion', entidad_id: recepcionIds }
+        })
+        await Recepcion.destroy({ where: { id: recepcionIds }, force: true })
+      }
+      const facturas = await FacturaProveedor.findAll({
+        where: { orden_compra_id: ordenIds },
+        attributes: ['id']
+      })
+      const facturaIds = facturas.map((f) => f.id)
+      if (facturaIds.length) {
+        const conceptosFactura = await ConceptoFactura.findAll({
+          where: { factura_id: facturaIds },
+          attributes: ['id']
+        })
+        const conceptoFacturaIds = conceptosFactura.map((c) => c.id)
+        if (conceptoFacturaIds.length) {
+          await ConceptoFacturaImpuesto.destroy({
+            where: { concepto_factura_id: conceptoFacturaIds },
+            force: true
+          })
+          await ConceptoFactura.destroy({ where: { id: conceptoFacturaIds }, force: true })
+        }
+        await HistorialEstado.destroy({
+          where: { entidad: 'factura_proveedor', entidad_uuid: facturaIds }
+        })
+        await FacturaProveedor.destroy({ where: { id: facturaIds }, force: true })
+      }
+      const conceptosOrden = await ConceptoOrdenCompra.findAll({
+        where: { orden_compra_id: ordenIds },
+        attributes: ['id'],
+        paranoid: false
+      })
+      const conceptoOrdenIds = conceptosOrden.map((c) => c.id)
+      if (conceptoOrdenIds.length) {
+        await ConceptoOrdenImpuesto.destroy({
+          where: { concepto_orden_id: conceptoOrdenIds },
+          force: true
+        })
+        await ConceptoOrdenCompra.destroy({
+          where: { id: conceptoOrdenIds },
+          force: true
+        })
+      }
+      const aprobaciones = await OrdenAprobacion.findAll({
+        where: { orden_compra_id: ordenIds },
+        attributes: ['id']
+      })
+      if (aprobaciones.length) {
+        await HistorialEstado.destroy({
+          where: { entidad: 'orden_aprobacion', entidad_id: aprobaciones.map((a) => a.id) }
+        })
+      }
+      await OrdenAprobacion.destroy({ where: { orden_compra_id: ordenIds } })
+      // movimientos con orden_compra_id (compromiso) referencian la orden (FK RESTRICT)
+      await MovimientoPresupuesto.destroy({ where: { orden_compra_id: ordenIds } })
+      await HistorialEstado.destroy({
+        where: { entidad: 'orden_compra', entidad_id: ordenIds }
+      })
+      await OrdenCompra.destroy({ where: { id: ordenIds }, force: true })
+    }
+
+    // Cotizaciones y sus hijos sin CASCADE: borrar en orden de profundidad
+    const cotizaciones = await Cotizacion.findAll({
+      where: { solicitud_id: solicitudIds },
+      attributes: ['id'],
+      paranoid: false
+    })
+    const cotizacionIds = cotizaciones.map((c) => c.id)
+    if (cotizacionIds.length) {
+      const conceptos = await ConceptoCotizacion.findAll({
+        where: { cotizacion_id: cotizacionIds },
+        attributes: ['id'],
+        paranoid: false
+      })
+      const conceptoIds = conceptos.map((c) => c.id)
+      if (conceptoIds.length) {
+        await ConceptoCotizacionImpuesto.destroy({
+          where: { concepto_cotizacion_id: conceptoIds },
+          force: true
+        })
+        await ConceptoCotizacion.destroy({ where: { id: conceptoIds }, force: true })
+      }
+      await Cotizacion.destroy({ where: { id: cotizacionIds }, force: true })
+      await HistorialEstado.destroy({ where: { entidad: 'cotizacion', entidad_id: cotizacionIds } })
+    }
+    await HistorialEstado.destroy({
+      where: { entidad: 'solicitud', entidad_id: solicitudIds }
+    })
+    await SolicitudCompra.destroy({ where: { id: solicitudIds }, force: true })
+  }
+
+  // Filas de precio primero (FK a productos/servicios), luego sus proveedores
+  const proveedores = await Proveedor.findAll({ where: likeAny('razon_social', prefixes) })
+  const proveedorIds = proveedores.map((proveedor) => proveedor.id)
+  if (proveedorIds.length) {
+    await ProveedorProducto.destroy({ where: { proveedor_id: proveedorIds } })
+    await ProveedorServicio.destroy({ where: { proveedor_id: proveedorIds } })
+  }
+
+  // Presupuestos y sus movimientos antes que centros/empresas (FK)
+  if (empresaIds.length) {
+    const presupuestos = await PresupuestoCentroCosto.findAll({
+      where: { empresa_id: empresaIds },
+      attributes: ['id']
+    })
+    const presupuestoIds = presupuestos.map((p) => p.id)
+    if (presupuestoIds.length) {
+      await MovimientoPresupuesto.destroy({ where: { presupuesto_id: presupuestoIds } })
+      await PresupuestoCentroCosto.destroy({ where: { id: presupuestoIds } })
+    }
+  }
+
+  // Catálogos por empresa se borran antes que sus empresas (FK)
+  const scoped = [
+    [Producto, 'nombre'],
+    [Servicio, 'nombre'],
+    [Almacen, 'nombre'],
+    [CentroCosto, 'nombre']
+  ]
+  for (const [Model, field] of scoped) {
+    const where = likeAny(field, prefixes)
+    if (empresaIds.length) where[Op.or].push({ empresa_id: empresaIds })
+    await Model.destroy({ where })
+  }
+  await Proveedor.destroy({ where: likeAny('razon_social', prefixes), force: true })
+  await Moneda.destroy({ where: likeAny('codigo', prefixes) })
+  await UnidadMedida.destroy({ where: likeAny('codigo', prefixes) })
+  if (usuarioIds.length) {
+    await UsuarioEmpresa.destroy({ where: { usuario_id: usuarioIds } })
+  }
+  if (rolIds.length) {
+    await RolPermiso.destroy({ where: { rol_id: rolIds } })
+  }
+  if (permisoIds.length) {
+    await RolPermiso.destroy({ where: { permiso_id: permisoIds } })
+    await PermisoAccion.destroy({ where: { permiso_id: permisoIds } })
+  }
+  if (moduloIds.length) await PermisoAccion.destroy({ where: { modulo_id: moduloIds } })
+  if (accionIds.length) await PermisoAccion.destroy({ where: { accion_id: accionIds } })
+  if (usuarioIds.length) await Usuario.destroy({ where: { id: usuarioIds } })
+  if (rolIds.length) await Rol.destroy({ where: { id: rolIds } })
+  if (permisoIds.length) await Permiso.destroy({ where: { id: permisoIds } })
+  if (moduloIds.length) await Modulo.destroy({ where: { id: moduloIds } })
+  if (accionIds.length) await Accion.destroy({ where: { id: accionIds } })
+  if (empresaIds.length) await Empresa.destroy({ where: { id: empresaIds } })
+}

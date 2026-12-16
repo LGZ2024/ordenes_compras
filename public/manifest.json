@@ -1,0 +1,46 @@
+{
+  "name": "Órdenes de Compra",
+  "short_name": "Órdenes de Compra",
+  "description": "Aplicación para gestión de órdenes de compra",
+  "id": "/?source=pwa",
+  "start_url": "/?source=pwa",
+  "display": "standalone",
+  "scope": "/",
+  "lang": "es-MX",
+  "theme_color": "#0d6efd",
+  "background_color": "#ffffff",
+  "orientation": "any",
+  "categories": ["business", "productivity"],
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "/images/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/images/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Órdenes de compra",
+      "url": "/produccion/dashboard",
+      "description": "Ver órdenes de compra",
+      "icons": [{ "src": "/images/logo.svg", "sizes": "any", "type": "image/svg+xml" }]
+    }
+  ],
+  "related_applications": [],
+  "display_override": ["standalone", "minimal-ui"],
+  "handle_links": "preferred",
+  "launch_handler": {
+    "client_mode": ["focus-existing", "auto"]
+  },
+  "edge_side_panel": {
+    "preferred_width": 400
+  }
+}

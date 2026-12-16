@@ -1,0 +1,5 @@
+$connStr = "mysql -u root ordenes_compra"
+$alchemy = "ALTER TABLE conceptos_factura_impuestos ADD COLUMN naturaleza ENUM('traslado', 'retencion') NOT NULL DEFAULT 'traslado' AFTER exento;"
+Write-Host "Running: $alchemy"
+& mysql -u root ordenes_compra -e "$alchemy"
+Write-Host "Done. Exit code: $LASTEXITCODE"

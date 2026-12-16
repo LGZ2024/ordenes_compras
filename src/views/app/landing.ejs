@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <%- include('../partials/head') %>
+</head>
+<body>
+  <%- include('../partials/topbar') %>
+  <div class="app-shell">
+    <%- include('../partials/sidebar') %>
+    <main class="app-content">
+      <h1>Bienvenido<%= locals.usuario && locals.usuario.usuario ? `, ${locals.usuario.usuario}` : '' %></h1>
+      <p class="landing-sub">Selecciona una sección para comenzar</p>
+      <ul class="landing-links">
+        <% if ((locals.viewPermisos || []).includes('usuarios:gestionar')) { %>
+          <li><a href="/app/usuarios">Gestionar usuarios</a></li>
+        <% } %>
+        <% if ((locals.viewPermisos || []).includes('roles:gestionar')) { %>
+          <li><a href="/app/roles">Gestionar roles</a></li>
+        <% } %>
+        <% if ((locals.viewPermisos || []).includes('permisos:gestionar')) { %>
+          <li><a href="/app/permisos">Gestionar permisos</a></li>
+        <% } %>
+        <% if ((locals.viewPermisos || []).includes('proveedores:gestionar')) { %>
+          <li><a href="/app/proveedores">Proveedores</a></li>
+        <% } %>
+        <% if ((locals.viewPermisos || []).includes('productos:gestionar')) { %>
+          <li><a href="/app/productos">Productos</a></li>
+        <% } %>
+        <% if ((locals.viewPermisos || []).includes('servicios:gestionar')) { %>
+          <li><a href="/app/servicios">Servicios</a></li>
+        <% } %>
+        <% if ((locals.viewPermisos || []).includes('unidades_medida:gestionar')) { %>
+          <li><a href="/app/unidades-medida">Unidades de medida</a></li>
+        <% } %>
+        <% if ((locals.viewPermisos || []).includes('almacenes:gestionar')) { %>
+          <li><a href="/app/almacenes">Almacenes</a></li>
+        <% } %>
+        <% if ((locals.viewPermisos || []).includes('centros_costos:gestionar')) { %>
+          <li><a href="/app/centros-costos">Centros de costo</a></li>
+        <% } %>
+        <% if ((locals.viewPermisos || []).includes('condiciones_pago:gestionar')) { %>
+          <li><a href="/app/condiciones-pago">Condiciones de pago</a></li>
+        <% } %>
+        <% if ((locals.viewPermisos || []).includes('monedas:gestionar')) { %>
+          <li><a href="/app/monedas">Monedas</a></li>
+        <% } %>
+        <% if ((locals.viewPermisos || []).includes('solicitudes:gestionar') || (locals.viewPermisos || []).includes('solicitudes:aprobar')) { %>
+          <li><a href="/app/solicitudes">Solicitudes de compra</a></li>
+        <% } %>
+        <% if ((locals.viewPermisos || []).includes('cotizaciones:gestionar') || (locals.viewPermisos || []).includes('cotizaciones:seleccionar')) { %>
+          <li><a href="/app/cotizaciones">Cotizaciones</a></li>
+        <% } %>
+        <% if ((locals.viewPermisos || []).includes('presupuestos:gestionar')) { %>
+          <li><a href="/app/presupuestos">Presupuestos</a></li>
+        <% } %>
+        <% if ((locals.viewPermisos || []).includes('ordenes:gestionar') || (locals.viewPermisos || []).includes('ordenes:aprobar')) { %>
+          <li><a href="/app/ordenes">Órdenes de compra</a></li>
+        <% } %>
+        <% if ((locals.viewPermisos || []).includes('recepciones:gestionar')) { %>
+          <li><a href="/app/recepciones">Recepciones</a></li>
+        <% } %>
+        <% if ((locals.viewPermisos || []).includes('facturas:gestionar') || (locals.viewPermisos || []).includes('facturas:aprobar')) { %>
+          <li><a href="/app/facturas">Facturas</a></li>
+        <% } %>
+      </ul>
+    </main>
+  </div>
+  <%- include('../partials/bottom-scripts') %>
+</body>
+</html>

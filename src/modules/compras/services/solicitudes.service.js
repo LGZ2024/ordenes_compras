@@ -1,0 +1,596 @@
+import { Op } from 'sequelize'
+import sequelize from '../../../db/db.js'
+import { SolicitudCompra } from '../../../models/solicitudes_compras.js'
+import { ConceptoSolicitud } from '../../../models/conceptos_solicituds.js'
+import { SolicitudAprobacion } from '../../../models/solicitud_aprobaciones.js'
+import { HistorialEstado } from '../../../models/historial_estados.js'
+import { CentroCosto } from '../../../models/centros_costos.js'
+import { Usuario } from '../../../models/usuarios.js'
+import { Empresa } from '../../../models/empresas.js'
+import { UnidadMedida } from '../../../models/unidades_medidas.js'
+import { Producto } from '../../../models/productos.js'
+import { Servicio } from '../../../models/servicios.js'
+import { DistribucionCentroCosto } from '../../../models/distribuciones_centro_costo.js'
+import { PresupuestoCentroCosto } from '../../../models/presupuestos_centro_costo.js'
+import { registrarMovimiento } from './presupuestos.service.js'
+import { parseListQuery } from '../../../shared/utils/listQuery.js'
+import { assertEmpresaAsignada, empresaScope } from '../../../shared/utils/empresaAccess.js'
+import { toConflict } from '../../../shared/utils/toConflict.js'
+import { ConflictError, NotFoundError, ValidationError } from '../../../shared/utils/CustomError.js'
+
+const solicitudInclude = [
+  { model: Usuario, as: 'solicitante', attributes: ['id', 'usuario', 'nombre_completo'] },
+  { model: Empresa, as: 'empresa', attributes: ['id', 'nombre'] },
+  { model: CentroCosto, as: 'centroCosto', attributes: ['id', 'clave', 'nombre'] }
+]
+
+const detailInclude = [
+  ...solicitudInclude,
+  {
+    model: ConceptoSolicitud,
+    as: 'conceptos',
+    include: [
+      { model: UnidadMedida, as: 'unidadMedida', attributes: ['id', 'codigo', 'nombre'] },
+      {
+        model: DistribucionCentroCosto,
+        as: 'distribuciones',
+        include: [{ model: CentroCosto, as: 'centroCosto', attributes: ['id', 'clave', 'nombre'] }]
+      }
+    ]
+  },
+  {
+    model: SolicitudAprobacion,
+    as: 'aprobaciones',
+    include: [{ model: Usuario, as: 'aprobador', attributes: ['id', 'usuario', 'nombre_completo'] }]
+  }
+]
+
+const loadHistorial = async (solicitudId, transaction) =>
+  HistorialEstado.findAll({
+    where: { entidad: 'solicitud', entidad_id: solicitudId },
+    order: [
+      ['fecha', 'DESC'],
+      ['id', 'DESC']
+    ],
+    transaction
+  })
+
+const writeHistorial = (solicitudId, anterior, nuevo, userId, comentario, transaction) =>
+  HistorialEstado.create(
+    {
+      entidad: 'solicitud',
+      entidad_id: solicitudId,
+      estado_anterior: anterior,
+      estado_nuevo: nuevo,
+      usuario_id: userId,
+      comentario: comentario ?? null
+    },
+    { transaction }
+  )
+
+const assertCentroDeEmpresa = async (centroId, empresaId) => {
+  const centro = await CentroCosto.findOne({ where: { id: centroId, empresa_id: empresaId } })
+  if (!centro) {
+    throw new ValidationError('El centro de costo no pertenece a esa empresa')
+  }
+}
+
+const assertRepartoValido = async (reparto, empresaId) => {
+  const total = reparto.reduce((suma, fila) => suma + Number(fila.porcentaje), 0)
+  if (Math.abs(total - 100) > 0.001) {
+    throw new ValidationError('La distribución por centro de costo debe sumar 100%')
+  }
+  const ids = reparto.map((fila) => Number(fila.centro_costo_id))
+  if (new Set(ids).size !== ids.length) {
+    throw new ValidationError('La distribución tiene centros de costo duplicados')
+  }
+  for (const centroId of ids) {
+    await assertCentroDeEmpresa(centroId, empresaId)
+  }
+}
+
+// T1: todo renglón referenciado debe ser catálogo ACTIVO de la empresa de la solicitud
+// (paridad con triggers trg_concepto_catalogo_bi/bu del schema)
+const assertCatalogoPropio = async (conceptos, empresaId) => {
+  const productoIds = [
+    ...new Set(
+      conceptos
+        .filter((concepto) => concepto.tipo_concepto === 'producto')
+        .map((concepto) => concepto.producto_id)
+        .filter(Boolean)
+    )
+  ]
+  const servicioIds = [
+    ...new Set(
+      conceptos
+        .filter((concepto) => concepto.tipo_concepto === 'servicio')
+        .map((concepto) => concepto.servicio_id)
+        .filter(Boolean)
+    )
+  ]
+  if (productoIds.length) {
+    const encontrados = await Producto.count({
+      where: { id: productoIds, empresa_id: empresaId, activo: true }
+    })
+    if (encontrados !== productoIds.length) {
+      throw new ValidationError('El producto no esta activo o no pertenece a la empresa')
+    }
+  }
+  if (servicioIds.length) {
+    const encontrados = await Servicio.count({
+      where: { id: servicioIds, empresa_id: empresaId, activo: true }
+    })
+    if (encontrados !== servicioIds.length) {
+      throw new ValidationError('El servicio no esta activo o no pertenece a la empresa')
+    }
+  }
+}
+
+const nextFolio = async (transaction) => {
+  const year = new Date().getFullYear()
+  // SQL crudo a propósito: incluye filas soft-deleted (unscoped no bastó) para no reusar folios
+  const [rows] = await sequelize.query(
+    'SELECT folio FROM solicitudes_compra WHERE folio LIKE :pat',
+    { replacements: { pat: `SOL-${year}-%` }, transaction }
+  )
+  const max = rows.reduce((acc, row) => {
+    const n = Number(String(row.folio).split('-')[2])
+    return Number.isInteger(n) && n > acc ? n : acc
+  }, 0)
+  return `SOL-${year}-${String(max + 1).padStart(4, '0')}`
+}
+
+export async function listSolicitudes(query, userId) {
+  const scope = await empresaScope(userId, query.empresa_id)
+  const { page, limit, offset, where, order } = parseListQuery(query, {
+    allowedFilters: ['estado'],
+    allowedSorts: ['id', 'fecha_solicitud', 'folio'],
+    defaultSort: [['id', 'DESC']]
+  })
+
+  if (query.search) {
+    const term = `%${query.search}%`
+    where[Op.or] = [{ folio: { [Op.like]: term } }, { descripcion: { [Op.like]: term } }]
+  }
+
+  if (scope.vacio) return { rows: [], count: 0, page, limit }
+  where.empresa_id = scope.ids
+
+  const { rows, count } = await SolicitudCompra.findAndCountAll({
+    where,
+    order,
+    limit,
+    offset,
+    include: solicitudInclude
+  })
+  return { rows, count, page, limit }
+}
+
+export async function getSolicitud(id, userId, transaction) {
+  const solicitud = await SolicitudCompra.findByPk(id, { include: detailInclude, transaction })
+  if (!solicitud) throw new NotFoundError('Solicitud no encontrada', { id })
+  await assertEmpresaAsignada(solicitud.empresa_id, userId)
+  const historial = await loadHistorial(id, transaction)
+  return { ...solicitud.toJSON(), historial }
+}
+
+export async function createSolicitud(data, userId) {
+  await assertEmpresaAsignada(data.empresa_id, userId)
+  await assertCentroDeEmpresa(data.centro_costo_id, data.empresa_id)
+  await assertCatalogoPropio(data.conceptos, data.empresa_id)
+  const reparto = data.distribuciones ?? [
+    { centro_costo_id: data.centro_costo_id, porcentaje: 100 }
+  ]
+  if (data.distribuciones) {
+    await assertRepartoValido(data.distribuciones, data.empresa_id)
+  }
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      return await sequelize.transaction(async (transaction) => {
+        const folio = await nextFolio(transaction)
+        const solicitud = await SolicitudCompra.create(
+          {
+            folio,
+            fecha_solicitud: data.fecha_solicitud,
+            fecha_requerida: data.fecha_requerida ?? null,
+            solicitante_id: userId,
+            empresa_id: data.empresa_id,
+            centro_costo_id: data.centro_costo_id,
+            tipo: data.tipo,
+            descripcion: data.descripcion,
+            justificacion: data.justificacion,
+            estado: 'pendiente_revision'
+          },
+          { transaction }
+        )
+        const conceptosCreados = await ConceptoSolicitud.bulkCreate(
+          data.conceptos.map((concepto) => ({ ...concepto, solicitud_id: solicitud.id })),
+          { transaction }
+        )
+        await DistribucionCentroCosto.bulkCreate(
+          conceptosCreados.flatMap((concepto) =>
+            reparto.map((fila) => ({
+              concepto_solicitud_id: concepto.id,
+              centro_costo_id: fila.centro_costo_id,
+              porcentaje: fila.porcentaje,
+              created_by: userId
+            }))
+          ),
+          { transaction }
+        )
+        await writeHistorial(
+          solicitud.id,
+          null,
+          'pendiente_revision',
+          userId,
+          'Solicitud creada',
+          transaction
+        )
+        return getSolicitud(solicitud.id, userId, transaction)
+      })
+    } catch (error) {
+      if (error?.name === 'SequelizeUniqueConstraintError' && attempt === 0) continue
+      throw toConflict(error, 'No se pudo generar el folio, intente de nuevo')
+    }
+  }
+  throw new ConflictError('No se pudo generar el folio, intente de nuevo')
+}
+
+export async function updateSolicitud(id, data, userId) {
+  const solicitud = await SolicitudCompra.findByPk(id)
+  if (!solicitud) throw new NotFoundError('Solicitud no encontrada', { id })
+  await assertEmpresaAsignada(solicitud.empresa_id, userId)
+
+  const empresaId = data.empresa_id ?? solicitud.empresa_id
+  const centroId = data.centro_costo_id ?? solicitud.centro_costo_id
+  if (data.empresa_id !== undefined || data.centro_costo_id !== undefined) {
+    await assertEmpresaAsignada(empresaId, userId)
+    await assertCentroDeEmpresa(centroId, empresaId)
+  }
+  if (data.distribuciones) {
+    await assertRepartoValido(data.distribuciones, empresaId)
+  }
+
+  return sequelize.transaction(async (transaction) => {
+    // Re-valida estado con lock: una aprobación concurrente gana y esto hace409 (I14)
+    const actual = await SolicitudCompra.findByPk(id, {
+      transaction,
+      lock: transaction.LOCK.UPDATE
+    })
+    // Re-check de empresa tras el lock: si cambió entre la lectura previa y aquí →403
+    await assertEmpresaAsignada(actual.empresa_id, userId)
+    if (actual.estado !== 'pendiente_revision') {
+      throw new ConflictError('Solo se puede editar una solicitud pendiente de revisión')
+    }
+    const centroAnterior = actual.centro_costo_id
+    const fields = { ...data }
+    delete fields.conceptos
+    delete fields.distribuciones
+    Object.assign(actual, fields)
+    actual.updated_at = new Date()
+    await actual.save({ transaction })
+
+    const reparto =
+      data.distribuciones ?? [{ centro_costo_id: actual.centro_costo_id, porcentaje: 100 }]
+
+    if (data.conceptos) {
+      // Contra la empresa vigente post-assign y bajo lock (review: stale-empresa edge)
+      await assertCatalogoPropio(data.conceptos, actual.empresa_id)
+      await ConceptoSolicitud.destroy({
+        where: { solicitud_id: actual.id },
+        force: true,
+        transaction
+      })
+      const conceptosCreados = await ConceptoSolicitud.bulkCreate(
+        data.conceptos.map((concepto) => ({ ...concepto, solicitud_id: actual.id })),
+        { transaction }
+      )
+      await DistribucionCentroCosto.bulkCreate(
+        conceptosCreados.flatMap((concepto) =>
+          reparto.map((fila) => ({
+            concepto_solicitud_id: concepto.id,
+            centro_costo_id: fila.centro_costo_id,
+            porcentaje: fila.porcentaje,
+            created_by: userId
+          }))
+        ),
+        { transaction }
+      )
+    } else if (data.distribuciones) {
+      // Reemplaza el reparto de todos los conceptos vigentes con el enviado
+      const conceptosVigentes = await ConceptoSolicitud.findAll({
+        where: { solicitud_id: actual.id },
+        transaction
+      })
+      const conceptoIds = conceptosVigentes.map((concepto) => concepto.id)
+      if (conceptoIds.length) {
+        await DistribucionCentroCosto.destroy({
+          where: { concepto_solicitud_id: conceptoIds },
+          force: true,
+          transaction
+        })
+      }
+      await DistribucionCentroCosto.bulkCreate(
+        conceptosVigentes.flatMap((concepto) =>
+          reparto.map((fila) => ({
+            concepto_solicitud_id: concepto.id,
+            centro_costo_id: fila.centro_costo_id,
+            porcentaje: fila.porcentaje,
+            created_by: userId
+          }))
+        ),
+        { transaction }
+      )
+    } else if (actual.centro_costo_id !== centroAnterior) {
+      // Remapear solo el default exacto (1 fila, 100%, centro viejo); repartos custom intactos
+      await sequelize.query(
+        `UPDATE distribuciones_centro_costo d
+         JOIN conceptos_solicitud cs ON cs.id = d.concepto_solicitud_id
+         SET d.centro_costo_id = :nuevo
+         WHERE cs.solicitud_id = :solicitud
+           AND d.centro_costo_id = :viejo
+           AND d.porcentaje = 100
+           AND (
+             SELECT COUNT(*) FROM distribuciones_centro_costo x
+             WHERE x.concepto_solicitud_id = d.concepto_solicitud_id
+           ) = 1`,
+        {
+          replacements: {
+            nuevo: actual.centro_costo_id,
+            viejo: centroAnterior,
+            solicitud: actual.id
+          },
+          transaction
+        }
+      )
+    }
+    return getSolicitud(actual.id, userId, transaction)
+  })
+}
+
+export async function deleteSolicitud(id, userId) {
+  const solicitud = await SolicitudCompra.findByPk(id)
+  if (!solicitud) throw new NotFoundError('Solicitud no encontrada', { id })
+  await assertEmpresaAsignada(solicitud.empresa_id, userId)
+
+  return sequelize.transaction(async (transaction) => {
+    // Re-valida estado con lock: una aprobación concurrente gana y esto hace409 (I14)
+    const actual = await SolicitudCompra.findByPk(id, {
+      transaction,
+      lock: transaction.LOCK.UPDATE
+    })
+    // Re-check de empresa tras el lock: si cambió entre la lectura previa y aquí →403
+    await assertEmpresaAsignada(actual.empresa_id, userId)
+    if (actual.estado !== 'pendiente_revision') {
+      throw new ConflictError('Solo se puede eliminar una solicitud pendiente de revisión')
+    }
+    await actual.destroy({ transaction })
+    return actual
+  })
+}
+
+const decidir = async (id, userId, nuevoEstado, motivo, transaction) => {
+  const solicitud = await SolicitudCompra.findByPk(id, {
+    transaction,
+    lock: transaction.LOCK.UPDATE
+  })
+  if (!solicitud) throw new NotFoundError('Solicitud no encontrada', { id })
+  await assertEmpresaAsignada(solicitud.empresa_id, userId)
+  if (solicitud.estado !== 'pendiente_revision') {
+    throw new ConflictError('La solicitud ya fue decidida')
+  }
+
+  const anterior = solicitud.estado
+  solicitud.estado = nuevoEstado
+  solicitud.autorizado_por = userId
+  solicitud.fecha_autorizacion = new Date()
+  if (motivo) solicitud.motivo_rechazo = motivo
+  solicitud.updated_at = new Date()
+  await solicitud.save({ transaction })
+
+  const [aprobacion, creada] = await SolicitudAprobacion.findOrCreate({
+    where: { solicitud_id: solicitud.id, nivel: 1 },
+    defaults: {
+      aprobador_id: userId,
+      estado: nuevoEstado === 'aprobada' ? 'aprobada' : 'rechazada',
+      fecha_decision: new Date()
+    },
+    transaction
+  })
+  if (!creada) {
+    aprobacion.aprobador_id = userId
+    aprobacion.estado = nuevoEstado === 'aprobada' ? 'aprobada' : 'rechazada'
+    aprobacion.fecha_decision = new Date()
+    await aprobacion.save({ transaction })
+  }
+
+  await writeHistorial(solicitud.id, anterior, nuevoEstado, userId, motivo, transaction)
+  if (nuevoEstado === 'aprobada') {
+    await reservarPresupuestoSolicitud(solicitud, userId, transaction)
+  }
+  return getSolicitud(solicitud.id, userId, transaction)
+}
+
+async function reservarPresupuestoSolicitud(solicitud, userId, transaction) {
+  const conceptos = await ConceptoSolicitud.findAll({
+    where: { solicitud_id: solicitud.id },
+    transaction
+  })
+  if (!conceptos.length) {
+    throw new ValidationError('La solicitud debe contener al menos un concepto')
+  }
+  if (conceptos.some((concepto) => concepto.precio_estimado == null)) {
+    throw new ValidationError(
+      'Todos los conceptos requieren precio estimado para validar presupuesto'
+    )
+  }
+
+  // Batch:1 query de distribuciones +1 de presupuestos destino (antes N+1)
+  const distribuciones = await DistribucionCentroCosto.findAll({
+    where: { concepto_solicitud_id: conceptos.map((concepto) => concepto.id) },
+    transaction
+  })
+  const distsPorConcepto = new Map()
+  for (const distribucion of distribuciones) {
+    const key = distribucion.concepto_solicitud_id
+    if (!distsPorConcepto.has(key)) distsPorConcepto.set(key, [])
+    distsPorConcepto.get(key).push(distribucion)
+  }
+
+  const fecha = solicitud.fecha_requerida || solicitud.fecha_solicitud
+  const anio = Number(String(fecha).slice(0, 4))
+  const mes = Number(String(fecha).slice(5, 7))
+  const centros = [...new Set(distribuciones.map((distribucion) => distribucion.centro_costo_id))]
+  const candidatos = centros.length
+    ? await PresupuestoCentroCosto.findAll({
+        where: {
+          empresa_id: solicitud.empresa_id,
+          centro_costo_id: centros,
+          anio,
+          activo: true,
+          mes: { [Op.in]: [mes, 0] }
+        },
+        order: [['mes', 'DESC']],
+        transaction
+      })
+    : []
+  const destinoPorCentro = new Map()
+  for (const candidato of candidatos) {
+    if (!destinoPorCentro.has(candidato.centro_costo_id)) {
+      destinoPorCentro.set(candidato.centro_costo_id, candidato)
+    }
+  }
+
+  const totales = new Map()
+  for (const concepto of conceptos) {
+    const dists = distsPorConcepto.get(concepto.id) || []
+    const suma = dists.reduce((acc, d) => acc + Number(d.porcentaje), 0)
+    if (Math.abs(suma - 100) > 0.001) {
+      throw new ValidationError('El reparto de centros de costo debe sumar 100%')
+    }
+    for (const distribucion of dists) {
+      const destino = destinoPorCentro.get(distribucion.centro_costo_id)
+      if (!destino) continue
+      const monto =
+        Number(concepto.cantidad) *
+        Number(concepto.precio_estimado) *
+        Number(concepto.tipo_cambio_mxn_estimado) *
+        (Number(distribucion.porcentaje) / 100)
+      totales.set(destino.id, (totales.get(destino.id) || 0) + monto)
+    }
+  }
+
+  for (const [presupuestoId, monto] of totales) {
+    const redondeado = Math.round(monto * 100) / 100
+    if (redondeado > 0) {
+      await registrarMovimiento(
+        {
+          presupuesto_id: presupuestoId,
+          tipo: 'reservado',
+          entidad: 'solicitud',
+          entidad_id: solicitud.id,
+          monto: redondeado,
+          usuario_id: userId,
+          comentario: 'Reserva automatica por aprobacion de solicitud'
+        },
+        transaction
+      )
+    }
+  }
+}
+
+export async function setDistribuciones(id, data, userId) {
+  const solicitud = await SolicitudCompra.findByPk(id)
+  if (!solicitud) throw new NotFoundError('Solicitud no encontrada', { id })
+  await assertEmpresaAsignada(solicitud.empresa_id, userId)
+
+  return sequelize.transaction(async (transaction) => {
+    // Lock + validaciones DENTRO de la transaccion: un PUT concurrente con
+    // la aprobacion espera el lock y luego ve 'aprobada' -> 409 (paridad TOCTOU)
+    const actual = await SolicitudCompra.findByPk(id, {
+      transaction,
+      lock: transaction.LOCK.UPDATE
+    })
+    if (actual.estado !== 'pendiente_revision') {
+      throw new ConflictError(
+        'La distribucion solo puede cambiarse mientras la solicitud esta pendiente'
+      )
+    }
+
+    const conceptos = await ConceptoSolicitud.findAll({
+      where: { solicitud_id: actual.id },
+      attributes: ['id'],
+      transaction
+    })
+    const conceptoIds = new Set(conceptos.map((concepto) => concepto.id))
+    const enviados = new Set(data.distribuciones.map((d) => Number(d.concepto_solicitud_id)))
+    for (const conceptoId of enviados) {
+      if (!conceptoIds.has(conceptoId)) {
+        throw new ValidationError('El renglon no pertenece a la solicitud')
+      }
+    }
+    if (enviados.size !== conceptoIds.size) {
+      throw new ValidationError('Debe enviar el reparto de todos los renglones de la solicitud')
+    }
+
+    const vistos = new Set()
+    for (const distribucion of data.distribuciones) {
+      const clave = `${Number(distribucion.concepto_solicitud_id)}:${Number(distribucion.centro_costo_id)}`
+      if (vistos.has(clave)) {
+        throw new ValidationError('Centro duplicado en el reparto del renglón')
+      }
+      vistos.add(clave)
+      const centro = await CentroCosto.findOne({
+        where: {
+          id: distribucion.centro_costo_id,
+          empresa_id: actual.empresa_id,
+          activo: true
+        },
+        transaction
+      })
+      if (!centro) {
+        throw new ValidationError('El centro de costo no pertenece a la empresa de la solicitud')
+      }
+    }
+
+    const porConcepto = new Map()
+    for (const distribucion of data.distribuciones) {
+      const key = Number(distribucion.concepto_solicitud_id)
+      porConcepto.set(key, (porConcepto.get(key) || 0) + Number(distribucion.porcentaje))
+    }
+    for (const suma of porConcepto.values()) {
+      if (Math.abs(suma - 100) > 0.001) {
+        throw new ValidationError('El reparto de centros de costo debe sumar 100%')
+      }
+    }
+
+    for (const conceptoId of porConcepto.keys()) {
+      await DistribucionCentroCosto.destroy({
+        where: { concepto_solicitud_id: conceptoId },
+        force: true,
+        transaction
+      })
+    }
+    await DistribucionCentroCosto.bulkCreate(
+      data.distribuciones.map((distribucion) => ({
+        concepto_solicitud_id: distribucion.concepto_solicitud_id,
+        centro_costo_id: distribucion.centro_costo_id,
+        porcentaje: distribucion.porcentaje,
+        created_by: userId
+      })),
+      { transaction }
+    )
+    return getSolicitud(actual.id, userId, transaction)
+  })
+}
+
+export async function aprobarSolicitud(id, userId) {
+  return sequelize.transaction((transaction) => decidir(id, userId, 'aprobada', null, transaction))
+}
+
+export async function rechazarSolicitud(id, userId, motivo) {
+  return sequelize.transaction((transaction) =>
+    decidir(id, userId, 'rechazada', motivo, transaction)
+  )
+}

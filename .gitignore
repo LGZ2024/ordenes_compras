@@ -1,0 +1,22 @@
+/node_modules
+/.env
+/.env.*
+!.env.example
+/.vscode
+/public/uploads
+/logs/*
+*_debug.log
+/.agents
+/.opencode
+/.superpowers
+/diagram
+/docs/*
+!/docs/superpowers/
+/docker
+/tmp/permisos_rancho_sdd
+/tmp/permisos_rancho_sdd/*
+/logs/*
+/uploads/*
+# git worktrees locales
+.worktrees/
+

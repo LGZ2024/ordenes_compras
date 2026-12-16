@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <%- include('../partials/head') %>
+</head>
+<body>
+  <%- include('../partials/topbar') %>
+  <div class="app-shell">
+    <%- include('../partials/sidebar') %>
+    <main class="app-content" data-view="cotizaciones-view" data-can-gestionar="<%= (locals.viewPermisos || []).includes('cotizaciones:gestionar') %>">
+      <h1>Cotizaciones</h1>
+
+      <div class="view-toolbar">
+        <input type="search" id="cotizaciones-search" placeholder="Buscar número o proveedor..." autocomplete="off">
+        <select id="cotizaciones-estado">
+          <option value="">Todos los estados</option>
+          <option value="borrador">Borrador</option>
+          <option value="recibida">Recibida</option>
+          <option value="seleccionada">Seleccionada</option>
+          <option value="rechazada">Rechazada</option>
+        </select>
+        <% if ((locals.viewPermisos || []).includes('cotizaciones:gestionar')) { %>
+          <button type="button" id="cotizaciones-nueva">Nueva cotización</button>
+        <% } %>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table" id="cotizaciones-table">
+          <thead>
+            <tr>
+              <th>Número</th>
+              <th>Solicitud</th>
+              <th>Proveedor</th>
+              <th>Total</th>
+              <th>Estado</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <div class="empty-state" aria-hidden="true">Sin registros</div>
+      </div>
+
+      <div class="pagination">
+        <button type="button" id="cotizaciones-prev">Anterior</button>
+        <span id="cotizaciones-page">1</span>
+        <button type="button" id="cotizaciones-next">Siguiente</button>
+      </div>
+
+      <dialog id="cotizacion-dialog">
+        <style>
+          #cotizacion-dialog {
+            width: min(900px, 95vw); max-width: min(900px, 95vw); border-radius: 12px; border: none; padding: 0; overflow: hidden;
+          }
+          #cotizacion-dialog .dlg-header {
+            background: #1a2744; color: #fff; padding: 14px 24px; display: flex; align-items: center; justify-content: space-between;
+          }
+          #cotizacion-dialog .dlg-header h3 { margin: 0; font-size: 1.1rem; font-weight: 600; }
+          #cotizacion-dialog .dlg-header .dlg-close { background: none; border: none; color: #fff; font-size: 1.4rem; cursor: pointer; line-height: 1; }
+          #cotizacion-dialog .dlg-body { padding: 20px 24px; max-height: 70vh; overflow-y: auto; overflow-x: hidden; }
+          #cotizacion-dialog .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 20px; }
+          #cotizacion-dialog .form-grid .full { grid-column: 1 / -1; }
+          #cotizacion-dialog label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; font-weight: 500; color: #495057; }
+          #cotizacion-dialog label[hidden] { display: none; }
+          #cotizacion-dialog select,
+          #cotizacion-dialog input[type="date"],
+          #cotizacion-dialog input[type="text"],
+          #cotizacion-dialog input[type="number"] {
+            padding: 8px 10px; border: 1px solid #ced4da; border-radius: 6px; font-size: 0.9rem; width: 100%; box-sizing: border-box; background: #fff;
+          }
+          #cotizacion-dialog select:focus,
+          #cotizacion-dialog input:focus { outline: 2px solid #4a90d9; border-color: transparent; }
+          #cotizacion-dialog select:disabled,
+          #cotizacion-dialog input:disabled { background: #e9ecef; color: #6c757d; cursor: not-allowed; }
+          #cotizacion-dialog .renglones-preview {
+            margin-top: 12px; border: 1px solid #dbe4f0; border-radius: 8px; overflow: hidden; font-size: 0.85rem;
+          }
+          #cotizacion-dialog .renglones-preview:empty { display: none; }
+          #cotizacion-dialog .renglones-head {
+            display: flex; align-items: center; justify-content: space-between;
+            background: #eef4fb; color: #1a2744; padding: 8px 14px; font-weight: 600; font-size: 0.78rem;
+            text-transform: uppercase; letter-spacing: 0.4px;
+          }
+          #cotizacion-dialog .renglones-count {
+            background: #0d6efd; color: #fff; border-radius: 999px; padding: 1px 9px; font-size: 0.72rem; font-weight: 700;
+          }
+          #cotizacion-dialog .renglones-item {
+            display: grid; grid-template-columns: 1fr auto 96px; gap: 12px; align-items: center;
+            padding: 7px 14px; border-top: 1px solid #e9ecef; color: #495057;
+          }
+          #cotizacion-dialog .renglones-desc {
+            color: #212529; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+          }
+          #cotizacion-dialog .renglones-cant { color: #6c757d; font-variant-numeric: tabular-nums; }
+          #cotizacion-dialog .renglones-total {
+            text-align: right; font-weight: 600; color: #1a2744; font-variant-numeric: tabular-nums;
+          }
+          #cotizacion-dialog fieldset { border: 1px solid #dee2e6; border-radius: 8px; padding: 14px; margin: 16px 0 0 0; }
+          #cotizacion-dialog fieldset legend { font-weight: 600; font-size: 0.9rem; color: #1a2744; padding: 0 8px; }
+          #cotizacion-dialog .concepto-card {
+            background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 8px; padding: 10px; margin-bottom: 10px;
+          }
+          #cotizacion-dialog .accion-fila {
+            display: grid; grid-template-columns: 110px minmax(0, 1fr) 120px 90px; gap: 8px; align-items: center;
+          }
+          #cotizacion-dialog .accion-fila > * { min-width: 0; }
+          #cotizacion-dialog .accion-fila [data-con-tipo] { grid-column: 1; grid-row: 1; }
+          #cotizacion-dialog .accion-fila [data-con-ref] { grid-column: 2 / span 3; grid-row: 1; }
+          #cotizacion-dialog .accion-fila [data-con-descripcion] { grid-column: 1 / -1; grid-row: 2; }
+          #cotizacion-dialog .accion-fila [data-con-cantidad] { grid-column: 1; grid-row: 3; }
+          #cotizacion-dialog .accion-fila [data-con-precio] { grid-column: 2; grid-row: 3; }
+          #cotizacion-dialog .accion-fila [data-con-impuesto] { grid-column: 3; grid-row: 3; }
+          #cotizacion-dialog .accion-fila [data-con-quitar] { grid-column: 4; grid-row: 3; }
+          #cotizacion-dialog .accion-fila .impuestos-caja { grid-column: 1 / -1; grid-row: 4; }
+          #cotizacion-dialog .accion-fila button { padding: 8px 10px; border-radius: 6px; font-size: 0.8rem; cursor: pointer; border: 1px solid transparent; }
+          #cotizacion-dialog .accion-fila [data-con-impuesto] { background: #e7f1ff; color: #0d6efd; border-color: #0d6efd; }
+          #cotizacion-dialog .accion-fila [data-con-quitar],
+          #cotizacion-dialog .impuesto-fila [data-imp-quitar] { background: #dc3545; color: #fff; }
+          #cotizacion-dialog .impuestos-caja { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+          #cotizacion-dialog .impuesto-fila { display: grid; grid-template-columns: 100px 100px 90px 90px 80px 70px; gap: 6px; align-items: center; }
+          #cotizacion-dialog .impuesto-fila input,
+          #cotizacion-dialog .impuesto-fila select { padding: 6px 8px; font-size: 0.8rem; }
+          #cotizacion-dialog .cotizacion-precio-referencia { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.8rem; color: #495057; margin-top: 6px; }
+          #cotizacion-dialog .cotizacion-precio-referencia:empty { display: none; }
+          #cotizacion-dialog .cotizacion-precio-referencia button {
+            background: #e7f1ff; color: #0d6efd; border: 1px solid #0d6efd; border-radius: 6px; padding: 4px 10px; font-size: 0.75rem; cursor: pointer;
+          }
+          #cotizacion-dialog .cotizacion-precio-referencia button:disabled { background: #e9ecef; color: #6c757d; border-color: #ced4da; cursor: not-allowed; }
+          #cotizacion-dialog .sustituto-badge {
+            display: inline-block; background: #fff3cd; color: #997404; border: 1px solid #ffe69c;
+            border-radius: 999px; padding: 2px 10px; font-size: 0.72rem; font-weight: 600; margin: 6px 0 0 2px;
+          }
+          #cotizacion-dialog .sustituto-badge[hidden] { display: none; }
+          #cotizacion-dialog .totales-live {
+            display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; padding: 10px 12px; background: #fff; border: 1px solid #e9ecef; border-radius: 8px; font-size: 0.85rem;
+          }
+          #cotizacion-dialog .totales-live span { display: flex; flex-direction: column; gap: 2px; color: #6c757d; }
+          #cotizacion-dialog .totales-live strong { color: #1a2744; font-size: 0.95rem; }
+          #cotizacion-dialog .dlg-footer { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 24px; background: #f8f9fa; border-top: 1px solid #dee2e6; }
+          #cotizacion-dialog .dlg-footer button { padding: 10px 24px; border-radius: 6px; font-size: 0.9rem; cursor: pointer; font-weight: 500; }
+          #cotizacion-dialog .dlg-footer #cotizacion-cancelar { background: #fff; border: 1px solid #ced4da; color: #495057; }
+          #cotizacion-dialog .dlg-footer button[type="submit"] { background: #0d6efd; border: 1px solid #0d6efd; color: #fff; }
+          #cotizacion-dialog .dlg-footer button[type="submit"]:hover { background: #0b5ed7; }
+          @media (max-width: 640px) {
+            #cotizacion-dialog { width: 96vw; }
+            #cotizacion-dialog .dlg-body { padding: 14px; }
+            #cotizacion-dialog .form-grid { grid-template-columns: 1fr; }
+            #cotizacion-dialog .accion-fila { grid-template-columns: 1fr 1fr; }
+            #cotizacion-dialog .accion-fila [data-con-tipo] { grid-column: 1 / -1; grid-row: 1; }
+            #cotizacion-dialog .accion-fila [data-con-ref] { grid-column: 1 / -1; grid-row: 2; }
+            #cotizacion-dialog .accion-fila [data-con-descripcion] { grid-column: 1 / -1; grid-row: 3; }
+            #cotizacion-dialog .accion-fila [data-con-cantidad] { grid-column: 1; grid-row: 4; }
+            #cotizacion-dialog .accion-fila [data-con-precio] { grid-column: 2; grid-row: 4; }
+            #cotizacion-dialog .accion-fila [data-con-impuesto] { grid-column: 1; grid-row: 5; }
+            #cotizacion-dialog .accion-fila [data-con-quitar] { grid-column: 2; grid-row: 5; }
+            #cotizacion-dialog .accion-fila .impuestos-caja { grid-column: 1 / -1; grid-row: 6; }
+            #cotizacion-dialog .impuesto-fila { grid-template-columns: 1fr 1fr; }
+            #cotizacion-dialog .totales-live { grid-template-columns: 1fr 1fr; }
+            #cotizacion-dialog .dlg-footer { padding: 12px 14px; }
+            #cotizacion-dialog .dlg-footer button { flex: 1; padding: 10px 12px; }
+          }
+        </style>
+        <div class="dlg-header">
+          <h3 id="cotizacion-dialog-title">Nueva cotización</h3>
+          <button type="button" class="dlg-close" id="cotizacion-cerrar-x" aria-label="Cerrar">&times;</button>
+        </div>
+        <form id="cotizacion-form" method="dialog">
+          <div class="dlg-body">
+            <div class="form-grid">
+              <label>Solicitud de compra
+                <select id="cotizacion-solicitud" required></select>
+              </label>
+              <label>Proveedor
+                <select id="cotizacion-proveedor" required></select>
+              </label>
+            </div>
+            <div id="cotizacion-renglones" class="renglones-preview"></div>
+            <div class="form-grid" style="margin-top: 12px;">
+              <label>Número de cotización
+                <input type="text" id="cotizacion-numero" maxlength="50">
+              </label>
+              <label>Fecha de cotización
+                <input type="date" id="cotizacion-fecha" required>
+              </label>
+              <label>Fecha de vigencia
+                <input type="date" id="cotizacion-vigencia">
+              </label>
+              <label>Días de entrega
+                <input type="number" id="cotizacion-dias" min="0" step="1">
+              </label>
+              <label>Condición de pago
+                <select id="cotizacion-condicion"></select>
+              </label>
+              <label>Moneda
+                <select id="cotizacion-moneda" required></select>
+              </label>
+              <label class="full" id="cotizacion-tc-field">Tipo de cambio a MXN
+                <input type="number" id="cotizacion-tc" min="0" step="0.0001" placeholder="Requerido si la moneda no es MXN">
+              </label>
+            </div>
+
+            <fieldset>
+              <legend>Conceptos</legend>
+              <div id="cotizacion-conceptos"></div>
+              <div class="totales-live" id="cotizacion-totales">
+                <span>Subtotal <strong id="live-subtotal">0</strong></span>
+                <span>Impuestos <strong id="live-impuestos">0</strong></span>
+                <span>Retenciones <strong id="live-retenciones">0</strong></span>
+                <span>Total <strong id="live-total">0</strong></span>
+              </div>
+            </fieldset>
+          </div>
+
+          <div class="dlg-footer">
+            <button type="button" id="cotizacion-cancelar">Cancelar</button>
+            <button type="submit">Guardar</button>
+          </div>
+        </form>
+      </dialog>
+
+      <dialog id="cotizacion-detalle">
+        <style>
+          #cotizacion-detalle {
+            width: min(900px, 95vw); max-width: min(900px, 95vw); border-radius: 12px;
+            border: none; padding: 0; overflow: hidden;
+          }
+          #cotizacion-detalle .dlg-header {
+            background: #1a2744; color: #fff; padding: 14px 24px;
+            display: flex; align-items: center; justify-content: space-between; gap: 12px;
+          }
+          #cotizacion-detalle .dlg-header h3 { margin: 0; font-size: 1.1rem; font-weight: 600; }
+          #cotizacion-detalle .dlg-header .dlg-close {
+            background: none; border: none; color: #fff; font-size: 1.4rem; cursor: pointer; line-height: 1;
+          }
+          #cotizacion-detalle .dlg-body { padding: 18px 24px; max-height: 70vh; overflow-y: auto; overflow-x: hidden; }
+          #cotizacion-detalle .detalle-grid {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px 18px;
+          }
+          #cotizacion-detalle .detalle-campo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+          #cotizacion-detalle .detalle-campo .etiqueta {
+            font-size: 0.7rem; font-weight: 600; color: #6c757d; text-transform: uppercase; letter-spacing: 0.4px;
+          }
+          #cotizacion-detalle .detalle-campo .valor { font-size: 0.92rem; color: #212529; font-weight: 500; word-break: break-word; }
+          #cotizacion-detalle #detalle-cot-totales {
+            display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 14px;
+            padding: 10px 12px; background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 8px;
+          }
+          #cotizacion-detalle #detalle-cot-totales:empty { display: none; }
+          #cotizacion-detalle .campo-total { display: flex; flex-direction: column; gap: 2px; font-size: 0.76rem; color: #6c757d; }
+          #cotizacion-detalle .campo-total strong { font-size: 0.98rem; color: #1a2744; font-variant-numeric: tabular-nums; }
+          #cotizacion-detalle .campo-total.destacado strong { color: #0d6efd; }
+          #cotizacion-detalle h4 { margin: 18px 0 8px; font-size: 0.92rem; color: #1a2744; }
+          #cotizacion-detalle .tabla-scroll { overflow-x: auto; }
+          #cotizacion-detalle .data-table { min-width: 560px; }
+          #cotizacion-detalle #detalle-cot-historial { margin: 0; padding: 0; list-style: none; border-left: 2px solid #dbe4f0; }
+          #cotizacion-detalle #detalle-cot-historial li {
+            position: relative; padding: 4px 0 4px 16px; font-size: 0.82rem; color: #495057;
+          }
+          #cotizacion-detalle #detalle-cot-historial li::before {
+            content: ''; position: absolute; left: -5px; top: 9px; width: 8px; height: 8px;
+            border-radius: 50%; background: #0d6efd; border: 2px solid #fff;
+          }
+          #cotizacion-detalle .dlg-footer {
+            display: flex; justify-content: flex-end; gap: 10px; padding: 14px 24px;
+            background: #f8f9fa; border-top: 1px solid #dee2e6; flex-wrap: wrap;
+          }
+          #cotizacion-detalle .dlg-footer button {
+            padding: 10px 20px; border-radius: 6px; font-size: 0.9rem; cursor: pointer; font-weight: 500;
+            border: 1px solid #ced4da; background: #fff; color: #495057;
+          }
+          #cotizacion-detalle .dlg-footer #detalle-cot-seleccionar,
+          #cotizacion-detalle .dlg-footer #detalle-cot-recibir {
+            background: #0d6efd; border-color: #0d6efd; color: #fff;
+          }
+          #cotizacion-detalle .dlg-footer #detalle-cot-rechazar {
+            background: #dc3545; border-color: #dc3545; color: #fff;
+          }
+          @media (max-width: 640px) {
+            #cotizacion-detalle { width: 96vw; }
+            #cotizacion-detalle .dlg-body { padding: 14px; }
+            #cotizacion-detalle #detalle-cot-totales { grid-template-columns: 1fr 1fr; }
+            #cotizacion-detalle .dlg-footer { padding: 12px 14px; }
+            #cotizacion-detalle .dlg-footer button { flex: 1; }
+          }
+        </style>
+        <div class="dlg-header">
+          <h3 id="detalle-cot-numero"></h3>
+          <button type="button" class="dlg-close" id="detalle-cot-cerrar" aria-label="Cerrar">&times;</button>
+        </div>
+        <div class="dlg-body">
+          <div id="detalle-cot-info"></div>
+          <div id="detalle-cot-totales"></div>
+          <h4>Conceptos</h4>
+          <div class="tabla-scroll">
+            <table class="data-table" id="detalle-cot-conceptos">
+              <thead>
+                <tr>
+                  <th>Descripción</th>
+                  <th>Cantidad</th>
+                  <th>Unidad</th>
+                  <th>Precio</th>
+                  <th>Impuestos</th>
+                  <th>Total</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <h4>Historial</h4>
+          <ul id="detalle-cot-historial"></ul>
+        </div>
+        <div class="dlg-footer">
+          <% if ((locals.viewPermisos || []).includes('cotizaciones:seleccionar')) { %>
+            <button type="button" id="detalle-cot-rechazar">Rechazar</button>
+            <button type="button" id="detalle-cot-seleccionar">Seleccionar</button>
+          <% } %>
+          <% if ((locals.viewPermisos || []).includes('cotizaciones:gestionar')) { %>
+            <button type="button" id="detalle-cot-recibir">Marcar recibida</button>
+          <% } %>
+        </div>
+      </dialog>
+    </main>
+  </div>
+  <%- include('../partials/bottom-scripts') %>
+  <script src="/js/cotizaciones.js"></script>
+</body>
+</html>

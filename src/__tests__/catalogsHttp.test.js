@@ -1,0 +1,695 @@
+import { afterAll, describe, expect, it } from '@jest/globals'
+import express from 'express'
+import cookieParser from 'cookie-parser'
+import { setupAssociations } from '../config/modelAssociations.js'
+import { cleanupFixtures } from '../modules/users/tests/helpers/cleanup.js'
+import { csrfProtection } from '../shared/middleware/csrf.js'
+import { usuariosModuleRouter } from '../modules/users/routes/index.js'
+import { monedasRouter } from '../modules/catalogs/routes/monedas.routes.js'
+import { unidadesRouter } from '../modules/catalogs/routes/unidades.routes.js'
+import { condicionesRouter } from '../modules/catalogs/routes/condiciones.routes.js'
+import { proveedoresRouter } from '../modules/catalogs/routes/proveedores.routes.js'
+import { productosRouter } from '../modules/catalogs/routes/productos.routes.js'
+import { serviciosRouter } from '../modules/catalogs/routes/servicios.routes.js'
+import { almacenesRouter } from '../modules/catalogs/routes/almacenes.routes.js'
+import { centrosRouter } from '../modules/catalogs/routes/centros.routes.js'
+import { empresasOpcionesRouter } from '../modules/catalogs/routes/empresas.opciones.routes.js'
+import { Empresa } from '../models/empresas.js'
+import { UsuarioEmpresa } from '../models/usuario_empresas.js'
+import { Rol } from '../models/roles.js'
+import { Permiso } from '../models/permisos.js'
+import { RolPermiso } from '../models/rol_permisos.js'
+import { Usuario } from '../models/usuarios.js'
+import { Proveedor } from '../models/proveedores.js'
+import { Producto } from '../models/productos.js'
+import { UnidadMedida } from '../models/unidades_medidas.js'
+import { Almacen } from '../models/almacenes.js'
+import { CentroCosto } from '../models/centros_costos.js'
+import { Servicio } from '../models/servicios.js'
+import { errorHandler } from '../shared/middleware/error500Middleware.js'
+
+const describeDb = process.env.RUN_DB_TESTS === '1' ? describe : describe.skip
+
+const ALL_PERMS = [
+  'usuarios:gestionar',
+  'roles:gestionar',
+  'permisos:gestionar',
+  'proveedores:gestionar',
+  'productos:gestionar',
+  'servicios:gestionar',
+  'unidades_medida:gestionar',
+  'almacenes:gestionar',
+  'centros_costos:gestionar',
+  'condiciones_pago:gestionar',
+  'monedas:gestionar'
+]
+
+const cookiePair = (setCookie, name) => {
+  const match = new RegExp(`${name}=([^;]+)`).exec(setCookie || '')
+  return match ? match[1] : null
+}
+
+describeDb('global catalogs HTTP', () => {
+  afterAll(() =>
+    cleanupFixtures([
+      'cat-admin-',
+      'cat-limited-',
+      'cat-produser-',
+      'cat-e2e-',
+      'cat-ops-',
+      'Cat E2E ',
+      'Producto E2E ',
+      'Prov E2E ',
+      'Prod Nulls ',
+      'Serv Nulls ',
+      'XTS',
+      'UT',
+      'QWZ',
+      'Alm E2E ',
+      'Centro E2E ',
+      'Serv E2E ',
+      'CotOps '
+    ])
+  )
+
+  it('enforces permissions and handles conflicts on global catalogs', async () => {
+    setupAssociations()
+    const suffix = Date.now()
+
+    const makeUser = async (prefix, permisos) => {
+      const rol = await Rol.create({ nombre: `${prefix}-rol-${suffix}` })
+      for (const nombre of permisos) {
+        const [permiso] = await Permiso.findOrCreate({ where: { nombre } })
+        await RolPermiso.findOrCreate({ where: { rol_id: rol.id, permiso_id: permiso.id } })
+      }
+      return Usuario.create({
+        nombre_completo: prefix,
+        usuario: `${prefix}-${suffix}`,
+        password: 'Secret123!',
+        rol_id: rol.id
+      })
+    }
+
+    const admin = await makeUser('cat-admin', ALL_PERMS)
+    const limited = await makeUser('cat-limited', [])
+    const prodUser = await makeUser('cat-produser', ['productos:gestionar'])
+
+    const empresaFix = await Empresa.create({ nombre: `Cat E2E G ${suffix}` })
+    await UsuarioEmpresa.create({ usuario_id: admin.id, empresa_id: empresaFix.id })
+
+    const app = express()
+    app.use(cookieParser())
+    app.use(express.json())
+    app.use(csrfProtection)
+    app.get('/', (_req, res) => res.send('ok'))
+    app.use('/api/usuarios', usuariosModuleRouter)
+    app.use('/api/monedas', monedasRouter)
+    app.use('/api/unidades-medida', unidadesRouter)
+    app.use('/api/condiciones-pago', condicionesRouter)
+    app.use('/api/proveedores', proveedoresRouter)
+    app.use('/api/empresas', empresasOpcionesRouter)
+    app.use('/api/productos', productosRouter)
+    app.use('/api/servicios', serviciosRouter)
+    app.use(errorHandler)
+    const server = app.listen(0)
+    const base = `http://127.0.0.1:${server.address().port}`
+
+    const login = async (usuario) => {
+      const indexRes = await fetch(`${base}/`)
+      const csrf = cookiePair(indexRes.headers.get('set-cookie'), 'csrf_token')
+      const loginRes = await fetch(`${base}/api/usuarios/login`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-csrf-token': csrf,
+          Cookie: `csrf_token=${csrf}`
+        },
+        body: JSON.stringify({ user: usuario.usuario, password: 'Secret123!' })
+      })
+      expect(loginRes.status).toBe(200)
+      const token = cookiePair(loginRes.headers.get('set-cookie'), 'access_token')
+      return {
+        csrf,
+        headers: {
+          'Content-Type': 'application/json',
+          'x-csrf-token': csrf,
+          Cookie: `csrf_token=${csrf}; access_token=${token}`
+        }
+      }
+    }
+
+    try {
+      const adminS = await login(admin)
+      const limitedS = await login(limited)
+      const prodS = await login(prodUser)
+
+      // Permission matrix
+      expect((await fetch(`${base}/api/monedas`, { headers: limitedS.headers })).status).toBe(403)
+      expect(
+        (await fetch(`${base}/api/unidades-medida`, { headers: limitedS.headers })).status
+      ).toBe(403)
+      expect(
+        (await fetch(`${base}/api/condiciones-pago`, { headers: limitedS.headers })).status
+      ).toBe(403)
+      expect((await fetch(`${base}/api/monedas`, { headers: adminS.headers })).status).toBe(200)
+      expect((await fetch(`${base}/api/unidades-medida`, { headers: adminS.headers })).status).toBe(
+        200
+      )
+      expect(
+        (await fetch(`${base}/api/condiciones-pago`, { headers: adminS.headers })).status
+      ).toBe(200)
+
+      // Unique conflicts -> 409
+      const dupUnidad = await fetch(`${base}/api/unidades-medida`, {
+        method: 'POST',
+        headers: adminS.headers,
+        body: JSON.stringify({ codigo: `UT${suffix}`, nombre: `Unidad ${suffix}` })
+      })
+      expect(dupUnidad.status).toBe(201)
+      const dupAgain = await fetch(`${base}/api/unidades-medida`, {
+        method: 'POST',
+        headers: adminS.headers,
+        body: JSON.stringify({ codigo: `UT${suffix}`, nombre: `Unidad2 ${suffix}` })
+      })
+      expect(dupAgain.status).toBe(409)
+
+      // /opciones any-of semantics
+      const unidadesOps = await fetch(`${base}/api/unidades-medida/opciones`, {
+        headers: prodS.headers
+      })
+      expect(unidadesOps.status).toBe(200)
+      const monedasOps = await fetch(`${base}/api/monedas/opciones`, { headers: prodS.headers })
+      expect(monedasOps.status).toBe(200)
+      const condOpsAsProd = await fetch(`${base}/api/condiciones-pago/opciones`, {
+        headers: prodS.headers
+      })
+      expect(condOpsAsProd.status).toBe(403)
+      const condOpsAsAdmin = await fetch(`${base}/api/condiciones-pago/opciones`, {
+        headers: adminS.headers
+      })
+      expect(condOpsAsAdmin.status).toBe(200)
+
+      // opciones payload shape
+      const unidadesData = (await unidadesOps.json()).data
+      expect(unidadesData.length).toBeGreaterThanOrEqual(8)
+      expect(Object.keys(unidadesData[0]).sort()).toEqual(['codigo', 'id', 'nombre'])
+      const monedasData = (await monedasOps.json()).data
+      expect(monedasData.length).toBeGreaterThanOrEqual(4)
+
+      // proveedores (global): permission + unique rfc
+      expect((await fetch(`${base}/api/proveedores`, { headers: limitedS.headers })).status).toBe(
+        403
+      )
+      const prov = await fetch(`${base}/api/proveedores`, {
+        method: 'POST',
+        headers: adminS.headers,
+        body: JSON.stringify({ razon_social: `Prov E2E ${suffix}`, rfc: `RFC${suffix}` })
+      })
+      expect(prov.status).toBe(201)
+      // M14: audit columns creadas por el actor
+      const provRow = await Proveedor.findOne({ where: { razon_social: `Prov E2E ${suffix}` } })
+      expect(Number(provRow.created_by)).toBe(admin.id)
+      const provPatch = await fetch(`${base}/api/proveedores/${provRow.id}`, {
+        method: 'PATCH',
+        headers: adminS.headers,
+        body: JSON.stringify({ razon_social: `Prov E2E Edit ${suffix}` })
+      })
+      expect(provPatch.status).toBe(200)
+      const provRow2 = await Proveedor.findByPk(provRow.id)
+      expect(Number(provRow2.updated_by)).toBe(admin.id)
+      const provDup = await fetch(`${base}/api/proveedores`, {
+        method: 'POST',
+        headers: adminS.headers,
+        body: JSON.stringify({ razon_social: `Prov Dup ${suffix}`, rfc: `RFC${suffix}` })
+      })
+      expect(provDup.status).toBe(409)
+      expect((await fetch(`${base}/api/proveedores`, { headers: adminS.headers })).status).toBe(200)
+
+      // UI sends null for blank optional fields — schemas must accept it
+      const prodNulls = await fetch(`${base}/api/productos`, {
+        method: 'POST',
+        headers: adminS.headers,
+        body: JSON.stringify({
+          empresa_id: (
+            await (await fetch(`${base}/api/empresas/opciones`, { headers: adminS.headers })).json()
+          ).data[0].id,
+          nombre: `Prod Nulls ${suffix}`,
+          sku: null,
+          descripcion: null,
+          unidad_medida_id: 1,
+          precio_referencia: null,
+          moneda: 'MXN',
+          clasificacion: 'P'
+        })
+      })
+      expect(prodNulls.status).toBe(201)
+
+      const monedaNoSimbolo = await fetch(`${base}/api/monedas`, {
+        method: 'POST',
+        headers: adminS.headers,
+        body: JSON.stringify({ codigo: 'XTS', nombre: `Moneda ${suffix}`, simbolo: null })
+      })
+      expect(monedaNoSimbolo.status).toBe(201)
+
+      const servicioNulls = await fetch(`${base}/api/servicios`, {
+        method: 'POST',
+        headers: adminS.headers,
+        body: JSON.stringify({
+          empresa_id: (
+            await (await fetch(`${base}/api/empresas/opciones`, { headers: adminS.headers })).json()
+          ).data[0].id,
+          nombre: `Serv Nulls ${suffix}`,
+          codigo: null,
+          descripcion: null,
+          unidad_medida_id: null,
+          precio_referencia: null,
+          moneda: 'MXN'
+        })
+      })
+      expect(servicioNulls.status).toBe(201)
+
+      // Important#1: list must include unidad_medida for productos
+      const listProd = await (
+        await fetch(`${base}/api/productos?search=${encodeURIComponent(`Prod Nulls ${suffix}`)}`, {
+          headers: adminS.headers
+        })
+      ).json()
+      expect(listProd.data[0].unidadMedida).toBeTruthy()
+      expect(listProd.data[0].unidadMedida.nombre).toBeTruthy()
+
+      // Important#2: Zod validation errors must expose field details (Zod4 uses .issues)
+      const invalid = await fetch(`${base}/api/unidades-medida`, {
+        method: 'POST',
+        headers: adminS.headers,
+        body: JSON.stringify({ codigo: `IV${suffix}` })
+      })
+      expect(invalid.status).toBe(400)
+      const invalidBody = await invalid.json()
+      expect(invalidBody.error).toBe('VALIDATION_ERROR')
+      expect(Array.isArray(invalidBody.details)).toBe(true)
+      expect(invalidBody.details.length).toBeGreaterThan(0)
+      expect(invalidBody.details[0].field).toBe('nombre')
+
+      // minor#6: PATCH cannot change a referenced PK — explicit 400, no silent no-op
+      const monedaEdit = await fetch(`${base}/api/monedas/MXN`, {
+        method: 'PATCH',
+        headers: adminS.headers,
+        body: JSON.stringify({ codigo: 'ZZZ', nombre: 'Peso mexicano' })
+      })
+      expect(monedaEdit.status).toBe(400)
+      expect(
+        (await (await fetch(`${base}/api/monedas/MXN`, { headers: adminS.headers })).json()).data
+          .codigo
+      ).toBe('MXN')
+
+      const unidadEdit = await fetch(`${base}/api/unidades-medida/1`, {
+        method: 'PATCH',
+        headers: adminS.headers,
+        body: JSON.stringify({ codigo: 'ZZZ' })
+      })
+      expect(unidadEdit.status).toBe(400)
+
+      // minor#7: malformed empresa_id -> 400, not 403
+      const badEmpresa = await fetch(`${base}/api/productos?empresa_id=abc`, {
+        headers: adminS.headers
+      })
+      expect(badEmpresa.status).toBe(400)
+
+      // M12: /opciones excluye inactivos (monedas, condiciones, unidades)
+      const monedaNueva = await fetch(`${base}/api/monedas`, {
+        method: 'POST',
+        headers: adminS.headers,
+        body: JSON.stringify({ codigo: 'QWZ', nombre: `Moneda Inactiva ${suffix}` })
+      })
+      expect(monedaNueva.status).toBe(201)
+      const monOff = await fetch(`${base}/api/monedas/QWZ`, {
+        method: 'PATCH',
+        headers: adminS.headers,
+        body: JSON.stringify({ activo: false })
+      })
+      expect(monOff.status).toBe(200)
+      const opsMon = await (
+        await fetch(`${base}/api/monedas/opciones`, { headers: adminS.headers })
+      ).json()
+      expect(opsMon.data.some((m) => m.codigo === 'QWZ')).toBe(false)
+
+      const condNueva = await fetch(`${base}/api/condiciones-pago`, {
+        method: 'POST',
+        headers: adminS.headers,
+        body: JSON.stringify({ nombre: `Cond Inactiva ${suffix}`, dias_credito: 0 })
+      })
+      expect(condNueva.status).toBe(201)
+      const condId = (await condNueva.json()).data.id
+      const condOff = await fetch(`${base}/api/condiciones-pago/${condId}`, {
+        method: 'PATCH',
+        headers: adminS.headers,
+        body: JSON.stringify({ activo: false })
+      })
+      expect(condOff.status).toBe(200)
+      const opsCond = await (
+        await fetch(`${base}/api/condiciones-pago/opciones`, { headers: adminS.headers })
+      ).json()
+      expect(opsCond.data.some((c) => c.id === condId)).toBe(false)
+
+      const uniNueva = await fetch(`${base}/api/unidades-medida`, {
+        method: 'POST',
+        headers: adminS.headers,
+        body: JSON.stringify({ codigo: `QI${suffix % 10000}`, nombre: `Unidad Inactiva ${suffix}` })
+      })
+      expect(uniNueva.status).toBe(201)
+      const uniId = (await uniNueva.json()).data.id
+      const uniOff = await fetch(`${base}/api/unidades-medida/${uniId}`, {
+        method: 'PATCH',
+        headers: adminS.headers,
+        body: JSON.stringify({ activo: false })
+      })
+      expect(uniOff.status).toBe(200)
+      const opsUni = await (
+        await fetch(`${base}/api/unidades-medida/opciones`, { headers: adminS.headers })
+      ).json()
+      expect(opsUni.data.some((u) => u.id === uniId)).toBe(false)
+
+      // M16/I8: FK inválida ->400 vía errorHandler (antes default500)
+      const badFk = await fetch(`${base}/api/productos`, {
+        method: 'POST',
+        headers: adminS.headers,
+        body: JSON.stringify({
+          empresa_id: empresaFix.id,
+          nombre: `FK Invalida ${suffix}`,
+          unidad_medida_id: 999999,
+          clasificacion: 'P'
+        })
+      })
+      expect(badFk.status).toBe(400)
+    } finally {
+      server.close()
+    }
+  })
+
+  it('enforces empresa assignment on scoped catalogs', async () => {
+    setupAssociations()
+    const suffix = Date.now()
+
+    const empresaA = await Empresa.create({ nombre: `Cat E2E A ${suffix}` })
+    const empresaB = await Empresa.create({ nombre: `Cat E2E B ${suffix}` })
+
+    const makeUser = async (prefix, permisos, empresaIds = []) => {
+      const rol = await Rol.create({ nombre: `${prefix}-rol-${suffix}` })
+      for (const nombre of permisos) {
+        const [permiso] = await Permiso.findOrCreate({ where: { nombre } })
+        await RolPermiso.findOrCreate({ where: { rol_id: rol.id, permiso_id: permiso.id } })
+      }
+      const usuario = await Usuario.create({
+        nombre_completo: prefix,
+        usuario: `${prefix}-${suffix}`,
+        password: 'Secret123!',
+        rol_id: rol.id
+      })
+      for (const empresa_id of empresaIds) {
+        await UsuarioEmpresa.create({ usuario_id: usuario.id, empresa_id })
+      }
+      return usuario
+    }
+
+    const admin = await makeUser('cat-e2e-admin', ALL_PERMS, [empresaA.id])
+    const userB = await makeUser('cat-e2e-b', ['productos:gestionar'], [empresaB.id])
+    const none = await makeUser('cat-e2e-none', ['productos:gestionar'])
+    const almacenero = await makeUser('cat-e2e-alm', ['almacenes:gestionar'], [empresaA.id])
+
+    const app = express()
+    app.use(cookieParser())
+    app.use(express.json())
+    app.use(csrfProtection)
+    app.get('/', (_req, res) => res.send('ok'))
+    app.use('/api/usuarios', usuariosModuleRouter)
+    app.use('/api/monedas', monedasRouter)
+    app.use('/api/unidades-medida', unidadesRouter)
+    app.use('/api/condiciones-pago', condicionesRouter)
+    app.use('/api/productos', productosRouter)
+    app.use('/api/servicios', serviciosRouter)
+    app.use('/api/almacenes', almacenesRouter)
+    app.use('/api/centros-costos', centrosRouter)
+    app.use('/api/empresas', empresasOpcionesRouter)
+    const server = app.listen(0)
+    const base = `http://127.0.0.1:${server.address().port}`
+
+    const login = async (usuario) => {
+      const indexRes = await fetch(`${base}/`)
+      const csrf = cookiePair(indexRes.headers.get('set-cookie'), 'csrf_token')
+      const loginRes = await fetch(`${base}/api/usuarios/login`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-csrf-token': csrf,
+          Cookie: `csrf_token=${csrf}`
+        },
+        body: JSON.stringify({ user: usuario.usuario, password: 'Secret123!' })
+      })
+      expect(loginRes.status).toBe(200)
+      const token = cookiePair(loginRes.headers.get('set-cookie'), 'access_token')
+      return {
+        csrf,
+        headers: {
+          'Content-Type': 'application/json',
+          'x-csrf-token': csrf,
+          Cookie: `csrf_token=${csrf}; access_token=${token}`
+        }
+      }
+    }
+
+    try {
+      const adminS = await login(admin)
+      const userBS = await login(userB)
+      const noneS = await login(none)
+      const almaceneroS = await login(almacenero)
+
+      // (a) admin assigned to A creates a producto in A
+      const created = await fetch(`${base}/api/productos`, {
+        method: 'POST',
+        headers: adminS.headers,
+        body: JSON.stringify({
+          empresa_id: empresaA.id,
+          nombre: `Producto E2E ${suffix}`,
+          sku: `SKU-${suffix}`,
+          unidad_medida_id: 1,
+          clasificacion: 'P'
+        })
+      })
+      expect(created.status).toBe(201)
+      const createdId = (await created.json()).data.id
+
+      const adminList = await (
+        await fetch(`${base}/api/productos`, { headers: adminS.headers })
+      ).json()
+      expect(adminList.data.some((row) => row.id === createdId)).toBe(true)
+
+      // (b) userB (empresa B) cannot touch A's producto
+      expect(
+        (await fetch(`${base}/api/productos/${createdId}`, { headers: userBS.headers })).status
+      ).toBe(403)
+      expect(
+        (
+          await fetch(`${base}/api/productos/${createdId}`, {
+            method: 'PATCH',
+            headers: userBS.headers,
+            body: JSON.stringify({ nombre: 'hackeado' })
+          })
+        ).status
+      ).toBe(403)
+      expect(
+        (
+          await fetch(`${base}/api/productos?empresa_id=${empresaA.id}`, {
+            headers: userBS.headers
+          })
+        ).status
+      ).toBe(403)
+
+      const listB = await (await fetch(`${base}/api/productos`, { headers: userBS.headers })).json()
+      expect(listB.data.every((row) => row.empresa_id === empresaB.id)).toBe(true)
+
+      // (c) unassigned user: empty opciones + empty list + create blocked
+      const opsNone = await (
+        await fetch(`${base}/api/empresas/opciones`, { headers: noneS.headers })
+      ).json()
+      expect(opsNone.data).toEqual([])
+      const listNone = await (
+        await fetch(`${base}/api/productos`, { headers: noneS.headers })
+      ).json()
+      expect(listNone.data).toEqual([])
+      expect(
+        (
+          await fetch(`${base}/api/productos`, {
+            method: 'POST',
+            headers: noneS.headers,
+            body: JSON.stringify({
+              empresa_id: empresaA.id,
+              nombre: `X ${suffix}`,
+              unidad_medida_id: 1,
+              clasificacion: 'P'
+            })
+          })
+        ).status
+      ).toBe(403)
+
+      // (d) duplicate SKU same empresa -> 409
+      const dupSku = await fetch(`${base}/api/productos`, {
+        method: 'POST',
+        headers: adminS.headers,
+        body: JSON.stringify({
+          empresa_id: empresaA.id,
+          nombre: `Producto Dup ${suffix}`,
+          sku: `SKU-${suffix}`,
+          unidad_medida_id: 1,
+          clasificacion: 'NP'
+        })
+      })
+      expect(dupSku.status).toBe(409)
+
+      // (e) empresas/opciones honors any-of (almacenes only, assigned A)
+      const opsAlm = await (
+        await fetch(`${base}/api/empresas/opciones`, { headers: almaceneroS.headers })
+      ).json()
+      expect(opsAlm.data.map((e) => e.id)).toEqual([empresaA.id])
+
+      // (f) cross-empresa403 en almacenes/centros/servicios (M16)
+      const almacenA = await Almacen.create({
+        empresa_id: empresaA.id,
+        codigo: `AL${suffix % 100000}`,
+        nombre: `Alm E2E ${suffix}`
+      })
+      const centroA2 = await CentroCosto.create({
+        empresa_id: empresaA.id,
+        clave: `CE${suffix % 10000}`,
+        nombre: `Centro E2E ${suffix}`
+      })
+      const servA = await Servicio.create({
+        empresa_id: empresaA.id,
+        nombre: `Serv E2E ${suffix}`
+      })
+      const almBUser = await makeUser('cat-e2e-almB', ['almacenes:gestionar'], [empresaB.id])
+      const centroBUser = await makeUser(
+        'cat-e2e-centroB',
+        ['centros_costos:gestionar'],
+        [empresaB.id]
+      )
+      const servBUser = await makeUser('cat-e2e-servB', ['servicios:gestionar'], [empresaB.id])
+      const almBS = await login(almBUser)
+      const centroBS = await login(centroBUser)
+      const servBS = await login(servBUser)
+      expect(
+        (await fetch(`${base}/api/almacenes/${almacenA.id}`, { headers: almBS.headers })).status
+      ).toBe(403)
+      expect(
+        (await fetch(`${base}/api/centros-costos/${centroA2.id}`, { headers: centroBS.headers }))
+          .status
+      ).toBe(403)
+      expect(
+        (await fetch(`${base}/api/servicios/${servA.id}`, { headers: servBS.headers })).status
+      ).toBe(403)
+    } finally {
+      server.close()
+    }
+  })
+
+  it('opciones endpoints admit every consuming module permission', async () => {
+    setupAssociations()
+    const suffix = Date.now()
+
+    const makeUser = async (prefix, permisos) => {
+      const rol = await Rol.create({ nombre: `${prefix}-rol-${suffix}` })
+      for (const nombre of permisos) {
+        const [permiso] = await Permiso.findOrCreate({ where: { nombre } })
+        await RolPermiso.findOrCreate({ where: { rol_id: rol.id, permiso_id: permiso.id } })
+      }
+      return Usuario.create({
+        nombre_completo: prefix,
+        usuario: `${prefix}-${suffix}`,
+        password: 'Secret123!',
+        rol_id: rol.id
+      })
+    }
+
+    const provUser = await makeUser('cat-ops-prov', ['proveedores:gestionar'])
+    const cotUser = await makeUser('cat-ops-cot', ['cotizaciones:gestionar'])
+    const solUser = await makeUser('cat-ops-sol', ['solicitudes:gestionar'])
+    const presUser = await makeUser('cat-ops-pres', ['presupuestos:gestionar'])
+
+    const empresaOps = await Empresa.create({ nombre: `CotOps Emp ${suffix}` })
+    await UsuarioEmpresa.create({ usuario_id: cotUser.id, empresa_id: empresaOps.id })
+    const unidadOps = await UnidadMedida.create({
+      codigo: `UT${suffix % 100000000}`,
+      nombre: `CotOps Unidad ${suffix}`
+    })
+    await Producto.create({
+      empresa_id: empresaOps.id,
+      nombre: `CotOps Prod ${suffix}`,
+      clasificacion: 'P',
+      unidad_medida_id: unidadOps.id
+    })
+
+    const app = express()
+    app.use(cookieParser())
+    app.use(express.json())
+    app.use(csrfProtection)
+    app.get('/', (_req, res) => res.send('ok'))
+    app.use('/api/usuarios', usuariosModuleRouter)
+    app.use('/api/monedas', monedasRouter)
+    app.use('/api/condiciones-pago', condicionesRouter)
+    app.use('/api/productos', productosRouter)
+    app.use('/api/servicios', serviciosRouter)
+    app.use('/api/empresas', empresasOpcionesRouter)
+    app.use('/api/centros-costos', centrosRouter)
+    const server = app.listen(0)
+    const base = `http://127.0.0.1:${server.address().port}`
+
+    const login = async (usuario) => {
+      const indexRes = await fetch(`${base}/`)
+      const csrf = cookiePair(indexRes.headers.get('set-cookie'), 'csrf_token')
+      const loginRes = await fetch(`${base}/api/usuarios/login`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-csrf-token': csrf,
+          Cookie: `csrf_token=${csrf}`
+        },
+        body: JSON.stringify({ user: usuario.usuario, password: 'Secret123!' })
+      })
+      expect(loginRes.status).toBe(200)
+      const token = cookiePair(loginRes.headers.get('set-cookie'), 'access_token')
+      return {
+        Cookie: `csrf_token=${csrf}; access_token=${token}`,
+        'x-csrf-token': csrf
+      }
+    }
+
+    try {
+      const provS = await login(provUser)
+      const cotS = await login(cotUser)
+      const solS = await login(solUser)
+      const presS = await login(presUser)
+
+      // I3: monedas/opciones para su consumidor proveedores (antes 403)
+      expect((await fetch(`${base}/api/monedas/opciones`, { headers: provS })).status).toBe(200)
+      // I4-I7: cotizaciones consume monedas, condiciones, productos, servicios
+      expect((await fetch(`${base}/api/monedas/opciones`, { headers: cotS })).status).toBe(200)
+      expect((await fetch(`${base}/api/condiciones-pago/opciones`, { headers: cotS })).status).toBe(
+        200
+      )
+      expect((await fetch(`${base}/api/productos/opciones`, { headers: cotS })).status).toBe(200)
+      expect((await fetch(`${base}/api/servicios/opciones`, { headers: cotS })).status).toBe(200)
+      const prodOps = await (
+        await fetch(`${base}/api/productos/opciones`, { headers: cotS })
+      ).json()
+      expect(prodOps.data[0]).toHaveProperty('unidad_medida_id')
+      // solicitudes consume empresas/opciones
+      expect((await fetch(`${base}/api/empresas/opciones`, { headers: solS })).status).toBe(200)
+      // presupuestos consume empresas/opciones y centros/opciones
+      expect((await fetch(`${base}/api/empresas/opciones`, { headers: presS })).status).toBe(200)
+      expect((await fetch(`${base}/api/centros-costos/opciones`, { headers: presS })).status).toBe(
+        200
+      )
+    } finally {
+      server.close()
+    }
+  })
+})

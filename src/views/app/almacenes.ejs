@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <%- include('../partials/head') %>
+</head>
+<body>
+  <%- include('../partials/topbar') %>
+  <div class="app-shell">
+    <%- include('../partials/sidebar') %>
+    <main class="app-content" data-view="almacenes-view">
+      <h1>Almacenes</h1>
+
+      <div class="view-toolbar">
+        <select id="almacenes-empresa" aria-label="Empresa"></select>
+        <input type="search" id="almacenes-search" placeholder="Buscar almacén..." autocomplete="off">
+        <select id="almacenes-activo">
+          <option value="">Todos</option>
+          <option value="true">Activos</option>
+          <option value="false">Inactivos</option>
+        </select>
+        <button type="button" id="almacenes-nuevo">Nuevo almacén</button>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table" id="almacenes-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Código</th>
+              <th>Nombre</th>
+              <th>Activo</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <div class="empty-state" aria-hidden="true">Sin registros</div>
+      </div>
+
+      <div class="pagination">
+        <button type="button" id="almacenes-prev">Anterior</button>
+        <span id="almacenes-page">1</span>
+        <button type="button" id="almacenes-next">Siguiente</button>
+      </div>
+
+      <dialog id="almacen-dialog">
+        <form id="almacen-form" method="dialog">
+          <input type="hidden" id="almacen-id">
+          <label>Código
+            <input type="text" id="almacen-codigo" required maxlength="30">
+          </label>
+          <label>Nombre
+            <input type="text" id="almacen-nombre" required maxlength="150">
+          </label>
+          <label class="checkbox"><input type="checkbox" id="almacen-activo" checked> Activo</label>
+          <div class="dialog-actions">
+            <button type="button" id="almacen-cancelar">Cancelar</button>
+            <button type="submit">Guardar</button>
+          </div>
+        </form>
+      </dialog>
+    </main>
+  </div>
+  <%- include('../partials/bottom-scripts') %>
+  <script src="/js/almacenes.js"></script>
+</body>
+</html>

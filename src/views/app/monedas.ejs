@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <%- include('../partials/head') %>
+</head>
+<body>
+  <%- include('../partials/topbar') %>
+  <div class="app-shell">
+    <%- include('../partials/sidebar') %>
+    <main class="app-content" data-view="monedas-view">
+      <h1>Monedas</h1>
+
+      <div class="view-toolbar">
+        <input type="search" id="monedas-search" placeholder="Buscar moneda..." autocomplete="off">
+        <select id="monedas-activo">
+          <option value="">Todas</option>
+          <option value="true">Activas</option>
+          <option value="false">Inactivas</option>
+        </select>
+        <button type="button" id="monedas-nueva">Nueva moneda</button>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table" id="monedas-table">
+          <thead>
+            <tr>
+              <th>Código</th>
+              <th>Nombre</th>
+              <th>Símbolo</th>
+              <th>Decimales</th>
+              <th>Activo</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <div class="empty-state" aria-hidden="true">Sin registros</div>
+      </div>
+
+      <div class="pagination">
+        <button type="button" id="monedas-prev">Anterior</button>
+        <span id="monedas-page">1</span>
+        <button type="button" id="monedas-next">Siguiente</button>
+      </div>
+
+      <dialog id="moneda-dialog">
+        <form id="moneda-form" method="dialog">
+          <label>Código (3 letras)
+            <input type="text" id="moneda-codigo" required maxlength="3" pattern="[A-Z]{3}" placeholder="MXN">
+          </label>
+          <label>Nombre
+            <input type="text" id="moneda-nombre" required maxlength="80">
+          </label>
+          <label>Símbolo
+            <input type="text" id="moneda-simbolo" maxlength="8">
+          </label>
+          <label>Decimales (0-4)
+            <input type="number" id="moneda-decimales" min="0" max="4" value="2">
+          </label>
+          <label class="checkbox"><input type="checkbox" id="moneda-activo" checked> Activa</label>
+          <div class="dialog-actions">
+            <button type="button" id="moneda-cancelar">Cancelar</button>
+            <button type="submit">Guardar</button>
+          </div>
+        </form>
+      </dialog>
+    </main>
+  </div>
+  <%- include('../partials/bottom-scripts') %>
+  <script src="/js/monedas.js"></script>
+</body>
+</html>

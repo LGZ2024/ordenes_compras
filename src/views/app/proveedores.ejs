@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <%- include('../partials/head') %>
+</head>
+<body>
+  <%- include('../partials/topbar') %>
+  <div class="app-shell">
+    <%- include('../partials/sidebar') %>
+    <main class="app-content" data-view="proveedores-view">
+      <h1>Proveedores</h1>
+
+      <div class="view-toolbar">
+        <input type="search" id="proveedores-search" placeholder="Buscar proveedor..." autocomplete="off">
+        <select id="proveedores-activo">
+          <option value="">Todos</option>
+          <option value="true">Activos</option>
+          <option value="false">Inactivos</option>
+        </select>
+        <button type="button" id="proveedores-nuevo">Nuevo proveedor</button>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table" id="proveedores-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Razón social</th>
+              <th>RFC</th>
+              <th>Contacto</th>
+              <th>Teléfono</th>
+              <th>Ciudad</th>
+              <th>Activo</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <div class="empty-state" aria-hidden="true">Sin registros</div>
+      </div>
+
+      <div class="pagination">
+        <button type="button" id="proveedores-prev">Anterior</button>
+        <span id="proveedores-page">1</span>
+        <button type="button" id="proveedores-next">Siguiente</button>
+      </div>
+
+      <dialog id="proveedor-dialog">
+        <form id="proveedor-form" method="dialog">
+          <label>Razón social
+            <input type="text" id="proveedor-razon" required maxlength="200">
+          </label>
+          <label>Nombre comercial
+            <input type="text" id="proveedor-comercial" maxlength="200">
+          </label>
+          <label>RFC
+            <input type="text" id="proveedor-rfc" maxlength="20">
+          </label>
+          <label>Contacto
+            <input type="text" id="proveedor-contacto" maxlength="150">
+          </label>
+          <label>Teléfono
+            <input type="text" id="proveedor-telefono" maxlength="30">
+          </label>
+          <label>Correo
+            <input type="email" id="proveedor-correo" maxlength="150">
+          </label>
+          <label>Dirección
+            <input type="text" id="proveedor-direccion" maxlength="250">
+          </label>
+          <label>Ciudad
+            <input type="text" id="proveedor-ciudad" maxlength="100">
+          </label>
+          <label>Estado
+            <input type="text" id="proveedor-estado" maxlength="100">
+          </label>
+          <label>Condición de pago
+            <select id="proveedor-condicion"><option value="">Sin condición</option></select>
+          </label>
+          <label>Cuenta bancaria
+            <input type="text" id="proveedor-cuenta" maxlength="50">
+          </label>
+          <label class="checkbox"><input type="checkbox" id="proveedor-activo" checked> Activo</label>
+          <div class="dialog-actions">
+            <button type="button" id="proveedor-cancelar">Cancelar</button>
+            <button type="submit">Guardar</button>
+          </div>
+        </form>
+      </dialog>
+
+      <dialog id="precios-dialog">
+        <form id="precios-form" method="dialog">
+          <h3 id="precios-title">Precios</h3>
+          <input type="hidden" id="precios-proveedor">
+          <input type="hidden" id="precios-editando">
+
+          <div class="view-toolbar">
+            <label>Tipo
+              <select id="precios-tipo">
+                <option value="producto">Producto</option>
+                <option value="servicio">Servicio</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="precios-tabla-wrap">
+            <table class="data-table" id="precios-table">
+              <thead>
+                <tr>
+                  <th>Referencia</th>
+                  <th>Cód. proveedor</th>
+                  <th>Precio</th>
+                  <th>Moneda</th>
+                  <th>Días</th>
+                  <th>Estado</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+            <div class="empty-state" aria-hidden="true">Sin registros</div>
+          </div>
+
+          <div class="precios-fields">
+            <label>Referencia
+              <select id="precios-producto" required></select>
+            </label>
+            <label>Precio unitario
+              <input type="number" id="precios-precio" min="0" step="0.0001">
+            </label>
+            <label>Moneda
+              <select id="precios-moneda"></select>
+            </label>
+            <label>Días de entrega
+              <input type="number" id="precios-dias" min="0">
+            </label>
+            <label>Cantidad mínima
+              <input type="number" id="precios-minima" min="0" step="0.01">
+            </label>
+            <label>Código del proveedor
+              <input type="text" id="precios-codigo" maxlength="80">
+            </label>
+          </div>
+
+          <div class="dialog-actions">
+            <button type="button" id="precios-cancelar">Cerrar</button>
+            <button type="submit" id="precios-guardar">Guardar precio</button>
+          </div>
+        </form>
+      </dialog>
+    </main>
+  </div>
+  <%- include('../partials/bottom-scripts') %>
+  <script src="/js/proveedores.js"></script>
+</body>
+</html>

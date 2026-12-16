@@ -1,0 +1,102 @@
+import { afterAll, describe, expect, it, jest } from '@jest/globals'
+import sequelize from '../db/db.js'
+import { setupAssociations } from '../config/modelAssociations.js'
+import { cleanupFixtures } from '../modules/users/tests/helpers/cleanup.js'
+import { Empresa } from '../models/empresas.js'
+import { CentroCosto } from '../models/centros_costos.js'
+import { Usuario } from '../models/usuarios.js'
+import { Rol } from '../models/roles.js'
+import { UsuarioEmpresa } from '../models/usuario_empresas.js'
+import { Proveedor } from '../models/proveedores.js'
+import { SolicitudCompra } from '../models/solicitudes_compras.js'
+import { HistorialEstado } from '../models/historial_estados.js'
+
+const describeDb = process.env.RUN_DB_TESTS === '1' ? describe : describe.skip
+
+const enviarCorreoMock = jest.fn(async () => ({ messageId: 'mock-message-id' }))
+jest.unstable_mockModule('../emails/index.js', () => ({ enviarCorreo: enviarCorreoMock }))
+
+const { enviarOrdenProveedor, getOrdenPdf } = await import(
+  '../modules/compras/services/ordenes.service.js'
+)
+
+afterAll(() => cleanupFixtures(['envprov-', 'EnvProv ']))
+
+describeDb('enviarOrdenProveedor', () => {
+  it('devuelve éxito aunque falle el historial y envuelve errores SMTP', async () => {
+    setupAssociations()
+    const suffix = Date.now()
+
+    const rol = await Rol.create({ nombre: `envprov-rol-${suffix}` })
+    const user = await Usuario.create({
+      nombre_completo: 'Env Prov Test',
+      usuario: `envprov-${suffix}`,
+      password: 'Secret123!',
+      rol_id: rol.id
+    })
+    const empresa = await Empresa.create({ nombre: `EnvProv Emp ${suffix}` })
+    await UsuarioEmpresa.create({ usuario_id: user.id, empresa_id: empresa.id })
+    const centro = await CentroCosto.create({
+      empresa_id: empresa.id,
+      clave: `EP${suffix % 10000}`,
+      nombre: `EnvProv Centro ${suffix}`
+    })
+    const proveedor = await Proveedor.create({
+      razon_social: `EnvProv Prov ${suffix}`,
+      correo: 'prov@test.mx'
+    })
+    const solicitud = await SolicitudCompra.create({
+      folio: `SOL-EP-${suffix}`,
+      fecha_solicitud: '2026-12-10',
+      solicitante_id: user.id,
+      empresa_id: empresa.id,
+      centro_costo_id: centro.id,
+      tipo: 'material',
+      descripcion: `EnvProv sol ${suffix}`,
+      justificacion: 'enviar proveedor test',
+      estado: 'orden_generada'
+    })
+    const [cot] = await sequelize.query(
+      `INSERT INTO cotizaciones (solicitud_id, proveedor_id, numero_version, tipo_cambio_mxn, estado, created_at, updated_at)
+       VALUES (${solicitud.id}, ${proveedor.id}, 1, 1, 'seleccionada', NOW(), NOW())`
+    )
+    const [orden] = await sequelize.query(
+      `INSERT INTO ordenes_compra
+         (folio, solicitud_id, proveedor_id, cotizacion_id, fecha_orden, subtotal, impuestos,
+          retenciones, total, moneda, tipo_cambio_mxn, estado, elaborado_por, created_at, updated_at)
+       VALUES ('OC-EP-${suffix}', ${solicitud.id}, ${proveedor.id}, ${cot}, '2026-12-16',
+         0, 0, 0, 0, 'MXN', 1, 'generada', ${user.id}, NOW(), NOW())`
+    )
+
+    try {
+      // historial falla después del envío -> igual éxito (no reenviar)
+      const spyHist = jest.spyOn(HistorialEstado, 'create').mockRejectedValue(new Error('db down'))
+      const ok = await enviarOrdenProveedor(orden, user.id)
+      expect(ok).toEqual({ success: true, messageId: 'mock-message-id' })
+      expect(enviarCorreoMock).toHaveBeenCalledTimes(1)
+      spyHist.mockRestore()
+
+      // SMTP falla -> error envuelto y claro (no crudo)
+      enviarCorreoMock.mockRejectedValueOnce(new Error('SMTP down'))
+      await expect(enviarOrdenProveedor(orden, user.id)).rejects.toThrow(
+        'No se pudo enviar el correo al proveedor: SMTP down'
+      )
+
+      // descarga PDF de la misma orden
+      const { folio, pdf } = await getOrdenPdf(orden, user.id)
+      expect(folio).toBe(`OC-EP-${suffix}`)
+      expect(Buffer.isBuffer(pdf)).toBe(true)
+      expect(pdf.subarray(0, 4).toString()).toBe('%PDF')
+    } finally {
+      await sequelize.query(`DELETE FROM ordenes_compra WHERE id = ${orden}`)
+      await sequelize.query(`DELETE FROM cotizaciones WHERE id = ${cot}`)
+      await solicitud.destroy({ force: true })
+      await proveedor.destroy({ force: true })
+      await centro.destroy({ force: true })
+      await UsuarioEmpresa.destroy({ where: { usuario_id: user.id, empresa_id: empresa.id } })
+      await empresa.destroy({ force: true })
+      await user.destroy({ force: true })
+      await rol.destroy({ force: true })
+    }
+  })
+})

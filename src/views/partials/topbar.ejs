@@ -1,0 +1,10 @@
+<header class="app-topbar">
+  <div class="topbar-brand">
+    <img src="/images/logo.svg" alt="" class="topbar-logo">
+    <span class="topbar-title">Órdenes de Compra</span>
+  </div>
+  <div class="topbar-user">
+    <span class="topbar-username"><%= locals.usuario && usuario.usuario ? usuario.usuario : '' %></span>
+    <button type="button" id="btn-logout">Cerrar sesión</button>
+  </div>
+</header>

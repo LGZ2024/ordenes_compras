@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <%- include('../partials/head') %>
+</head>
+<body>
+  <%- include('../partials/topbar') %>
+  <div class="app-shell">
+    <%- include('../partials/sidebar') %>
+    <main class="app-content" data-view="recepciones-view">
+      <h1>Recepciones</h1>
+
+      <div class="view-toolbar">
+        <input type="search" id="recepciones-search" placeholder="Buscar folio..." autocomplete="off">
+        <select id="recepciones-estado">
+          <option value="">Todos los estados</option>
+          <option value="parcial">Parcial</option>
+          <option value="completa">Completa</option>
+          <option value="rechazada">Rechazada</option>
+        </select>
+        <button type="button" id="recepcion-nueva">Nueva recepción</button>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table" id="recepciones-table">
+          <thead>
+            <tr>
+              <th>Folio</th>
+              <th>Orden</th>
+              <th>Fecha</th>
+              <th>Recibido por</th>
+              <th>Estado</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <div class="empty-state" aria-hidden="true">Sin registros</div>
+      </div>
+
+      <div class="pagination">
+        <button type="button" id="recepciones-prev">Anterior</button>
+        <span id="recepciones-page">1</span>
+        <button type="button" id="recepciones-next">Siguiente</button>
+      </div>
+
+      <dialog id="recepcion-dialog">
+        <form id="recepcion-form" method="dialog">
+          <label>Orden enviada
+            <select id="recepcion-orden" required></select>
+          </label>
+          <div id="recepcion-orden-info" class="renglones-preview"></div>
+          <label>Fecha de recepción
+            <input type="date" id="recepcion-fecha" required>
+          </label>
+          <label>Observaciones
+            <textarea id="recepcion-observaciones" rows="2"></textarea>
+          </label>
+
+          <fieldset>
+            <legend>Cantidades por renglón (pendiente = ordenado − recibido)</legend>
+            <div id="recepcion-conceptos"></div>
+          </fieldset>
+
+          <div class="dialog-actions">
+            <button type="button" id="recepcion-cancelar">Cancelar</button>
+            <button type="submit">Guardar</button>
+          </div>
+        </form>
+      </dialog>
+
+      <dialog id="recepcion-detalle">
+        <h3 id="detalle-rc-folio"></h3>
+        <div id="detalle-rc-info"></div>
+        <h4>Renglones</h4>
+        <table class="data-table" id="detalle-rc-conceptos">
+          <thead>
+            <tr>
+              <th>Descripción</th>
+              <th>Cantidad ordenada</th>
+              <th>Recibida</th>
+              <th>Rechazada</th>
+              <th>Observaciones</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+
+        <h4>Historial</h4>
+        <ul id="detalle-rc-historial"></ul>
+
+        <div class="dialog-actions">
+          <button type="button" id="rc-editar" style="display: none">Editar</button>
+          <button type="button" id="rc-guardar" style="display: none">Guardar</button>
+          <button type="button" id="rc-eliminar" style="display: none">Eliminar</button>
+          <button type="button" id="detalle-rc-cerrar">Cerrar</button>
+        </div>
+      </dialog>
+    </main>
+  </div>
+  <%- include('../partials/bottom-scripts') %>
+  <script src="/js/recepciones.js"></script>
+</body>
+</html>

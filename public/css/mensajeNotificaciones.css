@@ -1,0 +1,433 @@
+/* Variables y configuración base */
+:root {
+  --primary: #007bff;
+  --success: #28a745;
+  --warning: #ffc107;
+  --danger: #dc3545;
+  --light: #f8f9fa;
+  --dark: #343a40;
+  --border: #dee2e6;
+  --radius: 0.375rem;
+  --shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+/* Estructura básica */
+.card {
+  background: white;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  margin-bottom: 1.5rem;
+}
+
+.card-body {
+  padding: 1.5rem;
+}
+
+/* Mejoras de formularios */
+.formulario__campo {
+  margin-bottom: 1.5rem;
+}
+
+.formulario__label {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-weight: 600;
+  color: var(--dark);
+}
+
+.formulario__input {
+  width: 100%;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  transition: border-color 0.15s ease-in-out;
+}
+
+.formulario__input:focus {
+  border-color: var(--primary);
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.25);
+}
+
+.formulario__submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.625rem 1.25rem;
+  font-weight: 500;
+  color: white;
+  background-color: var(--primary);
+  border: none;
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: background-color 0.15s ease-in-out;
+}
+
+.formulario__submit:hover {
+  background-color: #0056b3;
+}
+
+/* Optimizaciones táctiles y móviles */
+@media (max-width: 768px) {
+  .card-body {
+    padding: 1rem;
+  }
+
+  .formulario__input,
+  .formulario__submit {
+    font-size: 16px;
+    min-height: 44px;
+  }
+
+  .formulario__submit {
+    width: 100%;
+  }
+
+  .btn {
+    min-height: 44px;
+    padding: 0.625rem 1rem;
+  }
+
+  .table-responsive {
+    margin: 0 -1rem;
+    width: calc(100% + 2rem);
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .table th,
+  .table td {
+    white-space: nowrap;
+  }
+}
+
+/* Estados de botones y elementos interactivos */
+.btn-primary {
+  background-color: var(--primary);
+  border-color: var(--primary);
+}
+
+.btn-success {
+  background-color: var(--success);
+  border-color: var(--success);
+}
+
+.btn-warning {
+  background-color: var(--warning);
+  border-color: var(--warning);
+}
+
+.btn-danger {
+  background-color: var(--danger);
+  border-color: var(--danger);
+}
+
+/* Variables CSS */
+:root {
+  --color-primario: #4a90e2;
+  --color-borde: #ddd;
+  --color-fondo: #fff;
+  --color-hover: #f5f5f5;
+  --borde-radio: 4px;
+  --espaciado: 1rem;
+  --transicion: all 0.3s ease;
+  --modal-z-index: 1050;
+  --dropdown-z-index: 2051;
+  --backdrop-z-index: 1040;
+}
+
+/* Reset y estilos base */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+.notification-card-body {
+  background: white;
+  border-radius: 15px;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+  padding: 2rem;
+  margin-top: 2rem;
+}
+
+.header-section {
+  border-left: 4px solid #007bff;
+  padding-left: 1rem;
+  margin-bottom: 2rem;
+}
+
+.products-list {
+  display: grid;
+  gap: 1rem;
+  margin: 2rem 0;
+}
+
+.product-item {
+  background: #f8f9fa;
+  border-radius: 8px;
+  padding: 1rem;
+  transition: transform 0.2s;
+}
+
+.product-item:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.product-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.5rem;
+}
+
+.message-section {
+  background: #f8f9fa;
+  border-radius: 8px;
+  padding: 1.5rem;
+  margin: 2rem 0;
+}
+
+.footer-section {
+  border-top: 1px solid #dee2e6;
+  margin-top: 2rem;
+  padding-top: 1rem;
+}
+
+.btn-custom {
+  background: #007bff;
+  color: white;
+  border: none;
+  padding: 0.5rem 2rem;
+  border-radius: 5px;
+  transition: background 0.3s;
+}
+
+.btn-custom:hover {
+  background: #0056b3;
+}
+
+/* Estilos para las notificaciones */
+.notification-container {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 9999;
+  max-width: 350px;
+  display: none;
+}
+
+.notification-card {
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  overflow: hidden;
+  transition: all 0.3s ease;
+}
+
+.notification-header {
+  background: var(--color-primario);
+  color: white;
+  padding: 12px 15px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.notification-close {
+  background: none;
+  border: none;
+  color: white;
+  font-size: 1.5rem;
+  cursor: pointer;
+  padding: 0 5px;
+}
+
+.notification-body {
+  padding: 15px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.notification-footer {
+  padding: 8px 15px;
+  background: #f8f9fa;
+  color: #6c757d;
+  font-size: 0.875rem;
+}
+
+/* Animación de entrada */
+@keyframes slideIn {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.notification-show {
+  display: block;
+  animation: slideIn 0.3s ease forwards;
+}
+
+/* Contenedor principal */
+.formularios {
+  padding: 1rem;
+}
+
+/* Cards y contenedores */
+.card {
+  border-radius: 0.5rem;
+  overflow: hidden;
+}
+
+.card-body {
+  padding: 1.5rem;
+}
+
+/* Formularios */
+.formulario__campo {
+  margin-bottom: 1.5rem;
+}
+
+.formulario__label {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-weight: 600;
+}
+
+.formulario__input {
+  width: 100%;
+  padding: 0.75rem;
+  border: 1px solid #ced4da;
+  border-radius: 0.375rem;
+}
+
+.formulario__submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.625rem 1.25rem;
+  border-radius: 0.375rem;
+  font-weight: 500;
+  touch-action: manipulation;
+}
+
+/* Tablas responsivas */
+.table-responsive {
+  margin-bottom: 1rem;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Optimizaciones móviles */
+@media (max-width: 768px) {
+  .card-body {
+    padding: 1rem;
+  }
+
+  .formulario__input,
+  .formulario__submit,
+  .btn {
+    font-size: 16px !important;
+    min-height: 44px;
+  }
+
+  .formulario__submit {
+    width: 100%;
+  }
+
+  .btn {
+    min-height: 44px;
+    padding: 0.625rem 1rem;
+  }
+
+  .table-responsive {
+    margin: 0 -1rem;
+    width: calc(100% + 2rem);
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .table th,
+  .table td {
+    white-space: nowrap;
+  }
+
+  .products-list {
+    margin: 0 -1rem;
+  }
+
+  .message-section {
+    padding: 1rem 0;
+  }
+
+  /* Mejorar legibilidad */
+  .text-muted {
+    font-size: 0.875rem;
+  }
+
+  .small {
+    font-size: 0.8125rem;
+  }
+
+  h3,
+  .h3 {
+    font-size: 1.5rem;
+  }
+
+  h4,
+  .h4 {
+    font-size: 1.25rem;
+  }
+
+  /* Mejor interacción táctil */
+  .btn:active,
+  .formulario__submit:active {
+    transform: scale(0.98);
+  }
+
+  .notification-close {
+    min-width: 44px;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+/* Notificaciones */
+.notification {
+  border-radius: 0.5rem;
+  padding: 1rem;
+  margin-bottom: 1rem;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.notification-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+}
+
+.notification-body {
+  margin-top: 0.5rem;
+}
+
+/* Elementos específicos */
+#spinner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(255, 255, 255, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+}
