@@ -285,6 +285,7 @@ const facturaCargada = async (id, userId, transaction) => {
   const json = factura.toJSON()
   const conceptoOrdenIds = (json.conceptos || []).map((c) => c.concepto_orden_id).filter(Boolean)
   const comprometidoPorConcepto = await comprometidoPorConceptoOrden(conceptoOrdenIds, transaction)
+  const recibidoPorConcepto = await recibidoPorConceptoOrden(conceptoOrdenIds, transaction)
   const distPorCot = await distribucionesPorConceptoCotizacion(
     (json.conceptos || []).map((c) => c.conceptoOrden?.concepto_cotizacion_id),
     transaction
@@ -295,8 +296,10 @@ const facturaCargada = async (id, userId, transaction) => {
       ? Math.max(
           0,
           round4(
-            Number(c.conceptoOrden?.cantidad ?? 0) -
-              (comprometidoPorConcepto.get(c.concepto_orden_id) || 0)
+            Math.min(
+              Number(c.conceptoOrden?.cantidad ?? 0),
+              recibidoPorConcepto.get(c.concepto_orden_id) || 0
+            ) - (comprometidoPorConcepto.get(c.concepto_orden_id) || 0)
           )
         )
       : Number(c.cantidad),
@@ -380,6 +383,23 @@ const comprometidoPorConceptoOrden = async (conceptoIds, transaction) => {
   return comprometidoPorConcepto
 }
 
+const recibidoPorConceptoOrden = async (conceptoIds, transaction) => {
+  const recibidoPorConcepto = new Map()
+  if (!conceptoIds.length) return recibidoPorConcepto
+  const [rows] = await sequelize.query(
+    `SELECT cr.concepto_orden_id, COALESCE(SUM(cr.cantidad_recibida), 0) AS recibido
+     FROM conceptos_recepcion cr
+     JOIN recepciones r ON r.id = cr.recepcion_id
+     WHERE cr.concepto_orden_id IN (:ids)
+       AND r.estado <> 'rechazada'
+       AND r.deleted_at IS NULL
+     GROUP BY cr.concepto_orden_id`,
+    { replacements: { ids: conceptoIds }, transaction }
+  )
+  for (const row of rows) recibidoPorConcepto.set(row.concepto_orden_id, Number(row.recibido))
+  return recibidoPorConcepto
+}
+
 export async function opcionesOrdenes(userId) {
   const scope = await empresaScope(userId)
   if (scope.vacio) return []
@@ -423,6 +443,7 @@ export async function opcionesOrdenes(userId) {
   })
   const conceptoIds = ordenes.flatMap((orden) => (orden.conceptos || []).map((c) => c.id))
   const comprometidoPorConcepto = await comprometidoPorConceptoOrden(conceptoIds)
+  const recibidoPorConcepto = await recibidoPorConceptoOrden(conceptoIds)
   const distPorCot = await distribucionesPorConceptoCotizacion(
     ordenes.flatMap((orden) => (orden.conceptos || []).map((c) => c.concepto_cotizacion_id))
   )
@@ -441,7 +462,10 @@ export async function opcionesOrdenes(userId) {
       cantidad: Number(concepto.cantidad),
       cantidad_pendiente: Math.max(
         0,
-        round4(Number(concepto.cantidad) - (comprometidoPorConcepto.get(concepto.id) || 0))
+        round4(
+          Math.min(Number(concepto.cantidad), recibidoPorConcepto.get(concepto.id) || 0) -
+            (comprometidoPorConcepto.get(concepto.id) || 0)
+        )
       ),
       precio_unitario: Number(concepto.precio_unitario),
       distribuciones: distPorCot.get(concepto.concepto_cotizacion_id) || [],

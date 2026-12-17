@@ -9953,10 +9953,11 @@ const facturaCargada = async (id, userId, transaction) => {
   const json = factura.toJSON();
   const conceptoOrdenIds = (json.conceptos || []).map(c => c.concepto_orden_id).filter(Boolean);
   const comprometidoPorConcepto = await comprometidoPorConceptoOrden(conceptoOrdenIds, transaction);
+  const recibidoPorConcepto = await recibidoPorConceptoOrden(conceptoOrdenIds, transaction);
   const distPorCot = await distribucionesPorConceptoCotizacion((json.conceptos || []).map(c => c.conceptoOrden?.concepto_cotizacion_id), transaction);
   json.conceptos = (json.conceptos || []).map(c => ({
     ...c,
-    cantidad_pendiente: c.concepto_orden_id ? Math.max(0, (0,_facturas_calc_js__WEBPACK_IMPORTED_MODULE_19__/* .round4 */ .XP)(Number(c.conceptoOrden?.cantidad ?? 0) - (comprometidoPorConcepto.get(c.concepto_orden_id) || 0))) : Number(c.cantidad),
+    cantidad_pendiente: c.concepto_orden_id ? Math.max(0, (0,_facturas_calc_js__WEBPACK_IMPORTED_MODULE_19__/* .round4 */ .XP)(Math.min(Number(c.conceptoOrden?.cantidad ?? 0), recibidoPorConcepto.get(c.concepto_orden_id) || 0) - (comprometidoPorConcepto.get(c.concepto_orden_id) || 0))) : Number(c.cantidad),
     distribuciones: (distPorCot.get(c.conceptoOrden?.concepto_cotizacion_id) || []).map(d => ({
       ...d,
       monto: (0,_facturas_calc_js__WEBPACK_IMPORTED_MODULE_19__/* .round4 */ .XP)(Number(c.importe || 0) * d.porcentaje / 100)
@@ -10064,6 +10065,24 @@ const comprometidoPorConceptoOrden = async (conceptoIds, transaction) => {
   }
   return comprometidoPorConcepto;
 };
+const recibidoPorConceptoOrden = async (conceptoIds, transaction) => {
+  const recibidoPorConcepto = new Map();
+  if (!conceptoIds.length) return recibidoPorConcepto;
+  const [rows] = await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.query(`SELECT cr.concepto_orden_id, COALESCE(SUM(cr.cantidad_recibida), 0) AS recibido
+     FROM conceptos_recepcion cr
+     JOIN recepciones r ON r.id = cr.recepcion_id
+     WHERE cr.concepto_orden_id IN (:ids)
+       AND r.estado <> 'rechazada'
+       AND r.deleted_at IS NULL
+     GROUP BY cr.concepto_orden_id`, {
+    replacements: {
+      ids: conceptoIds
+    },
+    transaction
+  });
+  for (const row of rows) recibidoPorConcepto.set(row.concepto_orden_id, Number(row.recibido));
+  return recibidoPorConcepto;
+};
 async function opcionesOrdenes(userId) {
   const scope = await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_16__/* .empresaScope */ .cR)(userId);
   if (scope.vacio) return [];
@@ -10101,6 +10120,7 @@ async function opcionesOrdenes(userId) {
   });
   const conceptoIds = ordenes.flatMap(orden => (orden.conceptos || []).map(c => c.id));
   const comprometidoPorConcepto = await comprometidoPorConceptoOrden(conceptoIds);
+  const recibidoPorConcepto = await recibidoPorConceptoOrden(conceptoIds);
   const distPorCot = await distribucionesPorConceptoCotizacion(ordenes.flatMap(orden => (orden.conceptos || []).map(c => c.concepto_cotizacion_id)));
   return ordenes.map(orden => ({
     id: orden.id,
@@ -10115,7 +10135,7 @@ async function opcionesOrdenes(userId) {
       id: concepto.id,
       descripcion: concepto.descripcion,
       cantidad: Number(concepto.cantidad),
-      cantidad_pendiente: Math.max(0, (0,_facturas_calc_js__WEBPACK_IMPORTED_MODULE_19__/* .round4 */ .XP)(Number(concepto.cantidad) - (comprometidoPorConcepto.get(concepto.id) || 0))),
+      cantidad_pendiente: Math.max(0, (0,_facturas_calc_js__WEBPACK_IMPORTED_MODULE_19__/* .round4 */ .XP)(Math.min(Number(concepto.cantidad), recibidoPorConcepto.get(concepto.id) || 0) - (comprometidoPorConcepto.get(concepto.id) || 0))),
       precio_unitario: Number(concepto.precio_unitario),
       distribuciones: distPorCot.get(concepto.concepto_cotizacion_id) || [],
       impuestosDetalle: (concepto.impuestosDetalle || []).map(impuesto => ({

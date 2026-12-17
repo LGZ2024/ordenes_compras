@@ -202,6 +202,17 @@ describeDb('facturas HTTP', () => {
     expect(option.conceptos[0].impuestosDetalle).toHaveLength(1)
     expect(Number(option.conceptos[0].cantidad_pendiente)).toBe(10)
     expect(Number(option.conceptos[1].cantidad_pendiente)).toBe(2)
+    const headersParcial = await login(parcialFixture.usuarioGestion)
+    const optionsParcial = await req('GET', '/api/facturas/opciones-ordenes', headersParcial)
+    const opcionParcial = optionsParcial.body.data.find(
+      (orden) => orden.id === parcialFixture.orden.id
+    )
+    expect(
+      Number(
+        opcionParcial.conceptos.find((c) => c.id === parcialFixture.conceptoOrden.id)
+          .cantidad_pendiente
+      )
+    ).toBe(5)
 
     await fixture.orden.update({ facturacion_cerrada_en: new Date() })
     const closedOptions = await req('GET', '/api/facturas/opciones-ordenes', headers)
