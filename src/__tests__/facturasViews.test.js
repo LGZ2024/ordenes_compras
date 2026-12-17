@@ -79,6 +79,8 @@ describe('facturas views', () => {
     expect(src).toContain('f.saldo')
     expect(src).toContain('f.aplicado')
     expect(src).toContain('recalcularTotales')
+    expect(src).toContain('cantidad_pendiente')
+    expect(src).toContain('sinPendiente')
     expect(src).toContain('data-linea-importe')
     expect(src).toContain('data-linea-total')
     expect(read('public/css/app.css')).toContain('.req::after')

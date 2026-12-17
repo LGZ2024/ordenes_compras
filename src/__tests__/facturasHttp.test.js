@@ -188,6 +188,8 @@ describeDb('facturas HTTP', () => {
     expect(option.moneda).toBe('MXN')
     expect(option.conceptos).toHaveLength(2)
     expect(option.conceptos[0].impuestosDetalle).toHaveLength(1)
+    expect(Number(option.conceptos[0].cantidad_pendiente)).toBe(10)
+    expect(Number(option.conceptos[1].cantidad_pendiente)).toBe(2)
 
     await fixture.orden.update({ facturacion_cerrada_en: new Date() })
     const closedOptions = await req('GET', '/api/facturas/opciones-ordenes', headers)

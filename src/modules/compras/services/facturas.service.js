@@ -333,6 +333,30 @@ export async function opcionesOrdenes(userId) {
     ],
     order: [['id', 'DESC']]
   })
+  const conceptoIds = ordenes.flatMap((orden) => (orden.conceptos || []).map((c) => c.id))
+  const comprometidos =
+    conceptoIds.length > 0
+      ? await ConceptoFactura.findAll({
+          where: { concepto_orden_id: { [Op.in]: conceptoIds } },
+          attributes: ['concepto_orden_id', 'cantidad'],
+          include: [
+            {
+              model: FacturaProveedor,
+              as: 'factura',
+              attributes: ['estado'],
+              where: { estado: { [Op.in]: ['aprobada', 'pendiente_revision'] } }
+            }
+          ]
+        })
+      : []
+  const comprometidoPorConcepto = new Map()
+  for (const row of comprometidos) {
+    const id = row.concepto_orden_id
+    comprometidoPorConcepto.set(
+      id,
+      round4((comprometidoPorConcepto.get(id) || 0) + Number(row.cantidad))
+    )
+  }
   return ordenes.map((orden) => ({
     id: orden.id,
     folio: orden.folio,
@@ -346,6 +370,10 @@ export async function opcionesOrdenes(userId) {
       id: concepto.id,
       descripcion: concepto.descripcion,
       cantidad: Number(concepto.cantidad),
+      cantidad_pendiente: Math.max(
+        0,
+        round4(Number(concepto.cantidad) - (comprometidoPorConcepto.get(concepto.id) || 0))
+      ),
       precio_unitario: Number(concepto.precio_unitario),
       impuestosDetalle: (concepto.impuestosDetalle || []).map((impuesto) => ({
         id: impuesto.id,
