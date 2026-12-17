@@ -1696,6 +1696,11 @@ const almacenesConfig = {
     allowNull: false,
     defaultValue: true
   },
+  es_default: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: false
+  },
   created_at: {
     type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.DATE,
     allowNull: true,
@@ -6123,10 +6128,23 @@ async function getAlmacen(id, userId) {
   await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_5__/* .assertEmpresaAsignada */ .Ky)(almacen.empresa_id, userId);
   return almacen;
 }
+const limpiarDefaultsOtros = async (empresaId, exceptoId) => {
+  await _models_almacenes_js__WEBPACK_IMPORTED_MODULE_1__/* .Almacen */ .C.update({
+    es_default: false
+  }, {
+    where: {
+      empresa_id: empresaId,
+      id: {
+        [sequelize__WEBPACK_IMPORTED_MODULE_0__.Op.ne]: exceptoId
+      }
+    }
+  });
+};
 async function createAlmacen(data, userId) {
   await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_5__/* .assertEmpresaAsignada */ .Ky)(data.empresa_id, userId);
   try {
     const almacen = await _models_almacenes_js__WEBPACK_IMPORTED_MODULE_1__/* .Almacen */ .C.create(data);
+    if (data.es_default) await limpiarDefaultsOtros(data.empresa_id, almacen.id);
     return getAlmacen(almacen.id, userId);
   } catch (error) {
     throw (0,_shared_utils_toConflict_js__WEBPACK_IMPORTED_MODULE_4__/* .toConflict */ .w)(error, 'El código de almacén ya existe para esta empresa');
@@ -6141,6 +6159,9 @@ async function updateAlmacen(id, data, userId) {
   almacen.updated_at = new Date();
   try {
     await almacen.save();
+    if (data.es_default === true) {
+      await limpiarDefaultsOtros(almacen.empresa_id, almacen.id);
+    }
     return getAlmacen(id, userId);
   } catch (error) {
     throw (0,_shared_utils_toConflict_js__WEBPACK_IMPORTED_MODULE_4__/* .toConflict */ .w)(error, 'El código de almacén ya existe para esta empresa');
@@ -6155,7 +6176,7 @@ async function almacenesOpciones(userId, empresaId) {
       activo: true
     },
     order: [['codigo', 'ASC']],
-    attributes: ['id', 'codigo', 'nombre']
+    attributes: ['id', 'codigo', 'nombre', 'es_default']
   });
 }
 async function deactivateAlmacen(id, userId) {
@@ -7441,7 +7462,8 @@ const createAlmacenSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   empresa_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
   codigo: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().min(1).max(30),
   nombre: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().min(1).max(150),
-  activo: zod__WEBPACK_IMPORTED_MODULE_0__.z.boolean().optional()
+  activo: zod__WEBPACK_IMPORTED_MODULE_0__.z.boolean().optional(),
+  es_default: zod__WEBPACK_IMPORTED_MODULE_0__.z.boolean().optional()
 });
 const updateAlmacenSchema = createAlmacenSchema.partial().refine(_users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .requireAtLeastOneKey */ .P$, {
   message: 'Debe enviar al menos un campo'
