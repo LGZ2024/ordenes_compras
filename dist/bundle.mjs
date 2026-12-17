@@ -8,6 +8,7 @@ import * as __WEBPACK_EXTERNAL_MODULE_express_fileupload_7aacc68d__ from "expres
 import * as __WEBPACK_EXTERNAL_MODULE_helmet__ from "helmet";
 import * as __WEBPACK_EXTERNAL_MODULE_jose__ from "jose";
 import * as __WEBPACK_EXTERNAL_MODULE_morgan__ from "morgan";
+import * as __WEBPACK_EXTERNAL_MODULE_node_fs_promises_4a3ebc43__ from "node:fs/promises";
 import * as __WEBPACK_EXTERNAL_MODULE_path__ from "path";
 import * as __WEBPACK_EXTERNAL_MODULE_sequelize__ from "sequelize";
 import * as __WEBPACK_EXTERNAL_MODULE_swagger_ui_express_613ebf08__ from "swagger-ui-express";
@@ -19,7 +20,6 @@ import { AsyncLocalStorage as __WEBPACK_EXTERNAL_MODULE_node_async_hooks_1fa3556
 import { default as __WEBPACK_EXTERNAL_MODULE_cors_default__ } from "cors";
 import { default as __WEBPACK_EXTERNAL_MODULE_express_rate_limit_c965cf1c_default__ } from "express-rate-limit";
 import { randomUUID as __WEBPACK_EXTERNAL_MODULE_node_crypto_803ecaf5_randomUUID__ } from "node:crypto";
-import { mkdir as __WEBPACK_EXTERNAL_MODULE_node_fs_promises_4a3ebc43_mkdir__, unlink as __WEBPACK_EXTERNAL_MODULE_node_fs_promises_4a3ebc43_unlink__, writeFile as __WEBPACK_EXTERNAL_MODULE_node_fs_promises_4a3ebc43_writeFile__ } from "node:fs/promises";
 import { dirname as __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_dirname__, join as __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_join__ } from "node:path";
 import { fileTypeFromBuffer as __WEBPACK_EXTERNAL_MODULE_file_type_732db32b_fileTypeFromBuffer__ } from "file-type";
 import { default as __WEBPACK_EXTERNAL_MODULE_winston_default__ } from "winston";
@@ -135,6 +135,17 @@ var x = (y) => {
 } 
 var y = (x) => (() => (x))
 module.exports = x({ ["default"]: () => (__WEBPACK_EXTERNAL_MODULE_morgan__["default"]) });
+
+/***/ },
+
+/***/ 8298
+(module, __unused_webpack_exports, __webpack_require__) {
+
+var x = (y) => {
+	var x = {}; __webpack_require__.d(x, y); return x
+} 
+var y = (x) => (() => (x))
+module.exports = x({ ["mkdir"]: () => (__WEBPACK_EXTERNAL_MODULE_node_fs_promises_4a3ebc43__.mkdir), ["readFile"]: () => (__WEBPACK_EXTERNAL_MODULE_node_fs_promises_4a3ebc43__.readFile), ["unlink"]: () => (__WEBPACK_EXTERNAL_MODULE_node_fs_promises_4a3ebc43__.unlink), ["writeFile"]: () => (__WEBPACK_EXTERNAL_MODULE_node_fs_promises_4a3ebc43__.writeFile) });
 
 /***/ },
 
@@ -8488,13 +8499,15 @@ __webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependen
 /* harmony export */   o: () => (/* binding */ crearServicioAdjuntos),
 /* harmony export */   q: () => (/* binding */ enviarDescarga)
 /* harmony export */ });
-/* harmony import */ var _db_db_js__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(9815);
-/* harmony import */ var _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(3657);
-/* harmony import */ var _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(4835);
-/* harmony import */ var _shared_utils_logger_js__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__(3176);
-/* harmony import */ var _shared_utils_documentosArchivo_js__WEBPACK_IMPORTED_MODULE_4__ = __webpack_require__(7768);
-var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_db_db_js__WEBPACK_IMPORTED_MODULE_0__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_1__]);
-([_db_db_js__WEBPACK_IMPORTED_MODULE_0__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_1__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+/* harmony import */ var node_fs_promises__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(8298);
+/* harmony import */ var _db_db_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(9815);
+/* harmony import */ var _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(3657);
+/* harmony import */ var _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__(4835);
+/* harmony import */ var _shared_utils_logger_js__WEBPACK_IMPORTED_MODULE_4__ = __webpack_require__(3176);
+/* harmony import */ var _shared_utils_documentosArchivo_js__WEBPACK_IMPORTED_MODULE_5__ = __webpack_require__(2372);
+var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_2__]);
+([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_2__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+
 
 
 
@@ -8525,7 +8538,7 @@ function crearServicioAdjuntos(config) {
       entidad,
       empresaId
     } = await cargar(transaction, entidadId, lock);
-    await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_1__/* .assertEmpresaAsignada */ .Ky)(empresaId, userId);
+    await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_2__/* .assertEmpresaAsignada */ .Ky)(empresaId, userId);
     const documento = await ModeloDocumento.findOne({
       where: {
         id: documentoId,
@@ -8536,7 +8549,7 @@ function crearServicioAdjuntos(config) {
       } : {}),
       transaction
     });
-    if (!documento) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_2__/* .NotFoundError */ .m_('Documento no encontrado', {
+    if (!documento) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_3__/* .NotFoundError */ .m_('Documento no encontrado', {
       id: documentoId
     });
     return {
@@ -8545,42 +8558,54 @@ function crearServicioAdjuntos(config) {
     };
   };
   async function subir(entidadId, archivo, userId) {
-    if (!archivo?.data?.length) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_2__/* .ValidationError */ .yI('Debe enviar un archivo');
+    // express-fileupload en prod usa temp files: data viene vacío y el
+    // contenido está en tempFilePath (en tests con memoria, en data).
+    let buffer = archivo?.data?.length ? archivo.data : null;
+    if (!buffer && archivo?.tempFilePath) {
+      try {
+        buffer = await (0,node_fs_promises__WEBPACK_IMPORTED_MODULE_0__.readFile)(archivo.tempFilePath);
+      } catch {
+        buffer = null;
+      } finally {
+        await (0,_shared_utils_documentosArchivo_js__WEBPACK_IMPORTED_MODULE_5__/* .borrarArchivo */ .VR)(archivo.tempFilePath);
+      }
     }
-    if (archivo.data.length > _shared_utils_documentosArchivo_js__WEBPACK_IMPORTED_MODULE_4__/* .MAX_BYTES_DOCUMENTO */ .eg) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_2__/* .ValidationError */ .yI('El archivo excede el máximo de 10 MB');
+    if (!buffer?.length) {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_3__/* .ValidationError */ .yI('Debe enviar un archivo');
     }
-    const detectado = await (0,_shared_utils_documentosArchivo_js__WEBPACK_IMPORTED_MODULE_4__/* .detectarDocumento */ .h0)(archivo.data);
+    if (buffer.length > _shared_utils_documentosArchivo_js__WEBPACK_IMPORTED_MODULE_5__/* .MAX_BYTES_DOCUMENTO */ .eg) {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_3__/* .ValidationError */ .yI('El archivo excede el máximo de 10 MB');
+    }
+    const detectado = await (0,_shared_utils_documentosArchivo_js__WEBPACK_IMPORTED_MODULE_5__/* .detectarDocumento */ .h0)(buffer);
     if (!detectado || !tiposPermitidos.includes(detectado.tipo)) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_2__/* .ValidationError */ .yI(tiposPermitidos.includes('imagen') ? 'Solo se aceptan archivos PDF, XML o imagen' : 'Solo se aceptan archivos PDF o XML');
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_3__/* .ValidationError */ .yI(tiposPermitidos.includes('imagen') ? 'Solo se aceptan archivos PDF, XML o imagen' : 'Solo se aceptan archivos PDF o XML');
     }
     let rutaAbsoluta = null;
     try {
-      return await _db_db_js__WEBPACK_IMPORTED_MODULE_0__/* ["default"] */ .A.transaction(async transaction => {
+      return await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
         const {
           entidad,
           empresaId
         } = await cargar(transaction, entidadId, true);
-        await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_1__/* .assertEmpresaAsignada */ .Ky)(empresaId, userId);
+        await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_2__/* .assertEmpresaAsignada */ .Ky)(empresaId, userId);
         if (!estadosSubida.includes(entidad.estado)) {
-          throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_2__/* .ConflictError */ .fK('No se pueden adjuntar documentos en este estado');
+          throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_3__/* .ConflictError */ .fK('No se pueden adjuntar documentos en este estado');
         }
         if (detectado.tipo === 'xml' && validarXml) {
           await validarXml({
             entidad,
-            buffer: archivo.data
+            buffer
           }, transaction);
         }
-        const guardado = await (0,_shared_utils_documentosArchivo_js__WEBPACK_IMPORTED_MODULE_4__/* .guardarArchivo */ .$K)(carpeta, entidad.id, detectado.tipo, archivo.data);
+        const guardado = await (0,_shared_utils_documentosArchivo_js__WEBPACK_IMPORTED_MODULE_5__/* .guardarArchivo */ .$K)(carpeta, entidad.id, detectado.tipo, buffer);
         rutaAbsoluta = guardado.rutaAbsoluta;
         const documento = await ModeloDocumento.create({
           [fkCampo]: entidad.id,
           tipo: detectado.tipo,
-          nombre_original: (0,_shared_utils_documentosArchivo_js__WEBPACK_IMPORTED_MODULE_4__/* .nombreSeguro */ .rE)(archivo.name),
+          nombre_original: (0,_shared_utils_documentosArchivo_js__WEBPACK_IMPORTED_MODULE_5__/* .nombreSeguro */ .rE)(archivo.name),
           ruta_relativa: guardado.rutaRelativa,
           mime: detectado.mime,
-          tamano_bytes: archivo.data.length,
+          tamano_bytes: buffer.length,
           created_by: userId
         }, {
           transaction
@@ -8588,7 +8613,7 @@ function crearServicioAdjuntos(config) {
         return sinRuta(documento);
       });
     } catch (error) {
-      if (rutaAbsoluta) await (0,_shared_utils_documentosArchivo_js__WEBPACK_IMPORTED_MODULE_4__/* .borrarArchivo */ .VR)(rutaAbsoluta);
+      if (rutaAbsoluta) await (0,_shared_utils_documentosArchivo_js__WEBPACK_IMPORTED_MODULE_5__/* .borrarArchivo */ .VR)(rutaAbsoluta);
       throw error;
     }
   }
@@ -8597,28 +8622,28 @@ function crearServicioAdjuntos(config) {
       documento
     } = await cargarDocumento(entidadId, documentoId, userId);
     return {
-      rutaAbsoluta: (0,_shared_utils_documentosArchivo_js__WEBPACK_IMPORTED_MODULE_4__/* .rutaAbsolutaDe */ .Fw)(documento.ruta_relativa),
-      nombreDescarga: (0,_shared_utils_documentosArchivo_js__WEBPACK_IMPORTED_MODULE_4__/* .nombreSeguro */ .rE)(documento.nombre_original),
+      rutaAbsoluta: (0,_shared_utils_documentosArchivo_js__WEBPACK_IMPORTED_MODULE_5__/* .rutaAbsolutaDe */ .Fw)(documento.ruta_relativa),
+      nombreDescarga: (0,_shared_utils_documentosArchivo_js__WEBPACK_IMPORTED_MODULE_5__/* .nombreSeguro */ .rE)(documento.nombre_original),
       mime: documento.mime
     };
   }
   async function eliminar(entidadId, documentoId, userId) {
     let rutaAbsoluta = null;
-    await _db_db_js__WEBPACK_IMPORTED_MODULE_0__/* ["default"] */ .A.transaction(async transaction => {
+    await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
       const {
         entidad,
         documento
       } = await cargarDocumento(entidadId, documentoId, userId, transaction, true);
       if (entidad.estado !== 'borrador') {
-        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_2__/* .ConflictError */ .fK('Solo se pueden eliminar documentos en estado borrador');
+        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_3__/* .ConflictError */ .fK('Solo se pueden eliminar documentos en estado borrador');
       }
-      rutaAbsoluta = (0,_shared_utils_documentosArchivo_js__WEBPACK_IMPORTED_MODULE_4__/* .rutaAbsolutaDe */ .Fw)(documento.ruta_relativa);
+      rutaAbsoluta = (0,_shared_utils_documentosArchivo_js__WEBPACK_IMPORTED_MODULE_5__/* .rutaAbsolutaDe */ .Fw)(documento.ruta_relativa);
       await documento.destroy({
         transaction
       });
     });
     if (rutaAbsoluta) {
-      await (0,_shared_utils_documentosArchivo_js__WEBPACK_IMPORTED_MODULE_4__/* .borrarArchivo */ .VR)(rutaAbsoluta).catch(error => _shared_utils_logger_js__WEBPACK_IMPORTED_MODULE_3__/* ["default"] */ .A.warn('No se pudo borrar archivo adjunto', {
+      await (0,_shared_utils_documentosArchivo_js__WEBPACK_IMPORTED_MODULE_5__/* .borrarArchivo */ .VR)(rutaAbsoluta).catch(error => _shared_utils_logger_js__WEBPACK_IMPORTED_MODULE_4__/* ["default"] */ .A.warn('No se pudo borrar archivo adjunto', {
         rutaAbsoluta,
         error: error.message
       }));
@@ -9433,7 +9458,7 @@ __webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependen
 /* harmony import */ var _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(5377);
 /* harmony import */ var _models_factura_documentos_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(5671);
 /* harmony import */ var _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(4835);
-/* harmony import */ var _shared_utils_documentosArchivo_js__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__(7768);
+/* harmony import */ var _shared_utils_documentosArchivo_js__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__(2372);
 /* harmony import */ var _adjuntos_service_js__WEBPACK_IMPORTED_MODULE_4__ = __webpack_require__(8180);
 var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_0__, _models_factura_documentos_js__WEBPACK_IMPORTED_MODULE_1__, _adjuntos_service_js__WEBPACK_IMPORTED_MODULE_4__]);
 ([_models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_0__, _models_factura_documentos_js__WEBPACK_IMPORTED_MODULE_1__, _adjuntos_service_js__WEBPACK_IMPORTED_MODULE_4__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
@@ -18221,7 +18246,7 @@ const registerAuditHooks = sequelize => {
 
 /***/ },
 
-/***/ 7768
+/***/ 2372
 (__unused_webpack___webpack_module__, __webpack_exports__, __webpack_require__) {
 
 
@@ -18238,8 +18263,8 @@ __webpack_require__.d(__webpack_exports__, {
 
 ;// external "node:crypto"
 
-;// external "node:fs/promises"
-
+// EXTERNAL MODULE: external "node:fs/promises"
+var promises_ = __webpack_require__(8298);
 ;// external "node:path"
 
 ;// external "file-type"
@@ -18301,17 +18326,17 @@ async function guardarArchivo(carpeta, entidadId, tipo, buffer) {
   const nombreArchivo = `${__WEBPACK_EXTERNAL_MODULE_node_crypto_803ecaf5_randomUUID__()}.${tipo}`;
   const rutaRelativa = `${carpeta}/${entidadId}/${nombreArchivo}`;
   const rutaAbsoluta = __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_join__(paths/* paths */.f.uploads, rutaRelativa);
-  await __WEBPACK_EXTERNAL_MODULE_node_fs_promises_4a3ebc43_mkdir__(__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_dirname__(rutaAbsoluta), {
+  await (0,promises_.mkdir)(__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_dirname__(rutaAbsoluta), {
     recursive: true
   });
-  await __WEBPACK_EXTERNAL_MODULE_node_fs_promises_4a3ebc43_writeFile__(rutaAbsoluta, buffer);
+  await (0,promises_.writeFile)(rutaAbsoluta, buffer);
   return {
     rutaRelativa,
     rutaAbsoluta
   };
 }
 async function borrarArchivo(rutaAbsoluta) {
-  await __WEBPACK_EXTERNAL_MODULE_node_fs_promises_4a3ebc43_unlink__(rutaAbsoluta).catch(() => {});
+  await (0,promises_.unlink)(rutaAbsoluta).catch(() => {});
 }
 
 /***/ },
