@@ -9768,8 +9768,8 @@ const validarFacturaContraOrden = (data, orden) => {
   if (Number(data.proveedor_id) !== Number(orden.proveedor_id)) {
     throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ValidationError */ .yI('El proveedor de la factura no coincide con la orden');
   }
-  if (!['enviada', 'completada'].includes(orden.estado)) {
-    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ConflictError */ .fK('Solo se pueden facturar ordenes enviadas o completadas');
+  if (!['generada', 'enviada', 'completada'].includes(orden.estado)) {
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ConflictError */ .fK('Solo se pueden facturar ordenes generadas, enviadas o completadas');
   }
   if (orden.facturacion_cerrada_en) {
     throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ConflictError */ .fK('La facturacion de la orden ya fue cerrada');
@@ -10090,7 +10090,7 @@ async function opcionesOrdenes(userId) {
   const ordenes = await _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_5__/* .OrdenCompra */ .r.findAll({
     where: {
       estado: {
-        [sequelize__WEBPACK_IMPORTED_MODULE_0__.Op.in]: ['enviada', 'completada']
+        [sequelize__WEBPACK_IMPORTED_MODULE_0__.Op.in]: ['generada', 'enviada', 'completada']
       },
       facturacion_cerrada_en: null
     },
@@ -10207,8 +10207,8 @@ async function updateFactura(id, data, userId) {
       }
       const orden = await cargarOrdenConSolicitud(factura.orden_compra_id, transaction);
       await getUserEmpresa(orden.solicitud.empresa_id, userId);
-      if (!['enviada', 'completada'].includes(orden.estado)) {
-        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ConflictError */ .fK('Solo se pueden facturar ordenes enviadas o completadas');
+      if (!['generada', 'enviada', 'completada'].includes(orden.estado)) {
+        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ConflictError */ .fK('Solo se pueden facturar ordenes generadas, enviadas o completadas');
       }
       if (orden.facturacion_cerrada_en) {
         throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ConflictError */ .fK('La facturacion de la orden ya fue cerrada');
@@ -10442,8 +10442,8 @@ async function approveFactura(id, userId) {
     if (factura.estado !== 'pendiente_revision') {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ConflictError */ .fK('Solo se pueden aprobar facturas pendientes de revision');
     }
-    if (!['enviada', 'completada'].includes(orden.estado)) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ConflictError */ .fK('Solo se pueden aprobar facturas de ordenes enviadas o completadas');
+    if (!['generada', 'enviada', 'completada'].includes(orden.estado)) {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ConflictError */ .fK('Solo se pueden aprobar facturas de ordenes generadas, enviadas o completadas');
     }
     if (orden.facturacion_cerrada_en) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ConflictError */ .fK('La facturacion de la orden ya fue cerrada');

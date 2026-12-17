@@ -117,8 +117,8 @@ const validarFacturaContraOrden = (data, orden) => {
   if (Number(data.proveedor_id) !== Number(orden.proveedor_id)) {
     throw new ValidationError('El proveedor de la factura no coincide con la orden')
   }
-  if (!['enviada', 'completada'].includes(orden.estado)) {
-    throw new ConflictError('Solo se pueden facturar ordenes enviadas o completadas')
+  if (!['generada', 'enviada', 'completada'].includes(orden.estado)) {
+    throw new ConflictError('Solo se pueden facturar ordenes generadas, enviadas o completadas')
   }
   if (orden.facturacion_cerrada_en) {
     throw new ConflictError('La facturacion de la orden ya fue cerrada')
@@ -408,7 +408,7 @@ export async function opcionesOrdenes(userId) {
   if (scope.vacio) return []
   const ordenes = await OrdenCompra.findAll({
     where: {
-      estado: { [Op.in]: ['enviada', 'completada'] },
+      estado: { [Op.in]: ['generada', 'enviada', 'completada'] },
       facturacion_cerrada_en: null
     },
     attributes: ['id', 'folio', 'estado', 'moneda', 'tipo_cambio_mxn', 'fecha_orden'],
@@ -545,8 +545,8 @@ export async function updateFactura(id, data, userId) {
       }
       const orden = await cargarOrdenConSolicitud(factura.orden_compra_id, transaction)
       await getUserEmpresa(orden.solicitud.empresa_id, userId)
-      if (!['enviada', 'completada'].includes(orden.estado)) {
-        throw new ConflictError('Solo se pueden facturar ordenes enviadas o completadas')
+      if (!['generada', 'enviada', 'completada'].includes(orden.estado)) {
+        throw new ConflictError('Solo se pueden facturar ordenes generadas, enviadas o completadas')
       }
       if (orden.facturacion_cerrada_en) {
         throw new ConflictError('La facturacion de la orden ya fue cerrada')
@@ -787,8 +787,10 @@ export async function approveFactura(id, userId) {
     if (factura.estado !== 'pendiente_revision') {
       throw new ConflictError('Solo se pueden aprobar facturas pendientes de revision')
     }
-    if (!['enviada', 'completada'].includes(orden.estado)) {
-      throw new ConflictError('Solo se pueden aprobar facturas de ordenes enviadas o completadas')
+    if (!['generada', 'enviada', 'completada'].includes(orden.estado)) {
+      throw new ConflictError(
+        'Solo se pueden aprobar facturas de ordenes generadas, enviadas o completadas'
+      )
     }
     if (orden.facturacion_cerrada_en) {
       throw new ConflictError('La facturacion de la orden ya fue cerrada')

@@ -919,6 +919,27 @@ describeDb('facturas HTTP', () => {
     expect(alineada.proveedor_id).toBe(fixture.proveedor.id)
   })
 
+  it('permite facturar orden generada aun no completada', async () => {
+    await borradorFixture.orden.update({ estado: 'generada' })
+    const headers = await login(borradorFixture.usuarioGestion)
+    const options = await req('GET', '/api/facturas/opciones-ordenes', headers)
+    expect(options.body.data.some((orden) => orden.id === borradorFixture.orden.id)).toBe(true)
+    const creada = await req('POST', '/api/facturas', headers, {
+      empresa_id: borradorFixture.empresa.id,
+      proveedor_id: borradorFixture.proveedor.id,
+      orden_compra_id: borradorFixture.orden.id,
+      serie: 'FAC',
+      folio: folioUnico(),
+      fecha_emision: '2026-12-10',
+      fecha_vencimiento: '2026-12-20',
+      conceptos: [
+        { concepto_orden_id: borradorFixture.conceptoOrden.id, cantidad: 1, precio_unitario: 100 }
+      ]
+    })
+    expect(creada.status).toBe(201)
+    await borradorFixture.orden.update({ estado: 'borrador' })
+  })
+
   it('debe retornar 403 si la empresa no pertenece al usuario', async () => {
     const adminHeaders = await login(otraFixture.usuarioAdmin)
     const res = await req(
