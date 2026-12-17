@@ -103,15 +103,72 @@
       .setAttribute('aria-hidden', rows.length ? 'true' : 'false')
   }
 
+  let impuestosPorConcepto = new Map()
+  const round4 = (v) => Math.round((Number(v || 0) + Number.EPSILON) * 10000) / 10000
+
+  // Espejo de facturas.calc.js (servidor): base, traslado, retencion y total de linea
+  const calcularLineaCliente = (cantidad, precio, impuestos = []) => {
+    const base = round4(cantidad * precio)
+    let traslado = 0
+    let retencion = 0
+    for (const imp of impuestos) {
+      const exento = imp.exento === true || String(imp.tipo_factor || '').toLowerCase() === 'exento'
+      const tasa = Number(imp.tasa_o_cuota ?? imp.tasa_cuota ?? 0) || 0
+      const importe = exento
+        ? 0
+        : imp.tipo_factor === 'cuota'
+          ? round4(cantidad * tasa)
+          : round4((base * tasa) / 100)
+      const naturaleza = imp.naturaleza ?? imp.tipo_impuesto
+      if (naturaleza === 'retencion') retencion = round4(retencion + importe)
+      else traslado = round4(traslado + importe)
+    }
+    return { base, traslado, retencion, totalLinea: round4(base + traslado - retencion) }
+  }
+
+  const recalcularTotales = () => {
+    let subtotal = 0
+    let iva = 0
+    let retenciones = 0
+    document.querySelectorAll('#factura-conceptos .accion-fila').forEach((fila) => {
+      const cantidad = Number(fila.querySelector('[data-cantidad]').value) || 0
+      const precio = Number(fila.querySelector('[data-precio]').value) || 0
+      const calc = calcularLineaCliente(
+        cantidad,
+        precio,
+        impuestosPorConcepto.get(Number(fila.dataset.concepto)) || []
+      )
+      fila.querySelector('[data-linea-importe]').textContent = money(calc.base)
+      fila.querySelector('[data-linea-iva]').textContent = money(calc.traslado)
+      fila.querySelector('[data-linea-total]').textContent = money(calc.totalLinea)
+      subtotal = round4(subtotal + calc.base)
+      iva = round4(iva + calc.traslado)
+      retenciones = round4(retenciones + calc.retencion)
+    })
+    document.getElementById('factura-subtotal').textContent = money(subtotal)
+    document.getElementById('factura-iva').textContent = money(iva)
+    document.getElementById('factura-retenciones').textContent = money(retenciones)
+    document.getElementById('factura-retenciones-wrap').style.display =
+      retenciones > 0 ? '' : 'none'
+    document.getElementById('factura-total-neto').textContent = money(
+      round4(subtotal + iva - retenciones)
+    )
+  }
+
   const renderLineas = (opcion, existentes = []) => {
     const existentesPorConcepto = new Map(
       existentes.map((linea) => [Number(linea.concepto_orden_id || linea.id), linea])
     )
+    impuestosPorConcepto = new Map()
     const cont = document.getElementById('factura-conceptos')
     cont.innerHTML = (opcion?.conceptos || [])
       .map((c) => {
         const existente = existentesPorConcepto.get(Number(c.id))
-        const impuestoHtml = (c.impuestosDetalle || [])
+        const impuestos = existente?.impuestosDetalle?.length
+          ? existente.impuestosDetalle
+          : c.impuestosDetalle || []
+        impuestosPorConcepto.set(Number(c.id), impuestos)
+        const impuestoTxt = impuestos
           .map((i) => {
             if (i.tipo_factor === 'Exento' || i.tipo_factor === 'exento') {
               return `${i.tipo_impuesto}: exento`
@@ -123,11 +180,18 @@
         <input type="text" value="${escapeHtml(c.descripcion)}" disabled>
         <input type="number" data-cantidad min="0" step="0.0001" max="${c.cantidad}" value="${existente ? existente.cantidad : 0}">
         <input type="number" data-precio min="0.0001" step="0.0001" value="${existente ? existente.precio_unitario : c.precio_unitario || 0}">
-        <span>${escapeHtml(impuestoHtml || 'Sin impuesto')}</span>
+        <span data-linea-importe>—</span>
+        <span data-linea-iva title="${escapeHtml(impuestoTxt || 'Sin impuesto')}">—</span>
+        <span data-linea-total>—</span>
       </div>`
       })
       .join('')
+    recalcularTotales()
   }
+
+  document.getElementById('factura-conceptos').addEventListener('input', (event) => {
+    if (event.target.matches('[data-cantidad], [data-precio]')) recalcularTotales()
+  })
 
   const collectLineas = () =>
     [...document.querySelectorAll('#factura-conceptos .accion-fila')]

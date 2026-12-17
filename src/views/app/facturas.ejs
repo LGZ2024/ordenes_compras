@@ -92,8 +92,15 @@
         #factura-dialog .factura-head,
         #factura-dialog #factura-conceptos .accion-fila {
           display: grid; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem;
-          grid-template-columns: minmax(0, 1.8fr) minmax(0, 0.7fr) minmax(0, 0.9fr) minmax(0, 1.2fr);
+          grid-template-columns: minmax(0, 1.8fr) minmax(0, 0.55fr) minmax(0, 0.75fr) minmax(0, 0.75fr) minmax(0, 0.7fr) minmax(0, 0.8fr);
         }
+        #factura-dialog .factura-totales {
+          display: flex; flex-wrap: wrap; gap: 6px 22px; justify-content: flex-end;
+          padding-top: 10px; margin-top: 6px; border-top: 1px solid #dee2e6;
+          font-size: 0.88rem; color: #495057;
+        }
+        #factura-dialog .factura-totales strong { font-variant-numeric: tabular-nums; color: #212529; }
+        #factura-dialog .factura-totales .factura-total-neto { font-size: 1rem; color: #1a2744; }
         #factura-dialog #factura-conceptos .accion-fila > * { min-width: 0; width: 100%; box-sizing: border-box; }
         #factura-dialog #factura-conceptos .accion-fila span {
           font-size: 0.82rem; color: #495057; word-break: break-word;
@@ -175,10 +182,18 @@
               <div class="factura-head" aria-hidden="true">
                 <span>Descripción</span>
                 <span>Cantidad</span>
-                <span>Precio unitario</span>
-                <span>Impuesto</span>
+                <span>Precio</span>
+                <span>Importe</span>
+                <span>IVA</span>
+                <span>Total</span>
               </div>
               <div id="factura-conceptos"></div>
+              <div class="factura-totales" aria-live="polite">
+                <span>Subtotal <strong id="factura-subtotal">$0.00</strong></span>
+                <span>IVA <strong id="factura-iva">$0.00</strong></span>
+                <span id="factura-retenciones-wrap">Retenciones <strong id="factura-retenciones">$0.00</strong></span>
+                <span class="factura-total-neto">Total neto a pagar <strong id="factura-total-neto">$0.00</strong></span>
+              </div>
             </fieldset>
             <fieldset>
               <legend>Documentos adjuntos (PDF / XML)</legend>
