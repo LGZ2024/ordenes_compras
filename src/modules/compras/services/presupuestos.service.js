@@ -207,26 +207,23 @@ export async function listMovimientosPresupuesto(presupuestoId, userId) {
     order: [['created_at', 'DESC']]
   })
 
-  return {
-    data: movimientos.map((movimiento) => ({
-      id: movimiento.id,
-      tipo: movimiento.tipo,
-      presupuesto_id: movimiento.presupuesto_id,
-      orden_compra_id: movimiento.orden_compra_id,
-      entidad: movimiento.entidad,
-      entidad_id: movimiento.entidad_id,
-      monto: movimiento.monto,
-      usuario: movimiento.usuario
-        ? {
-            id: movimiento.usuario.id,
-            nombre_completo: movimiento.usuario.nombre_completo
-          }
-        : null,
-      comentario: movimiento.comentario,
-      created_at: movimiento.created_at
-    })),
-    meta: { total: movimientos.length }
-  }
+  return movimientos.map((movimiento) => ({
+    id: movimiento.id,
+    tipo: movimiento.tipo,
+    presupuesto_id: movimiento.presupuesto_id,
+    orden_compra_id: movimiento.orden_compra_id,
+    entidad: movimiento.entidad,
+    entidad_id: movimiento.entidad_id,
+    monto: movimiento.monto,
+    usuario: movimiento.usuario
+      ? {
+          id: movimiento.usuario.id,
+          nombre_completo: movimiento.usuario.nombre_completo
+        }
+      : null,
+    comentario: movimiento.comentario,
+    created_at: movimiento.created_at
+  }))
 }
 
 const MOVIMIENTO_MENSAJES = {

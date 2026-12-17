@@ -311,9 +311,9 @@ describeDb('presupuestos HTTP', () => {
       const movs = await (
         await fetch(`${base}/api/presupuestos/${presu.id}/movimientos`, { headers: adminS.headers })
       ).json()
-      expect(movs.data.data.length).toBe(1)
-      expect(movs.data.data[0].tipo).toBe('reservado')
-      expect(movs.data.data[0].monto).toBeDefined()
+      expect(movs.data.length).toBe(1)
+      expect(movs.data[0].tipo).toBe('reservado')
+      expect(movs.data[0].monto).toBeDefined()
 
       // cross-empresa scope
       const forList = await (

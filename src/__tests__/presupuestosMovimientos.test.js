@@ -106,7 +106,7 @@ describeDb('presupuestos movimientos HTTP', () => {
       adminHeaders
     )
     expect(res.status).toBe(200)
-    const movimientos = res.body.data.data || res.body.data
+    const movimientos = res.body.data
     expect(Array.isArray(movimientos)).toBe(true)
     expect(movimientos.length).toBeGreaterThan(0)
     expect(

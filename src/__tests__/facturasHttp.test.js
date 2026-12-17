@@ -836,7 +836,7 @@ describeDb('facturas HTTP', () => {
       adminHeaders
     )
     expect(res.status).toBe(200)
-    const movimientos = res.body.data.data
+    const movimientos = res.body.data
     expect(Array.isArray(movimientos)).toBe(true)
     if (movimientos.length > 0) {
       expect(movimientos[0]).toHaveProperty('id')
