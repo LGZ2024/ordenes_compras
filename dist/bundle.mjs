@@ -16219,6 +16219,9 @@ const usuariosController = {
       permisos: await (0,_services_usuarios_service_js__WEBPACK_IMPORTED_MODULE_0__/* .getPermisosDeRol */ .Fm)(usuario.rol_id)
     });
   },
+  async resetPassword(req, res) {
+    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_4__/* .updated */ .C2)(res, (0,_utils_safeUsuario_js__WEBPACK_IMPORTED_MODULE_2__/* .safeUsuario */ .u)(await (0,_services_usuarios_service_js__WEBPACK_IMPORTED_MODULE_0__/* .resetPassword */ .xw)(req.params.id, req.body.password)), 'Contraseña restablecida correctamente');
+  },
   async setEmpresas(req, res) {
     if (Number(req.params.id) === Number(req.currentUser.id)) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_3__/* .ValidationError */ .yI('No puedes cambiar tus propias empresas');
@@ -16341,6 +16344,7 @@ usuariosRouter.get('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_I
 usuariosRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('usuarios:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i)(_validation_usuario_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .createUsuarioSchema */ .Qf), _controllers_usuarios_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .usuariosController */ .S.create);
 usuariosRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('usuarios:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i)(_validation_usuario_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .updateUsuarioSchema */ .ld), _controllers_usuarios_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .usuariosController */ .S.update);
 usuariosRouter.delete('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('usuarios:gestionar'), _controllers_usuarios_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .usuariosController */ .S.remove);
+usuariosRouter.put('/:id/password', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('usuarios:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i)(_validation_usuario_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .resetPasswordSchema */ .oW), _controllers_usuarios_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .usuariosController */ .S.resetPassword);
 usuariosRouter.put('/:id/empresas', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('usuarios:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i)(_validation_usuario_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .setUsuarioEmpresasSchema */ .g4), _controllers_usuarios_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .usuariosController */ .S.setEmpresas);
 __webpack_async_result__();
 } catch(e) { __webpack_async_result__(e); } });
@@ -16489,7 +16493,8 @@ __webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependen
 /* harmony export */   Ux: () => (/* binding */ listUsuarios),
 /* harmony export */   g5: () => (/* binding */ updateUsuario),
 /* harmony export */   hu: () => (/* binding */ deactivateUsuario),
-/* harmony export */   j6: () => (/* binding */ createUsuario)
+/* harmony export */   j6: () => (/* binding */ createUsuario),
+/* harmony export */   xw: () => (/* binding */ resetPassword)
 /* harmony export */ });
 /* harmony import */ var sequelize__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(8265);
 /* harmony import */ var _db_db_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(9815);
@@ -16718,6 +16723,20 @@ async function updateUsuario(id, data, currentUserId) {
     throw (0,_shared_utils_toConflict_js__WEBPACK_IMPORTED_MODULE_8__/* .toConflict */ .w)(error, 'El usuario o correo ya existe');
   }
 }
+
+// Restablecimiento por administrador: el hook beforeUpdate hashea la nueva contraseña.
+// Reactiva la cuenta: si estaba desactivada, el reset es la vía de recuperación.
+async function resetPassword(id, newPassword) {
+  const usuario = await _models_usuarios_js__WEBPACK_IMPORTED_MODULE_3__/* .Usuario */ .P.findByPk(id);
+  if (!usuario) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_9__/* .NotFoundError */ .m_('Usuario no encontrado', {
+    id
+  });
+  usuario.password = newPassword;
+  usuario.activo = true;
+  usuario.updated_at = new Date();
+  await usuario.save();
+  return getUsuario(id);
+}
 async function deactivateUsuario(id, currentUserId) {
   if (Number(id) === Number(currentUserId)) {
     throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_9__/* .ConflictError */ .fK('No puedes desactivar tu propio usuario');
@@ -16811,7 +16830,8 @@ function requireAtLeastOneKey(data) {
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
 /* harmony export */   Qf: () => (/* binding */ createUsuarioSchema),
 /* harmony export */   g4: () => (/* binding */ setUsuarioEmpresasSchema),
-/* harmony export */   ld: () => (/* binding */ updateUsuarioSchema)
+/* harmony export */   ld: () => (/* binding */ updateUsuarioSchema),
+/* harmony export */   oW: () => (/* binding */ resetPasswordSchema)
 /* harmony export */ });
 /* harmony import */ var zod__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(2971);
 /* harmony import */ var _common_schema_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(2457);
@@ -16832,6 +16852,9 @@ const createUsuarioSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
 });
 const updateUsuarioSchema = createUsuarioSchema.partial().refine(_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .requireAtLeastOneKey */ .P$, {
   message: 'Debe enviar al menos un campo'
+});
+const resetPasswordSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
+  password: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().min(8).max(72)
 });
 const setUsuarioEmpresasSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   empresa_ids: _common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idsSchema */ .CB
