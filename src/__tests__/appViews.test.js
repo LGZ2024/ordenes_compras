@@ -128,10 +128,14 @@ describe('view sources', () => {
     expect(html).toContain('data-view="inventario-view"')
     expect(html).toContain('<tbody></tbody>')
     expect(html).toContain('id="ajuste-dialog"')
+    expect(html).toContain('id="salida-dialog"')
+    expect(html).toContain('Centro costo')
     const js = read('public/js/inventario.js')
     expect(js).toContain('/api/inventario/existencias')
     expect(js).toContain('/api/inventario/movimientos')
     expect(js).toContain('/api/inventario/ajustes')
+    expect(js).toContain('/api/inventario/salidas')
+    expect(js).toContain('data-salida')
     expect(js).toContain('/api/almacenes/opciones')
     expect(js).toContain('data-ajuste')
     expect(read('package.json')).toContain('public/js/inventario.js')
@@ -306,6 +310,27 @@ describe('view sources', () => {
     expect(js).toContain('pendiente')
     expect(js).toContain('formatDateOnly')
     expect(js).toContain('/api/recepciones/opciones-ordenes')
+    // diálogos con CSS scoped: sin esto el contenido desborda el <dialog>
+    // (ancho fit-content + .accion-fila flex sin min-width:0), ver capturas
+    expect(html).toMatch(/#recepcion-dialog\s*\{[^}]*width:\s*min\(760px,\s*95vw\)/)
+    expect(html).toMatch(/#recepcion-detalle\s*\{[^}]*width:\s*min\(900px,\s*95vw\)/)
+    expect(html).toContain('class="dlg-header"')
+    expect(html).toContain('class="dlg-body"')
+    expect(html).toContain('class="dlg-footer"')
+    expect(html).toContain('class="tabla-scroll"')
+    expect(html).toContain('overflow-x: hidden')
+    expect(html).toContain('@media (max-width: 640px)')
+    // cerrar la orden desde el detalle: botón gateado por permiso en EJS,
+    // visible en runtime solo con orden enviada + recepción completa
+    expect(html).toContain("includes('ordenes:gestionar')")
+    expect(html).toMatch(
+      /includes\('ordenes:gestionar'\)[\s\S]*?id="rc-completar"[\s\S]*?Completar orden/
+    )
+    expect(js).toContain('rc-completar')
+    expect(js).toContain('detalle-grid')
+    expect(js).toMatch(/\/api\/ordenes\/\$\{[^}]+\}\/completar/)
+    expect(js).toContain("r.estado === 'completa'")
+    expect(js).toContain("r.orden.estado === 'enviada'")
 
     expect(read('package.json')).toContain('public/js/recepciones.js')
   })

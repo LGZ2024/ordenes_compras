@@ -174,10 +174,12 @@
   })
 
   document.getElementById('recepcion-cancelar').addEventListener('click', () => dialog.close())
+  document.getElementById('recepcion-cerrar-x')?.addEventListener('click', () => dialog.close())
   document.getElementById('recepcion-nueva').addEventListener('click', () => {
     openCreate().catch((error) => toast(error.message, false))
   })
   document.getElementById('detalle-rc-cerrar').addEventListener('click', () => detalle.close())
+  document.getElementById('detalle-rc-cerrar-x')?.addEventListener('click', () => detalle.close())
 
   const pintarDetalle = async (id) => {
     const rc = await readJson(await window.apiFetch(`/api/recepciones/${id}`))
@@ -185,13 +187,20 @@
     const r = state.detalle
     document.getElementById('detalle-rc-folio').textContent =
       `${r.folio} — ${ESTADOS[r.estado] || r.estado}`
-    document.getElementById('detalle-rc-info').innerHTML = `
-      <p><strong>Orden:</strong> ${escapeHtml(r.orden ? r.orden.folio : '')}</p>
-      <p><strong>Fecha:</strong> ${escapeHtml(formatDateOnly(r.fecha_recepcion))}</p>
-      <p><strong>Recibido por:</strong> ${escapeHtml(
-        r.recibidoPor ? r.recibidoPor.nombre_completo : `#${r.recibido_por}`
-      )}</p>
-      <p><strong>Observaciones:</strong> ${escapeHtml(r.observaciones || '—')}</p>`
+    const campo = (etiqueta, valor) =>
+      `<div class="detalle-campo"><span class="etiqueta">${etiqueta}</span><span class="valor">${escapeHtml(
+        valor
+      )}</span></div>`
+    document.getElementById('detalle-rc-info').innerHTML = `<div class="detalle-grid">${campo(
+      'Orden',
+      r.orden ? r.orden.folio : ''
+    )}${campo('Estado de la orden', r.orden ? r.orden.estado : '—')}${campo(
+      'Fecha',
+      formatDateOnly(r.fecha_recepcion)
+    )}${campo(
+      'Recibido por',
+      r.recibidoPor ? r.recibidoPor.nombre_completo : `#${r.recibido_por}`
+    )}${campo('Observaciones', r.observaciones || '—')}</div>`
     document.querySelector('#detalle-rc-conceptos tbody').innerHTML = (r.conceptos || [])
       .map(
         (c) => `
@@ -220,7 +229,42 @@
     const guardarBtn = document.getElementById('rc-guardar')
     editarBtn.style.display = editable ? '' : 'none'
     guardarBtn.style.display = 'none'
-    detalle.showModal()
+    // botón ausente si el usuario no tiene ordenes:gestionar (gate en EJS)
+    const completarBtn = document.getElementById('rc-completar')
+    if (completarBtn) {
+      const puedeCompletar =
+        Boolean(r.orden && r.orden.estado === 'enviada') && r.estado === 'completa'
+      completarBtn.style.display = puedeCompletar ? '' : 'none'
+    }
+    if (!detalle.open) detalle.showModal()
+  }
+
+  const completarBtn = document.getElementById('rc-completar')
+  if (completarBtn) {
+    completarBtn.addEventListener('click', async () => {
+      const r = state.detalle
+      if (!r || !r.orden) return
+      if (!window.confirm(`¿Completar la orden ${r.orden.folio}?`)) return
+      completarBtn.disabled = true
+      let completada = false
+      try {
+        await readJson(
+          await window.apiFetch(`/api/ordenes/${r.orden.id}/completar`, { method: 'POST' })
+        )
+        completada = true
+      } catch (error) {
+        toast(error.message, false)
+      }
+      completarBtn.disabled = false
+      if (!completada) return
+      toast('Orden completada')
+      try {
+        await pintarDetalle(r.id)
+        await load()
+      } catch {
+        // La orden ya quedó completada; el detalle puede quedar stale hasta reabrir
+      }
+    })
   }
 
   document.getElementById('rc-editar').addEventListener('click', () => {
@@ -233,6 +277,8 @@
       })
     document.getElementById('rc-editar').style.display = 'none'
     document.getElementById('rc-guardar').style.display = ''
+    // Completar usa cantidades guardadas en BD: con edición sin guardar, se oculta
+    if (completarBtn) completarBtn.style.display = 'none'
   })
 
   document.getElementById('rc-guardar').addEventListener('click', async () => {
