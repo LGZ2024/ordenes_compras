@@ -8,7 +8,16 @@ const __dirname = dirname(__filename)
 
 try {
   const pattern = join(__dirname, '..', 'src', 'db', 'seeders', '*.mjs').replace(/\\/g, '/')
-  const files = (await glob(pattern)).sort()
+  const allFiles = (await glob(pattern)).sort()
+  // Los *.seed.mjs son datos demo de desarrollo (IDs fijos de una BD local):
+  // nunca corren en el seed normal/produccion. Correrlos a mano si se quieren.
+  const files = allFiles.filter((f) => !f.endsWith('.seed.mjs'))
+  const omitidos = allFiles.filter((f) => f.endsWith('.seed.mjs'))
+  if (omitidos.length) {
+    console.log(
+      `Seeders demo omitidos (${omitidos.length}): ${omitidos.map((f) => f.split(/[\\/]/).pop()).join(', ')}`
+    )
+  }
 
   for (const filepath of files) {
     const name = filepath.split(/[\\/]/).pop()
