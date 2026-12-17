@@ -13,7 +13,7 @@ import migration from '../db/migrations/20261211000000-create-ordenes.cjs'
 const describeDb = process.env.RUN_DB_TESTS === '1' ? describe : describe.skip
 
 describeDb('ordenes migration', () => {
-  it('creates the four order tables and no orden_documentos', async () => {
+  it('creates the four order tables (orden_documentos llega con adjuntos)', async () => {
     const tables = await sequelize.getQueryInterface().showAllTables()
     expect(tables).toEqual(
       expect.arrayContaining([
@@ -23,7 +23,7 @@ describeDb('ordenes migration', () => {
         'conceptos_orden_impuestos'
       ])
     )
-    expect(tables).not.toContain('orden_documentos')
+    expect(tables).toContain('orden_documentos')
   })
 
   it('enforces generated active-quote unique, composite FKs and math CHECKs', async () => {
