@@ -243,7 +243,22 @@ const facturaCargada = async (id, userId, transaction) => {
     ],
     transaction
   })
-  return { ...conSaldo(factura.toJSON()), historial }
+  const json = factura.toJSON()
+  const conceptoOrdenIds = (json.conceptos || []).map((c) => c.concepto_orden_id).filter(Boolean)
+  const comprometidoPorConcepto = await comprometidoPorConceptoOrden(conceptoOrdenIds, transaction)
+  json.conceptos = (json.conceptos || []).map((c) => ({
+    ...c,
+    cantidad_pendiente: c.concepto_orden_id
+      ? Math.max(
+          0,
+          round4(
+            Number(c.conceptoOrden?.cantidad ?? 0) -
+              (comprometidoPorConcepto.get(c.concepto_orden_id) || 0)
+          )
+        )
+      : Number(c.cantidad)
+  }))
+  return { ...conSaldo(json), historial }
 }
 
 export async function getFactura(id, userId, transaction) {
@@ -292,6 +307,32 @@ export async function listFacturas(query, userId) {
   return { rows: rows.map((r) => conSaldo(r.toJSON())), count, page, limit }
 }
 
+const comprometidoPorConceptoOrden = async (conceptoIds, transaction) => {
+  const comprometidoPorConcepto = new Map()
+  if (!conceptoIds.length) return comprometidoPorConcepto
+  const rows = await ConceptoFactura.findAll({
+    where: { concepto_orden_id: { [Op.in]: conceptoIds } },
+    attributes: ['concepto_orden_id', 'cantidad'],
+    include: [
+      {
+        model: FacturaProveedor,
+        as: 'factura',
+        attributes: ['estado'],
+        where: { estado: { [Op.in]: ['aprobada', 'pendiente_revision'] } }
+      }
+    ],
+    transaction
+  })
+  for (const row of rows) {
+    const id = row.concepto_orden_id
+    comprometidoPorConcepto.set(
+      id,
+      round4((comprometidoPorConcepto.get(id) || 0) + Number(row.cantidad))
+    )
+  }
+  return comprometidoPorConcepto
+}
+
 export async function opcionesOrdenes(userId) {
   const scope = await empresaScope(userId)
   if (scope.vacio) return []
@@ -334,29 +375,7 @@ export async function opcionesOrdenes(userId) {
     order: [['id', 'DESC']]
   })
   const conceptoIds = ordenes.flatMap((orden) => (orden.conceptos || []).map((c) => c.id))
-  const comprometidos =
-    conceptoIds.length > 0
-      ? await ConceptoFactura.findAll({
-          where: { concepto_orden_id: { [Op.in]: conceptoIds } },
-          attributes: ['concepto_orden_id', 'cantidad'],
-          include: [
-            {
-              model: FacturaProveedor,
-              as: 'factura',
-              attributes: ['estado'],
-              where: { estado: { [Op.in]: ['aprobada', 'pendiente_revision'] } }
-            }
-          ]
-        })
-      : []
-  const comprometidoPorConcepto = new Map()
-  for (const row of comprometidos) {
-    const id = row.concepto_orden_id
-    comprometidoPorConcepto.set(
-      id,
-      round4((comprometidoPorConcepto.get(id) || 0) + Number(row.cantidad))
-    )
-  }
+  const comprometidoPorConcepto = await comprometidoPorConceptoOrden(conceptoIds)
   return ordenes.map((orden) => ({
     id: orden.id,
     folio: orden.folio,

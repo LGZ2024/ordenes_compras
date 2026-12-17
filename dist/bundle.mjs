@@ -9902,8 +9902,15 @@ const facturaCargada = async (id, userId, transaction) => {
     order: [['fecha', 'DESC'], ['id', 'DESC']],
     transaction
   });
+  const json = factura.toJSON();
+  const conceptoOrdenIds = (json.conceptos || []).map(c => c.concepto_orden_id).filter(Boolean);
+  const comprometidoPorConcepto = await comprometidoPorConceptoOrden(conceptoOrdenIds, transaction);
+  json.conceptos = (json.conceptos || []).map(c => ({
+    ...c,
+    cantidad_pendiente: c.concepto_orden_id ? Math.max(0, (0,_facturas_calc_js__WEBPACK_IMPORTED_MODULE_19__/* .round4 */ .XP)(Number(c.conceptoOrden?.cantidad ?? 0) - (comprometidoPorConcepto.get(c.concepto_orden_id) || 0))) : Number(c.cantidad)
+  }));
   return {
-    ...conSaldo(factura.toJSON()),
+    ...conSaldo(json),
     historial
   };
 };
@@ -9976,6 +9983,34 @@ async function listFacturas(query, userId) {
     limit
   };
 }
+const comprometidoPorConceptoOrden = async (conceptoIds, transaction) => {
+  const comprometidoPorConcepto = new Map();
+  if (!conceptoIds.length) return comprometidoPorConcepto;
+  const rows = await _models_conceptos_factura_js__WEBPACK_IMPORTED_MODULE_3__/* .ConceptoFactura */ .C.findAll({
+    where: {
+      concepto_orden_id: {
+        [sequelize__WEBPACK_IMPORTED_MODULE_0__.Op.in]: conceptoIds
+      }
+    },
+    attributes: ['concepto_orden_id', 'cantidad'],
+    include: [{
+      model: _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_2__/* .FacturaProveedor */ .R,
+      as: 'factura',
+      attributes: ['estado'],
+      where: {
+        estado: {
+          [sequelize__WEBPACK_IMPORTED_MODULE_0__.Op.in]: ['aprobada', 'pendiente_revision']
+        }
+      }
+    }],
+    transaction
+  });
+  for (const row of rows) {
+    const id = row.concepto_orden_id;
+    comprometidoPorConcepto.set(id, (0,_facturas_calc_js__WEBPACK_IMPORTED_MODULE_19__/* .round4 */ .XP)((comprometidoPorConcepto.get(id) || 0) + Number(row.cantidad)));
+  }
+  return comprometidoPorConcepto;
+};
 async function opcionesOrdenes(userId) {
   const scope = await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_16__/* .empresaScope */ .cR)(userId);
   if (scope.vacio) return [];
@@ -10012,29 +10047,7 @@ async function opcionesOrdenes(userId) {
     order: [['id', 'DESC']]
   });
   const conceptoIds = ordenes.flatMap(orden => (orden.conceptos || []).map(c => c.id));
-  const comprometidos = conceptoIds.length > 0 ? await _models_conceptos_factura_js__WEBPACK_IMPORTED_MODULE_3__/* .ConceptoFactura */ .C.findAll({
-    where: {
-      concepto_orden_id: {
-        [sequelize__WEBPACK_IMPORTED_MODULE_0__.Op.in]: conceptoIds
-      }
-    },
-    attributes: ['concepto_orden_id', 'cantidad'],
-    include: [{
-      model: _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_2__/* .FacturaProveedor */ .R,
-      as: 'factura',
-      attributes: ['estado'],
-      where: {
-        estado: {
-          [sequelize__WEBPACK_IMPORTED_MODULE_0__.Op.in]: ['aprobada', 'pendiente_revision']
-        }
-      }
-    }]
-  }) : [];
-  const comprometidoPorConcepto = new Map();
-  for (const row of comprometidos) {
-    const id = row.concepto_orden_id;
-    comprometidoPorConcepto.set(id, (0,_facturas_calc_js__WEBPACK_IMPORTED_MODULE_19__/* .round4 */ .XP)((comprometidoPorConcepto.get(id) || 0) + Number(row.cantidad)));
-  }
+  const comprometidoPorConcepto = await comprometidoPorConceptoOrden(conceptoIds);
   return ordenes.map(orden => ({
     id: orden.id,
     folio: orden.folio,

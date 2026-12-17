@@ -65,7 +65,8 @@
     document
       .querySelectorAll('#factura-conceptos [data-cantidad], #factura-conceptos [data-precio]')
       .forEach((input) => {
-        input.disabled = !editable
+        input.disabled =
+          !editable || input.closest('[data-factura-linea]')?.dataset.sinPendiente === '1'
       })
   }
 
@@ -189,8 +190,8 @@
           .join(', ')
         const pendiente =
           c.cantidad_pendiente != null ? Number(c.cantidad_pendiente) : Number(c.cantidad)
-        const sinPendiente = !existente && pendiente <= 0
-        return `<div class="accion-fila" data-factura-linea data-concepto="${c.id}" data-max="${c.cantidad}">
+        const sinPendiente = pendiente <= 0
+        return `<div class="accion-fila" data-factura-linea data-concepto="${c.id}" data-max="${c.cantidad}" ${sinPendiente ? 'data-sin-pendiente="1"' : ''}>
         <input type="text" value="${escapeHtml(c.descripcion)}" disabled>
         <input type="number" data-cantidad min="0" step="0.0001" max="${existente ? c.cantidad : pendiente}" value="${existente ? existente.cantidad : pendiente}" ${sinPendiente ? 'disabled' : ''}>
         <input type="number" data-precio min="0.0001" step="0.0001" value="${existente ? existente.precio_unitario : c.precio_unitario || 0}" ${sinPendiente ? 'disabled' : ''}>
@@ -314,6 +315,7 @@
         descripcion:
           c.conceptoOrden?.descripcion || c.descripcion || `Concepto ${c.concepto_orden_id}`,
         cantidad: c.conceptoOrden?.cantidad || c.cantidad,
+        cantidad_pendiente: c.cantidad_pendiente,
         precio_unitario: c.precio_unitario,
         impuestosDetalle: c.impuestosDetalle || []
       }))
