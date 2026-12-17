@@ -41,6 +41,8 @@ import { SolicitudInventarioDetalle } from '../models/solicitudes_inventario_det
 import { Pago } from '../models/pagos.js'
 import { AplicacionPago } from '../models/aplicaciones_pago.js'
 import { FacturaDocumento } from '../models/factura_documentos.js'
+import { OrdenDocumento } from '../models/orden_documentos.js'
+import { PagoDocumento } from '../models/pago_documentos.js'
 
 import logger from '../shared/utils/logger.js'
 
@@ -339,6 +341,14 @@ export function setupAssociations() {
   FacturaProveedor.hasMany(FacturaDocumento, { foreignKey: 'factura_id', as: 'documentos' })
   FacturaDocumento.belongsTo(FacturaProveedor, { foreignKey: 'factura_id', as: 'factura' })
   FacturaDocumento.belongsTo(Usuario, { foreignKey: 'created_by', as: 'creadoPor' })
+
+  // Adjuntos de orden y pago (mismo patron que factura)
+  OrdenCompra.hasMany(OrdenDocumento, { foreignKey: 'orden_compra_id', as: 'documentos' })
+  OrdenDocumento.belongsTo(OrdenCompra, { foreignKey: 'orden_compra_id', as: 'orden' })
+  OrdenDocumento.belongsTo(Usuario, { foreignKey: 'created_by', as: 'creadoPor' })
+  Pago.hasMany(PagoDocumento, { foreignKey: 'pago_id', as: 'documentos' })
+  PagoDocumento.belongsTo(Pago, { foreignKey: 'pago_id', as: 'pago' })
+  PagoDocumento.belongsTo(Usuario, { foreignKey: 'created_by', as: 'creadoPor' })
 
   associationsReady = true
   logger.info('✔ Asociaciones configuradas correctamente')

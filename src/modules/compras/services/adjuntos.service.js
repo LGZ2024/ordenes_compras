@@ -1,0 +1,117 @@
+import sequelize from '../../../db/db.js'
+import { assertEmpresaAsignada } from '../../../shared/utils/empresaAccess.js'
+import { ConflictError, NotFoundError, ValidationError } from '../../../shared/utils/CustomError.js'
+import logger from '../../../shared/utils/logger.js'
+import {
+  MAX_BYTES_DOCUMENTO,
+  borrarArchivo,
+  detectarDocumento,
+  guardarArchivo,
+  nombreSeguro,
+  rutaAbsolutaDe
+} from '../../../shared/utils/documentosArchivo.js'
+
+// Servicio de adjuntos PDF/XML parametrizable por entidad (factura, orden, pago).
+// config: { ModeloDocumento, fkCampo, carpeta, estadosSubida, cargar(tx,id,lock)->{entidad,empresaId}, validarXml? }
+export function crearServicioAdjuntos(config) {
+  const { ModeloDocumento, fkCampo, carpeta, estadosSubida, cargar, validarXml } = config
+
+  const sinRuta = (documento) => {
+    const { ruta_relativa: _ruta, ...safe } = documento.toJSON()
+    return safe
+  }
+
+  const cargarDocumento = async (entidadId, documentoId, userId, transaction, lock = false) => {
+    const { entidad, empresaId } = await cargar(transaction, entidadId, lock)
+    await assertEmpresaAsignada(empresaId, userId)
+    const documento = await ModeloDocumento.findOne({
+      where: { id: documentoId, [fkCampo]: entidad.id },
+      ...(lock ? { lock: transaction.LOCK.UPDATE } : {}),
+      transaction
+    })
+    if (!documento) throw new NotFoundError('Documento no encontrado', { id: documentoId })
+    return { entidad, documento }
+  }
+
+  async function subir(entidadId, archivo, userId) {
+    if (!archivo?.data?.length) {
+      throw new ValidationError('Debe enviar un archivo')
+    }
+    if (archivo.data.length > MAX_BYTES_DOCUMENTO) {
+      throw new ValidationError('El archivo excede el máximo de 10 MB')
+    }
+    const detectado = await detectarDocumento(archivo.data)
+    if (!detectado) {
+      throw new ValidationError('Solo se aceptan archivos PDF o XML')
+    }
+
+    let rutaAbsoluta = null
+    try {
+      return await sequelize.transaction(async (transaction) => {
+        const { entidad, empresaId } = await cargar(transaction, entidadId, true)
+        await assertEmpresaAsignada(empresaId, userId)
+        if (!estadosSubida.includes(entidad.estado)) {
+          throw new ConflictError('No se pueden adjuntar documentos en este estado')
+        }
+        if (detectado.tipo === 'xml' && validarXml) {
+          await validarXml({ entidad, buffer: archivo.data }, transaction)
+        }
+
+        const guardado = await guardarArchivo(carpeta, entidad.id, detectado.tipo, archivo.data)
+        rutaAbsoluta = guardado.rutaAbsoluta
+
+        const documento = await ModeloDocumento.create(
+          {
+            [fkCampo]: entidad.id,
+            tipo: detectado.tipo,
+            nombre_original: nombreSeguro(archivo.name),
+            ruta_relativa: guardado.rutaRelativa,
+            mime: detectado.mime,
+            tamano_bytes: archivo.data.length,
+            created_by: userId
+          },
+          { transaction }
+        )
+        return sinRuta(documento)
+      })
+    } catch (error) {
+      if (rutaAbsoluta) await borrarArchivo(rutaAbsoluta)
+      throw error
+    }
+  }
+
+  async function descargar(entidadId, documentoId, userId) {
+    const { documento } = await cargarDocumento(entidadId, documentoId, userId)
+    return {
+      rutaAbsoluta: rutaAbsolutaDe(documento.ruta_relativa),
+      nombreDescarga: nombreSeguro(documento.nombre_original),
+      mime: documento.mime
+    }
+  }
+
+  async function eliminar(entidadId, documentoId, userId) {
+    let rutaAbsoluta = null
+    await sequelize.transaction(async (transaction) => {
+      const { entidad, documento } = await cargarDocumento(
+        entidadId,
+        documentoId,
+        userId,
+        transaction,
+        true
+      )
+      if (entidad.estado !== 'borrador') {
+        throw new ConflictError('Solo se pueden eliminar documentos en estado borrador')
+      }
+      rutaAbsoluta = rutaAbsolutaDe(documento.ruta_relativa)
+      await documento.destroy({ transaction })
+    })
+    if (rutaAbsoluta) {
+      await borrarArchivo(rutaAbsoluta).catch((error) =>
+        logger.warn('No se pudo borrar archivo adjunto', { rutaAbsoluta, error: error.message })
+      )
+    }
+    return { id: documentoId, eliminado: true }
+  }
+
+  return { subir, descargar, eliminar }
+}
