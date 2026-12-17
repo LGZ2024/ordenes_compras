@@ -68,6 +68,15 @@
       })
   }
 
+  // Enviar solo opera sobre datos ya guardados: al editar, se oculta hasta Guardar.
+  const marcarSinGuardar = (event) => {
+    if (event?.target?.id === 'factura-archivo') return
+    const enviarBtn = document.getElementById('factura-enviar')
+    if (enviarBtn) enviarBtn.hidden = true
+  }
+  form.addEventListener('input', marcarSinGuardar)
+  form.addEventListener('change', marcarSinGuardar)
+
   const load = async () => {
     const params = new URLSearchParams({ page: state.page, limit: state.limit })
     if (state.estado) params.set('estado', state.estado)
@@ -315,7 +324,9 @@
 
     const acciones = []
     if (canManage && r.estado === 'borrador') {
-      acciones.push('<button type="button" data-factura-action="/enviar">Enviar</button>')
+      acciones.push(
+        '<button type="button" id="factura-enviar" data-factura-action="/enviar">Enviar</button>'
+      )
     }
     if (canApprove && r.estado === 'pendiente_revision') {
       acciones.push('<button type="button" data-factura-action="/aprobar">Aprobar</button>')
