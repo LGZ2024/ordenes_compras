@@ -36,6 +36,8 @@ import { ConceptoFactura } from '../models/conceptos_factura.js'
 import { ConceptoFacturaImpuesto } from '../models/conceptos_factura_impuestos.js'
 import { MovimientoInventario } from '../models/movimientos_inventario.js'
 import { InventarioExistencia } from '../models/inventario_existencias.js'
+import { SolicitudInventario } from '../models/solicitudes_inventario.js'
+import { SolicitudInventarioDetalle } from '../models/solicitudes_inventario_detalle.js'
 
 import logger from '../shared/utils/logger.js'
 
@@ -290,6 +292,33 @@ export function setupAssociations() {
   InventarioExistencia.belongsTo(Producto, { foreignKey: 'producto_id', as: 'producto' })
   Almacen.hasMany(InventarioExistencia, { foreignKey: 'almacen_id', as: 'existencias' })
   Producto.hasMany(InventarioExistencia, { foreignKey: 'producto_id', as: 'existencias' })
+
+  // Solicitudes internas de inventario (flujo B)
+  SolicitudInventario.belongsTo(Empresa, { foreignKey: 'empresa_id', as: 'empresa' })
+  SolicitudInventario.belongsTo(Almacen, { foreignKey: 'almacen_origen_id', as: 'almacenOrigen' })
+  SolicitudInventario.belongsTo(Almacen, { foreignKey: 'almacen_destino_id', as: 'almacenDestino' })
+  SolicitudInventario.belongsTo(CentroCosto, { foreignKey: 'centro_costo_id', as: 'centroCosto' })
+  SolicitudInventario.belongsTo(Usuario, { foreignKey: 'solicitante_id', as: 'solicitante' })
+  SolicitudInventario.belongsTo(Usuario, { foreignKey: 'decidido_por', as: 'decididoPor' })
+  SolicitudInventario.belongsTo(Usuario, { foreignKey: 'despachado_por', as: 'despachadoPor' })
+  SolicitudInventario.belongsTo(Usuario, { foreignKey: 'recibido_por', as: 'recibidoPor' })
+  SolicitudInventario.hasMany(SolicitudInventarioDetalle, {
+    foreignKey: 'solicitud_id',
+    as: 'detalles'
+  })
+  SolicitudInventarioDetalle.belongsTo(SolicitudInventario, {
+    foreignKey: 'solicitud_id',
+    as: 'solicitud'
+  })
+  SolicitudInventarioDetalle.belongsTo(Producto, { foreignKey: 'producto_id', as: 'producto' })
+  SolicitudInventarioDetalle.hasMany(MovimientoInventario, {
+    foreignKey: 'solicitud_inventario_detalle_id',
+    as: 'movimientos'
+  })
+  MovimientoInventario.belongsTo(SolicitudInventarioDetalle, {
+    foreignKey: 'solicitud_inventario_detalle_id',
+    as: 'solicitudDetalle'
+  })
 
   associationsReady = true
   logger.info('✔ Asociaciones configuradas correctamente')

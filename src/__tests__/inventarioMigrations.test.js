@@ -38,6 +38,26 @@ describeDb('inventario migration', () => {
     expect(Number(checks[0].n)).toBeGreaterThanOrEqual(1)
   })
 
+  it('creates solicitudes_inventario tables with tipo CHECK and movimiento FK', async () => {
+    const tables = await sequelize.getQueryInterface().showAllTables()
+    expect(tables).toEqual(
+      expect.arrayContaining(['solicitudes_inventario', 'solicitudes_inventario_detalle'])
+    )
+
+    const [checks] = await sequelize.query(
+      `SELECT COUNT(*) AS n FROM information_schema.CHECK_CONSTRAINTS
+       WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = 'solicitudes_inventario'`
+    )
+    expect(Number(checks[0].n)).toBeGreaterThanOrEqual(1)
+
+    const [fk] = await sequelize.query(
+      `SELECT REFERENCED_TABLE_NAME AS ref FROM information_schema.KEY_COLUMN_USAGE
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'movimientos_inventario'
+         AND CONSTRAINT_NAME = 'fk_movinv_solicitud_detalle'`
+    )
+    expect(fk.map((r) => r.ref)).toEqual(['solicitudes_inventario_detalle'])
+  })
+
   it('adds centro_costo_id with FK and index to movimientos', async () => {
     const [cols] = await sequelize.query(
       "SHOW COLUMNS FROM movimientos_inventario WHERE Field = 'centro_costo_id'"
