@@ -40,6 +40,7 @@ import { SolicitudInventario } from '../models/solicitudes_inventario.js'
 import { SolicitudInventarioDetalle } from '../models/solicitudes_inventario_detalle.js'
 import { Pago } from '../models/pagos.js'
 import { AplicacionPago } from '../models/aplicaciones_pago.js'
+import { FacturaDocumento } from '../models/factura_documentos.js'
 
 import logger from '../shared/utils/logger.js'
 
@@ -333,6 +334,11 @@ export function setupAssociations() {
   AplicacionPago.belongsTo(FacturaProveedor, { foreignKey: 'factura_id', as: 'factura' })
   AplicacionPago.belongsTo(Usuario, { foreignKey: 'created_by', as: 'creador' })
   FacturaProveedor.hasMany(AplicacionPago, { foreignKey: 'factura_id', as: 'aplicacionesPago' })
+
+  // Adjuntos de factura (PDF / XML opcional)
+  FacturaProveedor.hasMany(FacturaDocumento, { foreignKey: 'factura_id', as: 'documentos' })
+  FacturaDocumento.belongsTo(FacturaProveedor, { foreignKey: 'factura_id', as: 'factura' })
+  FacturaDocumento.belongsTo(Usuario, { foreignKey: 'created_by', as: 'creadoPor' })
 
   associationsReady = true
   logger.info('✔ Asociaciones configuradas correctamente')
