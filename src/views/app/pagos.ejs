@@ -81,6 +81,16 @@
           </div></form>
       </dialog>
 
+      <style>
+        #pago-documentos { font-size: 0.88rem; color: #495057; }
+        #pago-documentos p { margin: 4px 0; font-size: 0.88rem; }
+        #pago-documentos .accion-fila {
+          display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px;
+        }
+        #pago-subir-wrap { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+        #pago-subir-wrap input[type="file"] { flex: 1; min-width: 0; }
+      </style>
+
       <dialog id="pago-detalle" class="dlg">
         <div class="dlg-header">
           <h3 id="pago-detalle-folio"></h3>
@@ -100,10 +110,11 @@
             </thead>
             <tbody></tbody>
           </table>
-          <h4>Documentos adjuntos</h4>
+          <h4>Comprobantes del pago</h4>
+          <p class="adjuntos-ayuda">Estado de cuenta o imagen/PDF de la transferencia que respalda este pago.</p>
           <div id="pago-documentos"></div>
           <div id="pago-subir-wrap">
-            <input type="file" id="pago-archivo" accept=".pdf,.xml,application/pdf,text/xml,application/xml">
+            <input type="file" id="pago-archivo" accept=".pdf,.xml,.png,.jpg,.jpeg,application/pdf,text/xml,application/xml,image/png,image/jpeg">
             <button type="button" id="pago-subir">Subir comprobante</button>
           </div>
           <form id="aplicar-form" method="dialog" style="display: none">

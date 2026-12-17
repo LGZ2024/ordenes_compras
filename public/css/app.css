@@ -1250,6 +1250,12 @@ label.opt {
   margin: 0 0 10px;
 }
 
+.adjuntos-ayuda {
+  font-size: 0.82rem;
+  color: #6c757d;
+  margin: 2px 0 8px;
+}
+
 /* Modal estándar (header navy + body scroll + footer) para dialogs con class="dlg" */
 dialog.dlg {
   width: min(880px, 95vw);

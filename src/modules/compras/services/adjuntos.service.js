@@ -14,7 +14,15 @@ import {
 // Servicio de adjuntos PDF/XML parametrizable por entidad (factura, orden, pago).
 // config: { ModeloDocumento, fkCampo, carpeta, estadosSubida, cargar(tx,id,lock)->{entidad,empresaId}, validarXml? }
 export function crearServicioAdjuntos(config) {
-  const { ModeloDocumento, fkCampo, carpeta, estadosSubida, cargar, validarXml } = config
+  const {
+    ModeloDocumento,
+    fkCampo,
+    carpeta,
+    estadosSubida,
+    cargar,
+    validarXml,
+    tiposPermitidos = ['pdf', 'xml']
+  } = config
 
   const sinRuta = (documento) => {
     const { ruta_relativa: _ruta, ...safe } = documento.toJSON()
@@ -41,8 +49,12 @@ export function crearServicioAdjuntos(config) {
       throw new ValidationError('El archivo excede el máximo de 10 MB')
     }
     const detectado = await detectarDocumento(archivo.data)
-    if (!detectado) {
-      throw new ValidationError('Solo se aceptan archivos PDF o XML')
+    if (!detectado || !tiposPermitidos.includes(detectado.tipo)) {
+      throw new ValidationError(
+        tiposPermitidos.includes('imagen')
+          ? 'Solo se aceptan archivos PDF, XML o imagen'
+          : 'Solo se aceptan archivos PDF o XML'
+      )
     }
 
     let rutaAbsoluta = null

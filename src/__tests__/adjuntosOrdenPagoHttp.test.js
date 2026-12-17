@@ -232,6 +232,20 @@ describeDb('adjuntos orden y pago HTTP', () => {
       ).json()
       expect(detalleOrden.data.documentos).toHaveLength(1)
 
+      // imagen (escaneo/captura) sí en orden como documento de soporte
+      const pngBytes = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=',
+        'base64'
+      )
+      const subImagen = await subir(
+        `/api/ordenes/${ordenEnviada.id}/documentos`,
+        S,
+        'captura.png',
+        pngBytes
+      )
+      expect(subImagen.status).toBe(201)
+      expect((await subImagen.json()).data.tipo).toBe('imagen')
+
       // delete en no-borrador -> 409; upload en cancelada -> 409; permisos -> 403
       const delEnviada = await fetch(
         `${base}/api/ordenes/${ordenEnviada.id}/documentos/${docOrden.id}`,

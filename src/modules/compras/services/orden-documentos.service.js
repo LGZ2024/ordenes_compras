@@ -9,6 +9,7 @@ const servicio = crearServicioAdjuntos({
   fkCampo: 'orden_compra_id',
   carpeta: 'ordenes',
   estadosSubida: ['borrador', 'pendiente_aprobacion', 'generada', 'enviada', 'completada'],
+  tiposPermitidos: ['pdf', 'xml', 'imagen'],
   cargar: async (transaction, id, lock) => {
     const orden = await OrdenCompra.findByPk(id, {
       include: [{ model: SolicitudCompra, as: 'solicitud', attributes: ['id', 'empresa_id'] }],

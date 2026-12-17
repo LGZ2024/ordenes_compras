@@ -8,6 +8,7 @@ const servicio = crearServicioAdjuntos({
   fkCampo: 'pago_id',
   carpeta: 'pagos',
   estadosSubida: ['borrador', 'procesado'],
+  tiposPermitidos: ['pdf', 'xml', 'imagen'],
   cargar: async (transaction, id, lock) => {
     const pago = await Pago.findByPk(id, {
       transaction,

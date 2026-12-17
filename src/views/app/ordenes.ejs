@@ -90,6 +90,13 @@
             background: none; border: none; color: #fff; font-size: 1.4rem; cursor: pointer; line-height: 1;
           }
           #orden-detalle .dlg-body { padding: 18px 24px; max-height: 70vh; overflow-y: auto; overflow-x: hidden; }
+        #orden-detalle #detalle-ord-documentos { font-size: 0.88rem; color: #495057; }
+        #orden-detalle #detalle-ord-documentos p { margin: 4px 0; font-size: 0.88rem; }
+        #orden-detalle #detalle-ord-documentos .accion-fila {
+          display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px;
+        }
+        #orden-detalle #ord-subir-wrap { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+        #orden-detalle #ord-subir-wrap input[type="file"] { flex: 1; min-width: 0; }
           #orden-detalle .detalle-grid {
             display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px 18px;
           }
@@ -195,10 +202,11 @@
           <h4>Historial</h4>
           <ul id="detalle-ord-historial"></ul>
 
-          <h4>Documentos adjuntos</h4>
+          <h4>Documentos de soporte de la orden</h4>
+          <p class="adjuntos-ayuda">Cotización firmada, especificaciones o anexos que acompañan la compra. La factura (PDF/XML) del proveedor se adjunta en el módulo Facturas.</p>
           <div id="detalle-ord-documentos"></div>
           <div id="ord-subir-wrap">
-            <input type="file" id="ord-archivo" accept=".pdf,.xml,application/pdf,text/xml,application/xml">
+            <input type="file" id="ord-archivo" accept=".pdf,.xml,.png,.jpg,.jpeg,application/pdf,text/xml,application/xml,image/png,image/jpeg">
             <button type="button" id="ord-subir">Subir documento</button>
           </div>
         </div>

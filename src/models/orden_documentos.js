@@ -13,7 +13,7 @@ const modelConfig = {
     allowNull: false
   },
   tipo: {
-    type: DataTypes.ENUM('pdf', 'xml'),
+    type: DataTypes.ENUM('pdf', 'xml', 'imagen'),
     allowNull: false
   },
   nombre_original: {

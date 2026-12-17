@@ -209,6 +209,13 @@ describeDb('factura documentos HTTP', () => {
         (await subir(fPdf.id, S, 'fake.pdf', Buffer.from('hola texto'), 'application/pdf')).status
       ).toBe(400)
 
+      // imagen en factura -> 400 (solo PDF/XML fiscal; imagen sí va en orden/pago)
+      const pngBytes = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=',
+        'base64'
+      )
+      expect((await subir(fPdf.id, S, 'foto.png', pngBytes, 'image/png')).status).toBe(400)
+
       // path traversal en nombre: se guarda saneado, ruta servidor
       const trav = await subir(fPdf.id, S, '../../evil.pdf', pdfBytes, 'application/pdf')
       expect(trav.status).toBe(201)
