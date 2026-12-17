@@ -155,13 +155,13 @@
               <label class="full req">Orden de compra
                 <select id="factura-orden" required></select>
               </label>
-              <label class="req">Serie CFDI
+              <label class="req"><span>Serie CFDI <span class="help-tip" tabindex="0" aria-label="Ayuda Serie CFDI" data-tip="En el XML: atributo Serie del nodo Comprobante. En el PDF viene impreso antes del folio.">?</span></span>
                 <input type="text" id="factura-serie" class="form-control" required maxlength="20">
               </label>
-              <label class="req">Folio CFDI
+              <label class="req"><span>Folio CFDI <span class="help-tip" tabindex="0" aria-label="Ayuda Folio CFDI" data-tip="En el XML: atributo Folio del nodo Comprobante. En el PDF viene junto a la serie.">?</span></span>
                 <input type="text" id="factura-folio" class="form-control" required maxlength="20">
               </label>
-              <label class="full opt">UUID CFDI
+              <label class="full opt"><span>UUID CFDI <span class="help-tip" tabindex="0" aria-label="Ayuda UUID CFDI" data-tip="En el XML: atributo UUID del Comprobante. En el PDF aparece como UUID fiscal (también en el código QR). Si adjuntas el XML, se captura solo si el campo está vacío.">?</span></span>
                 <input type="text" id="factura-uuid" class="form-control" maxlength="36" placeholder="UUID opcional">
               </label>
               <label class="req">Fecha emisión
