@@ -1,0 +1,330 @@
+;(function () {
+  const state = {
+    page: 1,
+    limit: 10,
+    search: '',
+    estado: '',
+    total: 0,
+    empresaId: null,
+    detalle: null
+  }
+  const tbody = document.querySelector('#pagos-table tbody')
+  const pageLabel = document.getElementById('pagos-page')
+  const empresaSelect = document.getElementById('pagos-empresa')
+  const dialog = document.getElementById('pago-dialog')
+  const form = document.getElementById('pago-form')
+  const detalle = document.getElementById('pago-detalle')
+
+  const ESTADOS = { borrador: 'Borrador', procesado: 'Procesado', cancelado: 'Cancelado' }
+
+  const escapeHtml = (value) =>
+    String(value ?? '')
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+
+  const toast = (text, ok = true) => {
+    if (typeof Toastify !== 'function') return
+    Toastify({
+      text,
+      duration: 2500,
+      style: { background: ok ? '#28a745' : '#dc3545' }
+    }).showToast()
+  }
+
+  const readJson = async (res) => {
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) {
+      throw new Error(data.message || data.error || 'Error de solicitud')
+    }
+    return data
+  }
+
+  const money = (value, moneda) =>
+    Number(value || 0).toLocaleString('es-MX', {
+      style: 'currency',
+      currency: moneda || 'MXN'
+    })
+
+  const load = async () => {
+    if (!state.empresaId) {
+      tbody.innerHTML = ''
+      pageLabel.textContent = '1'
+      state.total = 0
+      return
+    }
+    const params = new URLSearchParams({
+      page: state.page,
+      limit: state.limit,
+      empresa_id: state.empresaId
+    })
+    if (state.search) params.set('search', state.search)
+    if (state.estado) params.set('estado', state.estado)
+    const data = await readJson(await window.apiFetch(`/api/pagos?${params}`))
+    state.total = data.total
+    const maxPage = Math.max(1, Math.ceil(state.total / state.limit))
+    if (state.page > maxPage) {
+      state.page = maxPage
+      return load()
+    }
+    pageLabel.textContent = data.page
+    tbody.innerHTML = data.data
+      .map(
+        (row) => `
+      <tr>
+        <td>${escapeHtml(row.folio)}</td>
+        <td>${escapeHtml(row.proveedor ? row.proveedor.razon_social : '')}</td>
+        <td>${escapeHtml(row.fecha_pago ? new Date(row.fecha_pago).toLocaleDateString('es-MX') : '')}</td>
+        <td>${money(row.monto, row.moneda)}</td>
+        <td>${escapeHtml(ESTADOS[row.estado] || row.estado)}</td>
+        <td><button type="button" data-ver="${row.id}">Ver</button></td>
+      </tr>`
+      )
+      .join('')
+  }
+
+  const syncTcWrap = () => {
+    const moneda = document.getElementById('pago-moneda').value
+    const wrap = document.getElementById('pago-tc-wrap')
+    const input = document.getElementById('pago-tc')
+    const esMxn = !moneda || moneda === 'MXN'
+    wrap.style.display = esMxn ? 'none' : ''
+    input.required = !esMxn
+  }
+
+  const loadProveedoresMonedas = async () => {
+    const provPromise = window.apiFetch('/api/proveedores/opciones')
+    const monPromise = window.apiFetch('/api/monedas/opciones')
+    const [proveedores, monedas] = await Promise.all([readJson(provPromise), readJson(monPromise)])
+    document.getElementById('pago-proveedor').innerHTML =
+      '<option value="">Seleccionar...</option>' +
+      proveedores.data
+        .map((p) => `<option value="${p.id}">${escapeHtml(p.razon_social)}</option>`)
+        .join('')
+    document.getElementById('pago-moneda').innerHTML = monedas.data
+      .map((m) => `<option value="${m.codigo}">${escapeHtml(m.codigo)}</option>`)
+      .join('')
+    const monedaSelect = document.getElementById('pago-moneda')
+    if ([...monedaSelect.options].some((o) => o.value === 'MXN')) monedaSelect.value = 'MXN'
+    syncTcWrap()
+  }
+
+  const openCreate = async () => {
+    form.reset()
+    document.getElementById('pago-fecha').value = new Date().toISOString().slice(0, 10)
+    await loadProveedoresMonedas()
+    dialog.showModal()
+  }
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault()
+    const moneda = document.getElementById('pago-moneda').value || 'MXN'
+    const tcVal = document.getElementById('pago-tc').value
+    const payload = {
+      empresa_id: state.empresaId,
+      proveedor_id: Number(document.getElementById('pago-proveedor').value),
+      fecha_pago: document.getElementById('pago-fecha').value,
+      monto: Number(document.getElementById('pago-monto').value),
+      moneda,
+      tipo_cambio_mxn: moneda === 'MXN' ? null : tcVal ? Number(tcVal) : null,
+      metodo: document.getElementById('pago-metodo').value,
+      referencia_bancaria: document.getElementById('pago-referencia').value.trim() || null
+    }
+    try {
+      await readJson(await window.apiFetch('/api/pagos', { method: 'POST', body: payload }))
+      toast('Pago creado')
+      dialog.close()
+      await load()
+    } catch (error) {
+      toast(error.message, false)
+    }
+  })
+
+  document.getElementById('pago-moneda').addEventListener('change', syncTcWrap)
+  document.getElementById('pago-cancelar').addEventListener('click', () => dialog.close())
+  document.getElementById('pagos-nuevo').addEventListener('click', () => {
+    if (!state.empresaId) {
+      toast('Selecciona una empresa primero', false)
+      return
+    }
+    openCreate().catch((error) => toast(error.message, false))
+  })
+
+  const pintarDetalle = async (id) => {
+    const pago = await readJson(await window.apiFetch(`/api/pagos/${id}`))
+    const r = pago.data
+    state.detalle = r
+    document.getElementById('pago-detalle-folio').textContent =
+      `${r.folio} — ${ESTADOS[r.estado] || r.estado}`
+    const campo = (etiqueta, valor) => `<p><strong>${etiqueta}:</strong> ${escapeHtml(valor)}</p>`
+    document.getElementById('pago-detalle-info').innerHTML =
+      campo('Proveedor', r.proveedor ? r.proveedor.razon_social : '—') +
+      campo('Fecha', r.fecha_pago ? new Date(r.fecha_pago).toLocaleDateString('es-MX') : '—') +
+      campo('Monto', money(r.monto, r.moneda)) +
+      campo('Método', r.metodo) +
+      campo('Referencia', r.referencia_bancaria || '—') +
+      campo('Saldo por aplicar', money(r.saldo_por_aplicar, r.moneda)) +
+      campo('Creado por', r.creadoPor ? r.creadoPor.nombre_completo : '—') +
+      (r.procesadoPor ? campo('Procesado por', r.procesadoPor.nombre_completo) : '') +
+      (r.motivo_cancelacion ? campo('Motivo cancelación', r.motivo_cancelacion) : '')
+
+    const esBorrador = r.estado === 'borrador'
+    document.querySelector('#pago-aplicaciones-tabla tbody').innerHTML = (r.aplicaciones || [])
+      .map(
+        (a) => `
+      <tr>
+        <td>${escapeHtml(a.factura ? `${a.factura.serie}-${a.factura.folio}` : '—')}</td>
+        <td>${a.factura ? money(a.factura.total, a.factura.moneda) : '—'}</td>
+        <td>${money(a.monto_aplicado, r.moneda)}</td>
+        <td>${esBorrador ? `<button type="button" data-quitar="${a.id}">Quitar</button>` : ''}</td>
+      </tr>`
+      )
+      .join('')
+
+    document.getElementById('pago-procesar').style.display = esBorrador ? '' : 'none'
+    document.getElementById('pago-cancelar-pago').style.display =
+      r.estado === 'borrador' || r.estado === 'procesado' ? '' : 'none'
+    const aplicarForm = document.getElementById('aplicar-form')
+    aplicarForm.style.display = esBorrador ? '' : 'none'
+    if (esBorrador) await loadDisponibles(r)
+    if (!detalle.open) detalle.showModal()
+  }
+
+  const loadDisponibles = async (pago) => {
+    const select = document.getElementById('aplicar-factura')
+    const data = await readJson(
+      await window.apiFetch(
+        `/api/pagos/facturas-disponibles?empresa_id=${pago.empresa_id}&proveedor_id=${pago.proveedor_id}&moneda=${pago.moneda}`
+      )
+    )
+    select.innerHTML =
+      '<option value="">Seleccionar...</option>' +
+      data.data
+        .map(
+          (f) =>
+            `<option value="${f.id}">${escapeHtml(`${f.serie}-${f.folio}`)} — saldo ${escapeHtml(String(f.saldo))}</option>`
+        )
+        .join('')
+  }
+
+  document.getElementById('aplicar-form').addEventListener('submit', async (event) => {
+    event.preventDefault()
+    const pagoId = state.detalle?.id
+    if (!pagoId) return
+    try {
+      await readJson(
+        await window.apiFetch(`/api/pagos/${pagoId}/aplicar`, {
+          method: 'POST',
+          body: {
+            factura_id: document.getElementById('aplicar-factura').value,
+            monto_aplicado: Number(document.getElementById('aplicar-monto').value)
+          }
+        })
+      )
+      toast('Aplicación registrada')
+      document.getElementById('aplicar-monto').value = ''
+      await pintarDetalle(pagoId)
+      await load()
+    } catch (error) {
+      toast(error.message, false)
+    }
+  })
+
+  document
+    .querySelector('#pago-aplicaciones-tabla tbody')
+    .addEventListener('click', async (event) => {
+      const btn = event.target.closest('[data-quitar]')
+      if (!btn || !state.detalle) return
+      const pagoId = state.detalle.id
+      try {
+        await readJson(
+          await window.apiFetch(`/api/pagos/${pagoId}/aplicaciones/${btn.dataset.quitar}`, {
+            method: 'DELETE'
+          })
+        )
+        toast('Aplicación eliminada')
+        await pintarDetalle(pagoId)
+        await load()
+      } catch (error) {
+        toast(error.message, false)
+      }
+    })
+
+  const trasAccion = async (accion, body, mensaje) => {
+    const pagoId = state.detalle?.id
+    if (!pagoId) return
+    try {
+      await readJson(
+        await window.apiFetch(`/api/pagos/${pagoId}/${accion}`, { method: 'POST', body })
+      )
+      toast(mensaje)
+      await pintarDetalle(pagoId)
+      await load()
+    } catch (error) {
+      toast(error.message, false)
+    }
+  }
+
+  document.getElementById('pago-procesar').addEventListener('click', () => {
+    if (window.confirm('¿Procesar este pago? Debe estar aplicado al 100%.')) {
+      trasAccion('procesar', {}, 'Pago procesado')
+    }
+  })
+  document.getElementById('pago-cancelar-pago').addEventListener('click', () => {
+    const motivo = prompt('Motivo de cancelación:')
+    if (!motivo || !motivo.trim()) return
+    trasAccion('cancelar', { motivo_cancelacion: motivo.trim() }, 'Pago cancelado')
+  })
+  document.getElementById('pago-cerrar').addEventListener('click', () => detalle.close())
+
+  tbody.addEventListener('click', (event) => {
+    const ver = event.target.closest('[data-ver]')
+    if (ver) pintarDetalle(Number(ver.dataset.ver)).catch((error) => toast(error.message, false))
+  })
+
+  let searchTimer
+  document.getElementById('pagos-search').addEventListener('input', (event) => {
+    clearTimeout(searchTimer)
+    searchTimer = setTimeout(() => {
+      state.search = event.target.value.trim()
+      state.page = 1
+      load().catch((error) => toast(error.message, false))
+    }, 300)
+  })
+  document.getElementById('pagos-estado').addEventListener('change', (event) => {
+    state.estado = event.target.value
+    state.page = 1
+    load().catch((error) => toast(error.message, false))
+  })
+  empresaSelect.addEventListener('change', (event) => {
+    state.empresaId = event.target.value ? Number(event.target.value) : null
+    state.page = 1
+    load().catch((error) => toast(error.message, false))
+  })
+  document.getElementById('pagos-prev').addEventListener('click', () => {
+    if (state.page > 1) state.page -= 1
+    load().catch((error) => toast(error.message, false))
+  })
+  document.getElementById('pagos-next').addEventListener('click', () => {
+    if (state.page * state.limit < state.total) {
+      state.page += 1
+      load().catch((error) => toast(error.message, false))
+    }
+  })
+
+  window
+    .apiFetch('/api/empresas/opciones')
+    .then(readJson)
+    .then((data) => {
+      empresaSelect.innerHTML = data.data
+        .map((e) => `<option value="${e.id}">${escapeHtml(e.nombre)}</option>`)
+        .join('')
+      if (data.data.length) {
+        state.empresaId = data.data[0].id
+        empresaSelect.value = String(data.data[0].id)
+      }
+      return load()
+    })
+    .catch((error) => toast(error.message, false))
+})()

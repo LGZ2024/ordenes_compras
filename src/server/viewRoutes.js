@@ -55,4 +55,5 @@ export function registerViewRoutes(app) {
     ['inventario:solicitar', 'inventario:gestionar'],
     'app/inventario-solicitudes'
   )
+  viewRoute('/app/pagos', 'pagos:gestionar', 'app/pagos')
 }

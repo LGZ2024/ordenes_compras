@@ -15,7 +15,7 @@ export const createPagoSchema = z.object({
     .trim()
     .regex(/^[A-Z]{3}$/)
     .optional(),
-  tipo_cambio_mxn: z.number().positive().optional(),
+  tipo_cambio_mxn: z.number().positive().nullable().optional(),
   metodo: metodoSchema,
   referencia_bancaria: z.string().trim().max(100).nullable().optional()
 })
