@@ -13363,7 +13363,7 @@ const createCotizacionSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   solicitud_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
   proveedor_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
   numero_cotizacion: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().min(1).max(50).nullable().optional(),
-  fecha_cotizacion: _shared_validation_date_schema_js__WEBPACK_IMPORTED_MODULE_2__/* .fechaIsoSchema */ .g.nullable().optional(),
+  fecha_cotizacion: _shared_validation_date_schema_js__WEBPACK_IMPORTED_MODULE_2__/* .fechaIsoSchema */ .g,
   fecha_vigencia: _shared_validation_date_schema_js__WEBPACK_IMPORTED_MODULE_2__/* .fechaIsoSchema */ .g.nullable().optional(),
   dias_entrega: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().int().min(0).nullable().optional(),
   condicion_pago_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY.nullish(),
