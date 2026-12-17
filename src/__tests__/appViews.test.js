@@ -204,6 +204,7 @@ describe('view sources', () => {
     expect(html).toContain("includes('cotizaciones:seleccionar')")
     expect(html).toContain('id="detalle-cot-recibir"')
     expect(html).toContain('<th>Unidad</th>')
+    expect(html).toContain('Código IVA16, Tipo Traslado, Factor Tasa y Tasa/Cuota 16')
 
     const js = read('public/js/cotizaciones.js')
     expect(js).toContain('/api/cotizaciones')
