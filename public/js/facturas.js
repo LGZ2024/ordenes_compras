@@ -91,6 +91,8 @@
         <td>${escapeHtml(f.proveedor?.razon_social || '—')}</td>
         <td>${escapeHtml(f.ordenCompra?.folio || '—')}</td>
         <td>${money(f.total)}</td>
+        <td>${money(f.aplicado)}</td>
+        <td>${money(f.saldo)}</td>
         <td>${escapeHtml(ESTADOS[f.estado] || f.estado)}</td>
         <td><button type="button" data-ver="${escapeHtml(f.id)}">Ver</button></td>
       </tr>`
@@ -215,7 +217,8 @@
     setEditable(editable)
     document.getElementById('factura-guardar').hidden = !editable
     document.getElementById('factura-detalle').textContent =
-      `Detalle: ${r.serie || ''}-${r.folio || ''} · ${ESTADOS[r.estado] || r.estado} · ${money(r.total)}`
+      `Detalle: ${r.serie || ''}-${r.folio || ''} · ${ESTADOS[r.estado] || r.estado} · ${money(r.total)}` +
+      (r.estado === 'aprobada' ? ` · Pagado ${money(r.aplicado)} · Saldo ${money(r.saldo)}` : '')
 
     const acciones = []
     if (canManage && r.estado === 'borrador') {

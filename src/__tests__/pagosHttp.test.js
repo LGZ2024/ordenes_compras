@@ -7,6 +7,7 @@ import { csrfProtection } from '../shared/middleware/csrf.js'
 import { errorHandler } from '../shared/middleware/error500Middleware.js'
 import { usuariosModuleRouter } from '../modules/users/routes/index.js'
 import { pagosRouter } from '../modules/compras/routes/pagos.routes.js'
+import { facturasRouter } from '../modules/compras/routes/facturas.routes.js'
 import { Rol } from '../models/roles.js'
 import { Permiso } from '../models/permisos.js'
 import { RolPermiso } from '../models/rol_permisos.js'
@@ -82,7 +83,11 @@ describeDb('pagos HTTP', () => {
       return usuario
     }
 
-    const admin = await makeUser('pag-admin', ['pagos:gestionar'], [empresa.id])
+    const admin = await makeUser(
+      'pag-admin',
+      ['pagos:gestionar', 'facturas:gestionar'],
+      [empresa.id]
+    )
     const limited = await makeUser('pag-lim', [], [empresa.id])
     const foraneo = await makeUser('pag-for', ['pagos:gestionar'], [empresaB.id])
 
@@ -93,6 +98,7 @@ describeDb('pagos HTTP', () => {
     app.get('/', (_req, res) => res.send('ok'))
     app.use('/api/usuarios', usuariosModuleRouter)
     app.use('/api/pagos', pagosRouter)
+    app.use('/api/facturas', facturasRouter)
     app.use(errorHandler)
     const server = app.listen(0)
     const base = `http://127.0.0.1:${server.address().port}`
@@ -154,9 +160,7 @@ describeDb('pagos HTTP', () => {
       expect(Number(pago2.folio.split('-')[2])).toBe(Number(pago1.folio.split('-')[2]) + 1)
 
       // USD sin tc -> 400; con tc -> 201
-      expect(
-        (await post('/api/pagos', S, bodyPago({ moneda: 'USD', monto: 50 }))).status
-      ).toBe(400)
+      expect((await post('/api/pagos', S, bodyPago({ moneda: 'USD', monto: 50 }))).status).toBe(400)
       const usd = await post(
         '/api/pagos',
         S,
@@ -258,6 +262,19 @@ describeDb('pagos HTTP', () => {
         body: JSON.stringify({ monto: 200 })
       })
       expect(editarProcesado.status).toBe(409)
+
+      // saldo visible en la factura misma (detalle y lista)
+      const facDetalle = await fetch(`${base}/api/facturas/${facturaA.id}`, { headers: S })
+      expect(facDetalle.status).toBe(200)
+      const facData = (await facDetalle.json()).data
+      expect(Number(facData.aplicado)).toBe(60)
+      expect(Number(facData.saldo)).toBe(20)
+      const facLista = await (
+        await fetch(`${base}/api/facturas?empresa_id=${empresa.id}`, { headers: S })
+      ).json()
+      const filaA = facLista.data.find((f) => f.id === facturaA.id)
+      expect(Number(filaA.aplicado)).toBe(60)
+      expect(Number(filaA.saldo)).toBe(20)
 
       // disponibles: facturaC saldo 30 (50-20 aplicado en procesado)
       const disp = await (

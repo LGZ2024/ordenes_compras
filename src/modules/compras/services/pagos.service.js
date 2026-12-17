@@ -29,7 +29,16 @@ const pagoInclude = [
       {
         model: FacturaProveedor,
         as: 'factura',
-        attributes: ['id', 'serie', 'folio', 'total', 'moneda', 'estado', 'fecha_emision', 'fecha_vencimiento']
+        attributes: [
+          'id',
+          'serie',
+          'folio',
+          'total',
+          'moneda',
+          'estado',
+          'fecha_emision',
+          'fecha_vencimiento'
+        ]
       },
       { model: Usuario, as: 'creador', attributes: usuarioAttrs }
     ]
@@ -312,7 +321,10 @@ export async function listFacturasDisponibles(query, userId) {
     where: {
       empresa_id: scope.ids,
       proveedor_id: Number(query.proveedor_id),
-      moneda: query.moneda,
+      // Facturas legacy sin moneda capturada cuentan como MXN (igual que aplicarPago)
+      ...(query.moneda === 'MXN'
+        ? { [Op.or]: [{ moneda: 'MXN' }, { moneda: null }] }
+        : { moneda: query.moneda }),
       estado: 'aprobada'
     },
     order: [['fecha_vencimiento', 'ASC']],

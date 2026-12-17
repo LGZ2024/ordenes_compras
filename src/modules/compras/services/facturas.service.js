@@ -19,6 +19,8 @@ import { ConflictError, NotFoundError, ValidationError } from '../../../shared/u
 import { toConflict } from '../../../shared/utils/toConflict.js'
 import { calcularLinea, calcularTotales, round2, round4 } from './facturas.calc.js'
 import { registrarMovimiento } from './presupuestos.service.js'
+import { AplicacionPago } from '../../../models/aplicaciones_pago.js'
+import { Pago } from '../../../models/pagos.js'
 
 const facturaInclude = [
   {
@@ -47,8 +49,27 @@ const facturaInclude = [
         attributes: ['id', 'descripcion', 'cantidad']
       }
     ]
+  },
+  {
+    model: AplicacionPago,
+    as: 'aplicacionesPago',
+    attributes: ['id', 'pago_id', 'factura_id', 'monto_aplicado'],
+    include: [{ model: Pago, as: 'pago', attributes: ['id', 'folio', 'estado'] }]
   }
 ]
+
+// Pagado/saldo derivados de aplicaciones a pagos no cancelados (centavos enteros)
+const conSaldo = (facturaJson) => {
+  const aplicadoC = (facturaJson.aplicacionesPago || [])
+    .filter((a) => a.pago && a.pago.estado !== 'cancelado')
+    .reduce((acc, a) => acc + Math.round(Number(a.monto_aplicado) * 100), 0)
+  const aplicado = aplicadoC / 100
+  return {
+    ...facturaJson,
+    aplicado,
+    saldo: Math.round((Number(facturaJson.total) - aplicado) * 100) / 100
+  }
+}
 
 const getUserEmpresa = async (empresaId, userId) => {
   await assertEmpresaAsignada(empresaId, userId)
@@ -203,7 +224,7 @@ const facturaCargada = async (id, userId, transaction) => {
     ],
     transaction
   })
-  return { ...factura.toJSON(), historial }
+  return { ...conSaldo(factura.toJSON()), historial }
 }
 
 export async function getFactura(id, userId, transaction) {
@@ -249,7 +270,7 @@ export async function listFacturas(query, userId) {
     distinct: true,
     subQuery: false
   })
-  return { rows, count, page, limit }
+  return { rows: rows.map((r) => conSaldo(r.toJSON())), count, page, limit }
 }
 
 export async function opcionesOrdenes(userId) {

@@ -19,6 +19,8 @@ describe('facturas views', () => {
     expect(html).toContain("includes('facturas:aprobar')")
     expect(html).toContain('Nueva factura')
     expect(html).toContain('table-wrap')
+    expect(html).toContain('<th>Pagado</th>')
+    expect(html).toContain('<th>Saldo</th>')
     expect(html).toContain('empty-state')
     expect(html).toContain('<tbody></tbody>')
     expect(html).toContain('id="factura-dialog"')
@@ -49,6 +51,8 @@ describe('facturas views', () => {
     expect(src).toContain('state.total = data.total')
     expect(src).toContain('state.page * state.limit < state.total')
     expect(src).toContain('Math.ceil(state.total / state.limit)')
+    expect(src).toContain('f.saldo')
+    expect(src).toContain('f.aplicado')
   })
 
   it('facturas route, sidebar and landing entry are wired', () => {
