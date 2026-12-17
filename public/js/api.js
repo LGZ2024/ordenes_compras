@@ -9,7 +9,8 @@
     const method = (rest.method || 'GET').toUpperCase()
     const finalHeaders = { ...headers }
 
-    if (body !== undefined && !finalHeaders['Content-Type']) {
+    const esFormData = typeof FormData !== 'undefined' && body instanceof FormData
+    if (body !== undefined && !finalHeaders['Content-Type'] && !esFormData) {
       finalHeaders['Content-Type'] = 'application/json'
     }
     if (method !== 'GET' && method !== 'HEAD') {
@@ -19,7 +20,8 @@
 
     const response = await fetch(path, {
       ...rest,
-      body: body !== undefined && typeof body !== 'string' ? JSON.stringify(body) : body,
+      body:
+        body !== undefined && typeof body !== 'string' && !esFormData ? JSON.stringify(body) : body,
       credentials: 'same-origin',
       headers: finalHeaders
     })

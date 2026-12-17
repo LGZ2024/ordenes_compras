@@ -158,6 +158,8 @@
         )
         .join('')
     renderLineas(null)
+    document.getElementById('factura-documentos').innerHTML = ''
+    document.getElementById('factura-subir-wrap').style.display = 'none'
 
     setEditable(true)
     document.getElementById('factura-orden').disabled = false
@@ -168,6 +170,29 @@
       return
     }
     dialog.showModal()
+  }
+
+  const renderDocumentos = (r) => {
+    const cont = document.getElementById('factura-documentos')
+    const puedeSubir =
+      canManage && ['borrador', 'pendiente_revision', 'aprobada'].includes(r.estado)
+    document.getElementById('factura-subir-wrap').style.display = puedeSubir ? '' : 'none'
+    const docs = r.documentos || []
+    if (!docs.length) {
+      cont.innerHTML = '<p>Sin documentos adjuntos</p>'
+      return
+    }
+    const puedeQuitar = canManage && r.estado === 'borrador'
+    cont.innerHTML = docs
+      .map(
+        (d) => `
+      <div class="accion-fila">
+        <span>${escapeHtml(d.tipo.toUpperCase())} — ${escapeHtml(d.nombre_original)}</span>
+        <a href="/api/facturas/${r.id}/documentos/${d.id}/descargar" target="_blank" rel="noopener">Descargar</a>
+        ${puedeQuitar ? `<button type="button" data-quitar-doc="${d.id}">Quitar</button>` : ''}
+      </div>`
+      )
+      .join('')
   }
 
   const openEdit = async (id) => {
@@ -232,6 +257,7 @@
       acciones.push('<button type="button" data-factura-action="/cancelar">Cancelar</button>')
     }
     document.getElementById('factura-acciones').innerHTML = acciones.join('')
+    renderDocumentos(r)
     dialog.showModal()
   }
 
@@ -282,6 +308,48 @@
     const button = event.target.closest('[data-ver]')
     if (button) openEdit(button.dataset.ver).catch((error) => toast(error.message, false))
   })
+  document.getElementById('factura-subir').addEventListener('click', async () => {
+    const id = document.getElementById('factura-id').value
+    const input = document.getElementById('factura-archivo')
+    const file = input.files?.[0]
+    if (!id || !file) {
+      toast('Selecciona un archivo PDF o XML', false)
+      return
+    }
+    const formData = new FormData()
+    formData.append('archivo', file)
+    try {
+      await readJson(
+        await window.apiFetch(`/api/facturas/${id}/documentos`, {
+          method: 'POST',
+          body: formData
+        })
+      )
+      toast('Documento adjunto registrado')
+      input.value = ''
+      await openEdit(id)
+    } catch (error) {
+      toast(error.message, false)
+    }
+  })
+
+  document.getElementById('factura-documentos').addEventListener('click', async (event) => {
+    const btn = event.target.closest('[data-quitar-doc]')
+    if (!btn || !state.detalle) return
+    try {
+      await readJson(
+        await window.apiFetch(
+          `/api/facturas/${state.detalle.id}/documentos/${btn.dataset.quitarDoc}`,
+          { method: 'DELETE' }
+        )
+      )
+      toast('Documento eliminado')
+      await openEdit(state.detalle.id)
+    } catch (error) {
+      toast(error.message, false)
+    }
+  })
+
   document.getElementById('factura-acciones').addEventListener('click', async (event) => {
     const button = event.target.closest('[data-factura-action]')
     if (!button || !state.detalle) return

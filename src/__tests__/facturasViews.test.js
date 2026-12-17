@@ -27,6 +27,8 @@ describe('facturas views', () => {
     expect(html).toContain('id="factura-orden"')
     expect(html).toContain('id="factura-conceptos"')
     expect(html).toContain('id="factura-detalle"')
+    expect(html).toContain('id="factura-documentos"')
+    expect(html).toContain('id="factura-archivo"')
     expect(html).toContain("include('../partials/bottom-scripts')")
     expect(html).toContain('/js/facturas.js')
     expect(html).not.toContain('/send')
@@ -53,6 +55,9 @@ describe('facturas views', () => {
     expect(src).toContain('Math.ceil(state.total / state.limit)')
     expect(src).toContain('f.saldo')
     expect(src).toContain('f.aplicado')
+    expect(src).toContain('/documentos')
+    expect(src).toContain('FormData')
+    expect(read('public/js/api.js')).toContain('instanceof FormData')
   })
 
   it('facturas route, sidebar and landing entry are wired', () => {
