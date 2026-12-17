@@ -126,7 +126,7 @@ const validarCentroCosto = async (centroCostoId, empresaId, transaction) => {
 
 // Descuento compartido (ajuste negativo hoy; salida manual y surtido B mañana):
 // lock de existencia, valida saldo, crea movimiento y decrementa en la misma tx.
-const descontarExistenciaEnTx = async (
+export const descontarExistenciaEnTx = async (
   transaction,
   {
     almacen,

@@ -19,7 +19,7 @@ export async function productosOpciones(userId, empresaId) {
   return Producto.findAll({
     where: { empresa_id: ids, activo: true },
     order: [['nombre', 'ASC']],
-    attributes: ['id', 'sku', 'nombre', 'unidad_medida_id'],
+    attributes: ['id', 'sku', 'nombre', 'unidad_medida_id', 'controla_inventario'],
     include: empresaInclude
   })
 }

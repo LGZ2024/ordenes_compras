@@ -35,6 +35,8 @@ import { ConceptoFactura } from '../../../../models/conceptos_factura.js'
 import { ConceptoFacturaImpuesto } from '../../../../models/conceptos_factura_impuestos.js'
 import { MovimientoInventario } from '../../../../models/movimientos_inventario.js'
 import { InventarioExistencia } from '../../../../models/inventario_existencias.js'
+import { SolicitudInventario } from '../../../../models/solicitudes_inventario.js'
+import { SolicitudInventarioDetalle } from '../../../../models/solicitudes_inventario_detalle.js'
 
 const likeAny = (field, prefixes) => ({
   [Op.or]: prefixes.map((prefix) => ({ [field]: { [Op.like]: `${prefix}%` } }))
@@ -206,6 +208,33 @@ export async function cleanupFixtures(prefixes) {
     if (presupuestoIds.length) {
       await MovimientoPresupuesto.destroy({ where: { presupuesto_id: presupuestoIds } })
       await PresupuestoCentroCosto.destroy({ where: { id: presupuestoIds } })
+    }
+  }
+
+  // Solicitudes internas de inventario y su cadena antes que empresas/usuarios (FK)
+  if (empresaIds.length) {
+    const solicitudesInv = await SolicitudInventario.findAll({
+      where: { empresa_id: empresaIds },
+      attributes: ['id']
+    })
+    const solicitudInvIds = solicitudesInv.map((s) => s.id)
+    if (solicitudInvIds.length) {
+      const detallesInv = await SolicitudInventarioDetalle.findAll({
+        where: { solicitud_id: solicitudInvIds },
+        attributes: ['id']
+      })
+      if (detallesInv.length) {
+        await MovimientoInventario.destroy({
+          where: { solicitud_inventario_detalle_id: detallesInv.map((d) => d.id) }
+        })
+        await SolicitudInventarioDetalle.destroy({
+          where: { solicitud_id: solicitudInvIds }
+        })
+      }
+      await HistorialEstado.destroy({
+        where: { entidad: 'solicitud_inventario', entidad_id: solicitudInvIds }
+      })
+      await SolicitudInventario.destroy({ where: { id: solicitudInvIds } })
     }
   }
 

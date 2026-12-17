@@ -47,6 +47,7 @@ import { ordenesRouter } from '../modules/compras/routes/ordenes.routes.js'
 import { recepcionesRouter } from '../modules/compras/routes/recepciones.routes.js'
 import { facturasRouter } from '../modules/compras/routes/facturas.routes.js'
 import { inventarioRouter } from '../modules/inventario/routes/inventario.routes.js'
+import { solicitudesInventarioRouter } from '../modules/inventario/routes/solicitudes-inventario.routes.js'
 import { empresasOpcionesRouter } from '../modules/catalogs/routes/empresas.opciones.routes.js'
 
 // Asociaciones
@@ -254,6 +255,7 @@ export const startServer = async (options) => {
   app.use('/api/recepciones', recepcionesRouter)
   app.use('/api/facturas', facturasRouter)
   app.use('/api/inventario', inventarioRouter)
+  app.use('/api/inventario/solicitudes', solicitudesInventarioRouter)
 
   registerViewRoutes(app)
 
