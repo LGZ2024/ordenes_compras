@@ -385,6 +385,7 @@
       )
       toast('Correo enviado al proveedor')
       await pintarDetalle(o.id)
+      await load()
     } catch (error) {
       toast(error.message, false)
     } finally {
