@@ -672,6 +672,7 @@
         ${campo('Entrega', cot.dias_entrega != null ? `${cot.dias_entrega} días` : '—')}
         ${campo('Condición de pago', escapeHtml(cot.condicionPago ? cot.condicionPago.nombre : '—'))}
         ${campo('Moneda', escapeHtml(cot.moneda))}
+        ${campo('Versión', `${cot.numero_version ?? 1}${cot.cotizacion_anterior_id ? ` (de v${(cot.numero_version ?? 1) - 1})` : ''}`)}
         ${campo('Tipo de cambio', cot.moneda === 'MXN' ? '—' : escapeHtml(String(cot.tipo_cambio_mxn ?? '—')))}
       </div>`
     document.getElementById('detalle-cot-totales').innerHTML = `
@@ -718,6 +719,10 @@
     }
     const botonRecibir = document.getElementById('detalle-cot-recibir')
     if (botonRecibir) botonRecibir.style.display = cot.estado === 'borrador' ? '' : 'none'
+    const botonNuevaVersion = document.getElementById('detalle-cot-nueva-version')
+    if (botonNuevaVersion) {
+      botonNuevaVersion.style.display = ['recibida', 'rechazada'].includes(cot.estado) ? '' : 'none'
+    }
     detalle.showModal()
   }
 
@@ -755,6 +760,26 @@
     botonRecibir.addEventListener('click', () => {
       if (!confirm('¿Marcar esta cotización como recibida?')) return
       decidir('recibir', 'Cotización recibida')
+    })
+  }
+
+  const botonNuevaVersion = document.getElementById('detalle-cot-nueva-version')
+  if (botonNuevaVersion) {
+    botonNuevaVersion.addEventListener('click', async () => {
+      if (!confirm('¿Crear una nueva versión de esta cotización?')) return
+      try {
+        const res = await readJson(
+          await window.apiFetch(`/api/cotizaciones/${state.detalleId}/nueva-version`, {
+            method: 'POST'
+          })
+        )
+        toast('Nueva versión creada')
+        detalle.close()
+        await load()
+        await openEdit(res.data.id)
+      } catch (error) {
+        toast(error.message, false)
+      }
     })
   }
 

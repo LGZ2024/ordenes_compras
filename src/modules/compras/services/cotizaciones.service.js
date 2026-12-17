@@ -297,6 +297,128 @@ export async function createCotizacion(data, userId) {
     })
 }
 
+// Nueva versión (dump trg_cotizaciones_validacion_bi): derivada de la última
+// recibida/rechazada sin orden, numero_version = anterior + 1, un solo hijo.
+export async function nuevaVersionCotizacion(id, userId) {
+  try {
+    return await sequelize.transaction(async (transaction) => {
+      const previa = await Cotizacion.findByPk(id, { attributes: ['solicitud_id'], transaction })
+      if (!previa) throw new NotFoundError('Cotización no encontrada', { id })
+
+      // Lock orden global solicitud→cotización (paridad create/seleccionar)
+      const solicitudActual = await SolicitudCompra.findByPk(previa.solicitud_id, {
+        transaction,
+        lock: transaction.LOCK.UPDATE
+      })
+      await assertEmpresaAsignada(solicitudActual.empresa_id, userId)
+      if (!['aprobada', 'en_cotizacion'].includes(solicitudActual.estado)) {
+        throw new ValidationError('La solicitud debe estar aprobada o en cotización')
+      }
+
+      const anterior = await Cotizacion.findByPk(id, {
+        include: [
+          {
+            model: ConceptoCotizacion,
+            as: 'conceptos',
+            include: [{ model: ConceptoCotizacionImpuesto, as: 'impuestosDetalle' }]
+          }
+        ],
+        transaction,
+        lock: transaction.LOCK.UPDATE
+      })
+      if (!['recibida', 'rechazada'].includes(anterior.estado)) {
+        throw new ConflictError(
+          'Solo se puede crear una nueva versión desde una cotización recibida o rechazada'
+        )
+      }
+      const conOrden = await OrdenCompra.count({
+        where: { cotizacion_id: anterior.id },
+        transaction
+      })
+      if (conOrden > 0) {
+        throw new ConflictError('La cotización ya tiene una orden; no se puede versionar')
+      }
+      const hija = await Cotizacion.findOne({
+        where: { cotizacion_anterior_id: anterior.id },
+        transaction
+      })
+      if (hija) {
+        throw new ConflictError('Esta cotización ya tiene una nueva versión')
+      }
+
+      const conceptosInput = anterior.conceptos.map((c) => ({
+        concepto_solicitud_id: c.concepto_solicitud_id ?? null,
+        unidad_medida_id: c.unidad_medida_id ?? null,
+        tipo_concepto: c.tipo_concepto,
+        producto_id: c.producto_id ?? null,
+        servicio_id: c.servicio_id ?? null,
+        descripcion: c.descripcion,
+        cantidad: Number(c.cantidad),
+        precio_unitario: Number(c.precio_unitario),
+        impuestos: (c.impuestosDetalle || []).map((imp) => ({
+          codigo_impuesto: imp.codigo_impuesto,
+          tipo_impuesto: imp.tipo_impuesto,
+          tipo_factor: imp.tipo_factor,
+          tasa_cuota: imp.tasa_cuota != null ? Number(imp.tasa_cuota) : null,
+          base: Number(imp.base)
+        }))
+      }))
+      await assertCitasValidas(anterior.solicitud_id, conceptosInput)
+      const built = buildConceptos(conceptosInput)
+      const subtotal = round4(built.reduce((acc, c) => acc + c.base, 0))
+      const impuestos = round4(built.reduce((acc, c) => acc + c.data.impuestos, 0))
+      const retenciones = round4(built.reduce((acc, c) => acc + c.data.retenciones, 0))
+
+      const nueva = await Cotizacion.create(
+        {
+          solicitud_id: anterior.solicitud_id,
+          proveedor_id: anterior.proveedor_id,
+          numero_version: anterior.numero_version + 1,
+          cotizacion_anterior_id: anterior.id,
+          numero_cotizacion: anterior.numero_cotizacion,
+          fecha_cotizacion: new Date().toISOString().slice(0, 10),
+          fecha_vigencia: anterior.fecha_vigencia,
+          dias_entrega: anterior.dias_entrega,
+          condicion_pago_id: anterior.condicion_pago_id,
+          moneda: anterior.moneda,
+          tipo_cambio_mxn: anterior.tipo_cambio_mxn,
+          subtotal,
+          impuestos,
+          retenciones,
+          total: round4(subtotal + impuestos - retenciones),
+          estado: 'borrador',
+          created_by: userId
+        },
+        { transaction }
+      )
+      for (const item of built) {
+        const concepto = await ConceptoCotizacion.create(
+          { ...item.data, cotizacion_id: nueva.id },
+          { transaction }
+        )
+        if (item.impuestos.length) {
+          await ConceptoCotizacionImpuesto.bulkCreate(
+            item.impuestos.map((imp) => ({ ...imp, concepto_cotizacion_id: concepto.id })),
+            { transaction }
+          )
+        }
+      }
+      await writeHistorial(
+        'cotizacion',
+        nueva.id,
+        null,
+        'borrador',
+        userId,
+        `Nueva versión de cotización ${anterior.id}`,
+        transaction
+      )
+      return getCotizacion(nueva.id, userId, transaction)
+    })
+  } catch (error) {
+    throw toConflict(error, 'Esta cotización ya tiene una nueva versión')
+  }
+}
+
 export async function updateCotizacion(id, data, userId) {
   return sequelize.transaction(async (transaction) => {
     // Re-read + lock dentro de tx: un cambio de estado concurrente →409 (T1 TOCTOU)
@@ -385,6 +507,13 @@ export async function deleteCotizacion(id, userId) {
     await assertEmpresaAsignada(cotizacion.solicitud.empresa_id, userId)
     if (cotizacion.estado !== 'borrador') {
       throw new ConflictError('Solo se puede eliminar una cotización en borrador')
+    }
+    const hija = await Cotizacion.findOne({
+      where: { cotizacion_anterior_id: cotizacion.id },
+      transaction
+    })
+    if (hija) {
+      throw new ConflictError('No se puede eliminar una cotización con nueva versión')
     }
     const conceptos = await ConceptoCotizacion.findAll({
       where: { cotizacion_id: cotizacion.id },

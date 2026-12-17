@@ -3,6 +3,7 @@ import {
   deleteCotizacion,
   getCotizacion,
   listCotizaciones,
+  nuevaVersionCotizacion,
   rechazarCotizacion,
   recibirCotizacion,
   seleccionarCotizacion,
@@ -63,6 +64,14 @@ export const cotizacionesController = {
       res,
       await recibirCotizacion(req.params.id, req.currentUser.id),
       'Cotización recibida'
+    )
+  },
+
+  async nuevaVersion(req, res) {
+    return created(
+      res,
+      await nuevaVersionCotizacion(req.params.id, req.currentUser.id),
+      'Nueva versión creada'
     )
   },
 

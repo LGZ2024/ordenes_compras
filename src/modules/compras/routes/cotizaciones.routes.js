@@ -33,6 +33,11 @@ cotizacionesRouter.post(
   cotizacionesController.rechazar
 )
 cotizacionesRouter.post(
+  '/:id/nueva-version',
+  requirePermission('cotizaciones:gestionar'),
+  cotizacionesController.nuevaVersion
+)
+cotizacionesRouter.post(
   '/:id/recibir',
   requirePermission('cotizaciones:gestionar'),
   cotizacionesController.recibir

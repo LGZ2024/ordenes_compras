@@ -998,6 +998,85 @@ describeDb('cotizaciones HTTP', () => {
           return list.data.length
         })()
       ).toBe(0)
+
+      // Versionado: nueva version desde recibida copia conceptos/impuestos
+      const solVersion = await SolicitudCompra.create({
+        folio: `SOL-COT-V${suffix}`,
+        fecha_solicitud: '2026-12-10',
+        solicitante_id: admin.id,
+        empresa_id: empresaA.id,
+        centro_costo_id: centroA.id,
+        tipo: 'material',
+        descripcion: `Cot E2E version ${suffix}`,
+        justificacion: 'cotizacion test',
+        estado: 'aprobada'
+      })
+      const conceptoVersion = await ConceptoSolicitud.create({
+        solicitud_id: solVersion.id,
+        tipo_concepto: 'producto',
+        producto_id: producto.id,
+        descripcion: 'Renglón versión',
+        cantidad: 10,
+        unidad_medida_id: unidad.id,
+        precio_estimado: 10
+      })
+      const cotVersionadaRes = await fetch(`${base}/api/cotizaciones`, {
+        method: 'POST',
+        headers: cotS.headers,
+        body: buildCreate({
+          solicitud_id: solVersion.id,
+          concepto_solicitud_id: conceptoVersion.id,
+          numero_cotizacion: 'VER-1'
+        })
+      })
+      expect(cotVersionadaRes.status).toBe(201)
+      const cotV1 = (await cotVersionadaRes.json()).data
+      // desde borrador no se puede versionar
+      expect(
+        (
+          await fetch(`${base}/api/cotizaciones/${cotV1.id}/nueva-version`, {
+            method: 'POST',
+            headers: cotS.headers
+          })
+        ).status
+      ).toBe(409)
+      // recibir -> nueva versión OK (copia fiel)
+      expect(
+        (
+          await fetch(`${base}/api/cotizaciones/${cotV1.id}/recibir`, {
+            method: 'POST',
+            headers: cotS.headers
+          })
+        ).status
+      ).toBe(200)
+      const v2Res = await fetch(`${base}/api/cotizaciones/${cotV1.id}/nueva-version`, {
+        method: 'POST',
+        headers: cotS.headers
+      })
+      expect(v2Res.status).toBe(201)
+      const cotV2 = (await v2Res.json()).data
+      expect(cotV2.numero_version).toBe(2)
+      expect(cotV2.cotizacion_anterior_id).toBe(cotV1.id)
+      expect(cotV2.estado).toBe('borrador')
+      expect(cotV2.conceptos).toHaveLength(1)
+      expect(cotV2.conceptos[0].impuestosDetalle).toHaveLength(1)
+      expect(Number(cotV2.total)).toBe(Number(cotV1.total))
+      // segunda hija desde la misma padre -> 409
+      expect(
+        (
+          await fetch(`${base}/api/cotizaciones/${cotV1.id}/nueva-version`, {
+            method: 'POST',
+            headers: cotS.headers
+          })
+        ).status
+      ).toBe(409)
+      // borrar cotización con hijo -> 409 (v2 sigue borrador pero con... v1 recibida ya no borrable por estado;
+      // v2 borrador sin hijo sí se puede seguir el flujo normal)
+      const delV2 = await fetch(`${base}/api/cotizaciones/${cotV2.id}`, {
+        method: 'DELETE',
+        headers: cotS.headers
+      })
+      expect(delV2.status).toBe(200)
     } finally {
       server.close()
     }

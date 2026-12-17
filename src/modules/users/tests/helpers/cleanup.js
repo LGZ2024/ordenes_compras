@@ -184,7 +184,7 @@ export async function cleanupFixtures(prefixes) {
     // Cotizaciones y sus hijos sin CASCADE: borrar en orden de profundidad
     const cotizaciones = await Cotizacion.findAll({
       where: { solicitud_id: solicitudIds },
-      attributes: ['id'],
+      attributes: ['id', 'numero_version'],
       paranoid: false
     })
     const cotizacionIds = cotizaciones.map((c) => c.id)
@@ -202,7 +202,13 @@ export async function cleanupFixtures(prefixes) {
         })
         await ConceptoCotizacion.destroy({ where: { id: conceptoIds }, force: true })
       }
-      await Cotizacion.destroy({ where: { id: cotizacionIds }, force: true })
+      // Hijas antes que padres: FK autorreferenciada cotizacion_anterior_id RESTRICT
+      const porVersionDesc = [...cotizaciones].sort(
+        (a, b) => Number(b.numero_version || 1) - Number(a.numero_version || 1)
+      )
+      for (const cot of porVersionDesc) {
+        await Cotizacion.destroy({ where: { id: cot.id }, force: true })
+      }
       await HistorialEstado.destroy({ where: { entidad: 'cotizacion', entidad_id: cotizacionIds } })
     }
     await HistorialEstado.destroy({
