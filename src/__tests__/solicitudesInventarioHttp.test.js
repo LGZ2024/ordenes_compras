@@ -205,8 +205,12 @@ describeDb('solicitudes internas de inventario HTTP', () => {
       expect((await post('/api/inventario/solicitudes', limS, bodyConsumo())).status).toBe(403)
       expect((await post('/api/inventario/solicitudes', gesS, bodyConsumo())).status).toBe(403)
       expect((await post('/api/inventario/solicitudes', forS, bodyConsumo())).status).toBe(403)
-      expect((await fetch(`${base}/api/inventario/solicitudes`, { headers: limS })).status).toBe(403)
-      expect((await fetch(`${base}/api/inventario/solicitudes`, { headers: solS })).status).toBe(200)
+      expect((await fetch(`${base}/api/inventario/solicitudes`, { headers: limS })).status).toBe(
+        403
+      )
+      expect((await fetch(`${base}/api/inventario/solicitudes`, { headers: solS })).status).toBe(
+        200
+      )
 
       // validaciones de creación
       const sinCentro = await post(
@@ -279,11 +283,9 @@ describeDb('solicitudes internas de inventario HTTP', () => {
 
       // despachar total: descuenta, movimiento surtido con centro, completada
       const detalle1 = sol1.detalles[0]
-      const despachada = await post(
-        `/api/inventario/solicitudes/${sol1.id}/despachar`,
-        gesS,
-        { detalles: [{ detalle_id: detalle1.id, cantidad: 10 }] }
-      )
+      const despachada = await post(`/api/inventario/solicitudes/${sol1.id}/despachar`, gesS, {
+        detalles: [{ detalle_id: detalle1.id, cantidad: 10 }]
+      })
       expect(despachada.status).toBe(200)
       expect((await despachada.json()).data.estado).toBe('completada')
       expect(await existencia(almacenOrigen.id, producto.id)).toBe(0)
@@ -309,9 +311,9 @@ describeDb('solicitudes internas de inventario HTTP', () => {
         bodyConsumo({ detalles: [{ producto_id: producto2.id, cantidad_solicitada: 3 }] })
       )
       const sol3 = (await sol3Res.json()).data
-      expect(
-        (await post(`/api/inventario/solicitudes/${sol3.id}/rechazar`, gesS, {})).status
-      ).toBe(400)
+      expect((await post(`/api/inventario/solicitudes/${sol3.id}/rechazar`, gesS, {})).status).toBe(
+        400
+      )
       const rechazada = await post(`/api/inventario/solicitudes/${sol3.id}/rechazar`, gesS, {
         motivo_rechazo: 'sin presupuesto'
       })
@@ -326,9 +328,9 @@ describeDb('solicitudes internas de inventario HTTP', () => {
         bodyConsumo({ detalles: [{ producto_id: producto2.id, cantidad_solicitada: 3 }] })
       )
       const sol4 = (await sol4Res.json()).data
-      expect(
-        (await post(`/api/inventario/solicitudes/${sol4.id}/cancelar`, gesS, {})).status
-      ).toBe(400)
+      expect((await post(`/api/inventario/solicitudes/${sol4.id}/cancelar`, gesS, {})).status).toBe(
+        400
+      )
       const cancelada = await post(`/api/inventario/solicitudes/${sol4.id}/cancelar`, gesS, {
         motivo_cancelacion: 'error de captura'
       })

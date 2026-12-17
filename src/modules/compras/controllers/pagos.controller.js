@@ -22,11 +22,7 @@ export const pagosController = {
   },
 
   async create(req, res) {
-    return created(
-      res,
-      await createPago(req.body, req.currentUser.id),
-      'Pago creado exitosamente'
-    )
+    return created(res, await createPago(req.body, req.currentUser.id), 'Pago creado exitosamente')
   },
 
   async update(req, res) {
@@ -54,11 +50,7 @@ export const pagosController = {
   },
 
   async procesar(req, res) {
-    return updated(
-      res,
-      await procesarPago(req.params.id, req.currentUser.id),
-      'Pago procesado'
-    )
+    return updated(res, await procesarPago(req.params.id, req.currentUser.id), 'Pago procesado')
   },
 
   async cancelar(req, res) {

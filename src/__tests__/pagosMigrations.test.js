@@ -19,9 +19,7 @@ describeDb('pagos migration', () => {
        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'aplicaciones_pago'
          AND REFERENCED_TABLE_NAME IS NOT NULL`
     )
-    expect(refs.map((r) => r.ref)).toEqual(
-      expect.arrayContaining(['pagos', 'facturas_proveedor'])
-    )
+    expect(refs.map((r) => r.ref)).toEqual(expect.arrayContaining(['pagos', 'facturas_proveedor']))
   })
 
   it('keeps pagos FK to monedas and CHECK constraints', async () => {

@@ -42,11 +42,7 @@ export const solicitudesInventarioController = {
   async rechazar(req, res) {
     return updated(
       res,
-      await rechazarSolicitudInventario(
-        req.params.id,
-        req.body.motivo_rechazo,
-        req.currentUser.id
-      ),
+      await rechazarSolicitudInventario(req.params.id, req.body.motivo_rechazo, req.currentUser.id),
       'Solicitud rechazada'
     )
   },

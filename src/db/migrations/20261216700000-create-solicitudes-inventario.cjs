@@ -33,7 +33,9 @@ module.exports = {
         `SELECT COUNT(*) AS n FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = '${table}' AND CONSTRAINT_NAME = '${name}'`
       )
       if (Number(rows[0].n) === 0) {
-        await sequelize.query(`ALTER TABLE \`${table}\` ADD CONSTRAINT \`${name}\` CHECK (${clause})`)
+        await sequelize.query(
+          `ALTER TABLE \`${table}\` ADD CONSTRAINT \`${name}\` CHECK (${clause})`
+        )
       }
     }
     const addIndex = async (table, name, cols) => {
@@ -123,7 +125,11 @@ module.exports = {
     await addIndex('solicitudes_inventario_detalle', 'idx_solicitud_inventario_detalle_solicitud', [
       'solicitud_id'
     ])
-    await addCheck('solicitudes_inventario_detalle', 'chk_sid_cantidad', '`cantidad_solicitada` > 0')
+    await addCheck(
+      'solicitudes_inventario_detalle',
+      'chk_sid_cantidad',
+      '`cantidad_solicitada` > 0'
+    )
 
     // FK movimiento -> detalle (columna creada en MVP, tabla detalle recién existe)
     if (
