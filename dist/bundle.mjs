@@ -521,9 +521,13 @@ __webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependen
 /* harmony import */ var _models_conceptos_factura_impuestos_js__WEBPACK_IMPORTED_MODULE_35__ = __webpack_require__(6334);
 /* harmony import */ var _models_movimientos_inventario_js__WEBPACK_IMPORTED_MODULE_36__ = __webpack_require__(569);
 /* harmony import */ var _models_inventario_existencias_js__WEBPACK_IMPORTED_MODULE_37__ = __webpack_require__(353);
-/* harmony import */ var _shared_utils_logger_js__WEBPACK_IMPORTED_MODULE_38__ = __webpack_require__(3176);
-var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_models_usuarios_js__WEBPACK_IMPORTED_MODULE_0__, _models_roles_js__WEBPACK_IMPORTED_MODULE_1__, _models_permisos_js__WEBPACK_IMPORTED_MODULE_2__, _models_empresas_js__WEBPACK_IMPORTED_MODULE_3__, _models_usuario_empresas_js__WEBPACK_IMPORTED_MODULE_4__, _models_rol_permisos_js__WEBPACK_IMPORTED_MODULE_5__, _models_modulos_js__WEBPACK_IMPORTED_MODULE_6__, _models_acciones_js__WEBPACK_IMPORTED_MODULE_7__, _models_permiso_acciones_js__WEBPACK_IMPORTED_MODULE_8__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_9__, _models_productos_js__WEBPACK_IMPORTED_MODULE_10__, _models_servicios_js__WEBPACK_IMPORTED_MODULE_11__, _models_almacenes_js__WEBPACK_IMPORTED_MODULE_12__, _models_centros_costos_js__WEBPACK_IMPORTED_MODULE_13__, _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_14__, _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_15__, _models_proveedor_productos_js__WEBPACK_IMPORTED_MODULE_16__, _models_proveedor_servicios_js__WEBPACK_IMPORTED_MODULE_17__, _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_18__, _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_19__, _models_solicitud_aprobaciones_js__WEBPACK_IMPORTED_MODULE_20__, _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_21__, _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_22__, _models_conceptos_cotizacion_impuestos_js__WEBPACK_IMPORTED_MODULE_23__, _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_24__, _models_movimientos_presupuesto_js__WEBPACK_IMPORTED_MODULE_25__, _models_distribuciones_centro_costo_js__WEBPACK_IMPORTED_MODULE_26__, _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_27__, _models_orden_aprobaciones_js__WEBPACK_IMPORTED_MODULE_28__, _models_conceptos_orden_compra_js__WEBPACK_IMPORTED_MODULE_29__, _models_conceptos_orden_impuestos_js__WEBPACK_IMPORTED_MODULE_30__, _models_recepciones_js__WEBPACK_IMPORTED_MODULE_31__, _models_conceptos_recepcion_js__WEBPACK_IMPORTED_MODULE_32__, _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_33__, _models_conceptos_factura_js__WEBPACK_IMPORTED_MODULE_34__, _models_conceptos_factura_impuestos_js__WEBPACK_IMPORTED_MODULE_35__, _models_movimientos_inventario_js__WEBPACK_IMPORTED_MODULE_36__, _models_inventario_existencias_js__WEBPACK_IMPORTED_MODULE_37__]);
-([_models_usuarios_js__WEBPACK_IMPORTED_MODULE_0__, _models_roles_js__WEBPACK_IMPORTED_MODULE_1__, _models_permisos_js__WEBPACK_IMPORTED_MODULE_2__, _models_empresas_js__WEBPACK_IMPORTED_MODULE_3__, _models_usuario_empresas_js__WEBPACK_IMPORTED_MODULE_4__, _models_rol_permisos_js__WEBPACK_IMPORTED_MODULE_5__, _models_modulos_js__WEBPACK_IMPORTED_MODULE_6__, _models_acciones_js__WEBPACK_IMPORTED_MODULE_7__, _models_permiso_acciones_js__WEBPACK_IMPORTED_MODULE_8__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_9__, _models_productos_js__WEBPACK_IMPORTED_MODULE_10__, _models_servicios_js__WEBPACK_IMPORTED_MODULE_11__, _models_almacenes_js__WEBPACK_IMPORTED_MODULE_12__, _models_centros_costos_js__WEBPACK_IMPORTED_MODULE_13__, _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_14__, _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_15__, _models_proveedor_productos_js__WEBPACK_IMPORTED_MODULE_16__, _models_proveedor_servicios_js__WEBPACK_IMPORTED_MODULE_17__, _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_18__, _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_19__, _models_solicitud_aprobaciones_js__WEBPACK_IMPORTED_MODULE_20__, _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_21__, _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_22__, _models_conceptos_cotizacion_impuestos_js__WEBPACK_IMPORTED_MODULE_23__, _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_24__, _models_movimientos_presupuesto_js__WEBPACK_IMPORTED_MODULE_25__, _models_distribuciones_centro_costo_js__WEBPACK_IMPORTED_MODULE_26__, _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_27__, _models_orden_aprobaciones_js__WEBPACK_IMPORTED_MODULE_28__, _models_conceptos_orden_compra_js__WEBPACK_IMPORTED_MODULE_29__, _models_conceptos_orden_impuestos_js__WEBPACK_IMPORTED_MODULE_30__, _models_recepciones_js__WEBPACK_IMPORTED_MODULE_31__, _models_conceptos_recepcion_js__WEBPACK_IMPORTED_MODULE_32__, _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_33__, _models_conceptos_factura_js__WEBPACK_IMPORTED_MODULE_34__, _models_conceptos_factura_impuestos_js__WEBPACK_IMPORTED_MODULE_35__, _models_movimientos_inventario_js__WEBPACK_IMPORTED_MODULE_36__, _models_inventario_existencias_js__WEBPACK_IMPORTED_MODULE_37__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+/* harmony import */ var _models_solicitudes_inventario_js__WEBPACK_IMPORTED_MODULE_38__ = __webpack_require__(4417);
+/* harmony import */ var _models_solicitudes_inventario_detalle_js__WEBPACK_IMPORTED_MODULE_39__ = __webpack_require__(401);
+/* harmony import */ var _shared_utils_logger_js__WEBPACK_IMPORTED_MODULE_40__ = __webpack_require__(3176);
+var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_models_usuarios_js__WEBPACK_IMPORTED_MODULE_0__, _models_roles_js__WEBPACK_IMPORTED_MODULE_1__, _models_permisos_js__WEBPACK_IMPORTED_MODULE_2__, _models_empresas_js__WEBPACK_IMPORTED_MODULE_3__, _models_usuario_empresas_js__WEBPACK_IMPORTED_MODULE_4__, _models_rol_permisos_js__WEBPACK_IMPORTED_MODULE_5__, _models_modulos_js__WEBPACK_IMPORTED_MODULE_6__, _models_acciones_js__WEBPACK_IMPORTED_MODULE_7__, _models_permiso_acciones_js__WEBPACK_IMPORTED_MODULE_8__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_9__, _models_productos_js__WEBPACK_IMPORTED_MODULE_10__, _models_servicios_js__WEBPACK_IMPORTED_MODULE_11__, _models_almacenes_js__WEBPACK_IMPORTED_MODULE_12__, _models_centros_costos_js__WEBPACK_IMPORTED_MODULE_13__, _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_14__, _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_15__, _models_proveedor_productos_js__WEBPACK_IMPORTED_MODULE_16__, _models_proveedor_servicios_js__WEBPACK_IMPORTED_MODULE_17__, _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_18__, _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_19__, _models_solicitud_aprobaciones_js__WEBPACK_IMPORTED_MODULE_20__, _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_21__, _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_22__, _models_conceptos_cotizacion_impuestos_js__WEBPACK_IMPORTED_MODULE_23__, _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_24__, _models_movimientos_presupuesto_js__WEBPACK_IMPORTED_MODULE_25__, _models_distribuciones_centro_costo_js__WEBPACK_IMPORTED_MODULE_26__, _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_27__, _models_orden_aprobaciones_js__WEBPACK_IMPORTED_MODULE_28__, _models_conceptos_orden_compra_js__WEBPACK_IMPORTED_MODULE_29__, _models_conceptos_orden_impuestos_js__WEBPACK_IMPORTED_MODULE_30__, _models_recepciones_js__WEBPACK_IMPORTED_MODULE_31__, _models_conceptos_recepcion_js__WEBPACK_IMPORTED_MODULE_32__, _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_33__, _models_conceptos_factura_js__WEBPACK_IMPORTED_MODULE_34__, _models_conceptos_factura_impuestos_js__WEBPACK_IMPORTED_MODULE_35__, _models_movimientos_inventario_js__WEBPACK_IMPORTED_MODULE_36__, _models_inventario_existencias_js__WEBPACK_IMPORTED_MODULE_37__, _models_solicitudes_inventario_js__WEBPACK_IMPORTED_MODULE_38__, _models_solicitudes_inventario_detalle_js__WEBPACK_IMPORTED_MODULE_39__]);
+([_models_usuarios_js__WEBPACK_IMPORTED_MODULE_0__, _models_roles_js__WEBPACK_IMPORTED_MODULE_1__, _models_permisos_js__WEBPACK_IMPORTED_MODULE_2__, _models_empresas_js__WEBPACK_IMPORTED_MODULE_3__, _models_usuario_empresas_js__WEBPACK_IMPORTED_MODULE_4__, _models_rol_permisos_js__WEBPACK_IMPORTED_MODULE_5__, _models_modulos_js__WEBPACK_IMPORTED_MODULE_6__, _models_acciones_js__WEBPACK_IMPORTED_MODULE_7__, _models_permiso_acciones_js__WEBPACK_IMPORTED_MODULE_8__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_9__, _models_productos_js__WEBPACK_IMPORTED_MODULE_10__, _models_servicios_js__WEBPACK_IMPORTED_MODULE_11__, _models_almacenes_js__WEBPACK_IMPORTED_MODULE_12__, _models_centros_costos_js__WEBPACK_IMPORTED_MODULE_13__, _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_14__, _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_15__, _models_proveedor_productos_js__WEBPACK_IMPORTED_MODULE_16__, _models_proveedor_servicios_js__WEBPACK_IMPORTED_MODULE_17__, _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_18__, _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_19__, _models_solicitud_aprobaciones_js__WEBPACK_IMPORTED_MODULE_20__, _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_21__, _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_22__, _models_conceptos_cotizacion_impuestos_js__WEBPACK_IMPORTED_MODULE_23__, _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_24__, _models_movimientos_presupuesto_js__WEBPACK_IMPORTED_MODULE_25__, _models_distribuciones_centro_costo_js__WEBPACK_IMPORTED_MODULE_26__, _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_27__, _models_orden_aprobaciones_js__WEBPACK_IMPORTED_MODULE_28__, _models_conceptos_orden_compra_js__WEBPACK_IMPORTED_MODULE_29__, _models_conceptos_orden_impuestos_js__WEBPACK_IMPORTED_MODULE_30__, _models_recepciones_js__WEBPACK_IMPORTED_MODULE_31__, _models_conceptos_recepcion_js__WEBPACK_IMPORTED_MODULE_32__, _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_33__, _models_conceptos_factura_js__WEBPACK_IMPORTED_MODULE_34__, _models_conceptos_factura_impuestos_js__WEBPACK_IMPORTED_MODULE_35__, _models_movimientos_inventario_js__WEBPACK_IMPORTED_MODULE_36__, _models_inventario_existencias_js__WEBPACK_IMPORTED_MODULE_37__, _models_solicitudes_inventario_js__WEBPACK_IMPORTED_MODULE_38__, _models_solicitudes_inventario_detalle_js__WEBPACK_IMPORTED_MODULE_39__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+
+
 
 
 
@@ -1020,8 +1024,62 @@ function setupAssociations() {
     foreignKey: 'producto_id',
     as: 'existencias'
   });
+
+  // Solicitudes internas de inventario (flujo B)
+  _models_solicitudes_inventario_js__WEBPACK_IMPORTED_MODULE_38__/* .SolicitudInventario */ .G.belongsTo(_models_empresas_js__WEBPACK_IMPORTED_MODULE_3__.Empresa, {
+    foreignKey: 'empresa_id',
+    as: 'empresa'
+  });
+  _models_solicitudes_inventario_js__WEBPACK_IMPORTED_MODULE_38__/* .SolicitudInventario */ .G.belongsTo(_models_almacenes_js__WEBPACK_IMPORTED_MODULE_12__/* .Almacen */ .C, {
+    foreignKey: 'almacen_origen_id',
+    as: 'almacenOrigen'
+  });
+  _models_solicitudes_inventario_js__WEBPACK_IMPORTED_MODULE_38__/* .SolicitudInventario */ .G.belongsTo(_models_almacenes_js__WEBPACK_IMPORTED_MODULE_12__/* .Almacen */ .C, {
+    foreignKey: 'almacen_destino_id',
+    as: 'almacenDestino'
+  });
+  _models_solicitudes_inventario_js__WEBPACK_IMPORTED_MODULE_38__/* .SolicitudInventario */ .G.belongsTo(_models_centros_costos_js__WEBPACK_IMPORTED_MODULE_13__/* .CentroCosto */ .K, {
+    foreignKey: 'centro_costo_id',
+    as: 'centroCosto'
+  });
+  _models_solicitudes_inventario_js__WEBPACK_IMPORTED_MODULE_38__/* .SolicitudInventario */ .G.belongsTo(_models_usuarios_js__WEBPACK_IMPORTED_MODULE_0__/* .Usuario */ .P, {
+    foreignKey: 'solicitante_id',
+    as: 'solicitante'
+  });
+  _models_solicitudes_inventario_js__WEBPACK_IMPORTED_MODULE_38__/* .SolicitudInventario */ .G.belongsTo(_models_usuarios_js__WEBPACK_IMPORTED_MODULE_0__/* .Usuario */ .P, {
+    foreignKey: 'decidido_por',
+    as: 'decididoPor'
+  });
+  _models_solicitudes_inventario_js__WEBPACK_IMPORTED_MODULE_38__/* .SolicitudInventario */ .G.belongsTo(_models_usuarios_js__WEBPACK_IMPORTED_MODULE_0__/* .Usuario */ .P, {
+    foreignKey: 'despachado_por',
+    as: 'despachadoPor'
+  });
+  _models_solicitudes_inventario_js__WEBPACK_IMPORTED_MODULE_38__/* .SolicitudInventario */ .G.belongsTo(_models_usuarios_js__WEBPACK_IMPORTED_MODULE_0__/* .Usuario */ .P, {
+    foreignKey: 'recibido_por',
+    as: 'recibidoPor'
+  });
+  _models_solicitudes_inventario_js__WEBPACK_IMPORTED_MODULE_38__/* .SolicitudInventario */ .G.hasMany(_models_solicitudes_inventario_detalle_js__WEBPACK_IMPORTED_MODULE_39__/* .SolicitudInventarioDetalle */ .p, {
+    foreignKey: 'solicitud_id',
+    as: 'detalles'
+  });
+  _models_solicitudes_inventario_detalle_js__WEBPACK_IMPORTED_MODULE_39__/* .SolicitudInventarioDetalle */ .p.belongsTo(_models_solicitudes_inventario_js__WEBPACK_IMPORTED_MODULE_38__/* .SolicitudInventario */ .G, {
+    foreignKey: 'solicitud_id',
+    as: 'solicitud'
+  });
+  _models_solicitudes_inventario_detalle_js__WEBPACK_IMPORTED_MODULE_39__/* .SolicitudInventarioDetalle */ .p.belongsTo(_models_productos_js__WEBPACK_IMPORTED_MODULE_10__/* .Producto */ .z, {
+    foreignKey: 'producto_id',
+    as: 'producto'
+  });
+  _models_solicitudes_inventario_detalle_js__WEBPACK_IMPORTED_MODULE_39__/* .SolicitudInventarioDetalle */ .p.hasMany(_models_movimientos_inventario_js__WEBPACK_IMPORTED_MODULE_36__/* .MovimientoInventario */ .T, {
+    foreignKey: 'solicitud_inventario_detalle_id',
+    as: 'movimientos'
+  });
+  _models_movimientos_inventario_js__WEBPACK_IMPORTED_MODULE_36__/* .MovimientoInventario */ .T.belongsTo(_models_solicitudes_inventario_detalle_js__WEBPACK_IMPORTED_MODULE_39__/* .SolicitudInventarioDetalle */ .p, {
+    foreignKey: 'solicitud_inventario_detalle_id',
+    as: 'solicitudDetalle'
+  });
   associationsReady = true;
-  _shared_utils_logger_js__WEBPACK_IMPORTED_MODULE_38__/* ["default"] */ .A.info('✔ Asociaciones configuradas correctamente');
+  _shared_utils_logger_js__WEBPACK_IMPORTED_MODULE_40__/* ["default"] */ .A.info('✔ Asociaciones configuradas correctamente');
 }
 __webpack_async_result__();
 } catch(e) { __webpack_async_result__(e); } });
@@ -4465,6 +4523,193 @@ __webpack_async_result__();
 
 /***/ },
 
+/***/ 4417
+(__webpack_module__, __webpack_exports__, __webpack_require__) {
+
+__webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependencies__, __webpack_async_result__) => { try {
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   G: () => (/* binding */ SolicitudInventario)
+/* harmony export */ });
+/* harmony import */ var sequelize__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(8265);
+/* harmony import */ var _db_db_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(9815);
+var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_db_db_js__WEBPACK_IMPORTED_MODULE_1__]);
+var __webpack_async_dependencies_result__ = (__webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+_db_db_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_async_dependencies_result__[0];
+
+
+const modelConfig = {
+  id: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.INTEGER,
+    primaryKey: true,
+    autoIncrement: true,
+    allowNull: false
+  },
+  folio: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.STRING(30),
+    allowNull: false
+  },
+  empresa_id: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.INTEGER,
+    allowNull: false
+  },
+  tipo: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.ENUM('consumo_interno', 'traspaso'),
+    allowNull: false
+  },
+  almacen_origen_id: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.INTEGER,
+    allowNull: false
+  },
+  almacen_destino_id: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.INTEGER,
+    allowNull: true
+  },
+  centro_costo_id: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.INTEGER,
+    allowNull: true
+  },
+  solicitante_id: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.INTEGER,
+    allowNull: false
+  },
+  fecha_solicitud: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.DATE,
+    allowNull: false,
+    defaultValue: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.NOW
+  },
+  estado: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.ENUM('pendiente_aprobacion', 'aprobada', 'rechazada', 'en_transito', 'completada', 'completada_parcial', 'cancelada'),
+    allowNull: false,
+    defaultValue: 'pendiente_aprobacion'
+  },
+  decidido_por: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.INTEGER,
+    allowNull: true
+  },
+  fecha_decision: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.DATE,
+    allowNull: true
+  },
+  motivo_rechazo: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.TEXT,
+    allowNull: true
+  },
+  despachado_por: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.INTEGER,
+    allowNull: true
+  },
+  fecha_despacho: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.DATE,
+    allowNull: true
+  },
+  recibido_por: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.INTEGER,
+    allowNull: true
+  },
+  fecha_recepcion: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.DATE,
+    allowNull: true
+  },
+  motivo_cancelacion: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.TEXT,
+    allowNull: true
+  },
+  comentario: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.TEXT,
+    allowNull: true
+  },
+  created_at: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.DATE,
+    allowNull: true,
+    defaultValue: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.NOW
+  },
+  updated_at: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.DATE,
+    allowNull: true,
+    defaultValue: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.NOW
+  },
+  created_by: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.INTEGER,
+    allowNull: false
+  },
+  updated_by: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.INTEGER,
+    allowNull: true
+  }
+};
+const SolicitudInventario = _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.define('solicitudes_inventario', modelConfig, {
+  tableName: 'solicitudes_inventario',
+  timestamps: false,
+  freezeTableName: true,
+  indexes: [{
+    name: 'uq_solicitud_inventario_folio',
+    unique: true,
+    fields: ['empresa_id', 'folio']
+  }]
+});
+__webpack_async_result__();
+} catch(e) { __webpack_async_result__(e); } });
+
+/***/ },
+
+/***/ 401
+(__webpack_module__, __webpack_exports__, __webpack_require__) {
+
+__webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependencies__, __webpack_async_result__) => { try {
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   p: () => (/* binding */ SolicitudInventarioDetalle)
+/* harmony export */ });
+/* harmony import */ var sequelize__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(8265);
+/* harmony import */ var _db_db_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(9815);
+var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_db_db_js__WEBPACK_IMPORTED_MODULE_1__]);
+var __webpack_async_dependencies_result__ = (__webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+_db_db_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_async_dependencies_result__[0];
+
+
+const modelConfig = {
+  id: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.INTEGER,
+    primaryKey: true,
+    autoIncrement: true,
+    allowNull: false
+  },
+  solicitud_id: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.INTEGER,
+    allowNull: false
+  },
+  producto_id: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.INTEGER,
+    allowNull: false
+  },
+  cantidad_solicitada: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.DECIMAL(14, 2),
+    allowNull: false
+  },
+  descripcion: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.TEXT,
+    allowNull: true
+  },
+  created_at: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.DATE,
+    allowNull: true,
+    defaultValue: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.NOW
+  },
+  updated_at: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.DATE,
+    allowNull: true,
+    defaultValue: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.NOW
+  }
+};
+const SolicitudInventarioDetalle = _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.define('solicitudes_inventario_detalle', modelConfig, {
+  tableName: 'solicitudes_inventario_detalle',
+  timestamps: false,
+  freezeTableName: true
+});
+__webpack_async_result__();
+} catch(e) { __webpack_async_result__(e); } });
+
+/***/ },
+
 /***/ 4746
 (__webpack_module__, __webpack_exports__, __webpack_require__) {
 
@@ -6494,7 +6739,7 @@ async function productosOpciones(userId, empresaId) {
       activo: true
     },
     order: [['nombre', 'ASC']],
-    attributes: ['id', 'sku', 'nombre', 'unidad_medida_id'],
+    attributes: ['id', 'sku', 'nombre', 'unidad_medida_id', 'controla_inventario'],
     include: empresaInclude
   });
 }
@@ -12315,6 +12560,57 @@ __webpack_async_result__();
 
 /***/ },
 
+/***/ 3548
+(__webpack_module__, __webpack_exports__, __webpack_require__) {
+
+__webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependencies__, __webpack_async_result__) => { try {
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   G: () => (/* binding */ solicitudesInventarioController)
+/* harmony export */ });
+/* harmony import */ var _services_solicitudes_inventario_service_js__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(1432);
+/* harmony import */ var _shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(8053);
+var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_services_solicitudes_inventario_service_js__WEBPACK_IMPORTED_MODULE_0__]);
+var __webpack_async_dependencies_result__ = (__webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+_services_solicitudes_inventario_service_js__WEBPACK_IMPORTED_MODULE_0__ = __webpack_async_dependencies_result__[0];
+
+
+const solicitudesInventarioController = {
+  async list(req, res) {
+    const {
+      rows,
+      count,
+      page,
+      limit
+    } = await (0,_services_solicitudes_inventario_service_js__WEBPACK_IMPORTED_MODULE_0__/* .listSolicitudesInventario */ .AA)(req.query, req.currentUser.id);
+    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .paginated */ .od)(res, rows, count, page, limit);
+  },
+  async getOne(req, res) {
+    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .success */ .kX)(res, await (0,_services_solicitudes_inventario_service_js__WEBPACK_IMPORTED_MODULE_0__/* .getSolicitudInventario */ .SU)(req.params.id, req.currentUser.id));
+  },
+  async create(req, res) {
+    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .created */ .zu)(res, await (0,_services_solicitudes_inventario_service_js__WEBPACK_IMPORTED_MODULE_0__/* .createSolicitudInventario */ .qX)(req.body, req.currentUser.id), 'Solicitud de inventario creada exitosamente');
+  },
+  async aprobar(req, res) {
+    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .updated */ .C2)(res, await (0,_services_solicitudes_inventario_service_js__WEBPACK_IMPORTED_MODULE_0__/* .aprobarSolicitudInventario */ .lO)(req.params.id, req.currentUser.id), 'Solicitud aprobada');
+  },
+  async rechazar(req, res) {
+    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .updated */ .C2)(res, await (0,_services_solicitudes_inventario_service_js__WEBPACK_IMPORTED_MODULE_0__/* .rechazarSolicitudInventario */ .S_)(req.params.id, req.body.motivo_rechazo, req.currentUser.id), 'Solicitud rechazada');
+  },
+  async despachar(req, res) {
+    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .updated */ .C2)(res, await (0,_services_solicitudes_inventario_service_js__WEBPACK_IMPORTED_MODULE_0__/* .despacharSolicitudInventario */ .jb)(req.params.id, req.body.detalles, req.currentUser.id), 'Despacho registrado');
+  },
+  async recibir(req, res) {
+    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .updated */ .C2)(res, await (0,_services_solicitudes_inventario_service_js__WEBPACK_IMPORTED_MODULE_0__/* .recibirSolicitudInventario */ .qH)(req.params.id, req.body.detalles, req.currentUser.id), 'Recepción registrada');
+  },
+  async cancelar(req, res) {
+    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .updated */ .C2)(res, await (0,_services_solicitudes_inventario_service_js__WEBPACK_IMPORTED_MODULE_0__/* .cancelarSolicitudInventario */ .ds)(req.params.id, req.body.motivo_cancelacion, req.currentUser.id), 'Solicitud cancelada');
+  }
+};
+__webpack_async_result__();
+} catch(e) { __webpack_async_result__(e); } });
+
+/***/ },
+
 /***/ 3376
 (__webpack_module__, __webpack_exports__, __webpack_require__) {
 
@@ -12344,6 +12640,47 @@ inventarioRouter.get('/existencias', (0,_shared_middleware_requirePermission_js_
 inventarioRouter.get('/movimientos', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('inventario:gestionar'), _controllers_inventario_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .inventarioController */ .o.movimientos);
 inventarioRouter.post('/salidas', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('inventario:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i)(_validation_inventario_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .salidaSchema */ .U), _controllers_inventario_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .inventarioController */ .o.salida);
 inventarioRouter.post('/ajustes', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('inventario:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i)(_validation_inventario_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .ajusteSchema */ .e), _controllers_inventario_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .inventarioController */ .o.ajuste);
+__webpack_async_result__();
+} catch(e) { __webpack_async_result__(e); } });
+
+/***/ },
+
+/***/ 9123
+(__webpack_module__, __webpack_exports__, __webpack_require__) {
+
+__webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependencies__, __webpack_async_result__) => { try {
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   B: () => (/* binding */ solicitudesInventarioRouter)
+/* harmony export */ });
+/* harmony import */ var express__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(2674);
+/* harmony import */ var _controllers_solicitudes_inventario_controller_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(3548);
+/* harmony import */ var _shared_middleware_authMiddleware_js__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(869);
+/* harmony import */ var _shared_middleware_loadActiveUser_js__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__(4046);
+/* harmony import */ var _shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__ = __webpack_require__(5387);
+/* harmony import */ var _shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_5__ = __webpack_require__(5339);
+/* harmony import */ var _shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__ = __webpack_require__(8926);
+/* harmony import */ var _validation_solicitud_inventario_schema_js__WEBPACK_IMPORTED_MODULE_7__ = __webpack_require__(5903);
+var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_controllers_solicitudes_inventario_controller_js__WEBPACK_IMPORTED_MODULE_1__, _shared_middleware_loadActiveUser_js__WEBPACK_IMPORTED_MODULE_3__, _shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__, _shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_5__]);
+([_controllers_solicitudes_inventario_controller_js__WEBPACK_IMPORTED_MODULE_1__, _shared_middleware_loadActiveUser_js__WEBPACK_IMPORTED_MODULE_3__, _shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__, _shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_5__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+
+
+
+
+
+
+
+
+const solicitudesInventarioRouter = (0,express__WEBPACK_IMPORTED_MODULE_0__.Router)();
+const verSolicitudes = (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requireAnyPermission */ .H)(['inventario:solicitar', 'inventario:gestionar']);
+solicitudesInventarioRouter.use(_shared_middleware_authMiddleware_js__WEBPACK_IMPORTED_MODULE_2__/* .authenticate */ .Q, _shared_middleware_loadActiveUser_js__WEBPACK_IMPORTED_MODULE_3__/* .loadActiveUser */ .o);
+solicitudesInventarioRouter.get('/', verSolicitudes, _controllers_solicitudes_inventario_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .solicitudesInventarioController */ .G.list);
+solicitudesInventarioRouter.get('/:id', verSolicitudes, _controllers_solicitudes_inventario_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .solicitudesInventarioController */ .G.getOne);
+solicitudesInventarioRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('inventario:solicitar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_solicitud_inventario_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .createSolicitudInventarioSchema */ .vJ), _controllers_solicitudes_inventario_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .solicitudesInventarioController */ .G.create);
+solicitudesInventarioRouter.post('/:id/aprobar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('inventario:gestionar'), _controllers_solicitudes_inventario_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .solicitudesInventarioController */ .G.aprobar);
+solicitudesInventarioRouter.post('/:id/rechazar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('inventario:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_solicitud_inventario_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .rechazarSolicitudInventarioSchema */ .nU), _controllers_solicitudes_inventario_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .solicitudesInventarioController */ .G.rechazar);
+solicitudesInventarioRouter.post('/:id/despachar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('inventario:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_solicitud_inventario_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .cantidadesDetalleSchema */ .N2), _controllers_solicitudes_inventario_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .solicitudesInventarioController */ .G.despachar);
+solicitudesInventarioRouter.post('/:id/recibir', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('inventario:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_solicitud_inventario_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .cantidadesDetalleSchema */ .N2), _controllers_solicitudes_inventario_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .solicitudesInventarioController */ .G.recibir);
+solicitudesInventarioRouter.post('/:id/cancelar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('inventario:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_solicitud_inventario_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .cancelarSolicitudInventarioSchema */ .wQ), _controllers_solicitudes_inventario_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .solicitudesInventarioController */ .G.cancelar);
 __webpack_async_result__();
 } catch(e) { __webpack_async_result__(e); } });
 
@@ -12392,6 +12729,7 @@ __webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependen
 /* harmony export */   BE: () => (/* binding */ listMovimientos),
 /* harmony export */   Ce: () => (/* binding */ registrarAjuste),
 /* harmony export */   GM: () => (/* binding */ registrarSalida),
+/* harmony export */   Qp: () => (/* binding */ descontarExistenciaEnTx),
 /* harmony export */   tR: () => (/* binding */ listExistencias)
 /* harmony export */ });
 /* harmony import */ var sequelize__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(8265);
@@ -12717,6 +13055,545 @@ __webpack_async_result__();
 
 /***/ },
 
+/***/ 1432
+(__webpack_module__, __webpack_exports__, __webpack_require__) {
+
+__webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependencies__, __webpack_async_result__) => { try {
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   AA: () => (/* binding */ listSolicitudesInventario),
+/* harmony export */   SU: () => (/* binding */ getSolicitudInventario),
+/* harmony export */   S_: () => (/* binding */ rechazarSolicitudInventario),
+/* harmony export */   ds: () => (/* binding */ cancelarSolicitudInventario),
+/* harmony export */   jb: () => (/* binding */ despacharSolicitudInventario),
+/* harmony export */   lO: () => (/* binding */ aprobarSolicitudInventario),
+/* harmony export */   qH: () => (/* binding */ recibirSolicitudInventario),
+/* harmony export */   qX: () => (/* binding */ createSolicitudInventario)
+/* harmony export */ });
+/* harmony import */ var sequelize__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(8265);
+/* harmony import */ var _db_db_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(9815);
+/* harmony import */ var _models_solicitudes_inventario_js__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(4417);
+/* harmony import */ var _models_solicitudes_inventario_detalle_js__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__(401);
+/* harmony import */ var _models_almacenes_js__WEBPACK_IMPORTED_MODULE_4__ = __webpack_require__(5306);
+/* harmony import */ var _models_productos_js__WEBPACK_IMPORTED_MODULE_5__ = __webpack_require__(8780);
+/* harmony import */ var _models_centros_costos_js__WEBPACK_IMPORTED_MODULE_6__ = __webpack_require__(721);
+/* harmony import */ var _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_7__ = __webpack_require__(4746);
+/* harmony import */ var _models_usuarios_js__WEBPACK_IMPORTED_MODULE_8__ = __webpack_require__(516);
+/* harmony import */ var _models_movimientos_inventario_js__WEBPACK_IMPORTED_MODULE_9__ = __webpack_require__(569);
+/* harmony import */ var _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_10__ = __webpack_require__(9808);
+/* harmony import */ var _shared_utils_listQuery_js__WEBPACK_IMPORTED_MODULE_11__ = __webpack_require__(3632);
+/* harmony import */ var _shared_utils_toConflict_js__WEBPACK_IMPORTED_MODULE_12__ = __webpack_require__(997);
+/* harmony import */ var _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_13__ = __webpack_require__(3657);
+/* harmony import */ var _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__ = __webpack_require__(4835);
+/* harmony import */ var _inventario_service_js__WEBPACK_IMPORTED_MODULE_15__ = __webpack_require__(9401);
+/* harmony import */ var _existencias_service_js__WEBPACK_IMPORTED_MODULE_16__ = __webpack_require__(986);
+var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _models_solicitudes_inventario_js__WEBPACK_IMPORTED_MODULE_2__, _models_solicitudes_inventario_detalle_js__WEBPACK_IMPORTED_MODULE_3__, _models_almacenes_js__WEBPACK_IMPORTED_MODULE_4__, _models_productos_js__WEBPACK_IMPORTED_MODULE_5__, _models_centros_costos_js__WEBPACK_IMPORTED_MODULE_6__, _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_7__, _models_usuarios_js__WEBPACK_IMPORTED_MODULE_8__, _models_movimientos_inventario_js__WEBPACK_IMPORTED_MODULE_9__, _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_10__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_13__, _inventario_service_js__WEBPACK_IMPORTED_MODULE_15__, _existencias_service_js__WEBPACK_IMPORTED_MODULE_16__]);
+([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _models_solicitudes_inventario_js__WEBPACK_IMPORTED_MODULE_2__, _models_solicitudes_inventario_detalle_js__WEBPACK_IMPORTED_MODULE_3__, _models_almacenes_js__WEBPACK_IMPORTED_MODULE_4__, _models_productos_js__WEBPACK_IMPORTED_MODULE_5__, _models_centros_costos_js__WEBPACK_IMPORTED_MODULE_6__, _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_7__, _models_usuarios_js__WEBPACK_IMPORTED_MODULE_8__, _models_movimientos_inventario_js__WEBPACK_IMPORTED_MODULE_9__, _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_10__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_13__, _inventario_service_js__WEBPACK_IMPORTED_MODULE_15__, _existencias_service_js__WEBPACK_IMPORTED_MODULE_16__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+const usuarioAttrs = ['id', 'usuario', 'nombre_completo'];
+const headerInclude = [{
+  model: _models_almacenes_js__WEBPACK_IMPORTED_MODULE_4__/* .Almacen */ .C,
+  as: 'almacenOrigen',
+  attributes: ['id', 'codigo', 'nombre', 'empresa_id']
+}, {
+  model: _models_almacenes_js__WEBPACK_IMPORTED_MODULE_4__/* .Almacen */ .C,
+  as: 'almacenDestino',
+  attributes: ['id', 'codigo', 'nombre', 'empresa_id']
+}, {
+  model: _models_centros_costos_js__WEBPACK_IMPORTED_MODULE_6__/* .CentroCosto */ .K,
+  as: 'centroCosto',
+  attributes: ['id', 'clave', 'nombre']
+}, {
+  model: _models_usuarios_js__WEBPACK_IMPORTED_MODULE_8__/* .Usuario */ .P,
+  as: 'solicitante',
+  attributes: usuarioAttrs
+}, {
+  model: _models_usuarios_js__WEBPACK_IMPORTED_MODULE_8__/* .Usuario */ .P,
+  as: 'decididoPor',
+  attributes: usuarioAttrs
+}, {
+  model: _models_usuarios_js__WEBPACK_IMPORTED_MODULE_8__/* .Usuario */ .P,
+  as: 'despachadoPor',
+  attributes: usuarioAttrs
+}, {
+  model: _models_usuarios_js__WEBPACK_IMPORTED_MODULE_8__/* .Usuario */ .P,
+  as: 'recibidoPor',
+  attributes: usuarioAttrs
+}];
+const detailInclude = [...headerInclude, {
+  model: _models_solicitudes_inventario_detalle_js__WEBPACK_IMPORTED_MODULE_3__/* .SolicitudInventarioDetalle */ .p,
+  as: 'detalles',
+  include: [{
+    model: _models_productos_js__WEBPACK_IMPORTED_MODULE_5__/* .Producto */ .z,
+    as: 'producto',
+    attributes: ['id', 'sku', 'nombre', 'unidad_medida_id'],
+    include: [{
+      model: _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_7__/* .UnidadMedida */ .Q,
+      as: 'unidadMedida',
+      attributes: ['id', 'codigo', 'nombre']
+    }]
+  }, {
+    model: _models_movimientos_inventario_js__WEBPACK_IMPORTED_MODULE_9__/* .MovimientoInventario */ .T,
+    as: 'movimientos',
+    attributes: ['id', 'tipo', 'etapa_solicitud', 'cantidad', 'costo_unitario_mxn', 'centro_costo_id', 'created_at']
+  }]
+}];
+const writeHistorial = (solicitudId, anterior, nuevo, userId, comentario, transaction) => _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_10__/* .HistorialEstado */ .c.create({
+  entidad: 'solicitud_inventario',
+  entidad_id: solicitudId,
+  estado_anterior: anterior,
+  estado_nuevo: nuevo,
+  usuario_id: userId,
+  comentario: comentario ?? null
+}, {
+  transaction
+});
+const loadHistorial = async (solicitudId, transaction) => _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_10__/* .HistorialEstado */ .c.findAll({
+  where: {
+    entidad: 'solicitud_inventario',
+    entidad_id: solicitudId
+  },
+  order: [['fecha', 'DESC'], ['id', 'DESC']],
+  transaction
+});
+const nextFolio = async (empresaId, transaction) => {
+  const year = new Date().getFullYear();
+  const [rows] = await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.query('SELECT folio FROM solicitudes_inventario WHERE empresa_id = :empresaId AND folio LIKE :pat', {
+    replacements: {
+      empresaId,
+      pat: `INV-${year}-%`
+    },
+    transaction
+  });
+  const max = rows.reduce((acc, row) => {
+    const n = Number(String(row.folio).split('-')[2]);
+    return Number.isInteger(n) && n > acc ? n : acc;
+  }, 0);
+  return `INV-${year}-${String(max + 1).padStart(4, '0')}`;
+};
+const buscarAlmacenEmpresa = async (id, empresaId, etiqueta, transaction) => {
+  const almacen = await _models_almacenes_js__WEBPACK_IMPORTED_MODULE_4__/* .Almacen */ .C.findOne({
+    where: {
+      id,
+      empresa_id: empresaId,
+      activo: true
+    },
+    transaction
+  });
+  if (!almacen) {
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ValidationError */ .yI(`El ${etiqueta} no pertenece a la empresa o está inactivo`);
+  }
+  return almacen;
+};
+const buscarCentroEmpresa = async (id, empresaId, transaction) => {
+  const centro = await _models_centros_costos_js__WEBPACK_IMPORTED_MODULE_6__/* .CentroCosto */ .K.findOne({
+    where: {
+      id,
+      empresa_id: empresaId,
+      activo: true
+    },
+    transaction
+  });
+  if (!centro) {
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ValidationError */ .yI('El centro de costo no pertenece a la empresa o está inactivo');
+  }
+  return centro;
+};
+async function getSolicitudInventario(id, userId, transaction) {
+  const solicitud = await _models_solicitudes_inventario_js__WEBPACK_IMPORTED_MODULE_2__/* .SolicitudInventario */ .G.findByPk(id, {
+    include: detailInclude,
+    transaction
+  });
+  if (!solicitud) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .NotFoundError */ .m_('Solicitud de inventario no encontrada', {
+    id
+  });
+  await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_13__/* .assertEmpresaAsignada */ .Ky)(solicitud.empresa_id, userId);
+  const historial = await loadHistorial(id, transaction);
+  return {
+    ...solicitud.toJSON(),
+    historial
+  };
+}
+async function listSolicitudesInventario(query, userId) {
+  const scope = await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_13__/* .empresaScope */ .cR)(userId, query.empresa_id);
+  const {
+    page,
+    limit,
+    offset,
+    where,
+    order
+  } = (0,_shared_utils_listQuery_js__WEBPACK_IMPORTED_MODULE_11__/* .parseListQuery */ .A)(query, {
+    allowedFilters: ['estado', 'tipo', 'almacen_origen_id', 'almacen_destino_id'],
+    allowedSorts: ['id', 'created_at', 'folio'],
+    defaultSort: [['id', 'DESC']]
+  });
+  if (scope.vacio) return {
+    rows: [],
+    count: 0,
+    page,
+    limit
+  };
+  where.empresa_id = scope.ids;
+  if (query.search) where.folio = {
+    [sequelize__WEBPACK_IMPORTED_MODULE_0__.Op.like]: `%${query.search}%`
+  };
+  const {
+    rows,
+    count
+  } = await _models_solicitudes_inventario_js__WEBPACK_IMPORTED_MODULE_2__/* .SolicitudInventario */ .G.findAndCountAll({
+    where,
+    order,
+    limit,
+    offset,
+    include: headerInclude
+  });
+  return {
+    rows,
+    count,
+    page,
+    limit
+  };
+}
+async function createSolicitudInventario(data, userId) {
+  await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_13__/* .assertEmpresaAsignada */ .Ky)(data.empresa_id, userId);
+  const almacenOrigen = await buscarAlmacenEmpresa(data.almacen_origen_id, data.empresa_id, 'almacén origen');
+  let almacenDestino = null;
+  let centroCosto = null;
+  if (data.tipo === 'consumo_interno') {
+    if (data.almacen_destino_id != null) {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ValidationError */ .yI('El consumo interno no lleva almacén destino');
+    }
+    if (data.centro_costo_id == null) {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ValidationError */ .yI('El consumo interno requiere un centro de costo');
+    }
+    centroCosto = await buscarCentroEmpresa(data.centro_costo_id, data.empresa_id);
+  } else {
+    if (data.centro_costo_id != null) {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ValidationError */ .yI('El traspaso no lleva centro de costo');
+    }
+    if (data.almacen_destino_id == null) {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ValidationError */ .yI('El traspaso requiere un almacén destino');
+    }
+    almacenDestino = await buscarAlmacenEmpresa(data.almacen_destino_id, data.empresa_id, 'almacén destino');
+    if (almacenDestino.id === almacenOrigen.id) {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ValidationError */ .yI('El almacén destino debe ser distinto del origen');
+    }
+  }
+  const productoIds = data.detalles.map(d => d.producto_id);
+  if (new Set(productoIds).size !== productoIds.length) {
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ValidationError */ .yI('No se puede repetir un producto en la solicitud');
+  }
+  const productos = await _models_productos_js__WEBPACK_IMPORTED_MODULE_5__/* .Producto */ .z.findAll({
+    where: {
+      id: productoIds,
+      empresa_id: data.empresa_id,
+      activo: true,
+      controla_inventario: true
+    },
+    attributes: ['id']
+  });
+  if (productos.length !== productoIds.length) {
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ValidationError */ .yI('Todo producto debe ser inventariable, activo y pertenecer a la empresa');
+  }
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    try {
+      return await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
+        const folio = await nextFolio(data.empresa_id, transaction);
+        const solicitud = await _models_solicitudes_inventario_js__WEBPACK_IMPORTED_MODULE_2__/* .SolicitudInventario */ .G.create({
+          folio,
+          empresa_id: data.empresa_id,
+          tipo: data.tipo,
+          almacen_origen_id: almacenOrigen.id,
+          almacen_destino_id: almacenDestino?.id ?? null,
+          centro_costo_id: centroCosto?.id ?? null,
+          solicitante_id: userId,
+          fecha_solicitud: data.fecha_solicitud ?? undefined,
+          estado: 'pendiente_aprobacion',
+          comentario: data.comentario ?? null,
+          created_by: userId
+        }, {
+          transaction
+        });
+        await _models_solicitudes_inventario_detalle_js__WEBPACK_IMPORTED_MODULE_3__/* .SolicitudInventarioDetalle */ .p.bulkCreate(data.detalles.map(d => ({
+          solicitud_id: solicitud.id,
+          producto_id: d.producto_id,
+          cantidad_solicitada: d.cantidad_solicitada,
+          descripcion: d.descripcion ?? null
+        })), {
+          transaction
+        });
+        await writeHistorial(solicitud.id, null, 'pendiente_aprobacion', userId, 'Solicitud creada', transaction);
+        return getSolicitudInventario(solicitud.id, userId, transaction);
+      });
+    } catch (error) {
+      if (error?.name === 'SequelizeUniqueConstraintError' && attempt < 4) continue;
+      throw (0,_shared_utils_toConflict_js__WEBPACK_IMPORTED_MODULE_12__/* .toConflict */ .w)(error, 'No se pudo generar el folio, intente de nuevo');
+    }
+  }
+  throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ConflictError */ .fK('No se pudo generar el folio, intente de nuevo');
+}
+const cargarConLock = async (id, userId, transaction) => {
+  const solicitud = await _models_solicitudes_inventario_js__WEBPACK_IMPORTED_MODULE_2__/* .SolicitudInventario */ .G.findByPk(id, {
+    transaction,
+    lock: transaction.LOCK.UPDATE
+  });
+  if (!solicitud) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .NotFoundError */ .m_('Solicitud de inventario no encontrada', {
+    id
+  });
+  await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_13__/* .assertEmpresaAsignada */ .Ky)(solicitud.empresa_id, userId);
+  return solicitud;
+};
+const decidir = (id, userId, nuevoEstado, motivo) => _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
+  const solicitud = await cargarConLock(id, userId, transaction);
+  if (solicitud.estado !== 'pendiente_aprobacion') {
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ConflictError */ .fK('La solicitud ya fue decidida');
+  }
+  const anterior = solicitud.estado;
+  solicitud.estado = nuevoEstado;
+  solicitud.decidido_por = userId;
+  solicitud.fecha_decision = new Date();
+  if (motivo) solicitud.motivo_rechazo = motivo;
+  solicitud.updated_by = userId;
+  solicitud.updated_at = new Date();
+  await solicitud.save({
+    transaction
+  });
+  await writeHistorial(solicitud.id, anterior, nuevoEstado, userId, motivo, transaction);
+  return getSolicitudInventario(solicitud.id, userId, transaction);
+});
+const aprobarSolicitudInventario = (id, userId) => decidir(id, userId, 'aprobada', null);
+const rechazarSolicitudInventario = (id, motivo, userId) => decidir(id, userId, 'rechazada', motivo);
+const mapaCantidades = (detalles, body) => {
+  const pedido = new Map();
+  for (const item of body) {
+    if (pedido.has(item.detalle_id)) {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ValidationError */ .yI('No se puede repetir un detalle');
+    }
+    pedido.set(item.detalle_id, Number(item.cantidad));
+  }
+  const ids = new Set(detalles.map(d => d.id));
+  for (const detalleId of pedido.keys()) {
+    if (!ids.has(detalleId)) {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ValidationError */ .yI('El detalle no pertenece a la solicitud');
+    }
+  }
+  return pedido;
+};
+const cargarDetalles = async (solicitudId, transaction) => _models_solicitudes_inventario_detalle_js__WEBPACK_IMPORTED_MODULE_3__/* .SolicitudInventarioDetalle */ .p.findAll({
+  where: {
+    solicitud_id: solicitudId
+  },
+  order: [['id', 'ASC']],
+  transaction,
+  lock: transaction.LOCK.UPDATE
+});
+const cargarProductos = async (detalles, transaction) => {
+  const productos = await _models_productos_js__WEBPACK_IMPORTED_MODULE_5__/* .Producto */ .z.findAll({
+    where: {
+      id: detalles.map(d => d.producto_id)
+    },
+    transaction
+  });
+  return new Map(productos.map(p => [p.id, p]));
+};
+async function despacharSolicitudInventario(id, body, userId) {
+  return _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
+    const solicitud = await cargarConLock(id, userId, transaction);
+    if (solicitud.estado !== 'aprobada') {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ConflictError */ .fK('Solo se puede despachar una solicitud aprobada');
+    }
+    const detalles = await cargarDetalles(solicitud.id, transaction);
+    const pedido = mapaCantidades(detalles, body);
+    const lineas = detalles.map(detalle => ({
+      detalle,
+      cantidad: pedido.has(detalle.id) ? pedido.get(detalle.id) : Number(detalle.cantidad_solicitada)
+    }));
+    for (const {
+      detalle,
+      cantidad
+    } of lineas) {
+      if (!(cantidad >= 0)) {
+        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ValidationError */ .yI('La cantidad despachada no puede ser negativa');
+      }
+      if (cantidad > Number(detalle.cantidad_solicitada)) {
+        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ValidationError */ .yI('La cantidad despachada excede la cantidad solicitada');
+      }
+    }
+    if (!lineas.some(l => l.cantidad > 0)) {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ValidationError */ .yI('Debe despachar al menos un detalle');
+    }
+    const almacenOrigen = await _models_almacenes_js__WEBPACK_IMPORTED_MODULE_4__/* .Almacen */ .C.findByPk(solicitud.almacen_origen_id, {
+      transaction
+    });
+    if (!almacenOrigen?.activo) {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ValidationError */ .yI('El almacén origen está inactivo');
+    }
+    const productos = await cargarProductos(detalles, transaction);
+    for (const {
+      detalle,
+      cantidad
+    } of lineas) {
+      if (cantidad <= 0) continue;
+      await (0,_inventario_service_js__WEBPACK_IMPORTED_MODULE_15__/* .descontarExistenciaEnTx */ .Qp)(transaction, {
+        almacen: almacenOrigen,
+        producto: productos.get(detalle.producto_id),
+        cantidad,
+        tipo: 'salida',
+        usuarioId: userId,
+        comentario: null,
+        centroCostoId: solicitud.tipo === 'consumo_interno' ? solicitud.centro_costo_id : null,
+        detalleId: detalle.id,
+        etapa: 'surtido'
+      });
+    }
+    const anterior = solicitud.estado;
+    solicitud.estado = solicitud.tipo === 'traspaso' ? 'en_transito' : lineas.every(l => l.cantidad === Number(l.detalle.cantidad_solicitada)) ? 'completada' : 'completada_parcial';
+    solicitud.despachado_por = userId;
+    solicitud.fecha_despacho = new Date();
+    solicitud.updated_by = userId;
+    solicitud.updated_at = new Date();
+    await solicitud.save({
+      transaction
+    });
+    await writeHistorial(solicitud.id, anterior, solicitud.estado, userId, 'Despacho registrado', transaction);
+    return getSolicitudInventario(solicitud.id, userId, transaction);
+  });
+}
+async function recibirSolicitudInventario(id, body, userId) {
+  return _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
+    const solicitud = await cargarConLock(id, userId, transaction);
+    if (solicitud.tipo !== 'traspaso' || solicitud.estado !== 'en_transito') {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ConflictError */ .fK('Solo se puede recibir un traspaso en tránsito');
+    }
+    const detalles = await cargarDetalles(solicitud.id, transaction);
+    const pedido = mapaCantidades(detalles, body);
+    const surtidos = await _models_movimientos_inventario_js__WEBPACK_IMPORTED_MODULE_9__/* .MovimientoInventario */ .T.findAll({
+      where: {
+        solicitud_inventario_detalle_id: detalles.map(d => d.id),
+        etapa_solicitud: 'surtido'
+      },
+      transaction
+    });
+    const surtidoPorDetalle = new Map(surtidos.map(m => [m.solicitud_inventario_detalle_id, m]));
+    const lineas = detalles.map(detalle => {
+      const surtido = surtidoPorDetalle.get(detalle.id);
+      const cantidadSurtida = surtido ? Number(surtido.cantidad) : 0;
+      return {
+        detalle,
+        surtido,
+        cantidadSurtida,
+        cantidad: pedido.has(detalle.id) ? pedido.get(detalle.id) : cantidadSurtida
+      };
+    });
+    for (const {
+      cantidad,
+      cantidadSurtida
+    } of lineas) {
+      if (!(cantidad >= 0)) {
+        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ValidationError */ .yI('La cantidad recibida no puede ser negativa');
+      }
+      if (cantidad > cantidadSurtida) {
+        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ValidationError */ .yI('La cantidad recibida excede la despachada');
+      }
+    }
+    if (!lineas.some(l => l.cantidad > 0)) {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ValidationError */ .yI('Debe recibir al menos un detalle');
+    }
+    const almacenDestino = await _models_almacenes_js__WEBPACK_IMPORTED_MODULE_4__/* .Almacen */ .C.findByPk(solicitud.almacen_destino_id, {
+      transaction
+    });
+    if (!almacenDestino?.activo) {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ValidationError */ .yI('El almacén destino está inactivo');
+    }
+    for (const {
+      detalle,
+      surtido,
+      cantidad
+    } of lineas) {
+      if (cantidad <= 0) continue;
+      await _models_movimientos_inventario_js__WEBPACK_IMPORTED_MODULE_9__/* .MovimientoInventario */ .T.create({
+        almacen_id: almacenDestino.id,
+        producto_id: detalle.producto_id,
+        tipo: 'entrada',
+        cantidad,
+        costo_unitario_mxn: surtido?.costo_unitario_mxn ?? null,
+        solicitud_inventario_detalle_id: detalle.id,
+        etapa_solicitud: 'recepcion_traspaso',
+        centro_costo_id: solicitud.centro_costo_id ?? null,
+        usuario_id: userId,
+        comentario: null
+      }, {
+        transaction
+      });
+      await (0,_existencias_service_js__WEBPACK_IMPORTED_MODULE_16__/* .sumarExistencia */ ._)(almacenDestino.id, detalle.producto_id, cantidad, transaction);
+    }
+    const anterior = solicitud.estado;
+    solicitud.estado = lineas.every(l => l.cantidad === l.cantidadSurtida) ? 'completada' : 'completada_parcial';
+    solicitud.recibido_por = userId;
+    solicitud.fecha_recepcion = new Date();
+    solicitud.updated_by = userId;
+    solicitud.updated_at = new Date();
+    await solicitud.save({
+      transaction
+    });
+    await writeHistorial(solicitud.id, anterior, solicitud.estado, userId, 'Recepción registrada', transaction);
+    return getSolicitudInventario(solicitud.id, userId, transaction);
+  });
+}
+async function cancelarSolicitudInventario(id, motivo, userId) {
+  return _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
+    const solicitud = await cargarConLock(id, userId, transaction);
+    if (!['pendiente_aprobacion', 'aprobada'].includes(solicitud.estado)) {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ConflictError */ .fK('Solo se puede cancelar una solicitud pendiente o aprobada');
+    }
+    const detalles = await _models_solicitudes_inventario_detalle_js__WEBPACK_IMPORTED_MODULE_3__/* .SolicitudInventarioDetalle */ .p.findAll({
+      where: {
+        solicitud_id: solicitud.id
+      },
+      attributes: ['id'],
+      transaction
+    });
+    const conMovimientos = detalles.length ? await _models_movimientos_inventario_js__WEBPACK_IMPORTED_MODULE_9__/* .MovimientoInventario */ .T.count({
+      where: {
+        solicitud_inventario_detalle_id: detalles.map(d => d.id)
+      },
+      transaction
+    }) : 0;
+    if (conMovimientos > 0) {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ConflictError */ .fK('La solicitud ya tiene movimientos; no se puede cancelar');
+    }
+    const anterior = solicitud.estado;
+    solicitud.estado = 'cancelada';
+    solicitud.motivo_cancelacion = motivo;
+    solicitud.updated_by = userId;
+    solicitud.updated_at = new Date();
+    await solicitud.save({
+      transaction
+    });
+    await writeHistorial(solicitud.id, anterior, 'cancelada', userId, motivo, transaction);
+    return getSolicitudInventario(solicitud.id, userId, transaction);
+  });
+}
+__webpack_async_result__();
+} catch(e) { __webpack_async_result__(e); } });
+
+/***/ },
+
 /***/ 5724
 (__unused_webpack___webpack_module__, __webpack_exports__, __webpack_require__) {
 
@@ -12742,6 +13619,47 @@ const salidaSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   centro_costo_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
   cantidad: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().positive().max(999999999999.99),
   comentario: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(500).nullable().optional()
+});
+
+/***/ },
+
+/***/ 5903
+(__unused_webpack___webpack_module__, __webpack_exports__, __webpack_require__) {
+
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   N2: () => (/* binding */ cantidadesDetalleSchema),
+/* harmony export */   nU: () => (/* binding */ rechazarSolicitudInventarioSchema),
+/* harmony export */   vJ: () => (/* binding */ createSolicitudInventarioSchema),
+/* harmony export */   wQ: () => (/* binding */ cancelarSolicitudInventarioSchema)
+/* harmony export */ });
+/* harmony import */ var zod__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(2971);
+/* harmony import */ var _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(2457);
+
+
+const createSolicitudInventarioSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
+  empresa_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
+  tipo: zod__WEBPACK_IMPORTED_MODULE_0__.z.enum(['consumo_interno', 'traspaso']),
+  almacen_origen_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
+  almacen_destino_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY.nullable().optional(),
+  centro_costo_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY.nullable().optional(),
+  comentario: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(1000).nullable().optional(),
+  detalles: zod__WEBPACK_IMPORTED_MODULE_0__.z.array(zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
+    producto_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
+    cantidad_solicitada: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().positive().max(999999999999.99),
+    descripcion: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(1000).nullable().optional()
+  })).min(1)
+});
+const rechazarSolicitudInventarioSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
+  motivo_rechazo: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().min(1).max(500)
+});
+const cancelarSolicitudInventarioSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
+  motivo_cancelacion: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().min(1).max(500)
+});
+const cantidadesDetalleSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
+  detalles: zod__WEBPACK_IMPORTED_MODULE_0__.z.array(zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
+    detalle_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
+    cantidad: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().min(0).max(999999999999.99)
+  })).min(1)
 });
 
 /***/ },
@@ -14211,11 +15129,12 @@ __webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependen
 /* harmony import */ var _modules_compras_routes_recepciones_routes_js__WEBPACK_IMPORTED_MODULE_37__ = __webpack_require__(7085);
 /* harmony import */ var _modules_compras_routes_facturas_routes_js__WEBPACK_IMPORTED_MODULE_38__ = __webpack_require__(4612);
 /* harmony import */ var _modules_inventario_routes_inventario_routes_js__WEBPACK_IMPORTED_MODULE_39__ = __webpack_require__(3376);
-/* harmony import */ var _modules_catalogs_routes_empresas_opciones_routes_js__WEBPACK_IMPORTED_MODULE_40__ = __webpack_require__(6890);
-/* harmony import */ var _config_modelAssociations_js__WEBPACK_IMPORTED_MODULE_41__ = __webpack_require__(7364);
-/* harmony import */ var _db_db_js__WEBPACK_IMPORTED_MODULE_42__ = __webpack_require__(9815);
-var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_viewRoutes_js__WEBPACK_IMPORTED_MODULE_19__, _modules_users_routes_index_js__WEBPACK_IMPORTED_MODULE_20__, _modules_users_routes_empresas_routes_js__WEBPACK_IMPORTED_MODULE_21__, _modules_roles_routes_roles_routes_js__WEBPACK_IMPORTED_MODULE_22__, _modules_roles_routes_permisos_routes_js__WEBPACK_IMPORTED_MODULE_23__, _modules_catalogs_routes_monedas_routes_js__WEBPACK_IMPORTED_MODULE_24__, _modules_catalogs_routes_unidades_routes_js__WEBPACK_IMPORTED_MODULE_25__, _modules_catalogs_routes_condiciones_routes_js__WEBPACK_IMPORTED_MODULE_26__, _modules_catalogs_routes_productos_routes_js__WEBPACK_IMPORTED_MODULE_27__, _modules_catalogs_routes_servicios_routes_js__WEBPACK_IMPORTED_MODULE_28__, _modules_catalogs_routes_almacenes_routes_js__WEBPACK_IMPORTED_MODULE_29__, _modules_catalogs_routes_centros_routes_js__WEBPACK_IMPORTED_MODULE_30__, _modules_catalogs_routes_proveedores_routes_js__WEBPACK_IMPORTED_MODULE_31__, _modules_catalogs_routes_precios_routes_js__WEBPACK_IMPORTED_MODULE_32__, _modules_compras_routes_solicitudes_routes_js__WEBPACK_IMPORTED_MODULE_33__, _modules_compras_routes_cotizaciones_routes_js__WEBPACK_IMPORTED_MODULE_34__, _modules_compras_routes_presupuestos_routes_js__WEBPACK_IMPORTED_MODULE_35__, _modules_compras_routes_ordenes_routes_js__WEBPACK_IMPORTED_MODULE_36__, _modules_compras_routes_recepciones_routes_js__WEBPACK_IMPORTED_MODULE_37__, _modules_compras_routes_facturas_routes_js__WEBPACK_IMPORTED_MODULE_38__, _modules_inventario_routes_inventario_routes_js__WEBPACK_IMPORTED_MODULE_39__, _modules_catalogs_routes_empresas_opciones_routes_js__WEBPACK_IMPORTED_MODULE_40__, _config_modelAssociations_js__WEBPACK_IMPORTED_MODULE_41__, _db_db_js__WEBPACK_IMPORTED_MODULE_42__]);
-([_viewRoutes_js__WEBPACK_IMPORTED_MODULE_19__, _modules_users_routes_index_js__WEBPACK_IMPORTED_MODULE_20__, _modules_users_routes_empresas_routes_js__WEBPACK_IMPORTED_MODULE_21__, _modules_roles_routes_roles_routes_js__WEBPACK_IMPORTED_MODULE_22__, _modules_roles_routes_permisos_routes_js__WEBPACK_IMPORTED_MODULE_23__, _modules_catalogs_routes_monedas_routes_js__WEBPACK_IMPORTED_MODULE_24__, _modules_catalogs_routes_unidades_routes_js__WEBPACK_IMPORTED_MODULE_25__, _modules_catalogs_routes_condiciones_routes_js__WEBPACK_IMPORTED_MODULE_26__, _modules_catalogs_routes_productos_routes_js__WEBPACK_IMPORTED_MODULE_27__, _modules_catalogs_routes_servicios_routes_js__WEBPACK_IMPORTED_MODULE_28__, _modules_catalogs_routes_almacenes_routes_js__WEBPACK_IMPORTED_MODULE_29__, _modules_catalogs_routes_centros_routes_js__WEBPACK_IMPORTED_MODULE_30__, _modules_catalogs_routes_proveedores_routes_js__WEBPACK_IMPORTED_MODULE_31__, _modules_catalogs_routes_precios_routes_js__WEBPACK_IMPORTED_MODULE_32__, _modules_compras_routes_solicitudes_routes_js__WEBPACK_IMPORTED_MODULE_33__, _modules_compras_routes_cotizaciones_routes_js__WEBPACK_IMPORTED_MODULE_34__, _modules_compras_routes_presupuestos_routes_js__WEBPACK_IMPORTED_MODULE_35__, _modules_compras_routes_ordenes_routes_js__WEBPACK_IMPORTED_MODULE_36__, _modules_compras_routes_recepciones_routes_js__WEBPACK_IMPORTED_MODULE_37__, _modules_compras_routes_facturas_routes_js__WEBPACK_IMPORTED_MODULE_38__, _modules_inventario_routes_inventario_routes_js__WEBPACK_IMPORTED_MODULE_39__, _modules_catalogs_routes_empresas_opciones_routes_js__WEBPACK_IMPORTED_MODULE_40__, _config_modelAssociations_js__WEBPACK_IMPORTED_MODULE_41__, _db_db_js__WEBPACK_IMPORTED_MODULE_42__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+/* harmony import */ var _modules_inventario_routes_solicitudes_inventario_routes_js__WEBPACK_IMPORTED_MODULE_40__ = __webpack_require__(9123);
+/* harmony import */ var _modules_catalogs_routes_empresas_opciones_routes_js__WEBPACK_IMPORTED_MODULE_41__ = __webpack_require__(6890);
+/* harmony import */ var _config_modelAssociations_js__WEBPACK_IMPORTED_MODULE_42__ = __webpack_require__(7364);
+/* harmony import */ var _db_db_js__WEBPACK_IMPORTED_MODULE_43__ = __webpack_require__(9815);
+var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_viewRoutes_js__WEBPACK_IMPORTED_MODULE_19__, _modules_users_routes_index_js__WEBPACK_IMPORTED_MODULE_20__, _modules_users_routes_empresas_routes_js__WEBPACK_IMPORTED_MODULE_21__, _modules_roles_routes_roles_routes_js__WEBPACK_IMPORTED_MODULE_22__, _modules_roles_routes_permisos_routes_js__WEBPACK_IMPORTED_MODULE_23__, _modules_catalogs_routes_monedas_routes_js__WEBPACK_IMPORTED_MODULE_24__, _modules_catalogs_routes_unidades_routes_js__WEBPACK_IMPORTED_MODULE_25__, _modules_catalogs_routes_condiciones_routes_js__WEBPACK_IMPORTED_MODULE_26__, _modules_catalogs_routes_productos_routes_js__WEBPACK_IMPORTED_MODULE_27__, _modules_catalogs_routes_servicios_routes_js__WEBPACK_IMPORTED_MODULE_28__, _modules_catalogs_routes_almacenes_routes_js__WEBPACK_IMPORTED_MODULE_29__, _modules_catalogs_routes_centros_routes_js__WEBPACK_IMPORTED_MODULE_30__, _modules_catalogs_routes_proveedores_routes_js__WEBPACK_IMPORTED_MODULE_31__, _modules_catalogs_routes_precios_routes_js__WEBPACK_IMPORTED_MODULE_32__, _modules_compras_routes_solicitudes_routes_js__WEBPACK_IMPORTED_MODULE_33__, _modules_compras_routes_cotizaciones_routes_js__WEBPACK_IMPORTED_MODULE_34__, _modules_compras_routes_presupuestos_routes_js__WEBPACK_IMPORTED_MODULE_35__, _modules_compras_routes_ordenes_routes_js__WEBPACK_IMPORTED_MODULE_36__, _modules_compras_routes_recepciones_routes_js__WEBPACK_IMPORTED_MODULE_37__, _modules_compras_routes_facturas_routes_js__WEBPACK_IMPORTED_MODULE_38__, _modules_inventario_routes_inventario_routes_js__WEBPACK_IMPORTED_MODULE_39__, _modules_inventario_routes_solicitudes_inventario_routes_js__WEBPACK_IMPORTED_MODULE_40__, _modules_catalogs_routes_empresas_opciones_routes_js__WEBPACK_IMPORTED_MODULE_41__, _config_modelAssociations_js__WEBPACK_IMPORTED_MODULE_42__, _db_db_js__WEBPACK_IMPORTED_MODULE_43__]);
+([_viewRoutes_js__WEBPACK_IMPORTED_MODULE_19__, _modules_users_routes_index_js__WEBPACK_IMPORTED_MODULE_20__, _modules_users_routes_empresas_routes_js__WEBPACK_IMPORTED_MODULE_21__, _modules_roles_routes_roles_routes_js__WEBPACK_IMPORTED_MODULE_22__, _modules_roles_routes_permisos_routes_js__WEBPACK_IMPORTED_MODULE_23__, _modules_catalogs_routes_monedas_routes_js__WEBPACK_IMPORTED_MODULE_24__, _modules_catalogs_routes_unidades_routes_js__WEBPACK_IMPORTED_MODULE_25__, _modules_catalogs_routes_condiciones_routes_js__WEBPACK_IMPORTED_MODULE_26__, _modules_catalogs_routes_productos_routes_js__WEBPACK_IMPORTED_MODULE_27__, _modules_catalogs_routes_servicios_routes_js__WEBPACK_IMPORTED_MODULE_28__, _modules_catalogs_routes_almacenes_routes_js__WEBPACK_IMPORTED_MODULE_29__, _modules_catalogs_routes_centros_routes_js__WEBPACK_IMPORTED_MODULE_30__, _modules_catalogs_routes_proveedores_routes_js__WEBPACK_IMPORTED_MODULE_31__, _modules_catalogs_routes_precios_routes_js__WEBPACK_IMPORTED_MODULE_32__, _modules_compras_routes_solicitudes_routes_js__WEBPACK_IMPORTED_MODULE_33__, _modules_compras_routes_cotizaciones_routes_js__WEBPACK_IMPORTED_MODULE_34__, _modules_compras_routes_presupuestos_routes_js__WEBPACK_IMPORTED_MODULE_35__, _modules_compras_routes_ordenes_routes_js__WEBPACK_IMPORTED_MODULE_36__, _modules_compras_routes_recepciones_routes_js__WEBPACK_IMPORTED_MODULE_37__, _modules_compras_routes_facturas_routes_js__WEBPACK_IMPORTED_MODULE_38__, _modules_inventario_routes_inventario_routes_js__WEBPACK_IMPORTED_MODULE_39__, _modules_inventario_routes_solicitudes_inventario_routes_js__WEBPACK_IMPORTED_MODULE_40__, _modules_catalogs_routes_empresas_opciones_routes_js__WEBPACK_IMPORTED_MODULE_41__, _config_modelAssociations_js__WEBPACK_IMPORTED_MODULE_42__, _db_db_js__WEBPACK_IMPORTED_MODULE_43__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
 
 
 
@@ -14245,6 +15164,7 @@ var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_vie
 
 
 // Routers
+
 
 
 
@@ -14422,7 +15342,7 @@ const startServer = async options => {
   }));
   app.use('/api/usuarios', _modules_users_routes_index_js__WEBPACK_IMPORTED_MODULE_20__/* .usuariosModuleRouter */ .N);
   app.use('/api/empresas', _modules_users_routes_empresas_routes_js__WEBPACK_IMPORTED_MODULE_21__/* .empresasRouter */ .o);
-  app.use('/api/empresas', _modules_catalogs_routes_empresas_opciones_routes_js__WEBPACK_IMPORTED_MODULE_40__/* .empresasOpcionesRouter */ .m);
+  app.use('/api/empresas', _modules_catalogs_routes_empresas_opciones_routes_js__WEBPACK_IMPORTED_MODULE_41__/* .empresasOpcionesRouter */ .m);
   app.use('/api/roles', _modules_roles_routes_roles_routes_js__WEBPACK_IMPORTED_MODULE_22__/* .rolesRouter */ .J);
   app.use('/api/permisos', _modules_roles_routes_permisos_routes_js__WEBPACK_IMPORTED_MODULE_23__/* .permisosRouter */ .u);
   app.use('/api/monedas', _modules_catalogs_routes_monedas_routes_js__WEBPACK_IMPORTED_MODULE_24__/* .monedasRouter */ .P);
@@ -14441,6 +15361,7 @@ const startServer = async options => {
   app.use('/api/recepciones', _modules_compras_routes_recepciones_routes_js__WEBPACK_IMPORTED_MODULE_37__/* .recepcionesRouter */ .g);
   app.use('/api/facturas', _modules_compras_routes_facturas_routes_js__WEBPACK_IMPORTED_MODULE_38__/* .facturasRouter */ .t);
   app.use('/api/inventario', _modules_inventario_routes_inventario_routes_js__WEBPACK_IMPORTED_MODULE_39__/* .inventarioRouter */ .B);
+  app.use('/api/inventario/solicitudes', _modules_inventario_routes_solicitudes_inventario_routes_js__WEBPACK_IMPORTED_MODULE_40__/* .solicitudesInventarioRouter */ .B);
   (0,_viewRoutes_js__WEBPACK_IMPORTED_MODULE_19__/* .registerViewRoutes */ .j)(app);
 
   // Compat: favicon/manifests/CSS viejos seguían pidiendo estas rutas
@@ -14480,13 +15401,13 @@ const startServer = async options => {
   app.use(_shared_middleware_error500Middleware_js__WEBPACK_IMPORTED_MODULE_12__/* .errorHandler */ .r);
   try {
     // Verificar conexión a la base de datos antes de iniciar
-    await _db_db_js__WEBPACK_IMPORTED_MODULE_42__/* ["default"] */ .A.authenticate({
+    await _db_db_js__WEBPACK_IMPORTED_MODULE_43__/* ["default"] */ .A.authenticate({
       retry: {
         max: 3,
         timeout: 10000
       }
     });
-    (0,_config_modelAssociations_js__WEBPACK_IMPORTED_MODULE_41__/* .setupAssociations */ .i)();
+    (0,_config_modelAssociations_js__WEBPACK_IMPORTED_MODULE_42__/* .setupAssociations */ .i)();
 
     // Iniciamos el servidor en el puerto especificado
     app.listen(PORT, () => _shared_utils_logger_js__WEBPACK_IMPORTED_MODULE_8__/* ["default"] */ .A.info(`🚀 Servidor corriendo en puerto ${PORT}`));
@@ -14558,6 +15479,7 @@ function registerViewRoutes(app) {
   viewRoute('/app/recepciones', 'recepciones:gestionar', 'app/recepciones');
   viewRoute('/app/facturas', ['facturas:gestionar', 'facturas:aprobar'], 'app/facturas');
   viewRoute('/app/inventario', 'inventario:gestionar', 'app/inventario');
+  viewRoute('/app/inventario-solicitudes', ['inventario:solicitar', 'inventario:gestionar'], 'app/inventario-solicitudes');
 }
 __webpack_async_result__();
 } catch(e) { __webpack_async_result__(e); } });

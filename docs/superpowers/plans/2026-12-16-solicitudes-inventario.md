@@ -1,6 +1,6 @@
 # Solicitudes internas de inventario (Flujo B) Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Solicitudes internas de consumo/traspaso aprobadas, despachadas y recibidas con movimientos enlazados por detalle, sin tocar el flujo A ya operativo.
 
@@ -38,10 +38,10 @@
 - Consumes: tablas de MVP/salidas ya migradas.
 - Produces: tablas con FKs/CHECK del dump (spec §1), FK `fk_movinv_solicitud_detalle` en movimientos, asociaciones: header hasMany `detalles`; detalle belongsTo `solicitud`/`producto`; movimiento belongsTo detalle as `solicitudDetalle`; aliases usuario origen/destino/centro de header (`almacenOrigen`, `almacenDestino`, `centroCosto`, `solicitante`, `decididoPor`, `despachadoPor`, `recibidoPor`).
 
-- [ ] **Step 1: Test RED** — tablas existen; CHECK tipo rechaza insert crudo traspaso con centro (try/catch Sequelize error) o `information_schema.CHECK_CONSTRAINTS` ≥1 en header; FK movimiento→detalle presente. Correr DB → FAIL.
-- [ ] **Step 2: Migración guarded** espejo dump § crear tablas + FK detalle; `down` fail-closed.
-- [ ] **Step 3: Asociaciones** según Interfaces; `node --check` modelo asoc.
-- [ ] **Step 4: Migrar ×2 + PASS. Commit** — `feat(db): tablas de solicitudes internas de inventario`.
+- [x] **Step 1: Test RED** — tablas existen; CHECK tipo rechaza insert crudo traspaso con centro (try/catch Sequelize error) o `information_schema.CHECK_CONSTRAINTS` ≥1 en header; FK movimiento→detalle presente. Correr DB → FAIL.
+- [x] **Step 2: Migración guarded** espejo dump § crear tablas + FK detalle; `down` fail-closed.
+- [x] **Step 3: Asociaciones** según Interfaces; `node --check` modelo asoc.
+- [x] **Step 4: Migrar ×2 + PASS. Commit** — `feat(db): tablas de solicitudes internas de inventario`.
 
 ### Task 2: Servicio + rutas solicitudes internas
 
@@ -60,10 +60,10 @@
   - Sedes: `GET /` any(solicitar|gestionar), `GET /:id` any, `POST /` solicitar, acciones `/:id/aprobar|rechazar|despachar|recibir|cancelar` gestionar.
   - Schemas: create (tipo enum, almacenes/centro ids reglas cruzadas en service, detalles[] min 1), rechazar/cancelar ({ motivo } requerido), despachar/recibir ({ detalles: [{ detalle_id, cantidad }] }).
 
-- [ ] **Step 1: Tests RED** (fixtures como inventarioHttp: empresa, 2 almacenes, centro, producto control con existencia vía ajuste positivo o recepción): crear consumo válido; crear traspaso válido; inválidos: consumo sin centro 400, consumo con destino 400, traspaso mismo almacén 400, traspaso con centro 400, producto no-inventariable/inactivo/otra empresa 400, duplicado producto 400; folio correlativo misma empresa; aprobar→despachar total (completada, origen −, movimiento surtido con detalle+centro); despachar parcial una línea (completada_parcial); saldo insuficiente 2ª línea atómico (Focus 1); traspaso despachar → en_transito, recibir parcial → destino suma parcial + completada_parcial (Focus 3); recibir total → completada; transiciones inválidas (despachar pendiente, recibir consumo, doble despacho) 409; rechazar sin motivo 400; cancelar con motivo OK / sin movimientos; cancelar tras despachar 409; permisos: solicitante crea pero aprobar 403, gestionar-only lista; empresa ajena 403. Correr → FAIL.
-- [ ] **Step 2: Implementar** service completo spec §2 + rutas/controller/schema/seeder/mount/export helper/opciones atributo; `db:seed` seeder standalone si global falla preexistente.
-- [ ] **Step 3: Correr** solicitudesInventarioHttp + inventarioHttp + recepcionesHttp DB → PASS; lint.
-- [ ] **Step 4: Commit** — `feat(inventario): solicitudes internas aprobar despachar recibir`.
+- [x] **Step 1: Tests RED** (fixtures como inventarioHttp: empresa, 2 almacenes, centro, producto control con existencia vía ajuste positivo o recepción): crear consumo válido; crear traspaso válido; inválidos: consumo sin centro 400, consumo con destino 400, traspaso mismo almacén 400, traspaso con centro 400, producto no-inventariable/inactivo/otra empresa 400, duplicado producto 400; folio correlativo misma empresa; aprobar→despachar total (completada, origen −, movimiento surtido con detalle+centro); despachar parcial una línea (completada_parcial); saldo insuficiente 2ª línea atómico (Focus 1); traspaso despachar → en_transito, recibir parcial → destino suma parcial + completada_parcial (Focus 3); recibir total → completada; transiciones inválidas (despachar pendiente, recibir consumo, doble despacho) 409; rechazar sin motivo 400; cancelar con motivo OK / sin movimientos; cancelar tras despachar 409; permisos: solicitante crea pero aprobar 403, gestionar-only lista; empresa ajena 403. Correr → FAIL.
+- [x] **Step 2: Implementar** service completo spec §2 + rutas/controller/schema/seeder/mount/export helper/opciones atributo; `db:seed` seeder standalone si global falla preexistente.
+- [x] **Step 3: Correr** solicitudesInventarioHttp + inventarioHttp + recepcionesHttp DB → PASS; lint.
+- [x] **Step 4: Commit** — `feat(inventario): solicitudes internas aprobar despachar recibir`.
 
 ### Task 3: Vista solicitudes internas + sidebar + SW v46
 
@@ -75,14 +75,14 @@
 **Interfaces:**
 - Consumes: endpoints T2 + almacenes/centros/productos opciones (productos con `controla_inventario` para deshabilitar).
 
-- [ ] **Step 1: Pins RED** — html `data-view="inventario-solicitudes-view"`, js endpoints `/api/inventario/solicitudes`, `data-despachar`, viewRoute count 19, sidebar href. Correr appViews → FAIL.
-- [ ] **Step 2: Implementar** EJS+JS (lista/filtros, crear con toggle tipo y renglones, detalle con botones/dialogs según estado+permiso vía data-can-*).
-- [ ] **Step 3: Correr** appViews + node --check + lint → PASS.
-- [ ] **Step 4: Commit** — `feat(inventario): vista de solicitudes internas (SW v46)`.
+- [x] **Step 1: Pins RED** — html `data-view="inventario-solicitudes-view"`, js endpoints `/api/inventario/solicitudes`, `data-despachar`, viewRoute count 19, sidebar href. Correr appViews → FAIL.
+- [x] **Step 2: Implementar** EJS+JS (lista/filtros, crear con toggle tipo y renglones, detalle con botones/dialogs según estado+permiso vía data-can-*).
+- [x] **Step 3: Correr** appViews + node --check + lint → PASS.
+- [x] **Step 4: Commit** — `feat(inventario): vista de solicitudes internas (SW v46)`.
 
 ### Task 4: Verificación final + dist + cierre
 
-- [ ] `db:migrate` ×2; lint; suite DB serial `-w 1` verde; sin-env verde.
-- [ ] `build:clean`; ledger `.superpowers/sdd/2026-12-16-solicitudes-inventario/progress.md`; checkboxes plan; push.
+- [x] `db:migrate` ×2; lint; suite DB serial `-w 1` verde; sin-env verde.
+- [x] `build:clean`; ledger `.superpowers/sdd/2026-12-16-solicitudes-inventario/progress.md`; checkboxes plan; push.
 
 **Fuera de alcance:** edición tras crear, múltiples despachos por detalle, distribución multi-centro, valuación, presupuesto del consumo, pagos, adjuntos.
