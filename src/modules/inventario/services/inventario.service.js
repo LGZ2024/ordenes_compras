@@ -74,7 +74,16 @@ export async function listExistencias(query, userId) {
     offset,
     include: [almacenInclude(scope.ids), productoInclude]
   })
-  return { rows, count, page, limit }
+  const rowsConValor = rows.map((row) => {
+    const json = row.toJSON()
+    return {
+      ...json,
+      valor_total:
+        Math.round(Number(json.cantidad_existente) * Number(json.costo_promedio_mxn || 0) * 100) /
+        100
+    }
+  })
+  return { rows: rowsConValor, count, page, limit }
 }
 
 export async function listMovimientos(query, userId) {
@@ -154,7 +163,7 @@ export const descontarExistenciaEnTx = async (
       producto_id: producto.id,
       tipo,
       cantidad,
-      costo_unitario_mxn: null,
+      costo_unitario_mxn: Number(fila.costo_promedio_mxn || 0),
       concepto_recepcion_id: null,
       solicitud_inventario_detalle_id: detalleId,
       etapa_solicitud: etapa,
@@ -187,7 +196,7 @@ export async function registrarAjuste(data, userId) {
           producto_id: producto.id,
           tipo: data.tipo,
           cantidad,
-          costo_unitario_mxn: null,
+          costo_unitario_mxn: data.costo_unitario_mxn ?? null,
           concepto_recepcion_id: null,
           centro_costo_id: centroCostoId,
           comentario: data.comentario ?? null,
@@ -195,7 +204,13 @@ export async function registrarAjuste(data, userId) {
         },
         { transaction }
       )
-      await sumarExistencia(almacen.id, producto.id, cantidad, transaction)
+      await sumarExistencia(
+        almacen.id,
+        producto.id,
+        cantidad,
+        transaction,
+        data.costo_unitario_mxn ?? null
+      )
     } else {
       movimiento = await descontarExistenciaEnTx(transaction, {
         almacen,

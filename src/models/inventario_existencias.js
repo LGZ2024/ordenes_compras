@@ -17,6 +17,11 @@ const modelConfig = {
     allowNull: false,
     defaultValue: 0
   },
+  costo_promedio_mxn: {
+    type: DataTypes.DECIMAL(14, 4),
+    allowNull: false,
+    defaultValue: 0
+  },
   updated_at: {
     type: DataTypes.DATE,
     allowNull: true,

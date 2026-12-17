@@ -194,20 +194,27 @@ const registrarEntradasInventario = async ({
   const tipoCambio = Number(orden.tipo_cambio_mxn || 1)
   for (const { creado, conceptoOrden } of lineas) {
     const cantidad = Number(creado.cantidad_recibida)
+    const costoUnitario = round4(Number(conceptoOrden.precio_unitario) * tipoCambio)
     await MovimientoInventario.create(
       {
         almacen_id: almacenId,
         producto_id: conceptoOrden.producto_id,
         tipo: 'entrada',
         cantidad,
-        costo_unitario_mxn: round4(Number(conceptoOrden.precio_unitario) * tipoCambio),
+        costo_unitario_mxn: costoUnitario,
         concepto_recepcion_id: creado.id,
         centro_costo_id: orden.solicitud?.centro_costo_id ?? null,
         usuario_id: userId
       },
       { transaction }
     )
-    await sumarExistencia(almacenId, conceptoOrden.producto_id, cantidad, transaction)
+    await sumarExistencia(
+      almacenId,
+      conceptoOrden.producto_id,
+      cantidad,
+      transaction,
+      costoUnitario
+    )
   }
   return lineas.length
 }

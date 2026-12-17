@@ -17,6 +17,9 @@
       .replaceAll('>', '&gt;')
       .replaceAll('"', '&quot;')
 
+  const moneyMx = (value) =>
+    Number(value || 0).toLocaleString('es-MX', { style: 'currency', currency: 'MXN' })
+
   const toast = (text, ok = true) => {
     if (typeof Toastify !== 'function') return
     Toastify({
@@ -95,6 +98,8 @@
         <td>${prodLabel(row.producto)}</td>
         <td>${escapeHtml(row.almacen ? `${row.almacen.codigo} — ${row.almacen.nombre}` : '')}</td>
         <td>${row.cantidad_existente}</td>
+        <td>${moneyMx(row.costo_promedio_mxn)}</td>
+        <td>${moneyMx(row.valor_total)}</td>
         <td>${escapeHtml(row.producto?.unidadMedida ? row.producto.unidadMedida.nombre : '—')}</td>
         <td>
           <button type="button" data-ajuste="${row.almacen_id}:${row.producto_id}">Ajuste</button>
@@ -160,6 +165,9 @@
       producto_id: Number(document.getElementById('ajuste-producto').value),
       tipo: document.getElementById('ajuste-tipo').value,
       cantidad: Number(document.getElementById('ajuste-cantidad').value),
+      costo_unitario_mxn: document.getElementById('ajuste-costo').value
+        ? Number(document.getElementById('ajuste-costo').value)
+        : null,
       comentario: document.getElementById('ajuste-comentario').value.trim() || null
     }
     try {

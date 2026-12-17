@@ -6,6 +6,7 @@ export const ajusteSchema = z.object({
   producto_id: idSchema,
   tipo: z.enum(['ajuste_positivo', 'ajuste_negativo']),
   centro_costo_id: idSchema.nullable().optional(),
+  costo_unitario_mxn: z.number().min(0).max(999999999999.9999).nullable().optional(),
   cantidad: z.number().positive().max(999999999999.99),
   comentario: z.string().trim().max(500).nullable().optional()
 })

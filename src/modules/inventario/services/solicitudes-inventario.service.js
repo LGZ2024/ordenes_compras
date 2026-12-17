@@ -44,7 +44,15 @@ const detailInclude = [
       {
         model: MovimientoInventario,
         as: 'movimientos',
-        attributes: ['id', 'tipo', 'etapa_solicitud', 'cantidad', 'costo_unitario_mxn', 'centro_costo_id', 'created_at']
+        attributes: [
+          'id',
+          'tipo',
+          'etapa_solicitud',
+          'cantidad',
+          'costo_unitario_mxn',
+          'centro_costo_id',
+          'created_at'
+        ]
       }
     ]
   }
@@ -180,7 +188,12 @@ export async function createSolicitudInventario(data, userId) {
     throw new ValidationError('No se puede repetir un producto en la solicitud')
   }
   const productos = await Producto.findAll({
-    where: { id: productoIds, empresa_id: data.empresa_id, activo: true, controla_inventario: true },
+    where: {
+      id: productoIds,
+      empresa_id: data.empresa_id,
+      activo: true,
+      controla_inventario: true
+    },
     attributes: ['id']
   })
   if (productos.length !== productoIds.length) {
@@ -218,7 +231,14 @@ export async function createSolicitudInventario(data, userId) {
           })),
           { transaction }
         )
-        await writeHistorial(solicitud.id, null, 'pendiente_aprobacion', userId, 'Solicitud creada', transaction)
+        await writeHistorial(
+          solicitud.id,
+          null,
+          'pendiente_aprobacion',
+          userId,
+          'Solicitud creada',
+          transaction
+        )
         return getSolicitudInventario(solicitud.id, userId, transaction)
       })
     } catch (error) {
@@ -353,7 +373,14 @@ export async function despacharSolicitudInventario(id, body, userId) {
     solicitud.updated_by = userId
     solicitud.updated_at = new Date()
     await solicitud.save({ transaction })
-    await writeHistorial(solicitud.id, anterior, solicitud.estado, userId, 'Despacho registrado', transaction)
+    await writeHistorial(
+      solicitud.id,
+      anterior,
+      solicitud.estado,
+      userId,
+      'Despacho registrado',
+      transaction
+    )
     return getSolicitudInventario(solicitud.id, userId, transaction)
   })
 }
@@ -419,7 +446,13 @@ export async function recibirSolicitudInventario(id, body, userId) {
         },
         { transaction }
       )
-      await sumarExistencia(almacenDestino.id, detalle.producto_id, cantidad, transaction)
+      await sumarExistencia(
+        almacenDestino.id,
+        detalle.producto_id,
+        cantidad,
+        transaction,
+        surtido?.costo_unitario_mxn != null ? Number(surtido.costo_unitario_mxn) : null
+      )
     }
 
     const anterior = solicitud.estado
@@ -431,7 +464,14 @@ export async function recibirSolicitudInventario(id, body, userId) {
     solicitud.updated_by = userId
     solicitud.updated_at = new Date()
     await solicitud.save({ transaction })
-    await writeHistorial(solicitud.id, anterior, solicitud.estado, userId, 'Recepción registrada', transaction)
+    await writeHistorial(
+      solicitud.id,
+      anterior,
+      solicitud.estado,
+      userId,
+      'Recepción registrada',
+      transaction
+    )
     return getSolicitudInventario(solicitud.id, userId, transaction)
   })
 }

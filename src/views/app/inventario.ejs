@@ -26,6 +26,8 @@
               <th>Producto</th>
               <th>Almacén</th>
               <th>Existencia</th>
+              <th>Costo prom. MXN</th>
+              <th>Valor</th>
               <th>Unidad</th>
               <th>Acciones</th>
             </tr>
@@ -65,16 +67,19 @@
           <input type="hidden" id="ajuste-almacen">
           <input type="hidden" id="ajuste-producto">
           
-          <label>Tipo
+          <label class="req">Tipo
             <select id="ajuste-tipo">
               <option value="ajuste_positivo">Ajuste positivo</option>
               <option value="ajuste_negativo">Ajuste negativo</option>
             </select>
           </label>
-          <label>Cantidad
+          <label class="req">Cantidad
             <input type="number" id="ajuste-cantidad" min="0.01" step="0.01" required>
           </label>
-          <label>Comentario
+          <label class="opt">Costo unitario (MXN)
+            <input type="number" id="ajuste-costo" min="0" step="0.0001">
+          </label>
+          <label class="opt">Comentario
             <input type="text" id="ajuste-comentario" maxlength="500">
           </label>
           
@@ -88,15 +93,15 @@
           <input type="hidden" id="salida-almacen">
           <input type="hidden" id="salida-producto">
           
-          <label>Centro de costo
+          <label class="req">Centro de costo
             <select id="salida-centro" required>
               <option value="">Seleccionar...</option>
             </select>
           </label>
-          <label>Cantidad
+          <label class="req">Cantidad
             <input type="number" id="salida-cantidad" min="0.01" step="0.01" required>
           </label>
-          <label>Comentario
+          <label class="opt">Comentario
             <input type="text" id="salida-comentario" maxlength="500">
           </label>
           
