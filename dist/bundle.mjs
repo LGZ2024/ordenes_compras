@@ -13972,6 +13972,15 @@ const conceptoSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
 }).refine(concepto => concepto.tipo_concepto === 'producto' && concepto.producto_id != null && concepto.servicio_id == null || concepto.tipo_concepto === 'servicio' && concepto.servicio_id != null && concepto.producto_id == null, {
   message: 'El renglón debe vincular un producto o un servicio'
 });
+const tipoCambioRequeridoSiMonedaExtranjera = (data, ctx) => {
+  if (data.moneda && data.moneda !== 'MXN' && data.tipo_cambio_mxn == null) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['tipo_cambio_mxn'],
+      message: 'tipo_cambio_mxn es requerido para monedas distintas de MXN'
+    });
+  }
+};
 const createCotizacionSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   solicitud_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
   proveedor_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
@@ -13983,7 +13992,7 @@ const createCotizacionSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   moneda: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().regex(/^[A-Z]{3}$/).optional(),
   tipo_cambio_mxn: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().gt(0).nullable().optional(),
   conceptos: zod__WEBPACK_IMPORTED_MODULE_0__.z.array(conceptoSchema).min(1)
-});
+}).superRefine(tipoCambioRequeridoSiMonedaExtranjera);
 const updateCotizacionSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   numero_cotizacion: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().min(1).max(50).nullable().optional(),
   fecha_cotizacion: _shared_validation_date_schema_js__WEBPACK_IMPORTED_MODULE_2__/* .fechaIsoSchema */ .g.nullable().optional(),
@@ -13995,7 +14004,7 @@ const updateCotizacionSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   conceptos: zod__WEBPACK_IMPORTED_MODULE_0__.z.array(conceptoSchema).min(1).optional()
 }).refine(_users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .requireAtLeastOneKey */ .P$, {
   message: 'Debe enviar al menos un campo'
-});
+}).superRefine(tipoCambioRequeridoSiMonedaExtranjera);
 
 /***/ },
 

@@ -416,6 +416,8 @@
     const tcInput = document.getElementById('cotizacion-tc')
     const esMxn = moneda === 'MXN'
     tcField.hidden = esMxn
+    tcField.classList.toggle('req', !esMxn)
+    tcField.classList.toggle('opt', esMxn)
     tcInput.required = !esMxn
     tcInput.disabled = esMxn
     if (esMxn) tcInput.value = ''

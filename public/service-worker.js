@@ -1,7 +1,7 @@
 /* eslint-disable no-undef */
 
-const CACHE_NAME = 'ordenes-compra-v68'
-const VERSION = '1.0.68' // Añadir control de versión
+const CACHE_NAME = 'ordenes-compra-v69'
+const VERSION = '1.0.69' // Añadir control de versión
 
 const STATIC_ASSETS = [
   '/',

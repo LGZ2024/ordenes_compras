@@ -48,22 +48,34 @@ const conceptoSchema = z
     { message: 'El renglón debe vincular un producto o un servicio' }
   )
 
-export const createCotizacionSchema = z.object({
-  solicitud_id: idSchema,
-  proveedor_id: idSchema,
-  numero_cotizacion: z.string().trim().min(1).max(50).nullable().optional(),
-  fecha_cotizacion: fechaIsoSchema,
-  fecha_vigencia: fechaIsoSchema.nullable().optional(),
-  dias_entrega: z.number().int().min(0).nullable().optional(),
-  condicion_pago_id: idSchema.nullish(),
-  moneda: z
-    .string()
-    .trim()
-    .regex(/^[A-Z]{3}$/)
-    .optional(),
-  tipo_cambio_mxn: z.number().gt(0).nullable().optional(),
-  conceptos: z.array(conceptoSchema).min(1)
-})
+const tipoCambioRequeridoSiMonedaExtranjera = (data, ctx) => {
+  if (data.moneda && data.moneda !== 'MXN' && data.tipo_cambio_mxn == null) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['tipo_cambio_mxn'],
+      message: 'tipo_cambio_mxn es requerido para monedas distintas de MXN'
+    })
+  }
+}
+
+export const createCotizacionSchema = z
+  .object({
+    solicitud_id: idSchema,
+    proveedor_id: idSchema,
+    numero_cotizacion: z.string().trim().min(1).max(50).nullable().optional(),
+    fecha_cotizacion: fechaIsoSchema,
+    fecha_vigencia: fechaIsoSchema.nullable().optional(),
+    dias_entrega: z.number().int().min(0).nullable().optional(),
+    condicion_pago_id: idSchema.nullish(),
+    moneda: z
+      .string()
+      .trim()
+      .regex(/^[A-Z]{3}$/)
+      .optional(),
+    tipo_cambio_mxn: z.number().gt(0).nullable().optional(),
+    conceptos: z.array(conceptoSchema).min(1)
+  })
+  .superRefine(tipoCambioRequeridoSiMonedaExtranjera)
 
 export const updateCotizacionSchema = z
   .object({
@@ -81,3 +93,4 @@ export const updateCotizacionSchema = z
     conceptos: z.array(conceptoSchema).min(1).optional()
   })
   .refine(requireAtLeastOneKey, { message: 'Debe enviar al menos un campo' })
+  .superRefine(tipoCambioRequeridoSiMonedaExtranjera)
