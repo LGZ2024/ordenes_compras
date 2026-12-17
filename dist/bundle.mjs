@@ -938,6 +938,10 @@ function setupAssociations() {
     foreignKey: 'orden_compra_id',
     as: 'orden'
   });
+  _models_recepciones_js__WEBPACK_IMPORTED_MODULE_31__/* .Recepcion */ .f.belongsTo(_models_almacenes_js__WEBPACK_IMPORTED_MODULE_12__/* .Almacen */ .C, {
+    foreignKey: 'almacen_id',
+    as: 'almacen'
+  });
   _models_recepciones_js__WEBPACK_IMPORTED_MODULE_31__/* .Recepcion */ .f.belongsTo(_models_usuarios_js__WEBPACK_IMPORTED_MODULE_0__/* .Usuario */ .P, {
     foreignKey: 'recibido_por',
     as: 'recibidoPor'
@@ -10930,6 +10934,10 @@ const recepcionInclude = [{
   as: 'recibidoPor',
   attributes: ['id', 'nombre_completo']
 }, {
+  model: _models_almacenes_js__WEBPACK_IMPORTED_MODULE_8__/* .Almacen */ .C,
+  as: 'almacen',
+  attributes: ['id', 'codigo', 'nombre']
+}, {
   model: _models_conceptos_recepcion_js__WEBPACK_IMPORTED_MODULE_3__/* .ConceptoRecepcion */ .E,
   as: 'conceptos'
 }];
@@ -11074,6 +11082,10 @@ async function getRecepcion(id, userId, transaction) {
       model: _models_usuarios_js__WEBPACK_IMPORTED_MODULE_12__/* .Usuario */ .P,
       as: 'recibidoPor',
       attributes: ['id', 'nombre_completo']
+    }, {
+      model: _models_almacenes_js__WEBPACK_IMPORTED_MODULE_8__/* .Almacen */ .C,
+      as: 'almacen',
+      attributes: ['id', 'codigo', 'nombre']
     }, {
       model: _models_conceptos_recepcion_js__WEBPACK_IMPORTED_MODULE_3__/* .ConceptoRecepcion */ .E,
       as: 'conceptos',
