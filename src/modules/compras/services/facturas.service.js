@@ -22,6 +22,7 @@ import { registrarMovimiento } from './presupuestos.service.js'
 import { AplicacionPago } from '../../../models/aplicaciones_pago.js'
 import { FacturaDocumento } from '../../../models/factura_documentos.js'
 import { Pago } from '../../../models/pagos.js'
+import { CentroCosto } from '../../../models/centros_costos.js'
 
 const facturaInclude = [
   {
@@ -47,7 +48,7 @@ const facturaInclude = [
       {
         model: ConceptoOrdenCompra,
         as: 'conceptoOrden',
-        attributes: ['id', 'descripcion', 'cantidad']
+        attributes: ['id', 'descripcion', 'cantidad', 'concepto_cotizacion_id']
       }
     ]
   },
@@ -227,6 +228,44 @@ const escribirHistorialFactura = (facturaId, anterior, nuevo, userId, comentario
     { transaction }
   )
 
+const distribucionesPorConceptoCotizacion = async (conceptoCotizacionIds, transaction) => {
+  const porConceptoCotizacion = new Map()
+  const ids = [...new Set((conceptoCotizacionIds || []).filter(Boolean))]
+  if (!ids.length) return porConceptoCotizacion
+  const cotizaciones = await ConceptoCotizacion.findAll({
+    where: { id: { [Op.in]: ids } },
+    attributes: ['id', 'concepto_solicitud_id'],
+    transaction
+  })
+  const solPorCot = new Map(cotizaciones.map((c) => [c.id, c.concepto_solicitud_id]))
+  const solIds = [...new Set(solPorCot.values())]
+  if (!solIds.length) return porConceptoCotizacion
+  const dists = await DistribucionCentroCosto.findAll({
+    where: { concepto_solicitud_id: { [Op.in]: solIds } },
+    attributes: ['concepto_solicitud_id', 'centro_costo_id', 'porcentaje'],
+    include: [{ model: CentroCosto, as: 'centroCosto', attributes: ['id', 'clave', 'nombre'] }],
+    order: [['centro_costo_id', 'ASC']],
+    transaction
+  })
+  const porSolicitud = new Map()
+  for (const d of dists) {
+    const entry = {
+      centro_costo_id: d.centro_costo_id,
+      clave: d.centroCosto?.clave ?? null,
+      nombre: d.centroCosto?.nombre ?? null,
+      porcentaje: Number(d.porcentaje)
+    }
+    porSolicitud.set(d.concepto_solicitud_id, [
+      ...(porSolicitud.get(d.concepto_solicitud_id) || []),
+      entry
+    ])
+  }
+  for (const [cotId, solId] of solPorCot) {
+    porConceptoCotizacion.set(cotId, porSolicitud.get(solId) || [])
+  }
+  return porConceptoCotizacion
+}
+
 const facturaCargada = async (id, userId, transaction) => {
   const factura = await FacturaProveedor.findByPk(id, {
     include: [...facturaInclude, ...documentosInclude],
@@ -246,6 +285,10 @@ const facturaCargada = async (id, userId, transaction) => {
   const json = factura.toJSON()
   const conceptoOrdenIds = (json.conceptos || []).map((c) => c.concepto_orden_id).filter(Boolean)
   const comprometidoPorConcepto = await comprometidoPorConceptoOrden(conceptoOrdenIds, transaction)
+  const distPorCot = await distribucionesPorConceptoCotizacion(
+    (json.conceptos || []).map((c) => c.conceptoOrden?.concepto_cotizacion_id),
+    transaction
+  )
   json.conceptos = (json.conceptos || []).map((c) => ({
     ...c,
     cantidad_pendiente: c.concepto_orden_id
@@ -256,7 +299,11 @@ const facturaCargada = async (id, userId, transaction) => {
               (comprometidoPorConcepto.get(c.concepto_orden_id) || 0)
           )
         )
-      : Number(c.cantidad)
+      : Number(c.cantidad),
+    distribuciones: (distPorCot.get(c.conceptoOrden?.concepto_cotizacion_id) || []).map((d) => ({
+      ...d,
+      monto: round4((Number(c.importe || 0) * d.porcentaje) / 100)
+    }))
   }))
   return { ...conSaldo(json), historial }
 }
@@ -354,7 +401,7 @@ export async function opcionesOrdenes(userId) {
       {
         model: ConceptoOrdenCompra,
         as: 'conceptos',
-        attributes: ['id', 'descripcion', 'cantidad', 'precio_unitario'],
+        attributes: ['id', 'descripcion', 'cantidad', 'precio_unitario', 'concepto_cotizacion_id'],
         include: [
           {
             model: ConceptoOrdenImpuesto,
@@ -376,6 +423,9 @@ export async function opcionesOrdenes(userId) {
   })
   const conceptoIds = ordenes.flatMap((orden) => (orden.conceptos || []).map((c) => c.id))
   const comprometidoPorConcepto = await comprometidoPorConceptoOrden(conceptoIds)
+  const distPorCot = await distribucionesPorConceptoCotizacion(
+    ordenes.flatMap((orden) => (orden.conceptos || []).map((c) => c.concepto_cotizacion_id))
+  )
   return ordenes.map((orden) => ({
     id: orden.id,
     folio: orden.folio,
@@ -394,6 +444,7 @@ export async function opcionesOrdenes(userId) {
         round4(Number(concepto.cantidad) - (comprometidoPorConcepto.get(concepto.id) || 0))
       ),
       precio_unitario: Number(concepto.precio_unitario),
+      distribuciones: distPorCot.get(concepto.concepto_cotizacion_id) || [],
       impuestosDetalle: (concepto.impuestosDetalle || []).map((impuesto) => ({
         id: impuesto.id,
         codigo_impuesto: impuesto.codigo_impuesto,

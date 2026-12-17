@@ -194,6 +194,7 @@
     let subtotal = 0
     let iva = 0
     let retenciones = 0
+    const porCentro = new Map()
     document.querySelectorAll('#factura-conceptos .accion-fila').forEach((fila) => {
       const cantidad = Number(fila.querySelector('[data-cantidad]').value) || 0
       const precio = Number(fila.querySelector('[data-precio]').value) || 0
@@ -201,10 +202,31 @@
       fila.querySelector('[data-linea-importe]').textContent = money(calc.base)
       fila.querySelector('[data-linea-iva]').textContent = money(calc.traslado)
       fila.querySelector('[data-linea-total]').textContent = money(calc.totalLinea)
+      fila
+        .closest('.factura-linea')
+        ?.querySelectorAll('[data-rep-centro]')
+        .forEach((el) => {
+          const monto = round4((calc.totalLinea * Number(el.dataset.repPct || 0)) / 100)
+          el.querySelector('[data-rep-monto]').textContent = money(monto)
+          const previo = porCentro.get(el.dataset.repCentro) || {
+            clave: el.dataset.repClave,
+            monto: 0
+          }
+          previo.monto = round4(previo.monto + monto)
+          porCentro.set(el.dataset.repCentro, previo)
+        })
       subtotal = round4(subtotal + calc.base)
       iva = round4(iva + calc.traslado)
       retenciones = round4(retenciones + calc.retencion)
     })
+    const repartoTotal = document.getElementById('factura-reparto-total')
+    if (repartoTotal) {
+      repartoTotal.innerHTML = porCentro.size
+        ? `Reparto por centro de costo: ${[...porCentro.values()]
+            .map((c) => `${escapeHtml(c.clave)} ${money(c.monto)}`)
+            .join(' · ')}`
+        : ''
+    }
     document.getElementById('factura-subtotal').textContent = money(subtotal)
     document.getElementById('factura-iva').textContent = money(iva)
     document.getElementById('factura-retenciones').textContent = money(retenciones)
@@ -256,6 +278,7 @@
             <div data-fimp-rows>${impuestos.map((imp) => impuestoRowFactura(imp, sinPendiente || !!existente, !existente)).join('')}</div>
             ${existente ? '' : `<button type="button" data-factura-add-impuesto ${sinPendiente ? 'disabled' : ''}>+ Impuesto</button>`}
           </div>
+          ${(c.distribuciones || []).length ? `<div class="factura-reparto">${c.distribuciones.map((d) => `<span data-rep-centro="${d.centro_costo_id}" data-rep-clave="${escapeHtml(d.clave || '')}" data-rep-nombre="${escapeHtml(d.nombre || '')}" data-rep-pct="${d.porcentaje}">${escapeHtml(d.clave || '')} — ${escapeHtml(d.nombre || '')} · ${d.porcentaje}% · <strong data-rep-monto>—</strong></span>`).join('')}</div>` : ''}
         </div>`
       })
       .join('')
@@ -405,6 +428,7 @@
           c.conceptoOrden?.descripcion || c.descripcion || `Concepto ${c.concepto_orden_id}`,
         cantidad: c.conceptoOrden?.cantidad || c.cantidad,
         cantidad_pendiente: c.cantidad_pendiente,
+        distribuciones: c.distribuciones || [],
         precio_unitario: c.precio_unitario,
         impuestosDetalle: c.impuestosDetalle || []
       }))

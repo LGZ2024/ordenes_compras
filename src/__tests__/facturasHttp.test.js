@@ -185,6 +185,12 @@ describeDb('facturas HTTP', () => {
           .cantidad_pendiente
       )
     ).toBe(10)
+    const lineaDetalle = detail.body.data.conceptos.find(
+      (c) => c.concepto_orden_id === fixture.conceptoOrden.id
+    )
+    expect(lineaDetalle.distribuciones).toHaveLength(1)
+    expect(Number(lineaDetalle.distribuciones[0].porcentaje)).toBe(100)
+    expect(Number(lineaDetalle.distribuciones[0].monto)).toBe(232)
 
     const options = await req('GET', '/api/facturas/opciones-ordenes', headers)
     expect(options.status).toBe(200)

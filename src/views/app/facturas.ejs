@@ -108,6 +108,8 @@
           padding: 4px 10px; font-size: 0.8rem; border-radius: 6px; border: 1px solid #ced4da; background: #fff; color: #495057;
         }
         #factura-dialog .factura-totales .factura-total-neto { font-size: 1rem; color: #1a2744; }
+        #factura-dialog .factura-reparto { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 0.6rem 0.25rem; font-size: 0.82rem; color: #495057; }
+        #factura-dialog .factura-reparto-total { text-align: right; font-size: 0.88rem; color: #495057; padding: 2px 0 6px; }
         #factura-dialog #factura-conceptos .accion-fila > * { min-width: 0; width: 100%; box-sizing: border-box; }
         #factura-dialog #factura-conceptos .accion-fila span {
           font-size: 0.82rem; color: #495057; word-break: break-word;
@@ -200,8 +202,9 @@
                 <span>Subtotal <strong id="factura-subtotal">$0.00</strong></span>
                 <span>IVA <strong id="factura-iva">$0.00</strong></span>
                 <span id="factura-retenciones-wrap">Retenciones <strong id="factura-retenciones">$0.00</strong></span>
-                <span class="factura-total-neto">Total neto a pagar <strong id="factura-total-neto">$0.00</strong></span>
-              </div>
+                    <span class="factura-total-neto">Total neto a pagar <strong id="factura-total-neto">$0.00</strong></span>
+                  </div>
+                  <div class="factura-reparto-total" id="factura-reparto-total"></div>
             </fieldset>
             <fieldset>
             <legend>Documentos adjuntos (PDF / XML)</legend>
