@@ -7,6 +7,8 @@
   const almacenSelect = document.getElementById('inventario-almacen')
   const dialog = document.getElementById('ajuste-dialog')
   const form = document.getElementById('ajuste-form')
+  const salidaDialog = document.getElementById('salida-dialog')
+  const salidaForm = document.getElementById('salida-form')
 
   const escapeHtml = (value) =>
     String(value ?? '')
@@ -54,6 +56,7 @@
         <td>${escapeHtml(row.tipo)}</td>
         <td>${prodLabel(row.producto)}</td>
         <td>${escapeHtml(row.almacen ? `${row.almacen.codigo} — ${row.almacen.nombre}` : '')}</td>
+        <td>${escapeHtml(row.centroCosto ? row.centroCosto.clave : '—')}</td>
         <td>${row.cantidad}</td>
         <td>${row.costo_unitario_mxn ?? '—'}</td>
         <td>${escapeHtml(row.usuario ? row.usuario.nombre_completo : '')}</td>
@@ -95,6 +98,7 @@
         <td>${escapeHtml(row.producto?.unidadMedida ? row.producto.unidadMedida.nombre : '—')}</td>
         <td>
           <button type="button" data-ajuste="${row.almacen_id}:${row.producto_id}">Ajuste</button>
+          <button type="button" data-salida="${row.almacen_id}:${row.producto_id}">Salida</button>
         </td>
       </tr>`
       )
@@ -126,6 +130,29 @@
     dialog.showModal()
   }
 
+  const etiquetaFila = (almacenId, productoId) => {
+    const fila = tbody.querySelector(`[data-ajuste="${almacenId}:${productoId}"]`)
+    return fila ? fila.closest('tr').querySelector('td').textContent : ''
+  }
+
+  const openSalida = async (almacenId, productoId) => {
+    salidaForm.reset()
+    document.getElementById('salida-almacen').value = almacenId
+    document.getElementById('salida-producto').value = productoId
+    document.getElementById('salida-titulo').textContent =
+      `Salida — ${etiquetaFila(almacenId, productoId)}`
+    const centroSelect = document.getElementById('salida-centro')
+    const data = await readJson(
+      await window.apiFetch(`/api/centros-costos/opciones?empresa_id=${state.empresaId}`)
+    )
+    centroSelect.innerHTML =
+      '<option value="">Seleccionar...</option>' +
+      data.data
+        .map((c) => `<option value="${c.id}">${escapeHtml(`${c.clave} — ${c.nombre}`)}</option>`)
+        .join('')
+    salidaDialog.showModal()
+  }
+
   form.addEventListener('submit', async (event) => {
     event.preventDefault()
     const payload = {
@@ -149,7 +176,36 @@
 
   document.getElementById('ajuste-cancelar').addEventListener('click', () => dialog.close())
 
+  salidaForm.addEventListener('submit', async (event) => {
+    event.preventDefault()
+    const payload = {
+      almacen_id: Number(document.getElementById('salida-almacen').value),
+      producto_id: Number(document.getElementById('salida-producto').value),
+      centro_costo_id: Number(document.getElementById('salida-centro').value),
+      cantidad: Number(document.getElementById('salida-cantidad').value),
+      comentario: document.getElementById('salida-comentario').value.trim() || null
+    }
+    try {
+      await readJson(
+        await window.apiFetch('/api/inventario/salidas', { method: 'POST', body: payload })
+      )
+      toast('Salida registrada')
+      salidaDialog.close()
+      await load()
+    } catch (error) {
+      toast(error.message, false)
+    }
+  })
+
+  document.getElementById('salida-cancelar').addEventListener('click', () => salidaDialog.close())
+
   tbody.addEventListener('click', (event) => {
+    const salidaBtn = event.target.closest('[data-salida]')
+    if (salidaBtn) {
+      const [almacenId, productoId] = salidaBtn.dataset.salida.split(':')
+      openSalida(almacenId, productoId).catch((error) => toast(error.message, false))
+      return
+    }
     const btn = event.target.closest('[data-ajuste]')
     if (!btn) return
     const [almacenId, productoId] = btn.dataset.ajuste.split(':')

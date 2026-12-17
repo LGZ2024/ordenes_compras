@@ -50,6 +50,7 @@
               <th>Tipo</th>
               <th>Producto</th>
               <th>Almacén</th>
+              <th>Centro costo</th>
               <th>Cantidad</th>
               <th>Costo unit. MXN</th>
               <th>Usuario</th>
@@ -80,6 +81,29 @@
           <div class="dialog-actions">
             <button type="button" id="ajuste-cancelar">Cancelar</button>
             <button type="submit">Registrar ajuste</button>
+          </div>
+        </form>
+      </dialog>
+
+      <dialog id="salida-dialog">
+        <form id="salida-form" method="dialog">
+          <input type="hidden" id="salida-almacen">
+          <input type="hidden" id="salida-producto">
+          <h3 id="salida-titulo">Salida de inventario</h3>
+          <label>Centro de costo
+            <select id="salida-centro" required>
+              <option value="">Seleccionar...</option>
+            </select>
+          </label>
+          <label>Cantidad
+            <input type="number" id="salida-cantidad" min="0.01" step="0.01" required>
+          </label>
+          <label>Comentario
+            <input type="text" id="salida-comentario" maxlength="500">
+          </label>
+          <div class="dialog-actions">
+            <button type="button" id="salida-cancelar">Cancelar</button>
+            <button type="submit">Registrar salida</button>
           </div>
         </form>
       </dialog>
