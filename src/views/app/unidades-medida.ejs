@@ -43,14 +43,15 @@
 
       <dialog id="unidad-dialog">
         <form id="unidad-form" method="dialog">
+          <p class="leyenda-campos">* Campo obligatorio</p>
           <input type="hidden" id="unidad-id">
-          <label>Código
+          <label class="req">Código
             <input type="text" id="unidad-codigo" required maxlength="20" placeholder="PZ">
           </label>
-          <label>Nombre
+          <label class="req">Nombre
             <input type="text" id="unidad-nombre" required maxlength="100">
           </label>
-          <label class="checkbox"><input type="checkbox" id="unidad-activo" checked> Activa</label>
+          <label class="checkbox opt"><input type="checkbox" id="unidad-activo" checked> Activa</label>
           <div class="dialog-actions">
             <button type="button" id="unidad-cancelar">Cancelar</button>
             <button type="submit">Guardar</button>

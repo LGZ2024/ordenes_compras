@@ -47,30 +47,31 @@
 
       <dialog id="producto-dialog">
         <form id="producto-form" method="dialog">
+          <p class="leyenda-campos">* Campo obligatorio</p>
           <input type="hidden" id="producto-id">
-          <label>SKU
+          <label class="opt">SKU
             <input type="text" id="producto-sku" maxlength="50">
           </label>
-          <label>Nombre
+          <label class="req">Nombre
             <input type="text" id="producto-nombre" required maxlength="150">
           </label>
-          <label>Descripción
+          <label class="opt">Descripción
             <textarea id="producto-descripcion" maxlength="2000"></textarea>
           </label>
-          <label>Unidad de medida
+          <label class="req">Unidad de medida
             <select id="producto-unidad" required></select>
           </label>
-          <label>Moneda
+          <label class="opt">Moneda
             <select id="producto-moneda"></select>
           </label>
-          <label>Clasificación
+          <label class="req">Clasificación
             <select id="producto-clasificacion">
               <option value="P">P — Permitido</option>
               <option value="NP">NP — No permitido</option>
             </select>
           </label>
-          <label class="checkbox"><input type="checkbox" id="producto-inventario" checked> Controla inventario</label>
-          <label class="checkbox"><input type="checkbox" id="producto-activo" checked> Activo</label>
+          <label class="checkbox opt"><input type="checkbox" id="producto-inventario" checked> Controla inventario</label>
+          <label class="checkbox opt"><input type="checkbox" id="producto-activo" checked> Activo</label>
           <div class="dialog-actions">
             <button type="button" id="producto-cancelar">Cancelar</button>
             <button type="submit">Guardar</button>

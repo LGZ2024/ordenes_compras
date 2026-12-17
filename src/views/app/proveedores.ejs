@@ -47,40 +47,41 @@
 
       <dialog id="proveedor-dialog">
         <form id="proveedor-form" method="dialog">
-          <label>Razón social
+          <p class="leyenda-campos">* Campo obligatorio</p>
+          <label class="req">Razón social
             <input type="text" id="proveedor-razon" required maxlength="200">
           </label>
-          <label>Nombre comercial
+          <label class="opt">Nombre comercial
             <input type="text" id="proveedor-comercial" maxlength="200">
           </label>
-          <label>RFC
+          <label class="opt">RFC
             <input type="text" id="proveedor-rfc" maxlength="20">
           </label>
-          <label>Contacto
+          <label class="opt">Contacto
             <input type="text" id="proveedor-contacto" maxlength="150">
           </label>
-          <label>Teléfono
+          <label class="opt">Teléfono
             <input type="text" id="proveedor-telefono" maxlength="30">
           </label>
-          <label>Correo
+          <label class="opt">Correo
             <input type="email" id="proveedor-correo" maxlength="150">
           </label>
-          <label>Dirección
+          <label class="opt">Dirección
             <input type="text" id="proveedor-direccion" maxlength="250">
           </label>
-          <label>Ciudad
+          <label class="opt">Ciudad
             <input type="text" id="proveedor-ciudad" maxlength="100">
           </label>
-          <label>Estado
+          <label class="opt">Estado
             <input type="text" id="proveedor-estado" maxlength="100">
           </label>
-          <label>Condición de pago
+          <label class="opt">Condición de pago
             <select id="proveedor-condicion"><option value="">Sin condición</option></select>
           </label>
-          <label>Cuenta bancaria
+          <label class="opt">Cuenta bancaria
             <input type="text" id="proveedor-cuenta" maxlength="50">
           </label>
-          <label class="checkbox"><input type="checkbox" id="proveedor-activo" checked> Activo</label>
+          <label class="checkbox opt"><input type="checkbox" id="proveedor-activo" checked> Activo</label>
           <div class="dialog-actions">
             <button type="button" id="proveedor-cancelar">Cancelar</button>
             <button type="submit">Guardar</button>
@@ -95,7 +96,7 @@
           <input type="hidden" id="precios-editando">
 
           <div class="view-toolbar">
-            <label>Tipo
+            <label class="req">Tipo
               <select id="precios-tipo">
                 <option value="producto">Producto</option>
                 <option value="servicio">Servicio</option>
@@ -122,22 +123,22 @@
           </div>
 
           <div class="precios-fields">
-            <label>Referencia
+            <label class="req">Referencia
               <select id="precios-producto" required></select>
             </label>
-            <label>Precio unitario
+            <label class="opt">Precio unitario
               <input type="number" id="precios-precio" min="0" step="0.0001">
             </label>
-            <label>Moneda
+            <label class="opt">Moneda
               <select id="precios-moneda"></select>
             </label>
-            <label>Días de entrega
+            <label class="opt">Días de entrega
               <input type="number" id="precios-dias" min="0">
             </label>
-            <label>Cantidad mínima
+            <label class="opt">Cantidad mínima
               <input type="number" id="precios-minima" min="0" step="0.01">
             </label>
-            <label>Código del proveedor
+            <label class="opt">Código del proveedor
               <input type="text" id="precios-codigo" maxlength="80">
             </label>
           </div>

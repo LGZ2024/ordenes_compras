@@ -45,14 +45,15 @@
 
       <dialog id="centro-dialog">
         <form id="centro-form" method="dialog">
+          <p class="leyenda-campos">* Campo obligatorio</p>
           <input type="hidden" id="centro-id">
-          <label>Clave
+          <label class="req">Clave
             <input type="text" id="centro-clave" required maxlength="30">
           </label>
-          <label>Nombre
+          <label class="req">Nombre
             <input type="text" id="centro-nombre" required maxlength="150">
           </label>
-          <label class="checkbox"><input type="checkbox" id="centro-activo" checked> Activo</label>
+          <label class="checkbox opt"><input type="checkbox" id="centro-activo" checked> Activo</label>
           <div class="dialog-actions">
             <button type="button" id="centro-cancelar">Cancelar</button>
             <button type="submit">Guardar</button>

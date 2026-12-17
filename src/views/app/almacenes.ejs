@@ -45,14 +45,15 @@
 
       <dialog id="almacen-dialog">
         <form id="almacen-form" method="dialog">
+          <p class="leyenda-campos">* Campo obligatorio</p>
           <input type="hidden" id="almacen-id">
-          <label>Código
+          <label class="req">Código
             <input type="text" id="almacen-codigo" required maxlength="30">
           </label>
-          <label>Nombre
+          <label class="req">Nombre
             <input type="text" id="almacen-nombre" required maxlength="150">
           </label>
-          <label class="checkbox"><input type="checkbox" id="almacen-activo" checked> Activo</label>
+          <label class="checkbox opt"><input type="checkbox" id="almacen-activo" checked> Activo</label>
           <div class="dialog-actions">
             <button type="button" id="almacen-cancelar">Cancelar</button>
             <button type="submit">Guardar</button>

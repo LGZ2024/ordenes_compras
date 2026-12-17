@@ -46,23 +46,24 @@
 
       <dialog id="servicio-dialog">
         <form id="servicio-form" method="dialog">
+          <p class="leyenda-campos">* Campo obligatorio</p>
           <input type="hidden" id="servicio-id">
-          <label>Código
+          <label class="opt">Código
             <input type="text" id="servicio-codigo" maxlength="50">
           </label>
-          <label>Nombre
+          <label class="req">Nombre
             <input type="text" id="servicio-nombre" required maxlength="150">
           </label>
-          <label>Descripción
+          <label class="opt">Descripción
             <textarea id="servicio-descripcion" maxlength="2000"></textarea>
           </label>
-          <label>Unidad de medida
+          <label class="opt">Unidad de medida
             <select id="servicio-unidad"><option value="">Sin unidad</option></select>
           </label>
-          <label>Moneda
+          <label class="opt">Moneda
             <select id="servicio-moneda"></select>
           </label>
-          <label class="checkbox"><input type="checkbox" id="servicio-activo" checked> Activo</label>
+          <label class="checkbox opt"><input type="checkbox" id="servicio-activo" checked> Activo</label>
           <div class="dialog-actions">
             <button type="button" id="servicio-cancelar">Cancelar</button>
             <button type="submit">Guardar</button>

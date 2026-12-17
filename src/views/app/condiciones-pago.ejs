@@ -43,14 +43,15 @@
 
       <dialog id="condicion-dialog">
         <form id="condicion-form" method="dialog">
+          <p class="leyenda-campos">* Campo obligatorio</p>
           <input type="hidden" id="condicion-id">
-          <label>Nombre
+          <label class="req">Nombre
             <input type="text" id="condicion-nombre" required maxlength="100" placeholder="Crédito30">
           </label>
-          <label>Días de crédito
+          <label class="opt">Días de crédito
             <input type="number" id="condicion-dias" min="0" placeholder="0 = contado">
           </label>
-          <label class="checkbox"><input type="checkbox" id="condicion-activo" checked> Activa</label>
+          <label class="checkbox opt"><input type="checkbox" id="condicion-activo" checked> Activa</label>
           <div class="dialog-actions">
             <button type="button" id="condicion-cancelar">Cancelar</button>
             <button type="submit">Guardar</button>

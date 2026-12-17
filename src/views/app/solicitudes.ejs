@@ -136,28 +136,29 @@
         </div>
         <form id="solicitud-form" method="dialog">
           <div class="dlg-body">
+          <p class="leyenda-campos">* Campo obligatorio</p>
             <input type="hidden" id="solicitud-id">
             <div class="form-grid">
-              <label>Empresa
+              <label class="req">Empresa
                 <select id="solicitud-empresa" required></select>
               </label>
-              <label>Tipo
+              <label class="req">Tipo
                 <select id="solicitud-tipo">
                   <option value="material">Material</option>
                   <option value="servicio">Servicio</option>
                 </select>
               </label>
-              <label>Fecha de solicitud
+              <label class="req">Fecha de solicitud
                 <input type="date" id="solicitud-fecha" required>
               </label>
-              <label>Fecha requerida
+              <label class="opt">Fecha requerida
                 <input type="date" id="solicitud-requerida">
               </label>
             </div>
-            <label style="display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; font-weight: 500; color: #495057; margin-top: 12px;">Descripción
+            <label style="display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; font-weight: 500; color: #495057; margin-top: 12px;" class="req">Descripción
               <textarea id="solicitud-descripcion" required maxlength="2000" rows="2" style="padding: 8px 10px; border: 1px solid #ced4da; border-radius: 6px; font-size: 0.9rem; width: 100%; box-sizing: border-box; resize: vertical; min-height: 60px;"></textarea>
             </label>
-            <label style="display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; font-weight: 500; color: #495057; margin-top: 12px;">Justificación
+            <label style="display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; font-weight: 500; color: #495057; margin-top: 12px;" class="req">Justificación
               <textarea id="solicitud-justificacion" required maxlength="2000" rows="2" style="padding: 8px 10px; border: 1px solid #ced4da; border-radius: 6px; font-size: 0.9rem; width: 100%; box-sizing: border-box; resize: vertical; min-height: 60px;"></textarea>
             </label>
 

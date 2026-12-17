@@ -45,19 +45,20 @@
 
       <dialog id="moneda-dialog">
         <form id="moneda-form" method="dialog">
-          <label>Código (3 letras)
+          <p class="leyenda-campos">* Campo obligatorio</p>
+          <label class="req">Código (3 letras)
             <input type="text" id="moneda-codigo" required maxlength="3" pattern="[A-Z]{3}" placeholder="MXN">
           </label>
-          <label>Nombre
+          <label class="req">Nombre
             <input type="text" id="moneda-nombre" required maxlength="80">
           </label>
-          <label>Símbolo
+          <label class="opt">Símbolo
             <input type="text" id="moneda-simbolo" maxlength="8">
           </label>
-          <label>Decimales (0-4)
+          <label class="opt">Decimales (0-4)
             <input type="number" id="moneda-decimales" min="0" max="4" value="2">
           </label>
-          <label class="checkbox"><input type="checkbox" id="moneda-activo" checked> Activa</label>
+          <label class="checkbox opt"><input type="checkbox" id="moneda-activo" checked> Activa</label>
           <div class="dialog-actions">
             <button type="button" id="moneda-cancelar">Cancelar</button>
             <button type="submit">Guardar</button>

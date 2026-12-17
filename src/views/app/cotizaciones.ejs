@@ -172,35 +172,36 @@
         </div>
         <form id="cotizacion-form" method="dialog">
           <div class="dlg-body">
+          <p class="leyenda-campos">* Campo obligatorio</p>
             <div class="form-grid">
-              <label>Solicitud de compra
+              <label class="req">Solicitud de compra
                 <select id="cotizacion-solicitud" required></select>
               </label>
-              <label>Proveedor
+              <label class="req">Proveedor
                 <select id="cotizacion-proveedor" required></select>
               </label>
             </div>
             <div id="cotizacion-renglones" class="renglones-preview"></div>
             <div class="form-grid" style="margin-top: 12px;">
-              <label>Número de cotización
+              <label class="opt">Número de cotización
                 <input type="text" id="cotizacion-numero" maxlength="50">
               </label>
-              <label>Fecha de cotización
+              <label class="req">Fecha de cotización
                 <input type="date" id="cotizacion-fecha" required>
               </label>
-              <label>Fecha de vigencia
+              <label class="opt">Fecha de vigencia
                 <input type="date" id="cotizacion-vigencia">
               </label>
-              <label>Días de entrega
+              <label class="opt">Días de entrega
                 <input type="number" id="cotizacion-dias" min="0" step="1">
               </label>
-              <label>Condición de pago
+              <label class="opt">Condición de pago
                 <select id="cotizacion-condicion"></select>
               </label>
-              <label>Moneda
+              <label class="req">Moneda
                 <select id="cotizacion-moneda" required></select>
               </label>
-              <label class="full" id="cotizacion-tc-field">Tipo de cambio a MXN
+              <label class="full opt" id="cotizacion-tc-field">Tipo de cambio a MXN
                 <input type="number" id="cotizacion-tc" min="0" step="0.0001" placeholder="Requerido si la moneda no es MXN">
               </label>
             </div>

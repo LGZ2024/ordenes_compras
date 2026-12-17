@@ -149,27 +149,28 @@
             <button type="button" class="dlg-close" id="factura-cerrar-x" aria-label="Cerrar">&times;</button>
           </div>
           <div class="dlg-body">
+          <p class="leyenda-campos">* Campo obligatorio</p>
             <input type="hidden" id="factura-id">
             <div class="form-grid">
-              <label class="full">Orden de compra
+              <label class="full req">Orden de compra
                 <select id="factura-orden" required></select>
               </label>
-              <label>Serie CFDI
+              <label class="req">Serie CFDI
                 <input type="text" id="factura-serie" class="form-control" required maxlength="20">
               </label>
-              <label>Folio CFDI
+              <label class="req">Folio CFDI
                 <input type="text" id="factura-folio" class="form-control" required maxlength="20">
               </label>
-              <label class="full">UUID CFDI
+              <label class="full opt">UUID CFDI
                 <input type="text" id="factura-uuid" class="form-control" maxlength="36" placeholder="UUID opcional">
               </label>
-              <label>Fecha emisión
+              <label class="req">Fecha emisión
                 <input type="date" id="factura-fecha-emision" class="form-control" required>
               </label>
-              <label>Fecha vencimiento
+              <label class="req">Fecha vencimiento
                 <input type="date" id="factura-fecha-vencimiento" class="form-control" required>
               </label>
-              <label>Emisión tipo
+              <label class="req">Emisión tipo
                 <select id="factura-emision-tipo">
                   <option value="normal">Normal</option>
                   <option value="reimpresa">Reimpresa</option>
@@ -181,8 +182,8 @@
               <legend>Conceptos</legend>
               <div class="factura-head" aria-hidden="true">
                 <span>Descripción</span>
-                <span>Cantidad</span>
-                <span>Precio</span>
+                <span>Cantidad *</span>
+                <span>Precio *</span>
                 <span>Importe</span>
                 <span>IVA</span>
                 <span>Total</span>

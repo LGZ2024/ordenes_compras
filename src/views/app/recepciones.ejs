@@ -164,7 +164,8 @@
             <button type="button" class="dlg-close" id="recepcion-cerrar-x" aria-label="Cerrar">&times;</button>
           </div>
           <div class="dlg-body">
-            <label>Orden enviada
+          <p class="leyenda-campos">* Campo obligatorio</p>
+            <label class="req">Orden enviada
               <select id="recepcion-orden" required></select>
             </label>
             <div id="recepcion-orden-info" class="renglones-preview"></div>
@@ -173,10 +174,10 @@
                 <option value="">Sin almacén (servicios / no inventariable)</option>
               </select>
             </label>
-            <label>Fecha de recepción
+            <label class="req">Fecha de recepción
               <input type="date" id="recepcion-fecha" required>
             </label>
-            <label>Observaciones
+            <label class="opt">Observaciones
               <textarea id="recepcion-observaciones" rows="2"></textarea>
             </label>
 

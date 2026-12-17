@@ -52,14 +52,14 @@
 
       <dialog id="orden-dialog">
         <form id="orden-form" method="dialog">
-          <label>Solicitud (proveedor seleccionado)
+          <label class="req">Solicitud (proveedor seleccionado)
             <select id="orden-solicitud" required></select>
           </label>
           <div id="orden-quote-info" class="renglones-preview"></div>
-          <label>Fecha de orden
+          <label class="req">Fecha de orden
             <input type="date" id="orden-fecha" required>
           </label>
-          <label>Fecha de entrega
+          <label class="opt">Fecha de entrega
             <input type="date" id="orden-entrega">
           </label>
 
@@ -159,6 +159,7 @@
           <button type="button" class="dlg-close" id="detalle-ord-cerrar" aria-label="Cerrar">&times;</button>
         </div>
         <div class="dlg-body">
+          <p class="leyenda-campos">* Campo obligatorio</p>
           <div id="detalle-ord-info"></div>
           <div id="detalle-ord-totales"></div>
 

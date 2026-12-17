@@ -49,17 +49,18 @@
 
       <dialog id="presupuesto-dialog">
         <form id="presupuesto-form" method="dialog">
+          <p class="leyenda-campos">* Campo obligatorio</p>
           <input type="hidden" id="presupuesto-id">
-          <label>Empresa
+          <label class="req">Empresa
             <select id="presupuesto-empresa" required></select>
           </label>
-          <label>Centro de costo
+          <label class="req">Centro de costo
             <select id="presupuesto-centro" required></select>
           </label>
-          <label>Año
+          <label class="req">Año
             <input type="number" id="presupuesto-anio" min="2000" step="1" required>
           </label>
-          <label>Periodo
+          <label class="req">Periodo
             <select id="presupuesto-mes">
               <option value="0">Anual (mes0)</option>
               <option value="1">Enero</option>
@@ -76,10 +77,10 @@
               <option value="12">Diciembre</option>
             </select>
           </label>
-          <label>Monto asignado (MXN)
+          <label class="req">Monto asignado (MXN)
             <input type="number" id="presupuesto-monto" min="0" step="0.01" required>
           </label>
-          <label class="presupuesto-activo-field" style="display: none">
+          <label class="presupuesto-activo-field opt" style="display: none">
             <input type="checkbox" id="presupuesto-activo"> Activo
           </label>
 
