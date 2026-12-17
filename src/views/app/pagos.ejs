@@ -47,23 +47,24 @@
 
       <dialog id="pago-dialog" class="dlg"><form id="pago-form" method="dialog"><div class="dlg-header"><h3>Nuevo pago</h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
           
-          <label>Proveedor
+          <p class="leyenda-campos">* Campo obligatorio</p>
+          <label class="req">Proveedor
             <select id="pago-proveedor" required></select>
           </label>
-          <label>Fecha de pago
+          <label class="req">Fecha de pago
             <input type="date" id="pago-fecha" required>
           </label>
-          <label>Monto
+          <label class="req">Monto
             <input type="number" id="pago-monto" min="0.01" step="0.01" required>
           </label>
-          <label>Moneda
-            <select id="pago-moneda"></select>
+          <label class="req">Moneda
+            <select id="pago-moneda" required></select>
           </label>
-          <label id="pago-tc-wrap" style="display: none">Tipo de cambio (MXN)
+          <label id="pago-tc-wrap" class="opt" style="display: none">Tipo de cambio (MXN)
             <input type="number" id="pago-tc" min="0.0001" step="0.0001">
           </label>
-          <label>Método
-            <select id="pago-metodo">
+          <label class="req">Método
+            <select id="pago-metodo" required>
               <option value="transferencia">Transferencia</option>
               <option value="cheque">Cheque</option>
               <option value="efectivo">Efectivo</option>
@@ -71,7 +72,7 @@
               <option value="otro">Otro</option>
             </select>
           </label>
-          <label>Referencia bancaria
+          <label class="opt">Referencia bancaria
             <input type="text" id="pago-referencia" maxlength="100">
           </label>
           
@@ -122,10 +123,10 @@
             <button type="button" class="adjunto-btn adjunto-btn-primary" id="pago-subir">Subir comprobante</button>
           </div>
           <form id="aplicar-form" method="dialog" style="display: none">
-            <label>Factura disponible
+            <label class="req">Factura disponible
               <select id="aplicar-factura" required></select>
             </label>
-            <label>Monto a aplicar
+            <label class="req">Monto a aplicar
               <input type="number" id="aplicar-monto" min="0.01" step="0.01" required>
             </label>
             <div class="dialog-actions">

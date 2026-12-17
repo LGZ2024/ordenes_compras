@@ -46,25 +46,26 @@
 
       <dialog id="usuario-dialog" class="dlg"><form id="usuario-form" method="dialog"><div class="dlg-header"><h3>Usuario</h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
           <input type="hidden" id="usuario-id">
-          <label>Nombre completo
+          <p class="leyenda-campos">* Campo obligatorio</p>
+          <label class="req">Nombre completo
             <input type="text" id="usuario-nombre" required minlength="3" maxlength="150">
           </label>
-          <label>Usuario
+          <label class="req">Usuario
             <input type="text" id="usuario-login" required minlength="3" maxlength="50">
           </label>
-          <label>Correo
+          <label class="opt">Correo
             <input type="email" id="usuario-correo" maxlength="150">
           </label>
-          <label>Departamento
+          <label class="opt">Departamento
             <input type="text" id="usuario-departamento" maxlength="100">
           </label>
-          <label>Rol
+          <label class="req">Rol
             <select id="usuario-rol" required></select>
           </label>
-          <label>Contraseña
+          <label id="usuario-password-field" class="req">Contraseña
             <input type="password" id="usuario-password" minlength="8" maxlength="72">
           </label>
-          <label class="checkbox"><input type="checkbox" id="usuario-activo" checked> Activo</label>
+          <label class="checkbox opt"><input type="checkbox" id="usuario-activo" checked> Activo</label>
           <fieldset>
             <legend>Empresas</legend>
             <div id="usuario-empresas"></div>

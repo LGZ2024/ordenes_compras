@@ -264,6 +264,60 @@ describe('view sources', () => {
     expect(read('package.json')).toContain('public/js/cotizaciones.js')
   })
 
+  it('mandatory marks match schema-required fields in newer forms', () => {
+    const pagos = read('src/views/app/pagos.ejs')
+    expect(pagos).toContain('class="req">Proveedor')
+    expect(pagos).toContain('class="req">Fecha de pago')
+    expect(pagos).toContain('class="req">Monto')
+    expect(pagos).toContain('class="req">Método')
+    expect(pagos).toContain('class="opt">Referencia bancaria')
+    expect(pagos).toContain('class="req">Factura disponible')
+    expect(pagos).toContain('class="req">Monto a aplicar')
+    const pagosJs = read('public/js/pagos.js')
+    expect(pagosJs).toContain("wrap.classList.toggle('req', !esMxn)")
+    expect(pagosJs).toContain("wrap.classList.toggle('opt', esMxn)")
+
+    const solinv = read('src/views/app/inventario-solicitudes.ejs')
+    expect(solinv).toMatch(/class="req">Tipo\s*<select id="solinv-tipo-crear" required/)
+    expect(solinv).toMatch(/class="req">Almacén origen\s*<select id="solinv-origen" required/)
+    expect(solinv).toContain('class="opt">Comentario')
+    const solinvJs = read('public/js/inventario-solicitudes.js')
+    expect(solinvJs).toContain("classList.toggle('req', !esConsumo)")
+    expect(solinvJs).toContain("classList.toggle('req', esConsumo)")
+
+    const usuarios = read('src/views/app/usuarios.ejs')
+    expect(usuarios).toContain('class="req">Nombre completo')
+    expect(usuarios).toContain('class="req">Usuario')
+    expect(usuarios).toContain('class="req">Rol')
+    expect(usuarios).toContain('class="opt">Correo')
+    expect(usuarios).toContain('id="usuario-password-field"')
+    expect(read('public/js/usuarios.js')).toContain('usuario-password-field')
+
+    const roles = read('src/views/app/roles.ejs')
+    expect(roles).toContain('class="req">Nombre')
+    expect(roles).toContain('class="opt">Descripción')
+
+    const permisos = read('src/views/app/permisos.ejs')
+    expect(permisos).toContain('class="req">Nombre')
+    expect(permisos).toContain('class="opt">Descripción')
+
+    const cotJs = read('public/js/cotizaciones.js')
+    expect(cotJs).toContain('class="req con-desc"')
+    expect(cotJs).toContain('<select data-imp-tipo required>')
+    expect(cotJs).toContain('<select data-imp-factor required>')
+
+    const solicitudes = read('src/views/app/solicitudes.ejs')
+    expect(solicitudes).toContain('<span>Referencia *</span>')
+    expect(solicitudes).toContain('<span>Descripción *</span>')
+    expect(solicitudes).toContain('<span>Cant. *</span>')
+    expect(solicitudes).toContain('<span>Centro de costo *</span>')
+
+    expect(read('src/views/app/proveedores.ejs')).toContain('<select id="precios-tipo" required>')
+    expect(read('src/views/app/inventario.ejs')).toContain('<select id="ajuste-tipo" required>')
+    expect(read('public/js/ordenes.js')).toContain('data-cc-cantidad min="0.01" step="0.01"')
+    expect(read('public/js/ordenes.js')).toContain('value="${c.cantidad}" required>')
+  })
+
   it('supplier prices dialog fits the viewport and keeps its table usable', () => {
     const html = read('src/views/app/proveedores.ejs')
     const css = read('public/css/app-shell.css')

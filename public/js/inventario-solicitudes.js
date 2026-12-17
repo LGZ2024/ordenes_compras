@@ -183,6 +183,10 @@
     const esConsumo = tipo === 'consumo_interno'
     document.getElementById('solinv-destino-wrap').style.display = esConsumo ? 'none' : ''
     document.getElementById('solinv-centro-wrap').style.display = esConsumo ? '' : 'none'
+    document.getElementById('solinv-destino-wrap').classList.toggle('req', !esConsumo)
+    document.getElementById('solinv-destino-wrap').classList.toggle('opt', esConsumo)
+    document.getElementById('solinv-centro-wrap').classList.toggle('req', esConsumo)
+    document.getElementById('solinv-centro-wrap').classList.toggle('opt', !esConsumo)
     document.getElementById('solinv-destino').required = !esConsumo
     document.getElementById('solinv-centro').required = esConsumo
   }

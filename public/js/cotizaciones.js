@@ -172,13 +172,13 @@
         <input type="text" data-imp-codigo placeholder="IVA16" value="${escapeHtml(imp.codigo_impuesto || '')}" required>
       </label>
       <label class="req"><span>Tipo <span class="help-tip" tabindex="0" aria-label="Ayuda Tipo de impuesto" data-tip="Traslado: se suma al precio (ej. IVA). Retención: se resta de lo que se paga (ej. ISR retenido).">?</span></span>
-        <select data-imp-tipo>
+        <select data-imp-tipo required>
           <option value="traslado"${imp.tipo_impuesto === 'traslado' ? ' selected' : ''}>Traslado</option>
           <option value="retencion"${imp.tipo_impuesto === 'retencion' ? ' selected' : ''}>Retención</option>
         </select>
       </label>
       <label class="req"><span>Factor <span class="help-tip" tabindex="0" aria-label="Ayuda Factor" data-tip="Tasa: porcentaje sobre el importe. Cuota: monto fijo por unidad. Exento: sin impuesto.">?</span></span>
-        <select data-imp-factor>
+        <select data-imp-factor required>
           <option value="tasa"${imp.tipo_factor === 'tasa' ? ' selected' : ''}>Tasa</option>
           <option value="cuota"${imp.tipo_factor === 'cuota' ? ' selected' : ''}>Cuota</option>
           <option value="exento"${imp.tipo_factor === 'exento' ? ' selected' : ''}>Exento</option>
@@ -208,7 +208,7 @@
         <label class="req con-ref"><span>Producto / Servicio <span class="help-tip" tabindex="0" aria-label="Ayuda Producto o servicio" data-tip="El que cotizas; debe coincidir con el del renglón de la solicitud.">?</span></span>
           <select data-con-ref required disabled></select>
         </label>
-        <label class="con-desc"><span>Descripción <span class="help-tip" tabindex="0" aria-label="Ayuda Descripción" data-tip="Texto del renglón solicitado. No se edita.">?</span></span>
+        <label class="req con-desc"><span>Descripción <span class="help-tip" tabindex="0" aria-label="Ayuda Descripción" data-tip="Texto del renglón solicitado. No se edita.">?</span></span>
           <input type="text" data-con-descripcion placeholder="Descripción" value="${escapeHtml(fila.descripcion || '')}" required readonly>
         </label>
         <label class="req con-cant"><span>Cantidad <span class="help-tip" tabindex="0" aria-label="Ayuda Cantidad" data-tip="Cantidad que cotizas de este renglón. No puede exceder la solicitada.">?</span></span>

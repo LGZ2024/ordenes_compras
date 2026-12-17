@@ -39,13 +39,14 @@
 
       <dialog id="rol-dialog" class="dlg"><form id="rol-form" method="dialog"><div class="dlg-header"><h3>Rol</h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
           <input type="hidden" id="rol-id">
-          <label>Nombre
+          <p class="leyenda-campos">* Campo obligatorio</p>
+          <label class="req">Nombre
             <input type="text" id="rol-nombre" required minlength="3" maxlength="100">
           </label>
-          <label>Descripción
+          <label class="opt">Descripción
             <textarea id="rol-descripcion" maxlength="1000"></textarea>
           </label>
-          <label class="checkbox"><input type="checkbox" id="rol-activo" checked> Activo</label>
+          <label class="checkbox opt"><input type="checkbox" id="rol-activo" checked> Activo</label>
           <fieldset>
             <legend>Permisos</legend>
             <div id="rol-permisos"></div>

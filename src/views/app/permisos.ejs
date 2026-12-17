@@ -39,11 +39,12 @@
 
       <dialog id="permiso-dialog" class="dlg dlg-sm"><form id="permiso-form" method="dialog"><div class="dlg-header"><h3>Permiso</h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
           <input type="hidden" id="permiso-id">
-          <label>Nombre
+          <p class="leyenda-campos">* Campo obligatorio</p>
+          <label class="req">Nombre
             <input type="text" id="permiso-nombre" required minlength="3" maxlength="100"
               placeholder="modulo:accion">
           </label>
-          <label>Descripción
+          <label class="opt">Descripción
             <textarea id="permiso-descripcion" maxlength="1000"></textarea>
           </label>
           <fieldset>

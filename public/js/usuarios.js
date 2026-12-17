@@ -81,6 +81,8 @@
     form.reset()
     document.getElementById('usuario-id').value = ''
     document.getElementById('usuario-password').required = true
+    document.getElementById('usuario-password-field').classList.toggle('req', true)
+    document.getElementById('usuario-password-field').classList.toggle('opt', false)
     await fillSelects()
     dialog.showModal()
   }
@@ -96,6 +98,8 @@
     document.getElementById('usuario-rol').value = usuario.data.rol_id
     document.getElementById('usuario-password').value = ''
     document.getElementById('usuario-password').required = false
+    document.getElementById('usuario-password-field').classList.toggle('req', false)
+    document.getElementById('usuario-password-field').classList.toggle('opt', true)
     document.getElementById('usuario-activo').checked = usuario.data.activo
     const asignadas = new Set((usuario.data.empresas || []).map((empresa) => empresa.id))
     document.querySelectorAll('[data-empresa]').forEach((checkbox) => {

@@ -122,7 +122,7 @@
         (c) => `
       <div class="accion-fila" data-cc="${c.id}">
         <input type="text" value="${escapeHtml(c.descripcion)}" disabled>
-        <input type="number" data-cc-cantidad min="0.01" step="0.01" max="${c.cantidad}" value="${c.cantidad}">
+        <input type="number" data-cc-cantidad min="0.01" step="0.01" max="${c.cantidad}" value="${c.cantidad}" required>
         <input type="text" value="${money(c.precio_unitario)}" disabled>
       </div>`
       )

@@ -90,6 +90,8 @@
     const input = document.getElementById('pago-tc')
     const esMxn = !moneda || moneda === 'MXN'
     wrap.style.display = esMxn ? 'none' : ''
+    wrap.classList.toggle('req', !esMxn)
+    wrap.classList.toggle('opt', esMxn)
     input.required = !esMxn
   }
 
