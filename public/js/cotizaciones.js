@@ -168,18 +168,28 @@
 
   const impuestoRow = (imp = {}) => `
     <div class="impuesto-fila">
-      <input type="text" data-imp-codigo placeholder="Código" value="${escapeHtml(imp.codigo_impuesto || '')}" required>
-      <select data-imp-tipo>
-        <option value="traslado"${imp.tipo_impuesto === 'traslado' ? ' selected' : ''}>Traslado</option>
-        <option value="retencion"${imp.tipo_impuesto === 'retencion' ? ' selected' : ''}>Retención</option>
-      </select>
-      <select data-imp-factor>
-        <option value="tasa"${imp.tipo_factor === 'tasa' ? ' selected' : ''}>Tasa</option>
-        <option value="cuota"${imp.tipo_factor === 'cuota' ? ' selected' : ''}>Cuota</option>
-        <option value="exento"${imp.tipo_factor === 'exento' ? ' selected' : ''}>Exento</option>
-      </select>
-      <input type="number" data-imp-tasa placeholder="Tasa/cuota" min="0" step="0.0001" value="${imp.tasa_cuota ?? ''}">
-      <input type="number" data-imp-base placeholder="Base" min="0" step="0.01" value="${imp.base ?? ''}">
+      <label class="req"><span>Código <span class="help-tip" tabindex="0" aria-label="Ayuda Código de impuesto" data-tip="Clave del impuesto, ej. IVA16 (IVA 16%), IEPS o ISR. Sale en la cotización/factura del proveedor.">?</span></span>
+        <input type="text" data-imp-codigo placeholder="IVA16" value="${escapeHtml(imp.codigo_impuesto || '')}" required>
+      </label>
+      <label class="req"><span>Tipo <span class="help-tip" tabindex="0" aria-label="Ayuda Tipo de impuesto" data-tip="Traslado: se suma al precio (ej. IVA). Retención: se resta de lo que se paga (ej. ISR retenido).">?</span></span>
+        <select data-imp-tipo>
+          <option value="traslado"${imp.tipo_impuesto === 'traslado' ? ' selected' : ''}>Traslado</option>
+          <option value="retencion"${imp.tipo_impuesto === 'retencion' ? ' selected' : ''}>Retención</option>
+        </select>
+      </label>
+      <label class="req"><span>Factor <span class="help-tip" tabindex="0" aria-label="Ayuda Factor" data-tip="Tasa: porcentaje sobre el importe. Cuota: monto fijo por unidad. Exento: sin impuesto.">?</span></span>
+        <select data-imp-factor>
+          <option value="tasa"${imp.tipo_factor === 'tasa' ? ' selected' : ''}>Tasa</option>
+          <option value="cuota"${imp.tipo_factor === 'cuota' ? ' selected' : ''}>Cuota</option>
+          <option value="exento"${imp.tipo_factor === 'exento' ? ' selected' : ''}>Exento</option>
+        </select>
+      </label>
+      <label class="req"><span>Tasa/Cuota <span class="help-tip" tabindex="0" aria-label="Ayuda Tasa o cuota" data-tip="Tasa: porcentaje (16 = 16%). Cuota: monto fijo por unidad. Exento: déjalo vacío.">?</span></span>
+        <input type="number" data-imp-tasa placeholder="16" min="0" step="0.0001" value="${imp.tasa_cuota ?? ''}">
+      </label>
+      <label><span>Base <span class="help-tip" tabindex="0" aria-label="Ayuda Base" data-tip="Se calcula sola: cantidad × precio unitario. No se captura.">?</span></span>
+        <input type="number" data-imp-base placeholder="Base" min="0" step="0.01" value="${imp.base ?? ''}" readonly>
+      </label>
       <button type="button" data-imp-quitar>Quitar</button>
     </div>`
 
@@ -189,14 +199,24 @@
     div.className = 'cotizacion-concepto concepto-card'
     div.innerHTML = `
       <div class="accion-fila">
-        <select data-con-tipo disabled>
-          <option value="producto">Producto</option>
-          <option value="servicio">Servicio</option>
-        </select>
-        <select data-con-ref required disabled></select>
-        <input type="text" data-con-descripcion placeholder="Descripción" value="${escapeHtml(fila.descripcion || '')}" required readonly>
-        <input type="number" data-con-cantidad placeholder="Cant." min="0.01" step="0.01" value="${fila.cantidad ?? ''}" required>
-        <input type="number" data-con-precio placeholder="Precio" min="0" step="0.0001" value="${fila.precio_unitario ?? ''}" required>
+        <label><span>Tipo <span class="help-tip" tabindex="0" aria-label="Ayuda Tipo" data-tip="Viene de la solicitud: producto o servicio. No se cambia aquí.">?</span></span>
+          <select data-con-tipo disabled>
+            <option value="producto">Producto</option>
+            <option value="servicio">Servicio</option>
+          </select>
+        </label>
+        <label class="req"><span>Producto / Servicio <span class="help-tip" tabindex="0" aria-label="Ayuda Producto o servicio" data-tip="El que cotizas; debe coincidir con el del renglón de la solicitud.">?</span></span>
+          <select data-con-ref required disabled></select>
+        </label>
+        <label><span>Descripción <span class="help-tip" tabindex="0" aria-label="Ayuda Descripción" data-tip="Texto del renglón solicitado. No se edita.">?</span></span>
+          <input type="text" data-con-descripcion placeholder="Descripción" value="${escapeHtml(fila.descripcion || '')}" required readonly>
+        </label>
+        <label class="req"><span>Cantidad <span class="help-tip" tabindex="0" aria-label="Ayuda Cantidad" data-tip="Cantidad que cotizas de este renglón. No puede exceder la solicitada.">?</span></span>
+          <input type="number" data-con-cantidad placeholder="Cant." min="0.01" step="0.01" value="${fila.cantidad ?? ''}" required>
+        </label>
+        <label class="req"><span>Precio unitario <span class="help-tip" tabindex="0" aria-label="Ayuda Precio unitario" data-tip="Precio que cobra el proveedor por unidad, antes de impuestos.">?</span></span>
+          <input type="number" data-con-precio placeholder="Precio" min="0" step="0.0001" value="${fila.precio_unitario ?? ''}" required>
+        </label>
         <button type="button" data-con-impuesto>+ Impuesto</button>
         <button type="button" data-con-quitar>Quitar</button>
         <div class="impuestos-caja" data-impuestos></div>
@@ -266,6 +286,8 @@
       for (const imp of row.querySelectorAll('.impuesto-fila')) {
         const factor = imp.querySelector('[data-imp-factor]').value
         const valor = Number(imp.querySelector('[data-imp-tasa]').value || 0)
+        const baseInput = imp.querySelector('[data-imp-base]')
+        if (baseInput) baseInput.value = round4(base)
         const importe =
           factor === 'tasa' ? (base * valor) / 100 : factor === 'cuota' ? base * valor : 0
         if (imp.querySelector('[data-imp-tipo]').value === 'retencion') {

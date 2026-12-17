@@ -110,11 +110,12 @@
             display: grid; grid-template-columns: 110px minmax(0, 1fr) 120px 90px; gap: 8px; align-items: center;
           }
           #cotizacion-dialog .accion-fila > * { min-width: 0; }
-          #cotizacion-dialog .accion-fila [data-con-tipo] { grid-column: 1; grid-row: 1; }
-          #cotizacion-dialog .accion-fila [data-con-ref] { grid-column: 2 / span 3; grid-row: 1; }
-          #cotizacion-dialog .accion-fila [data-con-descripcion] { grid-column: 1 / -1; grid-row: 2; }
-          #cotizacion-dialog .accion-fila [data-con-cantidad] { grid-column: 1; grid-row: 3; }
-          #cotizacion-dialog .accion-fila [data-con-precio] { grid-column: 2; grid-row: 3; }
+          #cotizacion-dialog .accion-fila > label:has(> [data-con-tipo]) { grid-column: 1; grid-row: 1; }
+          #cotizacion-dialog .accion-fila > label:has(> [data-con-ref]) { grid-column: 2 / span 3; grid-row: 1; }
+          #cotizacion-dialog .accion-fila > label:has(> [data-con-descripcion]) { grid-column: 1 / -1; grid-row: 2; }
+          #cotizacion-dialog .accion-fila > label:has(> [data-con-cantidad]) { grid-column: 1; grid-row: 3; }
+          #cotizacion-dialog .accion-fila > label:has(> [data-con-precio]) { grid-column: 2; grid-row: 3; }
+          #cotizacion-dialog .impuesto-fila label { font-size: 0.78rem; }
           #cotizacion-dialog .accion-fila [data-con-impuesto] { grid-column: 3; grid-row: 3; }
           #cotizacion-dialog .accion-fila [data-con-quitar] { grid-column: 4; grid-row: 3; }
           #cotizacion-dialog .accion-fila .impuestos-caja { grid-column: 1 / -1; grid-row: 4; }
@@ -152,11 +153,11 @@
             #cotizacion-dialog .dlg-body { padding: 14px; }
             #cotizacion-dialog .form-grid { grid-template-columns: 1fr; }
             #cotizacion-dialog .accion-fila { grid-template-columns: 1fr 1fr; }
-            #cotizacion-dialog .accion-fila [data-con-tipo] { grid-column: 1 / -1; grid-row: 1; }
-            #cotizacion-dialog .accion-fila [data-con-ref] { grid-column: 1 / -1; grid-row: 2; }
-            #cotizacion-dialog .accion-fila [data-con-descripcion] { grid-column: 1 / -1; grid-row: 3; }
-            #cotizacion-dialog .accion-fila [data-con-cantidad] { grid-column: 1; grid-row: 4; }
-            #cotizacion-dialog .accion-fila [data-con-precio] { grid-column: 2; grid-row: 4; }
+            #cotizacion-dialog .accion-fila > label:has(> [data-con-tipo]) { grid-column: 1 / -1; grid-row: 1; }
+            #cotizacion-dialog .accion-fila > label:has(> [data-con-ref]) { grid-column: 1 / -1; grid-row: 2; }
+            #cotizacion-dialog .accion-fila > label:has(> [data-con-descripcion]) { grid-column: 1 / -1; grid-row: 3; }
+            #cotizacion-dialog .accion-fila > label:has(> [data-con-cantidad]) { grid-column: 1; grid-row: 4; }
+            #cotizacion-dialog .accion-fila > label:has(> [data-con-precio]) { grid-column: 2; grid-row: 4; }
             #cotizacion-dialog .accion-fila [data-con-impuesto] { grid-column: 1; grid-row: 5; }
             #cotizacion-dialog .accion-fila [data-con-quitar] { grid-column: 2; grid-row: 5; }
             #cotizacion-dialog .accion-fila .impuestos-caja { grid-column: 1 / -1; grid-row: 6; }

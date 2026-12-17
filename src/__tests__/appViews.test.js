@@ -207,6 +207,8 @@ describe('view sources', () => {
     expect(js).toContain('/api/proveedores/${proveedorId}/productos')
     expect(js).toContain('/api/proveedores/${proveedorId}/servicios')
     expect(js).toContain('data-precio-referencia')
+    expect(js).toContain('help-tip')
+    expect(js).toContain('Precio unitario')
     expect(js).toContain('Aplicar precio de referencia')
     expect(js).toContain('seleccionar')
     expect(js).not.toContain('cotizacion-add-concepto')
