@@ -966,14 +966,58 @@ export async function enviarOrdenProveedor(ordenId, userId) {
   }
 
   try {
-    await writeHistorialOrden(
-      'orden_compra',
-      orden.id,
-      orden.estado,
-      orden.estado,
-      userId,
-      'Correo enviado al proveedor'
-    )
+    await sequelize.transaction(async (transaction) => {
+      // Correo enviado desde `generada` ⇒ la orden queda `enviada` automáticamente
+      // (mismo efecto que Marcar enviada manual, que sigue para envíos fuera del sistema).
+      if (orden.estado === 'generada') {
+        const ordenLock = await OrdenCompra.findByPk(orden.id, {
+          transaction,
+          lock: transaction.LOCK.UPDATE
+        })
+        if (ordenLock && ordenLock.estado === 'generada') {
+          ordenLock.estado = 'enviada'
+          ordenLock.updated_at = new Date()
+          await ordenLock.save({ transaction })
+          await writeHistorialOrden(
+            'orden_compra',
+            orden.id,
+            'generada',
+            'enviada',
+            userId,
+            'Correo enviado al proveedor',
+            transaction
+          )
+          const solicitud = await SolicitudCompra.findByPk(ordenLock.solicitud_id, {
+            transaction,
+            lock: transaction.LOCK.UPDATE
+          })
+          if (solicitud && solicitud.estado === 'orden_generada') {
+            solicitud.estado = 'enviada_proveedor'
+            solicitud.updated_at = new Date()
+            await solicitud.save({ transaction })
+            await writeHistorialOrden(
+              'solicitud',
+              solicitud.id,
+              'orden_generada',
+              'enviada_proveedor',
+              userId,
+              'Orden enviada al proveedor',
+              transaction
+            )
+          }
+          return
+        }
+      }
+      await writeHistorialOrden(
+        'orden_compra',
+        orden.id,
+        orden.estado,
+        orden.estado,
+        userId,
+        'Correo enviado al proveedor',
+        transaction
+      )
+    })
   } catch (error) {
     // el correo ya salió: no fallar la petición ni provocar reenvíos
     logger.error('Historial de correo al proveedor no registrado', {

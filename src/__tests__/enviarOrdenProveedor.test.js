@@ -10,6 +10,7 @@ import { UsuarioEmpresa } from '../models/usuario_empresas.js'
 import { Proveedor } from '../models/proveedores.js'
 import { SolicitudCompra } from '../models/solicitudes_compras.js'
 import { HistorialEstado } from '../models/historial_estados.js'
+import { OrdenCompra } from '../models/ordenes_compra.js'
 
 const describeDb = process.env.RUN_DB_TESTS === '1' ? describe : describe.skip
 
@@ -81,6 +82,14 @@ describeDb('enviarOrdenProveedor', () => {
         'No se pudo enviar el correo al proveedor: SMTP down'
       )
 
+      // correo exitoso desde generada -> enviada automática (+ solicitud)
+      const ok2 = await enviarOrdenProveedor(orden, user.id)
+      expect(ok2.success).toBe(true)
+      const ordenTrasEnvio = await OrdenCompra.findByPk(orden)
+      expect(ordenTrasEnvio.estado).toBe('enviada')
+      const solTrasEnvio = await SolicitudCompra.findByPk(solicitud.id)
+      expect(solTrasEnvio.estado).toBe('enviada_proveedor')
+
       // descarga PDF de la misma orden
       const { folio, pdf } = await getOrdenPdf(orden, user.id)
       expect(folio).toBe(`OC-EP-${suffix}`)
@@ -92,6 +101,7 @@ describeDb('enviarOrdenProveedor', () => {
       await solicitud.destroy({ force: true })
       await proveedor.destroy({ force: true })
       await centro.destroy({ force: true })
+      await HistorialEstado.destroy({ where: { usuario_id: user.id } })
       await UsuarioEmpresa.destroy({ where: { usuario_id: user.id, empresa_id: empresa.id } })
       await empresa.destroy({ force: true })
       await user.destroy({ force: true })
