@@ -141,6 +141,20 @@ describe('view sources', () => {
     expect(read('package.json')).toContain('public/js/inventario.js')
   })
 
+  it('inventario solicitudes view ships shell and flows', () => {
+    const html = read('src/views/app/inventario-solicitudes.ejs')
+    expect(html).toContain('data-view="inventario-solicitudes-view"')
+    expect(html).toContain('id="solinv-dialog"')
+    expect(html).toContain('id="despacho-dialog"')
+    expect(html).toContain('id="recepcion-inv-dialog"')
+    const js = read('public/js/inventario-solicitudes.js')
+    expect(js).toContain('/api/inventario/solicitudes')
+    expect(js).toContain('despachar')
+    expect(js).toContain('recibir')
+    expect(read('src/views/partials/sidebar.ejs')).toContain('href="/app/inventario-solicitudes"')
+    expect(read('package.json')).toContain('public/js/inventario-solicitudes.js')
+  })
+
   it('presupuestos view ships shell and flows', () => {
     const html = read('src/views/app/presupuestos.ejs')
     expect(html).toContain('data-view="presupuestos-view"')
@@ -397,7 +411,7 @@ describe('view sources', () => {
       expect(sidebar).toContain(`href="${href}"`)
       expect(read('src/server/viewRoutes.js')).toContain(`'${href}'`)
     }
-    expect(read('src/server/viewRoutes.js').match(/viewRoute\(/g)).toHaveLength(18)
+    expect(read('src/server/viewRoutes.js').match(/viewRoute\(/g)).toHaveLength(19)
     // FA4.7 build lacks fa-box/fa-ruler — use glyphs that exist in the vendored CSS
     expect(sidebar).toContain('fa-cube')
     expect(sidebar).toContain('fa-arrows-h')

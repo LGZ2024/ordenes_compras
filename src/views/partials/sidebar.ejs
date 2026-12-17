@@ -46,7 +46,7 @@
     <% if (permisos.includes('monedas:gestionar')) { %>
       <li<%- currentPath === '/app/monedas' ? ' class="active"' : '' %>><a href="/app/monedas" title="Monedas" aria-label="Monedas"><i class="fa fa-money" aria-hidden="true"></i><span class="nav-label">Monedas</span></a></li>
     <% } %>
-    <% const seccionCompras = ['solicitudes:gestionar', 'solicitudes:aprobar', 'cotizaciones:gestionar', 'cotizaciones:seleccionar', 'presupuestos:gestionar', 'ordenes:gestionar', 'ordenes:aprobar', 'recepciones:gestionar', 'facturas:gestionar', 'facturas:aprobar', 'inventario:gestionar'] %>
+    <% const seccionCompras = ['solicitudes:gestionar', 'solicitudes:aprobar', 'cotizaciones:gestionar', 'cotizaciones:seleccionar', 'presupuestos:gestionar', 'ordenes:gestionar', 'ordenes:aprobar', 'recepciones:gestionar', 'facturas:gestionar', 'facturas:aprobar', 'inventario:gestionar', 'inventario:solicitar'] %>
     <% if (seccionCompras.some((p) => permisos.includes(p))) { %>
       <li class="nav-section">Compras</li>
     <% } %>
@@ -70,6 +70,9 @@
       <!-- facturas:gestionar --><!-- facturas:aprobar --><% } %>
     <% if (permisos.includes('inventario:gestionar')) { %>
       <li<%- currentPath === '/app/inventario' ? ' class="active"' : '' %>><a href="/app/inventario" title="Inventario" aria-label="Inventario"><i class="fa fa-cubes" aria-hidden="true"></i><span class="nav-label">Inventario</span></a></li>
+    <% } %>
+    <% if (permisos.includes('inventario:solicitar') || permisos.includes('inventario:gestionar')) { %>
+      <li<%- currentPath === '/app/inventario-solicitudes' ? ' class="active"' : '' %>><a href="/app/inventario-solicitudes" title="Solicitudes de inventario" aria-label="Solicitudes de inventario"><i class="fa fa-truck" aria-hidden="true"></i><span class="nav-label">Solicitudes inventario</span></a></li>
     <% } %>
   </ul>
 </nav>

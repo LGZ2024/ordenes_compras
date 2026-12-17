@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <%- include('../partials/head') %>
+</head>
+<body>
+  <%- include('../partials/topbar') %>
+  <div class="app-shell">
+    <%- include('../partials/sidebar') %>
+    <main class="app-content" data-view="inventario-solicitudes-view"
+      data-can-solicitar="<%= (locals.viewPermisos || []).includes('inventario:solicitar') %>"
+      data-can-gestionar="<%= (locals.viewPermisos || []).includes('inventario:gestionar') %>">
+      <h1>Solicitudes de inventario</h1>
+
+      <div class="view-toolbar">
+        <select id="solinv-empresa" aria-label="Empresa"></select>
+        <input type="search" id="solinv-search" placeholder="Buscar folio..." autocomplete="off">
+        <select id="solinv-estado" aria-label="Estado">
+          <option value="">Todos los estados</option>
+          <option value="pendiente_aprobacion">Pendiente</option>
+          <option value="aprobada">Aprobada</option>
+          <option value="rechazada">Rechazada</option>
+          <option value="en_transito">En tránsito</option>
+          <option value="completada">Completada</option>
+          <option value="completada_parcial">Completada parcial</option>
+          <option value="cancelada">Cancelada</option>
+        </select>
+        <select id="solinv-tipo" aria-label="Tipo">
+          <option value="">Todos los tipos</option>
+          <option value="consumo_interno">Consumo interno</option>
+          <option value="traspaso">Traspaso</option>
+        </select>
+        <button type="button" id="solinv-nueva">Nueva solicitud</button>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table" id="solinv-table">
+          <thead>
+            <tr>
+              <th>Folio</th>
+              <th>Tipo</th>
+              <th>Origen</th>
+              <th>Destino / Centro</th>
+              <th>Solicitante</th>
+              <th>Estado</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <div class="empty-state" aria-hidden="true">Sin registros</div>
+      </div>
+
+      <div class="pagination">
+        <button type="button" id="solinv-prev">Anterior</button>
+        <span id="solinv-page">1</span>
+        <button type="button" id="solinv-next">Siguiente</button>
+      </div>
+
+      <dialog id="solinv-dialog">
+        <form id="solinv-form" method="dialog">
+          <h3>Nueva solicitud interna</h3>
+          <label>Tipo
+            <select id="solinv-tipo-crear">
+              <option value="consumo_interno">Consumo interno</option>
+              <option value="traspaso">Traspaso entre almacenes</option>
+            </select>
+          </label>
+          <label>Almacén origen
+            <select id="solinv-origen" required></select>
+          </label>
+          <label id="solinv-destino-wrap">Almacén destino
+            <select id="solinv-destino"></select>
+          </label>
+          <label id="solinv-centro-wrap">Centro de costo
+            <select id="solinv-centro"></select>
+          </label>
+          <label>Comentario
+            <input type="text" id="solinv-comentario" maxlength="1000">
+          </label>
+          <fieldset>
+            <legend>Productos</legend>
+            <div id="solinv-detalles"></div>
+            <button type="button" id="solinv-agregar-prod">Agregar producto</button>
+          </fieldset>
+          <div class="dialog-actions">
+            <button type="button" id="solinv-cancelar">Cancelar</button>
+            <button type="submit">Crear solicitud</button>
+          </div>
+        </form>
+      </dialog>
+
+      <dialog id="solinv-detalle">
+        <h3 id="solinv-detalle-folio"></h3>
+        <div id="solinv-detalle-info"></div>
+        <h4>Detalles</h4>
+        <table class="data-table" id="solinv-detalle-tabla">
+          <thead>
+            <tr>
+              <th>Producto</th>
+              <th>Solicitada</th>
+              <th>Surtida</th>
+              <th>Recibida</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <h4>Historial</h4>
+        <ul id="solinv-historial"></ul>
+        <div class="dialog-actions">
+          <button type="button" id="solinv-aprobar">Aprobar</button>
+          <button type="button" id="solinv-rechazar">Rechazar</button>
+          <button type="button" id="solinv-despachar">Despachar</button>
+          <button type="button" id="solinv-recibir">Recibir</button>
+          <button type="button" id="solinv-cancelar-sol">Cancelar solicitud</button>
+          <button type="button" id="solinv-cerrar">Cerrar</button>
+        </div>
+      </dialog>
+
+      <dialog id="despacho-dialog">
+        <form id="despacho-form" method="dialog">
+          <h3>Despachar (surtido)</h3>
+          <div id="despacho-filas"></div>
+          <div class="dialog-actions">
+            <button type="button" id="despacho-cancelar">Cancelar</button>
+            <button type="submit">Registrar despacho</button>
+          </div>
+        </form>
+      </dialog>
+
+      <dialog id="recepcion-inv-dialog">
+        <form id="recepcion-inv-form" method="dialog">
+          <h3>Recibir traspaso</h3>
+          <div id="recepcion-inv-filas"></div>
+          <div class="dialog-actions">
+            <button type="button" id="recepcion-inv-cancelar">Cancelar</button>
+            <button type="submit">Registrar recepción</button>
+          </div>
+        </form>
+      </dialog>
+    </main>
+  </div>
+  <%- include('../partials/bottom-scripts') %>
+  <script src="/js/inventario-solicitudes.js"></script>
+</body>
+</html>

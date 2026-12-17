@@ -1,0 +1,465 @@
+;(function () {
+  const state = {
+    page: 1,
+    limit: 10,
+    search: '',
+    estado: '',
+    tipo: '',
+    total: 0,
+    empresaId: null,
+    productos: [],
+    detalle: null
+  }
+  const main = document.querySelector('[data-view="inventario-solicitudes-view"]')
+  const canSolicitar = main?.dataset.canSolicitar === 'true'
+  const canGestionar = main?.dataset.canGestionar === 'true'
+  const tbody = document.querySelector('#solinv-table tbody')
+  const pageLabel = document.getElementById('solinv-page')
+  const empresaSelect = document.getElementById('solinv-empresa')
+  const dialog = document.getElementById('solinv-dialog')
+  const form = document.getElementById('solinv-form')
+  const detalle = document.getElementById('solinv-detalle')
+
+  const ESTADOS = {
+    pendiente_aprobacion: 'Pendiente',
+    aprobada: 'Aprobada',
+    rechazada: 'Rechazada',
+    en_transito: 'En tránsito',
+    completada: 'Completada',
+    completada_parcial: 'Completada parcial',
+    cancelada: 'Cancelada'
+  }
+  const TIPOS = { consumo_interno: 'Consumo interno', traspaso: 'Traspaso' }
+
+  const escapeHtml = (value) =>
+    String(value ?? '')
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+
+  const toast = (text, ok = true) => {
+    if (typeof Toastify !== 'function') return
+    Toastify({
+      text,
+      duration: 2500,
+      style: { background: ok ? '#28a745' : '#dc3545' }
+    }).showToast()
+  }
+
+  const readJson = async (res) => {
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) {
+      throw new Error(data.message || data.error || 'Error de solicitud')
+    }
+    return data
+  }
+
+  const postAccion = async (accion, body = {}) => {
+    const id = state.detalle?.id
+    const data = await readJson(
+      await window.apiFetch(`/api/inventario/solicitudes/${id}/${accion}`, {
+        method: 'POST',
+        body
+      })
+    )
+    return data.data
+  }
+
+  const load = async () => {
+    if (!state.empresaId) {
+      tbody.innerHTML = ''
+      pageLabel.textContent = '1'
+      state.total = 0
+      return
+    }
+    const params = new URLSearchParams({
+      page: state.page,
+      limit: state.limit,
+      empresa_id: state.empresaId
+    })
+    if (state.search) params.set('search', state.search)
+    if (state.estado) params.set('estado', state.estado)
+    if (state.tipo) params.set('tipo', state.tipo)
+    const data = await readJson(await window.apiFetch(`/api/inventario/solicitudes?${params}`))
+    state.total = data.total
+    const maxPage = Math.max(1, Math.ceil(state.total / state.limit))
+    if (state.page > maxPage) {
+      state.page = maxPage
+      return load()
+    }
+    pageLabel.textContent = data.page
+    tbody.innerHTML = data.data
+      .map(
+        (row) => `
+      <tr>
+        <td>${escapeHtml(row.folio)}</td>
+        <td>${escapeHtml(TIPOS[row.tipo] || row.tipo)}</td>
+        <td>${escapeHtml(row.almacenOrigen ? row.almacenOrigen.codigo : '')}</td>
+        <td>${escapeHtml(
+          row.tipo === 'traspaso'
+            ? row.almacenDestino
+              ? row.almacenDestino.codigo
+              : '—'
+            : row.centroCosto
+              ? row.centroCosto.clave
+              : '—'
+        )}</td>
+        <td>${escapeHtml(row.solicitante ? row.solicitante.nombre_completo : '')}</td>
+        <td>${escapeHtml(ESTADOS[row.estado] || row.estado)}</td>
+        <td><button type="button" data-ver="${row.id}">Ver</button></td>
+      </tr>`
+      )
+      .join('')
+  }
+
+  const loadAlmacenes = async () => {
+    const origen = document.getElementById('solinv-origen')
+    const destino = document.getElementById('solinv-destino')
+    if (!state.empresaId) return
+    const data = await readJson(
+      await window.apiFetch(`/api/almacenes/opciones?empresa_id=${state.empresaId}`)
+    )
+    const opts = data.data
+      .map((a) => `<option value="${a.id}">${escapeHtml(`${a.codigo} — ${a.nombre}`)}</option>`)
+      .join('')
+    origen.innerHTML = '<option value="">Seleccionar...</option>' + opts
+    destino.innerHTML = '<option value="">Seleccionar...</option>' + opts
+  }
+
+  const loadCentros = async () => {
+    const centro = document.getElementById('solinv-centro')
+    if (!state.empresaId) return
+    const data = await readJson(
+      await window.apiFetch(`/api/centros-costos/opciones?empresa_id=${state.empresaId}`)
+    )
+    centro.innerHTML =
+      '<option value="">Seleccionar...</option>' +
+      data.data
+        .map((c) => `<option value="${c.id}">${escapeHtml(`${c.clave} — ${c.nombre}`)}</option>`)
+        .join('')
+  }
+
+  const loadProductos = async () => {
+    if (!state.empresaId) {
+      state.productos = []
+      return
+    }
+    const data = await readJson(
+      await window.apiFetch(`/api/productos/opciones?empresa_id=${state.empresaId}`)
+    )
+    state.productos = data.data
+  }
+
+  const productoLabel = (p) => {
+    const code = p.sku || ''
+    const base = code ? `${code} — ${p.nombre}` : p.nombre
+    return escapeHtml(p.controla_inventario ? base : `${base} (no inventariable)`)
+  }
+
+  const addDetalleRow = () => {
+    const cont = document.getElementById('solinv-detalles')
+    const div = document.createElement('div')
+    div.className = 'accion-fila'
+    div.innerHTML = `
+      <select data-prod required>
+        <option value="">Seleccionar...</option>
+        ${state.productos
+          .map(
+            (p) =>
+              `<option value="${p.id}"${p.controla_inventario ? '' : ' disabled'}>${productoLabel(p)}</option>`
+          )
+          .join('')}
+      </select>
+      <input type="number" data-cant min="0.01" step="0.01" placeholder="Cantidad" required>
+      <button type="button" data-quitar>Quitar</button>`
+    cont.appendChild(div)
+  }
+
+  const aplicarTipoCrear = () => {
+    const tipo = document.getElementById('solinv-tipo-crear').value
+    const esConsumo = tipo === 'consumo_interno'
+    document.getElementById('solinv-destino-wrap').style.display = esConsumo ? 'none' : ''
+    document.getElementById('solinv-centro-wrap').style.display = esConsumo ? '' : 'none'
+    document.getElementById('solinv-destino').required = !esConsumo
+    document.getElementById('solinv-centro').required = esConsumo
+  }
+
+  const openCreate = () => {
+    form.reset()
+    document.getElementById('solinv-tipo-crear').value = 'consumo_interno'
+    aplicarTipoCrear()
+    const cont = document.getElementById('solinv-detalles')
+    cont.innerHTML = ''
+    addDetalleRow()
+    dialog.showModal()
+  }
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault()
+    const rows = [...document.querySelectorAll('#solinv-detalles .accion-fila')]
+    const detalles = rows.map((row) => ({
+      producto_id: Number(row.querySelector('[data-prod]').value),
+      cantidad_solicitada: Number(row.querySelector('[data-cant]').value)
+    }))
+    if (!detalles.length || detalles.some((d) => !d.producto_id || !(d.cantidad_solicitada > 0))) {
+      toast('Completa producto y cantidad en cada renglón', false)
+      return
+    }
+    const tipo = document.getElementById('solinv-tipo-crear').value
+    const destinoVal = document.getElementById('solinv-destino').value
+    const centroVal = document.getElementById('solinv-centro').value
+    const payload = {
+      empresa_id: state.empresaId,
+      tipo,
+      almacen_origen_id: Number(document.getElementById('solinv-origen').value),
+      almacen_destino_id: tipo === 'traspaso' && destinoVal ? Number(destinoVal) : null,
+      centro_costo_id: tipo === 'consumo_interno' && centroVal ? Number(centroVal) : null,
+      comentario: document.getElementById('solinv-comentario').value.trim() || null,
+      detalles
+    }
+    try {
+      await readJson(
+        await window.apiFetch('/api/inventario/solicitudes', { method: 'POST', body: payload })
+      )
+      toast('Solicitud creada')
+      dialog.close()
+      await load()
+    } catch (error) {
+      toast(error.message, false)
+    }
+  })
+
+  document.getElementById('solinv-tipo-crear').addEventListener('change', aplicarTipoCrear)
+  document.getElementById('solinv-agregar-prod').addEventListener('click', addDetalleRow)
+  document.getElementById('solinv-detalles').addEventListener('click', (event) => {
+    if (event.target.matches('[data-quitar]')) {
+      event.target.closest('.accion-fila')?.remove()
+    }
+  })
+  document.getElementById('solinv-cancelar').addEventListener('click', () => dialog.close())
+  const nuevaBtn = document.getElementById('solinv-nueva')
+  if (nuevaBtn) {
+    if (!canSolicitar) nuevaBtn.style.display = 'none'
+    nuevaBtn.addEventListener('click', () => openCreate())
+  }
+
+  const sumaEtapa = (det, etapa) =>
+    (det.movimientos || [])
+      .filter((m) => m.etapa_solicitud === etapa)
+      .reduce((acc, m) => acc + Number(m.cantidad), 0)
+
+  const pintarDetalle = async (id) => {
+    const sol = await readJson(await window.apiFetch(`/api/inventario/solicitudes/${id}`))
+    const r = sol.data
+    state.detalle = r
+    document.getElementById('solinv-detalle-folio').textContent =
+      `${r.folio} — ${ESTADOS[r.estado] || r.estado}`
+    const campo = (etiqueta, valor) => `<p><strong>${etiqueta}:</strong> ${escapeHtml(valor)}</p>`
+    document.getElementById('solinv-detalle-info').innerHTML =
+      campo('Tipo', TIPOS[r.tipo] || r.tipo) +
+      campo(
+        'Almacén origen',
+        r.almacenOrigen ? `${r.almacenOrigen.codigo} — ${r.almacenOrigen.nombre}` : '—'
+      ) +
+      (r.tipo === 'traspaso'
+        ? campo(
+            'Almacén destino',
+            r.almacenDestino ? `${r.almacenDestino.codigo} — ${r.almacenDestino.nombre}` : '—'
+          )
+        : campo(
+            'Centro de costo',
+            r.centroCosto ? `${r.centroCosto.clave} — ${r.centroCosto.nombre}` : '—'
+          )) +
+      campo('Solicitante', r.solicitante ? r.solicitante.nombre_completo : '—') +
+      campo('Decidió', r.decididoPor ? r.decididoPor.nombre_completo : '—') +
+      campo('Despachó', r.despachadoPor ? r.despachadoPor.nombre_completo : '—') +
+      campo('Recibió', r.recibidoPor ? r.recibidoPor.nombre_completo : '—') +
+      campo('Comentario', r.comentario || '—') +
+      (r.motivo_rechazo ? campo('Motivo rechazo', r.motivo_rechazo) : '') +
+      (r.motivo_cancelacion ? campo('Motivo cancelación', r.motivo_cancelacion) : '')
+
+    document.querySelector('#solinv-detalle-tabla tbody').innerHTML = (r.detalles || [])
+      .map(
+        (d) => `
+      <tr>
+        <td>${productoLabel(d.producto || {})}</td>
+        <td>${d.cantidad_solicitada}</td>
+        <td>${sumaEtapa(d, 'surtido')}</td>
+        <td>${sumaEtapa(d, 'recepcion_traspaso')}</td>
+      </tr>`
+      )
+      .join('')
+
+    document.getElementById('solinv-historial').innerHTML = (r.historial || [])
+      .map(
+        (h) =>
+          `<li>${escapeHtml(h.fecha ? new Date(h.fecha).toLocaleString() : '')} — ${escapeHtml(h.estado_anterior || 'inicio')} → <strong>${escapeHtml(h.estado_nuevo)}</strong>${h.comentario ? ` (${escapeHtml(h.comentario)})` : ''}</li>`
+      )
+      .join('')
+
+    const pendiente = r.estado === 'pendiente_aprobacion'
+    const puedeGestionar = canGestionar
+    document.getElementById('solinv-aprobar').style.display =
+      puedeGestionar && pendiente ? '' : 'none'
+    document.getElementById('solinv-rechazar').style.display =
+      puedeGestionar && pendiente ? '' : 'none'
+    document.getElementById('solinv-despachar').style.display =
+      puedeGestionar && r.estado === 'aprobada' ? '' : 'none'
+    document.getElementById('solinv-recibir').style.display =
+      puedeGestionar && r.estado === 'en_transito' ? '' : 'none'
+    document.getElementById('solinv-cancelar-sol').style.display =
+      puedeGestionar && (pendiente || r.estado === 'aprobada') ? '' : 'none'
+    if (!detalle.open) detalle.showModal()
+  }
+
+  const trasAccion = async (accion, body, mensaje) => {
+    try {
+      await postAccion(accion, body)
+      toast(mensaje)
+      await pintarDetalle(state.detalle.id)
+      await load()
+    } catch (error) {
+      toast(error.message, false)
+    }
+  }
+
+  document.getElementById('solinv-aprobar').addEventListener('click', () => {
+    trasAccion('aprobar', {}, 'Solicitud aprobada')
+  })
+  document.getElementById('solinv-rechazar').addEventListener('click', () => {
+    const motivo = prompt('Motivo del rechazo:')
+    if (!motivo || !motivo.trim()) return
+    trasAccion('rechazar', { motivo_rechazo: motivo.trim() }, 'Solicitud rechazada')
+  })
+  document.getElementById('solinv-cancelar-sol').addEventListener('click', () => {
+    const motivo = prompt('Motivo de cancelación:')
+    if (!motivo || !motivo.trim()) return
+    trasAccion('cancelar', { motivo_cancelacion: motivo.trim() }, 'Solicitud cancelada')
+  })
+  document.getElementById('solinv-cerrar').addEventListener('click', () => detalle.close())
+
+  const abrirCantidades = (dialogId, contId, valores) => {
+    const cont = document.getElementById(contId)
+    cont.innerHTML = (state.detalle.detalles || [])
+      .map(
+        (d, i) => `
+      <label>${productoLabel(d.producto || {})}
+        <input type="number" data-det="${d.id}" min="0" step="0.01" value="${valores[i]}" required>
+      </label>`
+      )
+      .join('')
+    document.getElementById(dialogId).showModal()
+  }
+
+  const leerCantidades = (contId) =>
+    [...document.querySelectorAll(`#${contId} input[data-det]`)].map((input) => ({
+      detalle_id: Number(input.dataset.det),
+      cantidad: Number(input.value || 0)
+    }))
+
+  document.getElementById('solinv-despachar').addEventListener('click', () => {
+    abrirCantidades(
+      'despacho-dialog',
+      'despacho-filas',
+      (state.detalle.detalles || []).map((d) => d.cantidad_solicitada)
+    )
+  })
+  document.getElementById('despacho-form').addEventListener('submit', async (event) => {
+    event.preventDefault()
+    document.getElementById('despacho-dialog').close()
+    await trasAccion(
+      'despachar',
+      { detalles: leerCantidades('despacho-filas') },
+      'Despacho registrado'
+    )
+  })
+  document.getElementById('despacho-cancelar').addEventListener('click', () => {
+    document.getElementById('despacho-dialog').close()
+  })
+
+  document.getElementById('solinv-recibir').addEventListener('click', () => {
+    abrirCantidades(
+      'recepcion-inv-dialog',
+      'recepcion-inv-filas',
+      (state.detalle.detalles || []).map((d) => sumaEtapa(d, 'surtido'))
+    )
+  })
+  document.getElementById('recepcion-inv-form').addEventListener('submit', async (event) => {
+    event.preventDefault()
+    document.getElementById('recepcion-inv-dialog').close()
+    await trasAccion(
+      'recibir',
+      { detalles: leerCantidades('recepcion-inv-filas') },
+      'Recepción registrada'
+    )
+  })
+  document.getElementById('recepcion-inv-cancelar').addEventListener('click', () => {
+    document.getElementById('recepcion-inv-dialog').close()
+  })
+
+  tbody.addEventListener('click', (event) => {
+    const ver = event.target.closest('[data-ver]')
+    if (ver) pintarDetalle(Number(ver.dataset.ver)).catch((error) => toast(error.message, false))
+  })
+
+  let searchTimer
+  document.getElementById('solinv-search').addEventListener('input', (event) => {
+    clearTimeout(searchTimer)
+    searchTimer = setTimeout(() => {
+      state.search = event.target.value.trim()
+      state.page = 1
+      load().catch((error) => toast(error.message, false))
+    }, 300)
+  })
+  document.getElementById('solinv-estado').addEventListener('change', (event) => {
+    state.estado = event.target.value
+    state.page = 1
+    load().catch((error) => toast(error.message, false))
+  })
+  document.getElementById('solinv-tipo').addEventListener('change', (event) => {
+    state.tipo = event.target.value
+    state.page = 1
+    load().catch((error) => toast(error.message, false))
+  })
+  empresaSelect.addEventListener('change', async (event) => {
+    state.empresaId = event.target.value ? Number(event.target.value) : null
+    state.page = 1
+    try {
+      await loadAlmacenes()
+      await loadCentros()
+      await loadProductos()
+      await load()
+    } catch (error) {
+      toast(error.message, false)
+    }
+  })
+  document.getElementById('solinv-prev').addEventListener('click', () => {
+    if (state.page > 1) state.page -= 1
+    load().catch((error) => toast(error.message, false))
+  })
+  document.getElementById('solinv-next').addEventListener('click', () => {
+    if (state.page * state.limit < state.total) {
+      state.page += 1
+      load().catch((error) => toast(error.message, false))
+    }
+  })
+
+  window
+    .apiFetch('/api/empresas/opciones')
+    .then(readJson)
+    .then(async (data) => {
+      empresaSelect.innerHTML = data.data
+        .map((e) => `<option value="${e.id}">${escapeHtml(e.nombre)}</option>`)
+        .join('')
+      if (data.data.length) {
+        state.empresaId = data.data[0].id
+        empresaSelect.value = String(data.data[0].id)
+      }
+      await loadAlmacenes()
+      await loadCentros()
+      await loadProductos()
+      return load()
+    })
+    .catch((error) => toast(error.message, false))
+})()
