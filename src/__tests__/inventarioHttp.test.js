@@ -11,6 +11,7 @@ import { cotizacionesRouter } from '../modules/compras/routes/cotizaciones.route
 import { presupuestosRouter } from '../modules/compras/routes/presupuestos.routes.js'
 import { ordenesRouter } from '../modules/compras/routes/ordenes.routes.js'
 import { recepcionesRouter } from '../modules/compras/routes/recepciones.routes.js'
+import { inventarioRouter } from '../modules/inventario/routes/inventario.routes.js'
 import { Rol } from '../models/roles.js'
 import { Permiso } from '../models/permisos.js'
 import { RolPermiso } from '../models/rol_permisos.js'
@@ -39,6 +40,7 @@ describeDb('inventario entradas desde recepcion', () => {
     () =>
       cleanupFixtures([
         'inv-admin-',
+        'inv-lim-',
         'Inv E2E ',
         'Inv Emp ',
         'Inv Centro ',
@@ -92,6 +94,12 @@ describeDb('inventario entradas desde recepcion', () => {
       codigo: `INVA${suffix % 100000}`,
       nombre: `Inv Alm ${suffix}`
     })
+    const empresaB = await Empresa.create({ nombre: `Inv Emp B ${suffix}` })
+    const almacenB = await Almacen.create({
+      empresa_id: empresaB.id,
+      codigo: `INVB${suffix % 100000}`,
+      nombre: `Inv Alm B ${suffix}`
+    })
     const proveedor = await Proveedor.create({ razon_social: `Inv Prov ${suffix}` })
     const [cond] = await CondicionPago.findOrCreate({ where: { nombre: 'Inv Cond Terminos' } })
 
@@ -102,7 +110,8 @@ describeDb('inventario entradas desde recepcion', () => {
       'solicitudes:gestionar',
       'solicitudes:aprobar',
       'cotizaciones:gestionar',
-      'cotizaciones:seleccionar'
+      'cotizaciones:seleccionar',
+      'inventario:gestionar'
     ]
     const rol = await Rol.create({ nombre: `inv-admin-rol-${suffix}` })
     for (const nombre of PERMS) {
@@ -116,6 +125,14 @@ describeDb('inventario entradas desde recepcion', () => {
       rol_id: rol.id
     })
     await UsuarioEmpresa.create({ usuario_id: admin.id, empresa_id: empresa.id })
+    const rolLim = await Rol.create({ nombre: `inv-lim-rol-${suffix}` })
+    const limited = await Usuario.create({
+      nombre_completo: 'inv-lim',
+      usuario: `inv-lim-${suffix}`,
+      password: 'Secret123!',
+      rol_id: rolLim.id
+    })
+    await UsuarioEmpresa.create({ usuario_id: limited.id, empresa_id: empresa.id })
 
     const app = express()
     app.use(cookieParser())
@@ -128,6 +145,7 @@ describeDb('inventario entradas desde recepcion', () => {
     app.use('/api/presupuestos', presupuestosRouter)
     app.use('/api/ordenes', ordenesRouter)
     app.use('/api/recepciones', recepcionesRouter)
+    app.use('/api/inventario', inventarioRouter)
     app.use(errorHandler)
     const server = app.listen(0)
     const base = `http://127.0.0.1:${server.address().port}`
@@ -283,6 +301,7 @@ describeDb('inventario entradas desde recepcion', () => {
 
     try {
       const S = await login(admin)
+      const limS = await login(limited)
 
       // (b) producto con control sin almacen -> 400
       const orden1 = await crearOCEnviada(S, { tipo: 'producto', id: productoControl.id }, 10)
@@ -365,6 +384,110 @@ describeDb('inventario entradas desde recepcion', () => {
           where: { concepto_recepcion_id: recepServ.conceptos[0].id }
         })
       ).toBe(0)
+
+      // --- API inventario: permisos, listados y ajustes ---
+      const exSinPermiso = await fetch(`${base}/api/inventario/existencias`, { headers: limS })
+      expect(exSinPermiso.status).toBe(403)
+      const movSinPermiso = await fetch(`${base}/api/inventario/movimientos`, { headers: limS })
+      expect(movSinPermiso.status).toBe(403)
+
+      const exRes = await fetch(
+        `${base}/api/inventario/existencias?almacen_id=${almacen.id}`,
+        { headers: S }
+      )
+      expect(exRes.status).toBe(200)
+      const exData = (await exRes.json()).data
+      const filaControl = exData.find((f) => Number(f.producto_id) === productoControl.id)
+      expect(filaControl).toBeTruthy()
+      expect(Number(filaControl.cantidad_existente)).toBe(7)
+      expect(exData.some((f) => Number(f.producto_id) === productoNoControl.id)).toBe(false)
+
+      const exAjena = await fetch(
+        `${base}/api/inventario/existencias?empresa_id=${empresaB.id}`,
+        { headers: S }
+      )
+      expect(exAjena.status).toBe(403)
+
+      const movRes = await fetch(
+        `${base}/api/inventario/movimientos?almacen_id=${almacen.id}&tipo=entrada`,
+        { headers: S }
+      )
+      expect(movRes.status).toBe(200)
+      const movData = (await movRes.json()).data
+      expect(movData.length).toBeGreaterThanOrEqual(2)
+      expect(
+        movData.every((m) => Number(m.almacen_id) === almacen.id && m.tipo === 'entrada')
+      ).toBe(true)
+
+      const postAjuste = async (body, headers = S) =>
+        fetch(`${base}/api/inventario/ajustes`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(body)
+        })
+
+      // ajuste positivo suma y crea movimiento
+      const ajPos = await postAjuste({
+        almacen_id: almacen.id,
+        producto_id: productoControl.id,
+        tipo: 'ajuste_positivo',
+        cantidad: 2,
+        comentario: 'conteo inv'
+      })
+      expect(ajPos.status).toBe(201)
+      let ex = await InventarioExistencia.findOne({
+        where: { almacen_id: almacen.id, producto_id: productoControl.id }
+      })
+      expect(Number(ex.cantidad_existente)).toBe(9)
+
+      // ajuste negativo mayor al saldo -> 409 sin tocar saldo
+      const ajNegGrande = await postAjuste({
+        almacen_id: almacen.id,
+        producto_id: productoControl.id,
+        tipo: 'ajuste_negativo',
+        cantidad: 20
+      })
+      expect(ajNegGrande.status).toBe(409)
+      ex = await InventarioExistencia.findOne({
+        where: { almacen_id: almacen.id, producto_id: productoControl.id }
+      })
+      expect(Number(ex.cantidad_existente)).toBe(9)
+
+      // ajuste negativo valido descuenta
+      const ajNeg = await postAjuste({
+        almacen_id: almacen.id,
+        producto_id: productoControl.id,
+        tipo: 'ajuste_negativo',
+        cantidad: 4
+      })
+      expect(ajNeg.status).toBe(201)
+      ex = await InventarioExistencia.findOne({
+        where: { almacen_id: almacen.id, producto_id: productoControl.id }
+      })
+      expect(Number(ex.cantidad_existente)).toBe(5)
+
+      // ajuste negativo sin fila previa -> 409, no crash ni negativo
+      const ajSinFila = await postAjuste({
+        almacen_id: almacen.id,
+        producto_id: productoNoControl.id,
+        tipo: 'ajuste_negativo',
+        cantidad: 1
+      })
+      expect(ajSinFila.status).toBe(409)
+      expect(
+        await InventarioExistencia.findOne({
+          where: { almacen_id: almacen.id, producto_id: productoNoControl.id }
+        })
+      ).toBeNull()
+
+      // almacen de empresa no asignada -> 403
+      const ajAjena = await postAjuste({
+        almacen_id: almacenB.id,
+        producto_id: productoControl.id,
+        tipo: 'ajuste_positivo',
+        cantidad: 1
+      })
+      expect(ajAjena.status).toBe(403)
     } finally {
       server.close()
     }
