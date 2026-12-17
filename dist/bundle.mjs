@@ -3275,6 +3275,11 @@ const modelConfig = {
     allowNull: false,
     defaultValue: 0
   },
+  costo_promedio_mxn: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.DECIMAL(14, 4),
+    allowNull: false,
+    defaultValue: 0
+  },
   updated_at: {
     type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.DATE,
     allowNull: true,
@@ -12781,19 +12786,20 @@ const registrarEntradasInventario = async ({
     conceptoOrden
   } of lineas) {
     const cantidad = Number(creado.cantidad_recibida);
+    const costoUnitario = round4(Number(conceptoOrden.precio_unitario) * tipoCambio);
     await _models_movimientos_inventario_js__WEBPACK_IMPORTED_MODULE_10__/* .MovimientoInventario */ .T.create({
       almacen_id: almacenId,
       producto_id: conceptoOrden.producto_id,
       tipo: 'entrada',
       cantidad,
-      costo_unitario_mxn: round4(Number(conceptoOrden.precio_unitario) * tipoCambio),
+      costo_unitario_mxn: costoUnitario,
       concepto_recepcion_id: creado.id,
       centro_costo_id: orden.solicitud?.centro_costo_id ?? null,
       usuario_id: userId
     }, {
       transaction
     });
-    await (0,_inventario_services_existencias_service_js__WEBPACK_IMPORTED_MODULE_11__/* .sumarExistencia */ ._)(almacenId, conceptoOrden.producto_id, cantidad, transaction);
+    await (0,_inventario_services_existencias_service_js__WEBPACK_IMPORTED_MODULE_11__/* .sumarExistencia */ ._)(almacenId, conceptoOrden.producto_id, cantidad, transaction, costoUnitario);
   }
   return lineas.length;
 };
@@ -14420,17 +14426,41 @@ _db_db_js__WEBPACK_IMPORTED_MODULE_0__ = __webpack_async_dependencies_result__[0
 
 // Suma atomica a la existencia (almacen, producto) creando la fila si no existe.
 // Una sola sentencia SQL: recepciones concurrentes no pierden actualizaciones.
-async function sumarExistencia(almacenId, productoId, delta, transaction) {
+// Con costoUnitario recalcula el promedio ponderado en el mismo upsert
+// (la asignacion de costo va ANTES que la de cantidad: usa valores viejos).
+async function sumarExistencia(almacenId, productoId, delta, transaction, costoUnitario = null) {
   const cantidad = Number(delta);
-  await _db_db_js__WEBPACK_IMPORTED_MODULE_0__/* ["default"] */ .A.query(`INSERT INTO inventario_existencias (almacen_id, producto_id, cantidad_existente, updated_at)
-     VALUES (:almacenId, :productoId, :delta, NOW())
+  if (costoUnitario == null) {
+    await _db_db_js__WEBPACK_IMPORTED_MODULE_0__/* ["default"] */ .A.query(`INSERT INTO inventario_existencias (almacen_id, producto_id, cantidad_existente, updated_at)
+       VALUES (:almacenId, :productoId, :delta, NOW())
+       ON DUPLICATE KEY UPDATE
+         cantidad_existente = cantidad_existente + :delta,
+         updated_at = NOW()`, {
+      replacements: {
+        almacenId,
+        productoId,
+        delta: cantidad
+      },
+      transaction
+    });
+    return;
+  }
+  const costo = Number(costoUnitario);
+  await _db_db_js__WEBPACK_IMPORTED_MODULE_0__/* ["default"] */ .A.query(`INSERT INTO inventario_existencias (almacen_id, producto_id, cantidad_existente, costo_promedio_mxn, updated_at)
+     VALUES (:almacenId, :productoId, :delta, :costo, NOW())
      ON DUPLICATE KEY UPDATE
-       cantidad_existente = cantidad_existente + :delta,
+       costo_promedio_mxn = CASE
+         WHEN cantidad_existente + VALUES(cantidad_existente) = 0 THEN 0
+         ELSE (cantidad_existente * costo_promedio_mxn + VALUES(cantidad_existente) * VALUES(costo_promedio_mxn))
+              / (cantidad_existente + VALUES(cantidad_existente))
+       END,
+       cantidad_existente = cantidad_existente + VALUES(cantidad_existente),
        updated_at = NOW()`, {
     replacements: {
       almacenId,
       productoId,
-      delta: cantidad
+      delta: cantidad,
+      costo
     },
     transaction
   });
@@ -14578,8 +14608,15 @@ async function listExistencias(query, userId) {
     offset,
     include: [almacenInclude(scope.ids), productoInclude]
   });
+  const rowsConValor = rows.map(row => {
+    const json = row.toJSON();
+    return {
+      ...json,
+      valor_total: Math.round(Number(json.cantidad_existente) * Number(json.costo_promedio_mxn || 0) * 100) / 100
+    };
+  });
   return {
-    rows,
+    rows: rowsConValor,
     count,
     page,
     limit
@@ -14688,7 +14725,7 @@ const descontarExistenciaEnTx = async (transaction, {
     producto_id: producto.id,
     tipo,
     cantidad,
-    costo_unitario_mxn: null,
+    costo_unitario_mxn: Number(fila.costo_promedio_mxn || 0),
     concepto_recepcion_id: null,
     solicitud_inventario_detalle_id: detalleId,
     etapa_solicitud: etapa,
@@ -14720,7 +14757,7 @@ async function registrarAjuste(data, userId) {
         producto_id: producto.id,
         tipo: data.tipo,
         cantidad,
-        costo_unitario_mxn: null,
+        costo_unitario_mxn: data.costo_unitario_mxn ?? null,
         concepto_recepcion_id: null,
         centro_costo_id: centroCostoId,
         comentario: data.comentario ?? null,
@@ -14728,7 +14765,7 @@ async function registrarAjuste(data, userId) {
       }, {
         transaction
       });
-      await (0,_existencias_service_js__WEBPACK_IMPORTED_MODULE_13__/* .sumarExistencia */ ._)(almacen.id, producto.id, cantidad, transaction);
+      await (0,_existencias_service_js__WEBPACK_IMPORTED_MODULE_13__/* .sumarExistencia */ ._)(almacen.id, producto.id, cantidad, transaction, data.costo_unitario_mxn ?? null);
     } else {
       movimiento = await descontarExistenciaEnTx(transaction, {
         almacen,
@@ -15259,7 +15296,7 @@ async function recibirSolicitudInventario(id, body, userId) {
       }, {
         transaction
       });
-      await (0,_existencias_service_js__WEBPACK_IMPORTED_MODULE_16__/* .sumarExistencia */ ._)(almacenDestino.id, detalle.producto_id, cantidad, transaction);
+      await (0,_existencias_service_js__WEBPACK_IMPORTED_MODULE_16__/* .sumarExistencia */ ._)(almacenDestino.id, detalle.producto_id, cantidad, transaction, surtido?.costo_unitario_mxn != null ? Number(surtido.costo_unitario_mxn) : null);
     }
     const anterior = solicitud.estado;
     solicitud.estado = lineas.every(l => l.cantidad === l.cantidadSurtida) ? 'completada' : 'completada_parcial';
@@ -15329,6 +15366,7 @@ const ajusteSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   producto_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
   tipo: zod__WEBPACK_IMPORTED_MODULE_0__.z.enum(['ajuste_positivo', 'ajuste_negativo']),
   centro_costo_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY.nullable().optional(),
+  costo_unitario_mxn: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().min(0).max(999999999999.9999).nullable().optional(),
   cantidad: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().positive().max(999999999999.99),
   comentario: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(500).nullable().optional()
 });
