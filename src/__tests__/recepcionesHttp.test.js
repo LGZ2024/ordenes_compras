@@ -71,7 +71,9 @@ describeDb('recepciones HTTP', () => {
       empresa_id: empresa.id,
       nombre: `Rcp Prod ${suffix}`,
       clasificacion: 'P',
-      unidad_medida_id: unidad.id
+      unidad_medida_id: unidad.id,
+      // Sin control de inventario: este archivo no prueba stock (ver inventarioHttp)
+      controla_inventario: false
     })
     const proveedor = await Proveedor.create({ razon_social: `Rcp Prov ${suffix}` })
     const [cond] = await CondicionPago.findOrCreate({ where: { nombre: 'Rcp Cond Términos' } })
@@ -456,7 +458,8 @@ describeDb('recepciones HTTP', () => {
       empresa_id: empresa.id,
       nombre: `Rcp Prod G ${suffix}`,
       clasificacion: 'P',
-      unidad_medida_id: unidad.id
+      unidad_medida_id: unidad.id,
+      controla_inventario: false
     })
     const proveedor = await Proveedor.create({ razon_social: `Rcp Prov G ${suffix}` })
     const [cond] = await CondicionPago.findOrCreate({ where: { nombre: 'Rcp Cond Términos' } })

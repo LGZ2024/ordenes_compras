@@ -1,0 +1,372 @@
+import { afterAll, describe, expect, it } from '@jest/globals'
+import express from 'express'
+import cookieParser from 'cookie-parser'
+import { setupAssociations } from '../config/modelAssociations.js'
+import { cleanupFixtures } from '../modules/users/tests/helpers/cleanup.js'
+import { csrfProtection } from '../shared/middleware/csrf.js'
+import { errorHandler } from '../shared/middleware/error500Middleware.js'
+import { usuariosModuleRouter } from '../modules/users/routes/index.js'
+import { solicitudesRouter } from '../modules/compras/routes/solicitudes.routes.js'
+import { cotizacionesRouter } from '../modules/compras/routes/cotizaciones.routes.js'
+import { presupuestosRouter } from '../modules/compras/routes/presupuestos.routes.js'
+import { ordenesRouter } from '../modules/compras/routes/ordenes.routes.js'
+import { recepcionesRouter } from '../modules/compras/routes/recepciones.routes.js'
+import { Rol } from '../models/roles.js'
+import { Permiso } from '../models/permisos.js'
+import { RolPermiso } from '../models/rol_permisos.js'
+import { Usuario } from '../models/usuarios.js'
+import { Empresa } from '../models/empresas.js'
+import { UsuarioEmpresa } from '../models/usuario_empresas.js'
+import { CentroCosto } from '../models/centros_costos.js'
+import { Proveedor } from '../models/proveedores.js'
+import { Producto } from '../models/productos.js'
+import { Servicio } from '../models/servicios.js'
+import { UnidadMedida } from '../models/unidades_medidas.js'
+import { CondicionPago } from '../models/condiciones_pago.js'
+import { Almacen } from '../models/almacenes.js'
+import { MovimientoInventario } from '../models/movimientos_inventario.js'
+import { InventarioExistencia } from '../models/inventario_existencias.js'
+
+const describeDb = process.env.RUN_DB_TESTS === '1' ? describe : describe.skip
+
+const cookiePair = (setCookie, name) => {
+  const match = new RegExp(`${name}=([^;]+)`).exec(setCookie || '')
+  return match ? match[1] : null
+}
+
+describeDb('inventario entradas desde recepcion', () => {
+  afterAll(
+    () =>
+      cleanupFixtures([
+        'inv-admin-',
+        'Inv E2E ',
+        'Inv Emp ',
+        'Inv Centro ',
+        'Inv Prod ',
+        'Inv Serv ',
+        'Inv Prov ',
+        'Inv Alm ',
+        'INVU',
+        'INVA',
+        'INVS'
+      ]),
+    60000
+  )
+
+  it('entrada automatica, almacen requerido, suma parciales y bloqueos', async () => {
+    setupAssociations()
+    const suffix = Date.now()
+
+    const empresa = await Empresa.create({ nombre: `Inv Emp ${suffix}` })
+    const centro = await CentroCosto.create({
+      empresa_id: empresa.id,
+      clave: `IC${suffix % 10000}`,
+      nombre: `Inv Centro ${suffix}`
+    })
+    const unidad = await UnidadMedida.create({
+      codigo: `INVU${suffix % 10000000}`,
+      nombre: `Unidad Inv ${suffix}`
+    })
+    const productoControl = await Producto.create({
+      empresa_id: empresa.id,
+      nombre: `Inv Prod control ${suffix}`,
+      clasificacion: 'P',
+      unidad_medida_id: unidad.id,
+      controla_inventario: true
+    })
+    const productoNoControl = await Producto.create({
+      empresa_id: empresa.id,
+      nombre: `Inv Prod libre ${suffix}`,
+      clasificacion: 'P',
+      unidad_medida_id: unidad.id,
+      controla_inventario: false
+    })
+    const servicio = await Servicio.create({
+      empresa_id: empresa.id,
+      codigo: `INVS${suffix % 10000000}`,
+      nombre: `Inv Serv ${suffix}`,
+      unidad_medida_id: unidad.id
+    })
+    const almacen = await Almacen.create({
+      empresa_id: empresa.id,
+      codigo: `INVA${suffix % 100000}`,
+      nombre: `Inv Alm ${suffix}`
+    })
+    const proveedor = await Proveedor.create({ razon_social: `Inv Prov ${suffix}` })
+    const [cond] = await CondicionPago.findOrCreate({ where: { nombre: 'Inv Cond Terminos' } })
+
+    const PERMS = [
+      'recepciones:gestionar',
+      'ordenes:gestionar',
+      'ordenes:aprobar',
+      'solicitudes:gestionar',
+      'solicitudes:aprobar',
+      'cotizaciones:gestionar',
+      'cotizaciones:seleccionar'
+    ]
+    const rol = await Rol.create({ nombre: `inv-admin-rol-${suffix}` })
+    for (const nombre of PERMS) {
+      const [permiso] = await Permiso.findOrCreate({ where: { nombre } })
+      await RolPermiso.findOrCreate({ where: { rol_id: rol.id, permiso_id: permiso.id } })
+    }
+    const admin = await Usuario.create({
+      nombre_completo: 'inv-admin',
+      usuario: `inv-admin-${suffix}`,
+      password: 'Secret123!',
+      rol_id: rol.id
+    })
+    await UsuarioEmpresa.create({ usuario_id: admin.id, empresa_id: empresa.id })
+
+    const app = express()
+    app.use(cookieParser())
+    app.use(express.json())
+    app.use(csrfProtection)
+    app.get('/', (_req, res) => res.send('ok'))
+    app.use('/api/usuarios', usuariosModuleRouter)
+    app.use('/api/solicitudes', solicitudesRouter)
+    app.use('/api/cotizaciones', cotizacionesRouter)
+    app.use('/api/presupuestos', presupuestosRouter)
+    app.use('/api/ordenes', ordenesRouter)
+    app.use('/api/recepciones', recepcionesRouter)
+    app.use(errorHandler)
+    const server = app.listen(0)
+    const base = `http://127.0.0.1:${server.address().port}`
+
+    const login = async (usuario) => {
+      const indexRes = await fetch(`${base}/`)
+      const csrf = cookiePair(indexRes.headers.get('set-cookie'), 'csrf_token')
+      const loginRes = await fetch(`${base}/api/usuarios/login`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-csrf-token': csrf,
+          Cookie: `csrf_token=${csrf}`
+        },
+        body: JSON.stringify({ user: usuario.usuario, password: 'Secret123!' })
+      })
+      expect(loginRes.status).toBe(200)
+      const token = cookiePair(loginRes.headers.get('set-cookie'), 'access_token')
+      return {
+        Cookie: `csrf_token=${csrf}; access_token=${token}`,
+        'x-csrf-token': csrf,
+        'Content-Type': 'application/json'
+      }
+    }
+
+    const crearOCEnviada = async (S, ref, cantidad = 10) => {
+      const esServicio = ref.tipo === 'servicio'
+      const n = `${suffix}-${Math.floor(Math.random() * 100000)}`
+      const solRes = await fetch(`${base}/api/solicitudes`, {
+        method: 'POST',
+        headers: S,
+        body: JSON.stringify({
+          empresa_id: empresa.id,
+          centro_costo_id: centro.id,
+          tipo: esServicio ? 'servicio' : 'material',
+          descripcion: `Inv E2E sol ${n} ${suffix}`,
+          justificacion: 'inventario test',
+          fecha_solicitud: '2026-12-10',
+          conceptos: [
+            {
+              descripcion: `Renglon ${n}`,
+              tipo_concepto: ref.tipo,
+              ...(esServicio ? { servicio_id: ref.id } : { producto_id: ref.id }),
+              cantidad,
+              precio_estimado: 5.5
+            }
+          ]
+        })
+      })
+      expect(solRes.status).toBe(201)
+      const sol = (await solRes.json()).data
+      expect(
+        (await fetch(`${base}/api/solicitudes/${sol.id}/aprobar`, { method: 'POST', headers: S }))
+          .status
+      ).toBe(200)
+
+      const cotRes = await fetch(`${base}/api/cotizaciones`, {
+        method: 'POST',
+        headers: S,
+        body: JSON.stringify({
+          solicitud_id: sol.id,
+          proveedor_id: proveedor.id,
+          fecha_cotizacion: '2026-12-10',
+          fecha_vigencia: '2026-12-31',
+          dias_entrega: 5,
+          condicion_pago_id: cond.id,
+          conceptos: [
+            {
+              concepto_solicitud_id: sol.conceptos[0].id,
+              descripcion: `Cot ${n}`,
+              tipo_concepto: ref.tipo,
+              ...(esServicio ? { servicio_id: ref.id } : { producto_id: ref.id }),
+              cantidad,
+              precio_unitario: 5.5,
+              impuestos: []
+            }
+          ]
+        })
+      })
+      expect(cotRes.status).toBe(201)
+      const cot = (await cotRes.json()).data
+      expect(
+        (await fetch(`${base}/api/cotizaciones/${cot.id}/recibir`, { method: 'POST', headers: S }))
+          .status
+      ).toBe(200)
+      expect(
+        (
+          await fetch(`${base}/api/cotizaciones/${cot.id}/seleccionar`, {
+            method: 'POST',
+            headers: S
+          })
+        ).status
+      ).toBe(200)
+
+      const createRes = await fetch(`${base}/api/ordenes`, {
+        method: 'POST',
+        headers: S,
+        body: JSON.stringify({
+          cotizacion_id: cot.id,
+          fecha_orden: '2026-12-12',
+          conceptos: [{ concepto_cotizacion_id: cot.conceptos[0].id, cantidad }]
+        })
+      })
+      expect(createRes.status).toBe(201)
+      const orden = (await createRes.json()).data
+      expect(
+        (
+          await fetch(`${base}/api/ordenes/${orden.id}/aprobadores`, {
+            method: 'PUT',
+            headers: S,
+            body: JSON.stringify({ aprobadores: [{ aprobador_id: admin.id, nivel: 1 }] })
+          })
+        ).status
+      ).toBe(200)
+      expect(
+        (
+          await fetch(`${base}/api/ordenes/${orden.id}/enviar-aprobacion`, {
+            method: 'POST',
+            headers: S
+          })
+        ).status
+      ).toBe(200)
+      expect(
+        (
+          await fetch(`${base}/api/ordenes/${orden.id}/aprobaciones/1/decidir`, {
+            method: 'POST',
+            headers: S,
+            body: JSON.stringify({ estado: 'aprobada' })
+          })
+        ).status
+      ).toBe(200)
+      expect(
+        (await fetch(`${base}/api/ordenes/${orden.id}/enviar`, { method: 'POST', headers: S }))
+          .status
+      ).toBe(200)
+      const det = (await (await fetch(`${base}/api/ordenes/${orden.id}`, { headers: S })).json())
+        .data
+      expect(det.estado).toBe('enviada')
+      return det
+    }
+
+    const postRecepcion = async (S, ordenId, lineaId, cantidad, almacenId) =>
+      fetch(`${base}/api/recepciones`, {
+        method: 'POST',
+        headers: S,
+        body: JSON.stringify({
+          orden_compra_id: ordenId,
+          fecha_recepcion: '2026-12-12',
+          ...(almacenId ? { almacen_id: almacenId } : {}),
+          conceptos: [{ concepto_orden_id: lineaId, cantidad_recibida: cantidad }]
+        })
+      })
+
+    try {
+      const S = await login(admin)
+
+      // (b) producto con control sin almacen -> 400
+      const orden1 = await crearOCEnviada(S, { tipo: 'producto', id: productoControl.id }, 10)
+      const linea1 = orden1.conceptos[0]
+      const sinAlmacen = await postRecepcion(S, orden1.id, linea1.id, 4, null)
+      expect(sinAlmacen.status).toBe(400)
+
+      // (a) con almacen -> movimiento entrada + existencia
+      const conAlmacenRes = await postRecepcion(S, orden1.id, linea1.id, 4, almacen.id)
+      expect(conAlmacenRes.status).toBe(201)
+      const recep1 = (await conAlmacenRes.json()).data
+      const mov1 = await MovimientoInventario.findOne({
+        where: { concepto_recepcion_id: recep1.conceptos[0].id }
+      })
+      expect(mov1).not.toBeNull()
+      expect(mov1.tipo).toBe('entrada')
+      expect(Number(mov1.cantidad)).toBe(4)
+      expect(Number(mov1.costo_unitario_mxn)).toBe(5.5)
+      const ex1 = await InventarioExistencia.findOne({
+        where: { almacen_id: almacen.id, producto_id: productoControl.id }
+      })
+      expect(Number(ex1.cantidad_existente)).toBe(4)
+
+      // (e) segunda parcial acumula en la misma existencia
+      const segunda = await postRecepcion(S, orden1.id, linea1.id, 3, almacen.id)
+      expect(segunda.status).toBe(201)
+      const ex2 = await InventarioExistencia.findOne({
+        where: { almacen_id: almacen.id, producto_id: productoControl.id }
+      })
+      expect(Number(ex2.cantidad_existente)).toBe(7)
+
+      // (h) update conceptos -> 409; solo observaciones -> 200
+      const updConceptos = await fetch(`${base}/api/recepciones/${recep1.id}`, {
+        method: 'PATCH',
+        headers: S,
+        body: JSON.stringify({
+          conceptos: [{ concepto_orden_id: linea1.id, cantidad_recibida: 4 }]
+        })
+      })
+      expect(updConceptos.status).toBe(409)
+      const updObs = await fetch(`${base}/api/recepciones/${recep1.id}`, {
+        method: 'PATCH',
+        headers: S,
+        body: JSON.stringify({ observaciones: 'nota inv' })
+      })
+      expect(updObs.status).toBe(200)
+
+      // (i) delete con movimientos -> 409
+      const del = await fetch(`${base}/api/recepciones/${recep1.id}`, {
+        method: 'DELETE',
+        headers: S
+      })
+      expect(del.status).toBe(409)
+
+      // (f) linea en cero: sin movimiento ni exigencia de almacen
+      const ordenCero = await crearOCEnviada(S, { tipo: 'producto', id: productoControl.id }, 5)
+      const ceroRes = await postRecepcion(S, ordenCero.id, ordenCero.conceptos[0].id, 0, null)
+      expect(ceroRes.status).toBe(201)
+      const recepCero = (await ceroRes.json()).data
+      const movCero = await MovimientoInventario.count({
+        where: { concepto_recepcion_id: recepCero.conceptos[0].id }
+      })
+      expect(movCero).toBe(0)
+
+      // (d) producto sin control: sin almacen y sin movimiento
+      const ordenLibre = await crearOCEnviada(S, { tipo: 'producto', id: productoNoControl.id }, 5)
+      const libreRes = await postRecepcion(S, ordenLibre.id, ordenLibre.conceptos[0].id, 5, null)
+      expect(libreRes.status).toBe(201)
+      expect(
+        await MovimientoInventario.count({ where: { producto_id: productoNoControl.id } })
+      ).toBe(0)
+
+      // (c) servicio: sin almacen y sin movimiento
+      const ordenServ = await crearOCEnviada(S, { tipo: 'servicio', id: servicio.id }, 5)
+      const servRes = await postRecepcion(S, ordenServ.id, ordenServ.conceptos[0].id, 5, null)
+      expect(servRes.status).toBe(201)
+      const recepServ = (await servRes.json()).data
+      expect(
+        await MovimientoInventario.count({
+          where: { concepto_recepcion_id: recepServ.conceptos[0].id }
+        })
+      ).toBe(0)
+    } finally {
+      server.close()
+    }
+  })
+})

@@ -33,6 +33,8 @@ import { ConceptoRecepcion } from '../../../../models/conceptos_recepcion.js'
 import { FacturaProveedor } from '../../../../models/facturas_proveedor.js'
 import { ConceptoFactura } from '../../../../models/conceptos_factura.js'
 import { ConceptoFacturaImpuesto } from '../../../../models/conceptos_factura_impuestos.js'
+import { MovimientoInventario } from '../../../../models/movimientos_inventario.js'
+import { InventarioExistencia } from '../../../../models/inventario_existencias.js'
 
 const likeAny = (field, prefixes) => ({
   [Op.or]: prefixes.map((prefix) => ({ [field]: { [Op.like]: `${prefix}%` } }))
@@ -80,6 +82,16 @@ export async function cleanupFixtures(prefixes) {
       })
       const recepcionIds = recepciones.map((r) => r.id)
       if (recepcionIds.length) {
+        // Movimientos de inventario primero (FK a conceptos_recepcion/productos/almacenes)
+        const conceptosRec = await ConceptoRecepcion.findAll({
+          where: { recepcion_id: recepcionIds },
+          attributes: ['id']
+        })
+        if (conceptosRec.length) {
+          await MovimientoInventario.destroy({
+            where: { concepto_recepcion_id: conceptosRec.map((c) => c.id) }
+          })
+        }
         await ConceptoRecepcion.destroy({
           where: { recepcion_id: recepcionIds },
           force: true
@@ -195,6 +207,25 @@ export async function cleanupFixtures(prefixes) {
       await MovimientoPresupuesto.destroy({ where: { presupuesto_id: presupuestoIds } })
       await PresupuestoCentroCosto.destroy({ where: { id: presupuestoIds } })
     }
+  }
+
+  // Existencias y movimientos sueltos (ajustes) antes que productos/almacenes (FK)
+  const productosInv = await Producto.findAll({
+    where: likeAny('nombre', prefixes),
+    attributes: ['id']
+  })
+  const almacenesInv = await Almacen.findAll({
+    where: likeAny('nombre', prefixes),
+    attributes: ['id']
+  })
+  const productoInvIds = productosInv.map((p) => p.id)
+  const almacenInvIds = almacenesInv.map((a) => a.id)
+  if (productoInvIds.length || almacenInvIds.length) {
+    const condInv = []
+    if (productoInvIds.length) condInv.push({ producto_id: productoInvIds })
+    if (almacenInvIds.length) condInv.push({ almacen_id: almacenInvIds })
+    await MovimientoInventario.destroy({ where: { [Op.or]: condInv } })
+    await InventarioExistencia.destroy({ where: { [Op.or]: condInv } })
   }
 
   // Catálogos por empresa se borran antes que sus empresas (FK)

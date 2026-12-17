@@ -7,6 +7,9 @@ import { ConceptoOrdenCompra } from '../../../models/conceptos_orden_compra.js'
 import { SolicitudCompra } from '../../../models/solicitudes_compras.js'
 import { Proveedor } from '../../../models/proveedores.js'
 import { Almacen } from '../../../models/almacenes.js'
+import { Producto } from '../../../models/productos.js'
+import { MovimientoInventario } from '../../../models/movimientos_inventario.js'
+import { sumarExistencia } from '../../inventario/services/existencias.service.js'
 import { Usuario } from '../../../models/usuarios.js'
 import { HistorialEstado } from '../../../models/historial_estados.js'
 import { parseListQuery } from '../../../shared/utils/listQuery.js'
@@ -143,6 +146,83 @@ const assertAlmacenDeOrden = async (almacenId, orden, transaction) => {
   }
 }
 
+const round4 = (n) => Math.round(Number(n) * 10000) / 10000
+
+// Entrada de inventario por linea recibida de producto con control (misma tx que la recepcion):
+// servicio o producto sin control no genera movimiento; cantidad 0 tampoco.
+const registrarEntradasInventario = async ({
+  conceptosCreados,
+  conceptosOrden,
+  orden,
+  almacenId,
+  userId,
+  transaction
+}) => {
+  const ordenPorId = new Map(conceptosOrden.map((c) => [c.id, c]))
+  const candidatas = conceptosCreados
+    .map((creado) => ({ creado, conceptoOrden: ordenPorId.get(creado.concepto_orden_id) }))
+    .filter(
+      ({ creado, conceptoOrden }) =>
+        conceptoOrden?.tipo_concepto === 'producto' &&
+        conceptoOrden.producto_id &&
+        Number(creado.cantidad_recibida) > 0
+    )
+  if (!candidatas.length) return 0
+
+  const productos = await Producto.findAll({
+    where: { id: [...new Set(candidatas.map((l) => l.conceptoOrden.producto_id))] },
+    attributes: ['id', 'controla_inventario'],
+    transaction
+  })
+  const controlIds = new Set(
+    productos.filter((p) => p.controla_inventario).map((p) => p.id)
+  )
+  const lineas = candidatas.filter((l) => controlIds.has(l.conceptoOrden.producto_id))
+  if (!lineas.length) return 0
+  if (almacenId == null) {
+    throw new ValidationError('El almacén es requerido para productos inventariables')
+  }
+
+  const tipoCambio = Number(orden.tipo_cambio_mxn || 1)
+  for (const { creado, conceptoOrden } of lineas) {
+    const cantidad = Number(creado.cantidad_recibida)
+    await MovimientoInventario.create(
+      {
+        almacen_id: almacenId,
+        producto_id: conceptoOrden.producto_id,
+        tipo: 'entrada',
+        cantidad,
+        costo_unitario_mxn: round4(Number(conceptoOrden.precio_unitario) * tipoCambio),
+        concepto_recepcion_id: creado.id,
+        usuario_id: userId
+      },
+      { transaction }
+    )
+    await sumarExistencia(almacenId, conceptoOrden.producto_id, cantidad, transaction)
+  }
+  return lineas.length
+}
+
+// Recepcion con movimientos ya posteo stock: conceptos/almacen quedan bloqueados
+// (update destruye y recrea conceptos); corregir via ajustes de inventario.
+const assertRecepcionSinInventario = async (recepcionId, transaction) => {
+  const conceptos = await ConceptoRecepcion.findAll({
+    where: { recepcion_id: recepcionId },
+    attributes: ['id'],
+    transaction
+  })
+  if (!conceptos.length) return
+  const conMovimientos = await MovimientoInventario.count({
+    where: { concepto_recepcion_id: conceptos.map((c) => c.id) },
+    transaction
+  })
+  if (conMovimientos > 0) {
+    throw new ConflictError(
+      'La recepción ya generó movimientos de inventario; corrija con ajustes'
+    )
+  }
+}
+
 const validarLineas = async (orden, lineas, excludeId, transaction) => {
   const ids = lineas.map((l) => l.concepto_orden_id)
   if (new Set(ids).size !== ids.length) {
@@ -186,7 +266,7 @@ export async function createRecepcion(data, userId) {
       return await sequelize.transaction(async (transaction) => {
         const orden = await cargarOrdenEnviada(data.orden_compra_id, userId, transaction)
         await assertAlmacenDeOrden(data.almacen_id, orden, transaction)
-        await validarLineas(orden, data.conceptos, null, transaction)
+        const conceptosOrden = await validarLineas(orden, data.conceptos, null, transaction)
 
         const folio = await nextFolioRecepcion(transaction)
         const recepcion = await Recepcion.create(
@@ -202,7 +282,7 @@ export async function createRecepcion(data, userId) {
           { transaction }
         )
 
-        await ConceptoRecepcion.bulkCreate(
+        const conceptosCreados = await ConceptoRecepcion.bulkCreate(
           data.conceptos.map((linea) => ({
             ...linea,
             recepcion_id: recepcion.id,
@@ -210,6 +290,15 @@ export async function createRecepcion(data, userId) {
           })),
           { transaction }
         )
+
+        await registrarEntradasInventario({
+          conceptosCreados,
+          conceptosOrden,
+          orden,
+          almacenId: data.almacen_id ?? null,
+          userId,
+          transaction
+        })
 
         const estado = await recalcularEstado(recepcion, transaction)
         recepcion.estado = estado
@@ -251,6 +340,13 @@ export async function updateRecepcion(id, data, userId) {
       'Solo se pueden modificar recepciones de ordenes enviadas'
     )
     // paridad trg_recepciones_validacion_bu (la orden ya está lockeada arriba)
+
+    const cambiaAlmacen =
+      data.almacen_id !== undefined &&
+      String(data.almacen_id ?? '') !== String(recepcion.almacen_id ?? '')
+    if (data.conceptos || cambiaAlmacen) {
+      await assertRecepcionSinInventario(recepcion.id, transaction)
+    }
 
     if (data.almacen_id !== undefined) {
       await assertAlmacenDeOrden(data.almacen_id, orden, transaction)
@@ -306,6 +402,7 @@ export async function deleteRecepcion(id, userId) {
       transaction,
       'Solo se pueden modificar recepciones de ordenes enviadas'
     )
+    await assertRecepcionSinInventario(recepcion.id, transaction)
     // sin delete físico (paridad trg_recepciones_validacion_bd): soft-delete
     await recepcion.destroy({ transaction })
     return { id: recepcion.id }
