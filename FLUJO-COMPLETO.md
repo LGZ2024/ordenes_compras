@@ -458,6 +458,49 @@ Solo desde `recibida`. Al seleccionar:
 siguiente. Re-seleccionar otra cotización es posible mientras no haya orden
 activa.
 
+### 6.4 Cómo se trabaja una cotización (guía de captura)
+
+Secuencia operativa para presentar el módulo:
+
+1. La solicitud está **aprobada**. Se crea **una cotización por proveedor**
+   (pueden coexistir varias de distintos proveedores para comparar ofertas;
+   mismo proveedor + misma solicitud = duplicada).
+2. Cada renglón **cita un concepto de la solicitud** (tipo, producto/servicio
+   y descripción vienen bloqueados desde la solicitud) y se captura lo que
+   cotiza el proveedor: cantidad y precio. Los impuestos se agregan por
+   renglón con **+ Impuesto**.
+3. Si el proveedor tiene precios configurados en
+   **Proveedores → Precios**, el sistema sugiere el **precio de referencia**
+   bajo el renglón (botón «Aplicar precio de referencia», solo si la moneda
+   coincide con la moneda de la cotización).
+4. **Recibir** marca la cotización como recibida (exige términos completos:
+   vigencia, días de entrega, condición de pago y tipo de cambio si no es MXN).
+5. **Seleccionar** la ganadora (ver 6.1/6.3 y la excepción de orden activa).
+
+Campos del renglón (todos los conceptos traen `?` de ayuda en pantalla):
+
+| Campo | Qué es / cómo se llena |
+|---|---|
+| Tipo | Producto o servicio; viene de la solicitud, no se cambia |
+| Producto / Servicio | El cotizado; debe coincidir con el del renglón solicitado |
+| Descripción | Texto del renglón de la solicitud (solo lectura) |
+| Cantidad `*` | Lo que cotizas de ese renglón; **no mayor** a la solicitada |
+| Precio unitario `*` | Lo que cobra el proveedor por unidad, **antes de impuestos** |
+| Código `*` (impuesto) | Clave del impuesto (`IVA16`, `IEPS`, `ISR`…), sale en la cotización/factura del proveedor |
+| Tipo `*` (impuesto) | **Traslado**: se suma (ej. IVA) · **Retención**: se resta de lo que se paga (ej. ISR retenido) |
+| Factor `*` | **Tasa**: % sobre el importe · **Cuota**: monto fijo por unidad · **Exento**: sin impuesto |
+| Tasa/Cuota `*` | Tasa → porcentaje (`16` = 16%); Cuota → monto fijo; Exento → vacío |
+| Base | Calculada sola: cantidad × precio unitario (solo lectura) |
+
+Ejemplo numérico (el de la pantalla): 10 uds × $150.00 = **base $1,500.00**;
+IVA16 Tasa 16 → impuesto **$240.00**; total del renglón **$1,740.00**. La
+cabecera muestra en vivo Subtotal / Impuestos / Retenciones / Total, y el
+servidor siempre recalcula (lo capturado en base/importe del cliente se ignora).
+
+Si el proveedor ajusta su oferta, no se edita la historia: **Nueva versión**
+desde la cotización `recibida|rechazada` sin orden (copia conceptos e impuestos
+a una v+1 en borrador; ver 6.1).
+
 ---
 
 ## 7. Paso 3 · Orden de compra
