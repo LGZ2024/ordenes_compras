@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import sequelize from '../../../db/db.js'
 import { assertEmpresaAsignada } from '../../../shared/utils/empresaAccess.js'
 import { ConflictError, NotFoundError, ValidationError } from '../../../shared/utils/CustomError.js'
@@ -42,13 +43,25 @@ export function crearServicioAdjuntos(config) {
   }
 
   async function subir(entidadId, archivo, userId) {
-    if (!archivo?.data?.length) {
+    // express-fileupload en prod usa temp files: data viene vacío y el
+    // contenido está en tempFilePath (en tests con memoria, en data).
+    let buffer = archivo?.data?.length ? archivo.data : null
+    if (!buffer && archivo?.tempFilePath) {
+      try {
+        buffer = await readFile(archivo.tempFilePath)
+      } catch {
+        buffer = null
+      } finally {
+        await borrarArchivo(archivo.tempFilePath)
+      }
+    }
+    if (!buffer?.length) {
       throw new ValidationError('Debe enviar un archivo')
     }
-    if (archivo.data.length > MAX_BYTES_DOCUMENTO) {
+    if (buffer.length > MAX_BYTES_DOCUMENTO) {
       throw new ValidationError('El archivo excede el máximo de 10 MB')
     }
-    const detectado = await detectarDocumento(archivo.data)
+    const detectado = await detectarDocumento(buffer)
     if (!detectado || !tiposPermitidos.includes(detectado.tipo)) {
       throw new ValidationError(
         tiposPermitidos.includes('imagen')
@@ -66,10 +79,10 @@ export function crearServicioAdjuntos(config) {
           throw new ConflictError('No se pueden adjuntar documentos en este estado')
         }
         if (detectado.tipo === 'xml' && validarXml) {
-          await validarXml({ entidad, buffer: archivo.data }, transaction)
+          await validarXml({ entidad, buffer }, transaction)
         }
 
-        const guardado = await guardarArchivo(carpeta, entidad.id, detectado.tipo, archivo.data)
+        const guardado = await guardarArchivo(carpeta, entidad.id, detectado.tipo, buffer)
         rutaAbsoluta = guardado.rutaAbsoluta
 
         const documento = await ModeloDocumento.create(
@@ -79,7 +92,7 @@ export function crearServicioAdjuntos(config) {
             nombre_original: nombreSeguro(archivo.name),
             ruta_relativa: guardado.rutaRelativa,
             mime: detectado.mime,
-            tamano_bytes: archivo.data.length,
+            tamano_bytes: buffer.length,
             created_by: userId
           },
           { transaction }

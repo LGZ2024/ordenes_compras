@@ -160,7 +160,8 @@ describeDb('adjuntos orden y pago HTTP', () => {
 
     const app = express()
     app.use(cookieParser())
-    app.use(fileUpload())
+    // Modo temp-files como prod (server.mjs): el contenido NO viene en memoria
+    app.use(fileUpload({ useTempFiles: true, tempFileDir: join(paths.root, 'tmp') }))
     app.use(express.json())
     app.use(csrfProtection)
     app.get('/', (_req, res) => res.send('ok'))
