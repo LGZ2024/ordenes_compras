@@ -90,6 +90,11 @@ describe('view sources', () => {
     expect(js).toContain('conceptos')
     expect(js).toContain('/api/centros-costos/opciones')
     expect(js).toContain('/distribuciones')
+    // Productos/servicios del concepto se filtran por empresa de la solicitud y
+    // se recargan al cambiarla (antes: lista stale de todas las empresas del usuario)
+    expect(js).toContain('/api/productos/opciones?empresa_id=')
+    expect(js).toContain('/api/servicios/opciones?empresa_id=')
+    expect(js).toContain('refreshConceptoRefs')
     expect(html).toContain('data-can-gestionar=')
     expect(js).toContain('canManage')
     expect(js).toContain('if (nuevaBtn)')
@@ -247,7 +252,9 @@ describe('view sources', () => {
     expect(read('src/emails/index.js')).toContain('ordenCompra')
     expect(read('src/emails/templates/ordenCompra.template.js')).toContain('Orden de Compra')
     expect(read('src/modules/compras/routes/ordenes.routes.js')).toContain('enviar-proveedor')
-    expect(read('src/modules/compras/services/ordenes.service.js')).toContain('enviarOrdenProveedor')
+    expect(read('src/modules/compras/services/ordenes.service.js')).toContain(
+      'enviarOrdenProveedor'
+    )
     expect(read('package.json')).toContain('pdfkit')
     expect(html).toContain('id="ord-enviar-proveedor"')
     expect(js).toContain('ord-enviar-proveedor')

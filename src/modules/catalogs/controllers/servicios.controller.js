@@ -10,7 +10,7 @@ import { created, paginated, removed, success, updated } from '../../../shared/u
 
 export const serviciosController = {
   async opciones(req, res) {
-    return success(res, await serviciosOpciones(req.currentUser.id))
+    return success(res, await serviciosOpciones(req.currentUser.id, req.query.empresa_id))
   },
 
   async list(req, res) {

@@ -5,8 +5,16 @@ import { empresaIdsDeUsuario } from '../../../shared/utils/empresaAccess.js'
 
 const empresaInclude = [{ model: Empresa, as: 'empresa', attributes: ['id', 'nombre'] }]
 
-export async function productosOpciones(userId) {
+// empresaId opcional: si viene, se filtra a esa empresa (solo si el usuario la tiene
+// asignada; si no, lista vacía — nunca filtra a empresas ajenas al usuario).
+const scopeIds = async (userId, empresaId) => {
   const ids = await empresaIdsDeUsuario(userId)
+  if (!empresaId) return ids
+  return ids.filter((id) => String(id) === String(empresaId))
+}
+
+export async function productosOpciones(userId, empresaId) {
+  const ids = await scopeIds(userId, empresaId)
   if (!ids.length) return []
   return Producto.findAll({
     where: { empresa_id: ids, activo: true },
@@ -16,8 +24,8 @@ export async function productosOpciones(userId) {
   })
 }
 
-export async function serviciosOpciones(userId) {
-  const ids = await empresaIdsDeUsuario(userId)
+export async function serviciosOpciones(userId, empresaId) {
+  const ids = await scopeIds(userId, empresaId)
   if (!ids.length) return []
   return Servicio.findAll({
     where: { empresa_id: ids, activo: true },

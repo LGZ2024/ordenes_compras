@@ -28,7 +28,11 @@
 
   const toast = (text, ok = true) => {
     if (typeof Toastify !== 'function') return
-    Toastify({ text, duration: 2500, style: { background: ok ? '#28a745' : '#dc3545' } }).showToast()
+    Toastify({
+      text,
+      duration: 2500,
+      style: { background: ok ? '#28a745' : '#dc3545' }
+    }).showToast()
   }
 
   const readJson = async (res) => {
@@ -77,14 +81,26 @@
 
   const fillRefOptions = async (row, tipo) => {
     const select = row.querySelector('[data-con-ref]')
-    const endpoint = tipo === 'producto' ? '/api/productos/opciones' : '/api/servicios/opciones'
+    const empresaId = document.getElementById('solicitud-empresa')?.value
+    if (!empresaId) {
+      select.innerHTML = '<option value="">Selecciona una empresa primero</option>'
+      return
+    }
+    const endpoint =
+      tipo === 'producto'
+        ? `/api/productos/opciones?empresa_id=${empresaId}`
+        : `/api/servicios/opciones?empresa_id=${empresaId}`
     const opciones = await readJson(await window.apiFetch(endpoint))
-    select.innerHTML = opciones.data
-      .map((item) => {
-        const code = item.sku || item.codigo || ''
-        return `<option value="${item.id}">${escapeHtml(code ? `${code} — ${item.nombre}` : item.nombre)}</option>`
-      })
-      .join('')
+    const prev = select.value
+    select.innerHTML =
+      '<option value="">Seleccionar...</option>' +
+      opciones.data
+        .map((item) => {
+          const code = item.sku || item.codigo || ''
+          return `<option value="${item.id}">${escapeHtml(code ? `${code} — ${item.nombre}` : item.nombre)}</option>`
+        })
+        .join('')
+    if (prev && [...select.options].some((o) => o.value === prev)) select.value = prev
   }
 
   const getTipoGeneral = () => document.getElementById('solicitud-tipo').value
@@ -149,6 +165,19 @@
     })
   }
 
+  // Al cambiar empresa, los conceptos deben recargar productos/servicios de ESA empresa
+  // (el servidor rechaza refs de otra empresa aunque el usuario tenga acceso a ambas).
+  const refreshConceptoRefs = async () => {
+    const filas = [...document.querySelectorAll('#solicitud-conceptos .accion-fila')]
+    await Promise.all(
+      filas.map((row) =>
+        fillRefOptions(row, row.querySelector('[data-con-tipo]').value).catch((error) =>
+          toast(error.message, false)
+        )
+      )
+    )
+  }
+
   // Distribución por centro de costo
   let centrosDisponibles = []
 
@@ -188,8 +217,10 @@
   }
 
   const updateRepartoTotal = () => {
-    const total = [...document.querySelectorAll('#solicitud-reparto [data-rep-pct]')]
-      .reduce((sum, input) => sum + (Number(input.value) || 0), 0)
+    const total = [...document.querySelectorAll('#solicitud-reparto [data-rep-pct]')].reduce(
+      (sum, input) => sum + (Number(input.value) || 0),
+      0
+    )
     const totalEl = document.getElementById('reparto-pct-total')
     const avisoEl = document.getElementById('reparto-pct-aviso')
     if (totalEl) totalEl.textContent = total.toFixed(2).replace(/\.00$/, '')
@@ -209,9 +240,7 @@
 
   const updateRepartoSelects = () => {
     const selects = [...document.querySelectorAll('#solicitud-reparto [data-rep-centro]')]
-    const seleccionados = new Set(
-      selects.map((s) => s.value).filter((v) => v !== '')
-    )
+    const seleccionados = new Set(selects.map((s) => s.value).filter((v) => v !== ''))
     selects.forEach((select) => {
       const valorActual = select.value
       ;[...select.options].forEach((opt) => {
@@ -262,7 +291,10 @@
     }
     const total = datos.reduce((sum, r) => sum + r.porcentaje, 0)
     if (Math.abs(total - 100) > 0.01) {
-      return { ok: false, message: `La distribución debe sumar exactamente 100% (actual: ${total.toFixed(2)}%)` }
+      return {
+        ok: false,
+        message: `La distribución debe sumar exactamente 100% (actual: ${total.toFixed(2)}%)`
+      }
     }
     return { ok: true, message: '' }
   }
@@ -470,7 +502,9 @@
 
   const syncRepartoConceptoSelects = (conceptoEl) => {
     const selects = [...conceptoEl.querySelectorAll('[data-rep-centro]')]
-    const seleccionados = new Set(selects.map((select) => select.value).filter((valor) => valor !== ''))
+    const seleccionados = new Set(
+      selects.map((select) => select.value).filter((valor) => valor !== '')
+    )
     selects.forEach((select) => {
       const valorActual = select.value
       ;[...select.options].forEach((opt) => {
@@ -613,7 +647,8 @@
           return
         }
         if (centrosVistos.has(centroId)) {
-          const texto = fila.querySelector('[data-rep-centro]').selectedOptions[0]?.textContent || ''
+          const texto =
+            fila.querySelector('[data-rep-centro]').selectedOptions[0]?.textContent || ''
           toast(`Centro repetido en el mismo concepto: ${texto}`, false)
           return
         }
@@ -698,7 +733,9 @@
     })
   }
   document.getElementById('solicitud-cancelar').addEventListener('click', () => dialog.close())
-  document.getElementById('solicitud-cancelar-footer').addEventListener('click', () => dialog.close())
+  document
+    .getElementById('solicitud-cancelar-footer')
+    .addEventListener('click', () => dialog.close())
   document
     .getElementById('solicitud-add-concepto')
     .addEventListener('click', () => addConceptoRow())
@@ -706,6 +743,7 @@
   document.getElementById('solicitud-empresa').addEventListener('change', async (event) => {
     try {
       await loadCentrosDistribucion(event.target.value)
+      await refreshConceptoRefs()
     } catch (error) {
       toast(error.message, false)
     }

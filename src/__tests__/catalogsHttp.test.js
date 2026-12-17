@@ -683,6 +683,16 @@ describeDb('global catalogs HTTP', () => {
         await fetch(`${base}/api/productos/opciones`, { headers: cotS })
       ).json()
       expect(prodOps.data[0]).toHaveProperty('unidad_medida_id')
+      // Filtro por empresa: solo devuelve filas de esa empresa
+      const prodOpsFiltradas = await (
+        await fetch(`${base}/api/productos/opciones?empresa_id=${prodOps.data[0].empresa.id}`, {
+          headers: cotS
+        })
+      ).json()
+      expect(prodOpsFiltradas.data.length).toBeGreaterThan(0)
+      expect(prodOpsFiltradas.data.every((p) => p.empresa.id === prodOps.data[0].empresa.id)).toBe(
+        true
+      )
       // solicitudes consume empresas/opciones
       expect((await fetch(`${base}/api/empresas/opciones`, { headers: solS })).status).toBe(200)
       // presupuestos consume empresas/opciones y centros/opciones
