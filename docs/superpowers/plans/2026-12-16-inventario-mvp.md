@@ -1,6 +1,6 @@
 # Inventario MVP Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Cada recepción de producto inventariable genera su entrada de inventario y suma existencias por almacén, con consulta de existencias/movimientos y ajustes manuales corregibles.
 
@@ -41,12 +41,12 @@
 - Consumes: modelos existentes `MovimientoInventario` (`src/models/movimientos_inventario.js`), `InventarioExistencia` (`src/models/inventario_existencias.js`) — no se modifican.
 - Produces: tablas `movimientos_inventario` (FKs almacenes/productos/conceptos_recepcion/usuarios; únicos `uq_movimiento_inventario_recepcion`, `uq_movimiento_inventario_solicitud_etapa`) e `inventario_existencias` (PK `(almacen_id, producto_id)`, FKs, CHECK `cantidad_existente >= 0`); asociaciones `movimiento.almacen`, `movimiento.producto`, `movimiento.conceptoRecepcion`, `movimiento.usuario`, `existencia.almacen`, `existencia.producto`.
 
-- [ ] **Step 1: Test RED** — `inventarioMigrations.test.js` con patrón `catalogsMigrations.test.js` (`describeDb` gated por `RUN_DB_TESTS`): `showAllTables()` contiene ambas tablas; `SHOW INDEX` confirma PK compuesta y único `concepto_recepcion_id`; CHECK presente vía `SHOW CREATE TABLE` o insert crudo negativo rechazado → FAIL (tablas no existen).
-- [ ] **Step 2: Correr y ver fallar** — `$env:RUN_DB_TESTS='1'; npm test -- --testPathPattern="inventarioMigrations"` → FAIL.
-- [ ] **Step 3: Implementar migración** guarded (`tableExists` por tabla; `down` drop existencias→movimientos) creando columnas/FKs/únicos/CHECK espejo de los modelos.
-- [ ] **Step 4: Asociaciones** en `setupAssociations` según Interfaces; `node --check src/config/modelAssociations.js`.
-- [ ] **Step 5: Migrar ×2 y ver pasar** — `npm run db:migrate` (aplica) + segunda corrida "sin migraciones pendientes"; test → PASS.
-- [ ] **Step 6: Commit** — `feat(db): migracion de tablas de inventario`.
+- [x] **Step 1: Test RED** — `inventarioMigrations.test.js` con patrón `catalogsMigrations.test.js` (`describeDb` gated por `RUN_DB_TESTS`): `showAllTables()` contiene ambas tablas; `SHOW INDEX` confirma PK compuesta y único `concepto_recepcion_id`; CHECK presente vía `SHOW CREATE TABLE` o insert crudo negativo rechazado → FAIL (tablas no existen).
+- [x] **Step 2: Correr y ver fallar** — `$env:RUN_DB_TESTS='1'; npm test -- --testPathPattern="inventarioMigrations"` → FAIL.
+- [x] **Step 3: Implementar migración** guarded (`tableExists` por tabla; `down` drop existencias→movimientos) creando columnas/FKs/únicos/CHECK espejo de los modelos.
+- [x] **Step 4: Asociaciones** en `setupAssociations` según Interfaces; `node --check src/config/modelAssociations.js`.
+- [x] **Step 5: Migrar ×2 y ver pasar** — `npm run db:migrate` (aplica) + segunda corrida "sin migraciones pendientes"; test → PASS.
+- [x] **Step 6: Commit** — `feat(db): migracion de tablas de inventario`.
 
 ### Task 2: Entrada automática en recepción + bloqueos
 
@@ -59,10 +59,10 @@
 - Consumes: T1 tablas/asociaciones; productos vía `Producto.findAll({ where: { id: ids }, attributes: ['id','controla_inventario'] })` dentro de tx.
 - Produces: helper interno `registrarEntradasInventario({ conceptosCreados, conceptosOrden, orden, almacenId, userId, transaction })` en recepciones.service.js: por cada par (creado, orden) con `tipo_concepto='producto'`, control=true, `cantidad_recibida > 0` → crea movimiento entrada (`costo = round4(precio_unitario × (orden.tipo_cambio_mxn || 1))`) + `sumarExistencia`. Si hay inventariables y `almacenId == null` → `ValidationError('El almacén es requerido para productos inventariables')` ANTES de crear recepción. Helper `assertRecepcionSinInventario(recepcionId, transaction)`: busca movimientos por `concepto_recepcion_id IN (ids de conceptos de la recepción)`; si hay → `ConflictError('La recepción ya genero movimientos de inventario; corrija con ajustes')`.
 
-- [ ] **Step 1: Tests RED** en `inventarioHttp.test.js` (fixtures: reutilizar patrón de `recepcionesHttp.test.js` — orden enviada con producto control=true, almacen de su empresa): (a) recepción producto-control con almacén → 201, movimiento entrada existe con cantidad/costo, existencia = cantidad; (b) sin almacén → 400; (c) recepción solo servicio → 201 sin movimientos; (d) producto control=false → 201 sin movimientos; (e) 2 parciales mismo producto/almacén → existencia = suma (Review Focus 1); (f) línea `cantidad_recibida=0` única → sin movimiento ni exigencia almacén (Focus 5); (g) mixta producto+servicio → solo 1 movimiento (Focus 3); (h) update conceptos con movimientos → 409, update solo observaciones → 200 (Focus 2); (i) delete con movimientos → 409. Correr → FAIL (hoy: sin movimientos, sin bloqueos).
-- [ ] **Step 2: Implementar** `sumarExistencia` y hook en create (dentro de la tx existente, DESPUÉS de `bulkCreate` y antes de `recalcularEstado`); guard en update solo si `data.conceptos` presente o `data.almacen_id` distinto al actual (leer con lock ya existente); guard en delete antes de `destroy`.
-- [ ] **Step 3: Correr** `$env:RUN_DB_TESTS='1'; npm test -- --testPathPattern="inventarioHttp|recepcionesHttp"` → PASS (regresión recepción incluida); `node --check` en ambos services.
-- [ ] **Step 4: Commit** — `feat(recepciones): entrada automatica a inventario al recibir`.
+- [x] **Step 1: Tests RED** en `inventarioHttp.test.js` (fixtures: reutilizar patrón de `recepcionesHttp.test.js` — orden enviada con producto control=true, almacen de su empresa): (a) recepción producto-control con almacén → 201, movimiento entrada existe con cantidad/costo, existencia = cantidad; (b) sin almacén → 400; (c) recepción solo servicio → 201 sin movimientos; (d) producto control=false → 201 sin movimientos; (e) 2 parciales mismo producto/almacén → existencia = suma (Review Focus 1); (f) línea `cantidad_recibida=0` única → sin movimiento ni exigencia almacén (Focus 5); (g) mixta producto+servicio → solo 1 movimiento (Focus 3); (h) update conceptos con movimientos → 409, update solo observaciones → 200 (Focus 2); (i) delete con movimientos → 409. Correr → FAIL (hoy: sin movimientos, sin bloqueos).
+- [x] **Step 2: Implementar** `sumarExistencia` y hook en create (dentro de la tx existente, DESPUÉS de `bulkCreate` y antes de `recalcularEstado`); guard en update solo si `data.conceptos` presente o `data.almacen_id` distinto al actual (leer con lock ya existente); guard en delete antes de `destroy`.
+- [x] **Step 3: Correr** `$env:RUN_DB_TESTS='1'; npm test -- --testPathPattern="inventarioHttp|recepcionesHttp"` → PASS (regresión recepción incluida); `node --check` en ambos services.
+- [x] **Step 4: Commit** — `feat(recepciones): entrada automatica a inventario al recibir`.
 
 ### Task 3: API inventario (existencias, movimientos, ajustes) + permiso
 
@@ -80,10 +80,10 @@
   - `registrarAjuste(data, userId)` → tx: assert almacén activo + empresa asignada, producto de misma empresa (activo o no); positivo → movimiento (costo null) + `sumarExistencia`; negativo → `findOne` existencia `lock: UPDATE`, si `!fila || saldo < cantidad` → `ConflictError('Existencia insuficiente')`, si no movimiento + decremento update fila. Retorna movimiento/with include para respuesta.
   - Rutas: `GET /existencias`, `GET /movimientos`, `POST /ajustes`, todas `requirePermission('inventario:gestionar')`. Schema `ajusteSchema`: `almacen_id`, `producto_id` idSchema, `tipo` enum solo ajustes, `cantidad` number >0 máx 999999999999.99 (DECIMAL(14,2) espejo), `comentario` opcional máx 500.
 
-- [ ] **Step 1: Tests RED** en inventarioHttp: existencias lista solo empresas del usuario y refleja entrada T2; movimientos lista filtra por tipo; ajuste positivo suma y crea movimiento; ajuste negativo ≤ saldo descuenta; negativo > saldo → 409 (Focus 4a); negativo sin fila previa → 409 sin crash (Focus 4b); sin permiso → 403 en los 3 endpoints; almacén de empresa ajena en ajuste → 403/400 según assertEmpresaAsignada. Correr → FAIL.
-- [ ] **Step 2: Implementar** service/controller/routes/schema/mount + seeder; `npm run db:seed`.
-- [ ] **Step 3: Correr** inventarioHttp + seeders tests → PASS; `npm run lint` limpio.
-- [ ] **Step 4: Commit** — `feat(inventario): API de existencias, movimientos y ajustes`.
+- [x] **Step 1: Tests RED** en inventarioHttp: existencias lista solo empresas del usuario y refleja entrada T2; movimientos lista filtra por tipo; ajuste positivo suma y crea movimiento; ajuste negativo ≤ saldo descuenta; negativo > saldo → 409 (Focus 4a); negativo sin fila previa → 409 sin crash (Focus 4b); sin permiso → 403 en los 3 endpoints; almacén de empresa ajena en ajuste → 403/400 según assertEmpresaAsignada. Correr → FAIL.
+- [x] **Step 2: Implementar** service/controller/routes/schema/mount + seeder; `npm run db:seed`.
+- [x] **Step 3: Correr** inventarioHttp + seeders tests → PASS; `npm run lint` limpio.
+- [x] **Step 4: Commit** — `feat(inventario): API de existencias, movimientos y ajustes`.
 
 ### Task 4: Vista `/app/inventario` + sidebar + SW v42
 
@@ -95,20 +95,20 @@
 **Interfaces:**
 - Consumes: endpoints T3 (`/api/inventario/existencias`, `/movimientos`, `/ajustes`, `/api/almacenes/opciones`, `/api/empresas/opciones`, `/api/productos/opciones?empresa_id=`).
 
-- [ ] **Step 1: Pins RED** en appViews: vista contiene `data-view="inventario-view"` + tabla; JS contiene los 3 endpoints y `data-ajuste`; viewRoute count 18; sidebar contiene `inventario:gestionar`. Correr appViews → FAIL.
-- [ ] **Step 2: Implementar** EJS + JS (filtros empresa/almacén, paginación con clamp como resto de vistas, dialog ajuste con reload), viewRoute, sidebar, globs, SW v42.
-- [ ] **Step 3: Correr** `npm test -- --testPathPattern="appViews"` → PASS; `node --check public/js/inventario.js`; lint limpio.
-- [ ] **Step 4: Commit** — `feat(inventario): vista de existencias y ajustes (SW v42)`.
+- [x] **Step 1: Pins RED** en appViews: vista contiene `data-view="inventario-view"` + tabla; JS contiene los 3 endpoints y `data-ajuste`; viewRoute count 18; sidebar contiene `inventario:gestionar`. Correr appViews → FAIL.
+- [x] **Step 2: Implementar** EJS + JS (filtros empresa/almacén, paginación con clamp como resto de vistas, dialog ajuste con reload), viewRoute, sidebar, globs, SW v42.
+- [x] **Step 3: Correr** `npm test -- --testPathPattern="appViews"` → PASS; `node --check public/js/inventario.js`; lint limpio.
+- [x] **Step 4: Commit** — `feat(inventario): vista de existencias y ajustes (SW v42)`.
 
 ### Task 5: Verificación final + dist + cierre documental
 
 **Files:**
 - Modify: `dist/bundle.mjs` (rebuild), `docs/superpowers/plans/2026-12-16-inventario-mvp.md` (checkboxes), ledger `.superpowers/sdd/2026-12-16-inventario-mvp/progress.md` (crear)
 
-- [ ] `npm run db:migrate` ×2 sin pendientes; `npm run db:seed` idempotente.
-- [ ] `npm run lint` limpio.
-- [ ] `$env:RUN_DB_TESTS='1'; npm test -- -w 1` → todo verde (serial); `npm test` sin env → verde.
-- [ ] `npm run build:clean` → bundle regenerado commiteado (Passenger lo carga directo).
-- [ ] Ledger con tasks/commits/rulings; checkboxes del plan marcados; `git status` limpio; push `origin main`.
+- [x] `npm run db:migrate` ×2 sin pendientes; `npm run db:seed` idempotente.
+- [x] `npm run lint` limpio.
+- [x] `$env:RUN_DB_TESTS='1'; npm test -- -w 1` → todo verde (serial); `npm test` sin env → verde.
+- [x] `npm run build:clean` → bundle regenerado commiteado (Passenger lo carga directo).
+- [x] Ledger con tasks/commits/rulings; checkboxes del plan marcados; `git status` limpio; push `origin main`.
 
 **Fuera de alcance (explícito):** salidas por consumo, solicitudes_inventario/traspasos, devoluciones a proveedor, valuación promedio ponderado, pagos/CxP/tesorería, adjuntos.
