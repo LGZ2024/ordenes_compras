@@ -1217,15 +1217,28 @@ table {
   transition: transform 0.2s ease;
 }
 
-/* Marcas de campos obligatorios/opcionales en formularios (labels con .req / .opt) */
+/* Marcas de campos obligatorios/opcionales en formularios (labels con .req / .opt).
+   Las etiquetas van arriba a la derecha del label: en labels flex-column el ::after
+   quedaría como renglón propio debajo del input si fuera inline. */
+label.req,
+label.opt {
+  position: relative;
+}
+
 .req::after {
-  content: ' *';
+  content: '*';
+  position: absolute;
+  right: 0;
+  top: 0;
   color: #dc3545;
   font-weight: 700;
 }
 
 .opt::after {
-  content: ' (opcional)';
+  content: '(opcional)';
+  position: absolute;
+  right: 0;
+  top: 0;
   color: #6c757d;
   font-weight: 400;
   font-size: 0.82em;
