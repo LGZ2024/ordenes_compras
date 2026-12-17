@@ -251,6 +251,7 @@ export function setupAssociations() {
 
   // Recepciones de compra
   Recepcion.belongsTo(OrdenCompra, { foreignKey: 'orden_compra_id', as: 'orden' })
+  Recepcion.belongsTo(Almacen, { foreignKey: 'almacen_id', as: 'almacen' })
   Recepcion.belongsTo(Usuario, { foreignKey: 'recibido_por', as: 'recibidoPor' })
   Recepcion.hasMany(ConceptoRecepcion, { foreignKey: 'recepcion_id', as: 'conceptos' })
   OrdenCompra.hasMany(Recepcion, { foreignKey: 'orden_compra_id', as: 'recepciones' })

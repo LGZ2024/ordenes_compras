@@ -310,6 +310,10 @@ describe('view sources', () => {
     expect(js).toContain('pendiente')
     expect(js).toContain('formatDateOnly')
     expect(js).toContain('/api/recepciones/opciones-ordenes')
+    // selector de almacén en el alta (requerido para productos inventariables)
+    expect(html).toContain('id="recepcion-almacen"')
+    expect(js).toContain('/api/almacenes/opciones?empresa_id=')
+    expect(js).toContain('almacen_id:')
     // diálogos con CSS scoped: sin esto el contenido desborda el <dialog>
     // (ancho fit-content + .accion-fila flex sin min-width:0), ver capturas
     expect(html).toMatch(/#recepcion-dialog\s*\{[^}]*width:\s*min\(760px,\s*95vw\)/)

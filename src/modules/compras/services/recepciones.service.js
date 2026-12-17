@@ -264,6 +264,11 @@ const recepcionInclude = [
     as: 'recibidoPor',
     attributes: ['id', 'nombre_completo']
   },
+  {
+    model: Almacen,
+    as: 'almacen',
+    attributes: ['id', 'codigo', 'nombre']
+  },
   { model: ConceptoRecepcion, as: 'conceptos' }
 ]
 
@@ -429,6 +434,11 @@ export async function getRecepcion(id, userId, transaction) {
         model: Usuario,
         as: 'recibidoPor',
         attributes: ['id', 'nombre_completo']
+      },
+      {
+        model: Almacen,
+        as: 'almacen',
+        attributes: ['id', 'codigo', 'nombre']
       },
       {
         model: ConceptoRecepcion,

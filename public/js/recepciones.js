@@ -76,9 +76,27 @@
       .join('')
   }
 
+  const loadAlmacenes = async (empresaId) => {
+    const select = document.getElementById('recepcion-almacen')
+    const vacio = '<option value="">Sin almacén (servicios / no inventariable)</option>'
+    if (!empresaId) {
+      select.innerHTML = vacio
+      return
+    }
+    const data = await readJson(
+      await window.apiFetch(`/api/almacenes/opciones?empresa_id=${empresaId}`)
+    )
+    select.innerHTML =
+      vacio +
+      data.data
+        .map((a) => `<option value="${a.id}">${escapeHtml(`${a.codigo} — ${a.nombre}`)}</option>`)
+        .join('')
+  }
+
   const renderConceptos = (opcion) => {
     state.opcionOrden = opcion || null
     state.ordenId = opcion ? Number(opcion.id) : null
+    if (!opcion) loadAlmacenes(null).catch(() => {})
     document.getElementById('recepcion-orden-info').innerHTML = opcion
       ? `<p><strong>Orden:</strong> ${escapeHtml(opcion.folio)} — enviada</p>
          <p><strong>Proveedor:</strong> ${escapeHtml(opcion.proveedor.razon_social)}</p>`
@@ -125,6 +143,7 @@
       }
       select.value = String(opcion.id)
       renderConceptos(opcion)
+      await loadAlmacenes(opcion.solicitud.empresa_id)
     } else {
       renderConceptos(null)
     }
@@ -134,6 +153,9 @@
   document.getElementById('recepcion-orden').addEventListener('change', (event) => {
     const opcion = state.opcionesOrdenes.find((o) => String(o.id) === event.target.value)
     renderConceptos(opcion)
+    if (opcion) {
+      loadAlmacenes(opcion.solicitud.empresa_id).catch((error) => toast(error.message, false))
+    }
   })
 
   form.addEventListener('submit', async (event) => {
@@ -159,6 +181,9 @@
           method: 'POST',
           body: {
             orden_compra_id: state.ordenId,
+            almacen_id: document.getElementById('recepcion-almacen').value
+              ? Number(document.getElementById('recepcion-almacen').value)
+              : null,
             fecha_recepcion: document.getElementById('recepcion-fecha').value,
             observaciones: document.getElementById('recepcion-observaciones').value || null,
             conceptos
@@ -195,9 +220,9 @@
       'Orden',
       r.orden ? r.orden.folio : ''
     )}${campo('Estado de la orden', r.orden ? r.orden.estado : '—')}${campo(
-      'Fecha',
-      formatDateOnly(r.fecha_recepcion)
-    )}${campo(
+      'Almacén',
+      r.almacen ? `${r.almacen.codigo} — ${r.almacen.nombre}` : '—'
+    )}${campo('Fecha', formatDateOnly(r.fecha_recepcion))}${campo(
       'Recibido por',
       r.recibidoPor ? r.recibidoPor.nombre_completo : `#${r.recibido_por}`
     )}${campo('Observaciones', r.observaciones || '—')}</div>`

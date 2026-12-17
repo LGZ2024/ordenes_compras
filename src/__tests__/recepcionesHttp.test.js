@@ -898,7 +898,10 @@ describeDb('recepciones HTTP', () => {
         })
       })
       expect(almRes.status).toBe(201)
-      expect((await almRes.json()).data.almacen_id).toBe(almacenOk.id)
+      const almData = (await almRes.json()).data
+      expect(almData.almacen_id).toBe(almacenOk.id)
+      // detalle embebe el almacén (visible en UI: a dónde fue la recepción)
+      expect(almData.almacen.codigo).toBe(almacenOk.codigo)
 
       const otraEmpresa = await Empresa.create({ nombre: `Rcp Emp X ${suffix}` })
       const almacenAjeno = await Almacen.create({
