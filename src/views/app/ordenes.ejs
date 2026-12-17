@@ -205,9 +205,13 @@
           <h4>Documentos de soporte de la orden</h4>
           <p class="adjuntos-ayuda">Cotización firmada, especificaciones o anexos que acompañan la compra. La factura (PDF/XML) del proveedor se adjunta en el módulo Facturas.</p>
           <div id="detalle-ord-documentos"></div>
-          <div id="ord-subir-wrap">
-            <input type="file" id="ord-archivo" accept=".pdf,.xml,.png,.jpg,.jpeg,application/pdf,text/xml,application/xml,image/png,image/jpeg">
-            <button type="button" id="ord-subir">Subir documento</button>
+          <div id="ord-subir-wrap" class="adjunto-dropzone">
+            <i class="fa fa-cloud-upload" aria-hidden="true"></i>
+            <span class="adjunto-drop-text">PDF, XML o imagen (máx. 10 MB)</span>
+            <label class="adjunto-btn adjunto-elegir" for="ord-archivo">Seleccionar archivo</label>
+            <input type="file" id="ord-archivo" class="adjunto-input-hidden" accept=".pdf,.xml,.png,.jpg,.jpeg,application/pdf,text/xml,application/xml,image/png,image/jpeg">
+            <span class="adjunto-seleccionado" id="ord-seleccionado">Sin archivos seleccionados</span>
+            <button type="button" class="adjunto-btn adjunto-btn-primary" id="ord-subir">Subir documento</button>
           </div>
         </div>
 

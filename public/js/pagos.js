@@ -189,14 +189,16 @@
       ? docsPago
           .map(
             (d) => `
-      <div class="accion-fila">
-        <span>${escapeHtml(d.tipo.toUpperCase())} — ${escapeHtml(d.nombre_original)}</span>
-        <a href="/api/pagos/${r.id}/documentos/${d.id}/descargar" target="_blank" rel="noopener">Descargar</a>
-        ${esBorrador ? `<button type="button" data-quitar-pago-doc="${d.id}">Quitar</button>` : ''}
+      <div class="adjunto-item">
+        <span class="adjunto-badge adjunto-badge-${d.tipo}">${escapeHtml(d.tipo.toUpperCase())}</span>
+        <span class="adjunto-nombre" title="${escapeHtml(d.nombre_original)}">${escapeHtml(d.nombre_original)}</span>
+        <span class="adjunto-fecha">${escapeHtml(d.created_at ? new Date(d.created_at).toLocaleDateString('es-MX') : '')}</span>
+        <a class="adjunto-btn" href="/api/pagos/${r.id}/documentos/${d.id}/descargar" target="_blank" rel="noopener">Descargar</a>
+        ${esBorrador ? `<button type="button" class="adjunto-btn adjunto-btn-danger" data-quitar-pago-doc="${d.id}">Quitar</button>` : ''}
       </div>`
           )
           .join('')
-      : '<p>Sin documentos adjuntos</p>'
+      : '<div class="adjunto-vacio"><i class="fa fa-paperclip" aria-hidden="true"></i> Sin documentos adjuntos</div>'
 
     document.getElementById('pago-procesar').style.display = esBorrador ? '' : 'none'
     document.getElementById('pago-cancelar-pago').style.display =
@@ -247,6 +249,31 @@
     }
   })
 
+  const setupDropzonePago = () => {
+    const wrap = document.getElementById('pago-subir-wrap')
+    const input = document.getElementById('pago-archivo')
+    const etiqueta = document.getElementById('pago-seleccionado')
+    if (!wrap || !input || !etiqueta) return
+    const refrescar = () => {
+      etiqueta.textContent = input.files?.[0]?.name || 'Sin archivos seleccionados'
+    }
+    input.addEventListener('change', refrescar)
+    wrap.addEventListener('dragover', (e) => {
+      e.preventDefault()
+      wrap.classList.add('drag')
+    })
+    wrap.addEventListener('dragleave', () => wrap.classList.remove('drag'))
+    wrap.addEventListener('drop', (e) => {
+      e.preventDefault()
+      wrap.classList.remove('drag')
+      if (e.dataTransfer.files?.length) {
+        input.files = e.dataTransfer.files
+        refrescar()
+      }
+    })
+  }
+  setupDropzonePago()
+
   document.getElementById('pago-subir').addEventListener('click', async () => {
     const id = state.detalle?.id
     const input = document.getElementById('pago-archivo')
@@ -263,6 +290,7 @@
       )
       toast('Documento adjunto registrado')
       input.value = ''
+      document.getElementById('pago-seleccionado').textContent = 'Sin archivos seleccionados'
       await pintarDetalle(id)
     } catch (error) {
       toast(error.message, false)

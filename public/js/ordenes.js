@@ -171,17 +171,20 @@
     document.getElementById('ord-subir-wrap').style.display = puedeSubir ? '' : 'none'
     const docs = o.documentos || []
     if (!docs.length) {
-      cont.innerHTML = '<p>Sin documentos adjuntos</p>'
+      cont.innerHTML =
+        '<div class="adjunto-vacio"><i class="fa fa-paperclip" aria-hidden="true"></i> Sin documentos adjuntos</div>'
       return
     }
     const puedeQuitar = canManage && o.estado === 'borrador'
     cont.innerHTML = docs
       .map(
         (d) => `
-      <div class="accion-fila">
-        <span>${escapeHtml(d.tipo.toUpperCase())} — ${escapeHtml(d.nombre_original)}</span>
-        <a href="/api/ordenes/${o.id}/documentos/${d.id}/descargar" target="_blank" rel="noopener">Descargar</a>
-        ${puedeQuitar ? `<button type="button" data-quitar-ord-doc="${d.id}">Quitar</button>` : ''}
+      <div class="adjunto-item">
+        <span class="adjunto-badge adjunto-badge-${d.tipo}">${escapeHtml(d.tipo.toUpperCase())}</span>
+        <span class="adjunto-nombre" title="${escapeHtml(d.nombre_original)}">${escapeHtml(d.nombre_original)}</span>
+        <span class="adjunto-fecha">${escapeHtml(d.created_at ? new Date(d.created_at).toLocaleDateString('es-MX') : '')}</span>
+        <a class="adjunto-btn" href="/api/ordenes/${o.id}/documentos/${d.id}/descargar" target="_blank" rel="noopener">Descargar</a>
+        ${puedeQuitar ? `<button type="button" class="adjunto-btn adjunto-btn-danger" data-quitar-ord-doc="${d.id}">Quitar</button>` : ''}
       </div>`
       )
       .join('')
@@ -479,6 +482,31 @@
 
   document.getElementById('detalle-ord-cerrar').addEventListener('click', () => detalle.close())
 
+  const setupDropzoneOrd = () => {
+    const wrap = document.getElementById('ord-subir-wrap')
+    const input = document.getElementById('ord-archivo')
+    const etiqueta = document.getElementById('ord-seleccionado')
+    if (!wrap || !input || !etiqueta) return
+    const refrescar = () => {
+      etiqueta.textContent = input.files?.[0]?.name || 'Sin archivos seleccionados'
+    }
+    input.addEventListener('change', refrescar)
+    wrap.addEventListener('dragover', (e) => {
+      e.preventDefault()
+      wrap.classList.add('drag')
+    })
+    wrap.addEventListener('dragleave', () => wrap.classList.remove('drag'))
+    wrap.addEventListener('drop', (e) => {
+      e.preventDefault()
+      wrap.classList.remove('drag')
+      if (e.dataTransfer.files?.length) {
+        input.files = e.dataTransfer.files
+        refrescar()
+      }
+    })
+  }
+  setupDropzoneOrd()
+
   document.getElementById('ord-subir')?.addEventListener('click', async () => {
     const id = state.detalle?.id
     const input = document.getElementById('ord-archivo')
@@ -495,6 +523,7 @@
       )
       toast('Documento adjunto registrado')
       input.value = ''
+      document.getElementById('ord-seleccionado').textContent = 'Sin archivos seleccionados'
       await pintarDetalle(id)
     } catch (error) {
       toast(error.message, false)

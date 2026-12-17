@@ -33,6 +33,7 @@ describe('facturas views', () => {
     expect(html).toContain('id="factura-conceptos"')
     expect(html).toContain('id="factura-detalle"')
     expect(html).toContain('id="factura-documentos"')
+    expect(html).toContain('adjunto-dropzone')
     expect(html).toContain('class="dlg-header"')
     expect(html).toContain('class="dlg-footer"')
     expect(html).toContain('class="form-grid"')

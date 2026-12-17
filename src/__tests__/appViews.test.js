@@ -165,6 +165,7 @@ describe('view sources', () => {
     expect(html).toContain('id="pago-detalle"')
     expect(html).toContain('id="aplicar-form"')
     expect(html).toContain('id="pago-documentos"')
+    expect(html).toContain('adjunto-dropzone')
     expect(html).toContain('Comprobantes del pago')
     const js = read('public/js/pagos.js')
     expect(js).toContain('/api/pagos/facturas-disponibles')
@@ -287,6 +288,8 @@ describe('view sources', () => {
     expect(js).toContain('esMiTurno')
     expect(html).toContain('id="detalle-ord-documentos"')
     expect(html).toContain('Documentos de soporte de la orden')
+    expect(html).toContain('adjunto-dropzone')
+    expect(js).toContain('adjunto-badge')
     expect(js).toContain('/documentos')
     expect(js).toContain('aprobaciones')
     // review minors: sin controles muertos en editor de aprobadores + max de cantidad

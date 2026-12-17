@@ -244,17 +244,20 @@
     document.getElementById('factura-subir-wrap').style.display = puedeSubir ? '' : 'none'
     const docs = r.documentos || []
     if (!docs.length) {
-      cont.innerHTML = '<p>Sin documentos adjuntos</p>'
+      cont.innerHTML =
+        '<div class="adjunto-vacio"><i class="fa fa-paperclip" aria-hidden="true"></i> Sin documentos adjuntos</div>'
       return
     }
     const puedeQuitar = canManage && r.estado === 'borrador'
     cont.innerHTML = docs
       .map(
         (d) => `
-      <div class="accion-fila">
-        <span>${escapeHtml(d.tipo.toUpperCase())} — ${escapeHtml(d.nombre_original)}</span>
-        <a href="/api/facturas/${r.id}/documentos/${d.id}/descargar" target="_blank" rel="noopener">Descargar</a>
-        ${puedeQuitar ? `<button type="button" data-quitar-doc="${d.id}">Quitar</button>` : ''}
+      <div class="adjunto-item">
+        <span class="adjunto-badge adjunto-badge-${d.tipo}">${escapeHtml(d.tipo.toUpperCase())}</span>
+        <span class="adjunto-nombre" title="${escapeHtml(d.nombre_original)}">${escapeHtml(d.nombre_original)}</span>
+        <span class="adjunto-fecha">${escapeHtml(d.created_at ? new Date(d.created_at).toLocaleDateString('es-MX') : '')}</span>
+        <a class="adjunto-btn" href="/api/facturas/${r.id}/documentos/${d.id}/descargar" target="_blank" rel="noopener">Descargar</a>
+        ${puedeQuitar ? `<button type="button" class="adjunto-btn adjunto-btn-danger" data-quitar-doc="${d.id}">Quitar</button>` : ''}
       </div>`
       )
       .join('')
@@ -373,6 +376,31 @@
     const button = event.target.closest('[data-ver]')
     if (button) openEdit(button.dataset.ver).catch((error) => toast(error.message, false))
   })
+  const setupDropzoneFactura = () => {
+    const wrap = document.getElementById('factura-subir-wrap')
+    const input = document.getElementById('factura-archivo')
+    const etiqueta = document.getElementById('factura-seleccionado')
+    if (!wrap || !input || !etiqueta) return
+    const refrescar = () => {
+      etiqueta.textContent = input.files?.[0]?.name || 'Sin archivos seleccionados'
+    }
+    input.addEventListener('change', refrescar)
+    wrap.addEventListener('dragover', (e) => {
+      e.preventDefault()
+      wrap.classList.add('drag')
+    })
+    wrap.addEventListener('dragleave', () => wrap.classList.remove('drag'))
+    wrap.addEventListener('drop', (e) => {
+      e.preventDefault()
+      wrap.classList.remove('drag')
+      if (e.dataTransfer.files?.length) {
+        input.files = e.dataTransfer.files
+        refrescar()
+      }
+    })
+  }
+  setupDropzoneFactura()
+
   document.getElementById('factura-subir').addEventListener('click', async () => {
     const id = document.getElementById('factura-id').value
     const input = document.getElementById('factura-archivo')
@@ -392,6 +420,7 @@
       )
       toast('Documento adjunto registrado')
       input.value = ''
+      document.getElementById('factura-seleccionado').textContent = 'Sin archivos seleccionados'
       await openEdit(id)
     } catch (error) {
       toast(error.message, false)

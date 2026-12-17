@@ -200,10 +200,14 @@
             <legend>Documentos adjuntos (PDF / XML)</legend>
             <p class="adjuntos-ayuda">CFDI del proveedor: puede ser solo el PDF; el XML es opcional y, si se adjunta, se valida contra el UUID capturado.</p>
             <div id="factura-documentos"></div>
-              <div id="factura-subir-wrap">
-                <input type="file" id="factura-archivo" accept=".pdf,.xml,application/pdf,text/xml,application/xml">
-                <button type="button" id="factura-subir">Subir documento</button>
-              </div>
+            <div id="factura-subir-wrap" class="adjunto-dropzone">
+              <i class="fa fa-cloud-upload" aria-hidden="true"></i>
+              <span class="adjunto-drop-text">PDF o XML (máx. 10 MB)</span>
+              <label class="adjunto-btn adjunto-elegir" for="factura-archivo">Seleccionar archivo</label>
+              <input type="file" id="factura-archivo" class="adjunto-input-hidden" accept=".pdf,.xml,application/pdf,text/xml,application/xml">
+              <span class="adjunto-seleccionado" id="factura-seleccionado">Sin archivos seleccionados</span>
+              <button type="button" class="adjunto-btn adjunto-btn-primary" id="factura-subir">Subir documento</button>
+            </div>
             </fieldset>
           </div>
         </form>
