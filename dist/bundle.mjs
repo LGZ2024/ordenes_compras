@@ -10092,10 +10092,12 @@ async function updateFactura(id, data, userId) {
       }
       const orden = await cargarOrdenConSolicitud(factura.orden_compra_id, transaction);
       await getUserEmpresa(orden.solicitud.empresa_id, userId);
-      validarFacturaContraOrden({
-        empresa_id: factura.empresa_id,
-        proveedor_id: factura.proveedor_id
-      }, orden);
+      if (!['enviada', 'completada'].includes(orden.estado)) {
+        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ConflictError */ .fK('Solo se pueden facturar ordenes enviadas o completadas');
+      }
+      if (orden.facturacion_cerrada_en) {
+        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ConflictError */ .fK('La facturacion de la orden ya fue cerrada');
+      }
       const fechaEmision = data.fecha_emision ?? factura.fecha_emision;
       const fechaVencimiento = data.fecha_vencimiento ?? factura.fecha_vencimiento;
       if (fechaVencimiento < fechaEmision) {
@@ -10109,6 +10111,9 @@ async function updateFactura(id, data, userId) {
         await persistirLineas(factura.id, lineas, transaction);
       }
       const cambios = {
+        // La orden manda: alinea empresa/proveedor guardados (filas demo/legacy).
+        empresa_id: orden.solicitud.empresa_id,
+        proveedor_id: orden.proveedor_id,
         ...(data.serie !== undefined ? {
           serie: data.serie
         } : {}),

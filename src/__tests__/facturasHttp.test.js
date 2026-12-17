@@ -845,6 +845,21 @@ describeDb('facturas HTTP', () => {
     }
   })
 
+  it('actualizar factura borrador con proveedor distinto a la orden lo alinea y no falla', async () => {
+    const headers = await login(fixture.usuarioGestion)
+    const creada = await crear(headers)
+    expect(creada.status).toBe(201)
+    const facturaId = creada.body.data.id
+    await FacturaProveedor.update(
+      { proveedor_id: fixture.proveedor.id + 999999 },
+      { where: { id: facturaId } }
+    )
+    const patch = await req('PATCH', `/api/facturas/${facturaId}`, headers, { serie: 'FAC' })
+    expect(patch.status).toBe(200)
+    const alineada = await FacturaProveedor.findByPk(facturaId)
+    expect(alineada.proveedor_id).toBe(fixture.proveedor.id)
+  })
+
   it('debe retornar 403 si la empresa no pertenece al usuario', async () => {
     const adminHeaders = await login(otraFixture.usuarioAdmin)
     const res = await req(

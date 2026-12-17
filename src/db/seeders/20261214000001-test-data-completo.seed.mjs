@@ -33,11 +33,11 @@ export async function up({ context: queryInterface }) {
   await q(`
     DELETE cfi FROM conceptos_factura_impuestos cfi
     JOIN conceptos_factura cf ON cf.id = cfi.concepto_factura_id
-    WHERE cf.factura_id IN ('fact-001','fact-002','fact-B-001')
+    WHERE cf.factura_id IN ('fact-001','fact-002','fact-B-001','fact-TEST-001')
   `)
   await q(`
     DELETE FROM conceptos_factura
-    WHERE factura_id IN ('fact-001','fact-002','fact-B-001')
+    WHERE factura_id IN ('fact-001','fact-002','fact-B-001','fact-TEST-001')
   `)
   await q(`
     DELETE FROM facturas_proveedor

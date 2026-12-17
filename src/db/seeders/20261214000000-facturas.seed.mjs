@@ -11,10 +11,11 @@ export async function up({ context: queryInterface }) {
 
   // Get the demo completed order that is not closed (OC-TEST-001, ID 540)
   const [ordenes] = await seq.query(
-    "SELECT id, moneda, tipo_cambio_mxn FROM ordenes_compra WHERE folio = 'OC-TEST-001' AND estado = 'completada' AND facturacion_cerrada_en IS NULL LIMIT 1"
+    "SELECT id, proveedor_id, moneda, tipo_cambio_mxn FROM ordenes_compra WHERE folio = 'OC-TEST-001' AND estado = 'completada' AND facturacion_cerrada_en IS NULL LIMIT 1"
   )
   const orden = ordenes[0] || null
   const ordenId = orden ? orden.id : null
+  const ordenProveedorId = orden ? orden.proveedor_id : adminProveedorId
   const ordenMoneda = orden ? orden.moneda : 'MXN'
   const ordenTipoCambio = orden ? Number(orden.tipo_cambio_mxn) : 1
 
@@ -29,7 +30,7 @@ export async function up({ context: queryInterface }) {
       {
         id: 'fact-A-001',
         empresa_id: adminEmpresaId,
-        proveedor_id: adminProveedorId,
+        proveedor_id: ordenProveedorId,
         serie: 'X',
         folio: '0001',
         uuid_cfdi: UUID_CFDI_001,
