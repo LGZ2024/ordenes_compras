@@ -37,6 +37,8 @@ import { MovimientoInventario } from '../../../../models/movimientos_inventario.
 import { InventarioExistencia } from '../../../../models/inventario_existencias.js'
 import { SolicitudInventario } from '../../../../models/solicitudes_inventario.js'
 import { SolicitudInventarioDetalle } from '../../../../models/solicitudes_inventario_detalle.js'
+import { Pago } from '../../../../models/pagos.js'
+import { AplicacionPago } from '../../../../models/aplicaciones_pago.js'
 
 const likeAny = (field, prefixes) => ({
   [Op.or]: prefixes.map((prefix) => ({ [field]: { [Op.like]: `${prefix}%` } }))
@@ -102,6 +104,19 @@ export async function cleanupFixtures(prefixes) {
           where: { entidad: 'recepcion', entidad_id: recepcionIds }
         })
         await Recepcion.destroy({ where: { id: recepcionIds }, force: true })
+      }
+      // Pagos y aplicaciones antes que facturas (FK aplicaciones.factura_id)
+      if (empresaIds.length) {
+        const pagos = await Pago.findAll({
+          where: { empresa_id: empresaIds },
+          attributes: ['id']
+        })
+        const pagoIds = pagos.map((p) => p.id)
+        if (pagoIds.length) {
+          await AplicacionPago.destroy({ where: { pago_id: pagoIds } })
+          await HistorialEstado.destroy({ where: { entidad: 'pago', entidad_id: pagoIds } })
+          await Pago.destroy({ where: { id: pagoIds } })
+        }
       }
       const facturas = await FacturaProveedor.findAll({
         where: { orden_compra_id: ordenIds },
@@ -196,6 +211,32 @@ export async function cleanupFixtures(prefixes) {
   if (proveedorIds.length) {
     await ProveedorProducto.destroy({ where: { proveedor_id: proveedorIds } })
     await ProveedorServicio.destroy({ where: { proveedor_id: proveedorIds } })
+  }
+
+  // Pagos independientes de ordenes (fixtures directos) + facturas sembradas PAGX
+  if (empresaIds.length) {
+    const pagos = await Pago.findAll({
+      where: { empresa_id: empresaIds },
+      attributes: ['id']
+    })
+    const pagoIds = pagos.map((p) => p.id)
+    if (pagoIds.length) {
+      await AplicacionPago.destroy({ where: { pago_id: pagoIds } })
+      await HistorialEstado.destroy({ where: { entidad: 'pago', entidad_id: pagoIds } })
+      await Pago.destroy({ where: { id: pagoIds } })
+    }
+    const facturasDirectas = await FacturaProveedor.findAll({
+      where: { empresa_id: empresaIds, serie: { [Op.like]: 'PAGX%' } },
+      attributes: ['id']
+    })
+    const facturaDirectaIds = facturasDirectas.map((f) => f.id)
+    if (facturaDirectaIds.length) {
+      await AplicacionPago.destroy({ where: { factura_id: facturaDirectaIds } })
+      await HistorialEstado.destroy({
+        where: { entidad: 'factura_proveedor', entidad_uuid: facturaDirectaIds }
+      })
+      await FacturaProveedor.destroy({ where: { id: facturaDirectaIds }, force: true })
+    }
   }
 
   // Presupuestos y sus movimientos antes que centros/empresas (FK)

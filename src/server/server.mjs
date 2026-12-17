@@ -46,6 +46,7 @@ import { presupuestosRouter } from '../modules/compras/routes/presupuestos.route
 import { ordenesRouter } from '../modules/compras/routes/ordenes.routes.js'
 import { recepcionesRouter } from '../modules/compras/routes/recepciones.routes.js'
 import { facturasRouter } from '../modules/compras/routes/facturas.routes.js'
+import { pagosRouter } from '../modules/compras/routes/pagos.routes.js'
 import { inventarioRouter } from '../modules/inventario/routes/inventario.routes.js'
 import { solicitudesInventarioRouter } from '../modules/inventario/routes/solicitudes-inventario.routes.js'
 import { empresasOpcionesRouter } from '../modules/catalogs/routes/empresas.opciones.routes.js'
@@ -254,6 +255,7 @@ export const startServer = async (options) => {
   app.use('/api/ordenes', ordenesRouter)
   app.use('/api/recepciones', recepcionesRouter)
   app.use('/api/facturas', facturasRouter)
+  app.use('/api/pagos', pagosRouter)
   app.use('/api/inventario', inventarioRouter)
   app.use('/api/inventario/solicitudes', solicitudesInventarioRouter)
 
