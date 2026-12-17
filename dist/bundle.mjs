@@ -7702,6 +7702,9 @@ const cotizacionesController = {
   async recibir(req, res) {
     return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .updated */ .C2)(res, await (0,_services_cotizaciones_service_js__WEBPACK_IMPORTED_MODULE_0__/* .recibirCotizacion */ .Qp)(req.params.id, req.currentUser.id), 'Cotización recibida');
   },
+  async nuevaVersion(req, res) {
+    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .created */ .zu)(res, await (0,_services_cotizaciones_service_js__WEBPACK_IMPORTED_MODULE_0__/* .nuevaVersionCotizacion */ .L4)(req.params.id, req.currentUser.id), 'Nueva versión creada');
+  },
   async solicitudesOpciones(req, res) {
     return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .success */ .kX)(res, await (0,_services_cotizaciones_service_js__WEBPACK_IMPORTED_MODULE_0__/* .solicitudesOpciones */ .fk)(req.currentUser.id));
   }
@@ -8200,6 +8203,7 @@ cotizacionesRouter.get('/', (0,_shared_middleware_requireAnyPermission_js__WEBPA
 cotizacionesRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('cotizaciones:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_cotizacion_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .createCotizacionSchema */ .L), _controllers_cotizaciones_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .cotizacionesController */ .a.create);
 cotizacionesRouter.post('/:id/seleccionar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('cotizaciones:seleccionar'), _controllers_cotizaciones_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .cotizacionesController */ .a.seleccionar);
 cotizacionesRouter.post('/:id/rechazar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('cotizaciones:seleccionar'), _controllers_cotizaciones_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .cotizacionesController */ .a.rechazar);
+cotizacionesRouter.post('/:id/nueva-version', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('cotizaciones:gestionar'), _controllers_cotizaciones_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .cotizacionesController */ .a.nuevaVersion);
 cotizacionesRouter.post('/:id/recibir', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('cotizaciones:gestionar'), _controllers_cotizaciones_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .cotizacionesController */ .a.recibir);
 cotizacionesRouter.get('/:id', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requireAnyPermission */ .H)(['cotizaciones:gestionar', 'cotizaciones:seleccionar']), _controllers_cotizaciones_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .cotizacionesController */ .a.getOne);
 cotizacionesRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('cotizaciones:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_cotizacion_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .updateCotizacionSchema */ .m), _controllers_cotizaciones_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .cotizacionesController */ .a.update);
@@ -8648,6 +8652,7 @@ __webpack_async_result__();
 __webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependencies__, __webpack_async_result__) => { try {
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
 /* harmony export */   KS: () => (/* binding */ listCotizaciones),
+/* harmony export */   L4: () => (/* binding */ nuevaVersionCotizacion),
 /* harmony export */   Qp: () => (/* binding */ recibirCotizacion),
 /* harmony export */   UU: () => (/* binding */ getCotizacion),
 /* harmony export */   Vu: () => (/* binding */ updateCotizacion),
@@ -8978,6 +8983,128 @@ async function createCotizacion(data, userId) {
     throw (0,_shared_utils_toConflict_js__WEBPACK_IMPORTED_MODULE_14__/* .toConflict */ .w)(error, 'Renglón duplicado: cada renglón de la solicitud solo se cotiza una vez');
   });
 }
+
+// Nueva versión (dump trg_cotizaciones_validacion_bi): derivada de la última
+// recibida/rechazada sin orden, numero_version = anterior + 1, un solo hijo.
+async function nuevaVersionCotizacion(id, userId) {
+  try {
+    return await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
+      const previa = await _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_2__/* .Cotizacion */ .K.findByPk(id, {
+        attributes: ['solicitud_id'],
+        transaction
+      });
+      if (!previa) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .NotFoundError */ .m_('Cotización no encontrada', {
+        id
+      });
+
+      // Lock orden global solicitud→cotización (paridad create/seleccionar)
+      const solicitudActual = await _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_7__/* .SolicitudCompra */ .P.findByPk(previa.solicitud_id, {
+        transaction,
+        lock: transaction.LOCK.UPDATE
+      });
+      await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_13__/* .assertEmpresaAsignada */ .Ky)(solicitudActual.empresa_id, userId);
+      if (!['aprobada', 'en_cotizacion'].includes(solicitudActual.estado)) {
+        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('La solicitud debe estar aprobada o en cotización');
+      }
+      const anterior = await _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_2__/* .Cotizacion */ .K.findByPk(id, {
+        include: [{
+          model: _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_4__/* .ConceptoCotizacion */ .p,
+          as: 'conceptos',
+          include: [{
+            model: _models_conceptos_cotizacion_impuestos_js__WEBPACK_IMPORTED_MODULE_5__/* .ConceptoCotizacionImpuesto */ .l,
+            as: 'impuestosDetalle'
+          }]
+        }],
+        transaction,
+        lock: transaction.LOCK.UPDATE
+      });
+      if (!['recibida', 'rechazada'].includes(anterior.estado)) {
+        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ConflictError */ .fK('Solo se puede crear una nueva versión desde una cotización recibida o rechazada');
+      }
+      const conOrden = await _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_3__/* .OrdenCompra */ .r.count({
+        where: {
+          cotizacion_id: anterior.id
+        },
+        transaction
+      });
+      if (conOrden > 0) {
+        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ConflictError */ .fK('La cotización ya tiene una orden; no se puede versionar');
+      }
+      const hija = await _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_2__/* .Cotizacion */ .K.findOne({
+        where: {
+          cotizacion_anterior_id: anterior.id
+        },
+        transaction
+      });
+      if (hija) {
+        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ConflictError */ .fK('Esta cotización ya tiene una nueva versión');
+      }
+      const conceptosInput = anterior.conceptos.map(c => ({
+        concepto_solicitud_id: c.concepto_solicitud_id ?? null,
+        unidad_medida_id: c.unidad_medida_id ?? null,
+        tipo_concepto: c.tipo_concepto,
+        producto_id: c.producto_id ?? null,
+        servicio_id: c.servicio_id ?? null,
+        descripcion: c.descripcion,
+        cantidad: Number(c.cantidad),
+        precio_unitario: Number(c.precio_unitario),
+        impuestos: (c.impuestosDetalle || []).map(imp => ({
+          codigo_impuesto: imp.codigo_impuesto,
+          tipo_impuesto: imp.tipo_impuesto,
+          tipo_factor: imp.tipo_factor,
+          tasa_cuota: imp.tasa_cuota != null ? Number(imp.tasa_cuota) : null,
+          base: Number(imp.base)
+        }))
+      }));
+      await assertCitasValidas(anterior.solicitud_id, conceptosInput);
+      const built = buildConceptos(conceptosInput);
+      const subtotal = round4(built.reduce((acc, c) => acc + c.base, 0));
+      const impuestos = round4(built.reduce((acc, c) => acc + c.data.impuestos, 0));
+      const retenciones = round4(built.reduce((acc, c) => acc + c.data.retenciones, 0));
+      const nueva = await _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_2__/* .Cotizacion */ .K.create({
+        solicitud_id: anterior.solicitud_id,
+        proveedor_id: anterior.proveedor_id,
+        numero_version: anterior.numero_version + 1,
+        cotizacion_anterior_id: anterior.id,
+        numero_cotizacion: anterior.numero_cotizacion,
+        fecha_cotizacion: new Date().toISOString().slice(0, 10),
+        fecha_vigencia: anterior.fecha_vigencia,
+        dias_entrega: anterior.dias_entrega,
+        condicion_pago_id: anterior.condicion_pago_id,
+        moneda: anterior.moneda,
+        tipo_cambio_mxn: anterior.tipo_cambio_mxn,
+        subtotal,
+        impuestos,
+        retenciones,
+        total: round4(subtotal + impuestos - retenciones),
+        estado: 'borrador',
+        created_by: userId
+      }, {
+        transaction
+      });
+      for (const item of built) {
+        const concepto = await _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_4__/* .ConceptoCotizacion */ .p.create({
+          ...item.data,
+          cotizacion_id: nueva.id
+        }, {
+          transaction
+        });
+        if (item.impuestos.length) {
+          await _models_conceptos_cotizacion_impuestos_js__WEBPACK_IMPORTED_MODULE_5__/* .ConceptoCotizacionImpuesto */ .l.bulkCreate(item.impuestos.map(imp => ({
+            ...imp,
+            concepto_cotizacion_id: concepto.id
+          })), {
+            transaction
+          });
+        }
+      }
+      await writeHistorial('cotizacion', nueva.id, null, 'borrador', userId, `Nueva versión de cotización ${anterior.id}`, transaction);
+      return getCotizacion(nueva.id, userId, transaction);
+    });
+  } catch (error) {
+    throw (0,_shared_utils_toConflict_js__WEBPACK_IMPORTED_MODULE_14__/* .toConflict */ .w)(error, 'Esta cotización ya tiene una nueva versión');
+  }
+}
 async function updateCotizacion(id, data, userId) {
   return _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
     // Re-read + lock dentro de tx: un cambio de estado concurrente →409 (T1 TOCTOU)
@@ -9069,6 +9196,15 @@ async function deleteCotizacion(id, userId) {
     await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_13__/* .assertEmpresaAsignada */ .Ky)(cotizacion.solicitud.empresa_id, userId);
     if (cotizacion.estado !== 'borrador') {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ConflictError */ .fK('Solo se puede eliminar una cotización en borrador');
+    }
+    const hija = await _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_2__/* .Cotizacion */ .K.findOne({
+      where: {
+        cotizacion_anterior_id: cotizacion.id
+      },
+      transaction
+    });
+    if (hija) {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ConflictError */ .fK('No se puede eliminar una cotización con nueva versión');
     }
     const conceptos = await _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_4__/* .ConceptoCotizacion */ .p.findAll({
       where: {
