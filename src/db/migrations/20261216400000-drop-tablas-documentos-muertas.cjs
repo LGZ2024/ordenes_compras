@@ -9,7 +9,7 @@ module.exports = {
     }
   },
 
-  async down(queryInterface) {
+  async down() {
     // Las tablas no tenian migracion en el repo: no se recrean (eran diseno sin uso).
     return Promise.resolve()
   }
