@@ -126,7 +126,9 @@ const cargarOrdenEnviada = async (
   mensaje = 'Solo se permiten recepciones para ordenes enviadas'
 ) => {
   const orden = await OrdenCompra.findByPk(ordenId, {
-    include: [{ model: SolicitudCompra, as: 'solicitud', attributes: ['id', 'empresa_id'] }],
+    include: [
+      { model: SolicitudCompra, as: 'solicitud', attributes: ['id', 'empresa_id', 'centro_costo_id'] }
+    ],
     transaction,
     lock: transaction.LOCK.UPDATE
   })
@@ -196,6 +198,7 @@ const registrarEntradasInventario = async ({
         cantidad,
         costo_unitario_mxn: round4(Number(conceptoOrden.precio_unitario) * tipoCambio),
         concepto_recepcion_id: creado.id,
+        centro_costo_id: orden.solicitud?.centro_costo_id ?? null,
         usuario_id: userId
       },
       { transaction }

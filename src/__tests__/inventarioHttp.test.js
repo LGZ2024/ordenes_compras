@@ -12,6 +12,7 @@ import { presupuestosRouter } from '../modules/compras/routes/presupuestos.route
 import { ordenesRouter } from '../modules/compras/routes/ordenes.routes.js'
 import { recepcionesRouter } from '../modules/compras/routes/recepciones.routes.js'
 import { inventarioRouter } from '../modules/inventario/routes/inventario.routes.js'
+import { centrosRouter } from '../modules/catalogs/routes/centros.routes.js'
 import { Rol } from '../models/roles.js'
 import { Permiso } from '../models/permisos.js'
 import { RolPermiso } from '../models/rol_permisos.js'
@@ -41,6 +42,7 @@ describeDb('inventario entradas desde recepcion', () => {
       cleanupFixtures([
         'inv-admin-',
         'inv-lim-',
+        'inv-only-',
         'Inv E2E ',
         'Inv Emp ',
         'Inv Centro ',
@@ -100,6 +102,11 @@ describeDb('inventario entradas desde recepcion', () => {
       codigo: `INVB${suffix % 100000}`,
       nombre: `Inv Alm B ${suffix}`
     })
+    const centroB = await CentroCosto.create({
+      empresa_id: empresaB.id,
+      clave: `ICB${suffix % 10000}`,
+      nombre: `Inv Centro B ${suffix}`
+    })
     const proveedor = await Proveedor.create({ razon_social: `Inv Prov ${suffix}` })
     const [cond] = await CondicionPago.findOrCreate({ where: { nombre: 'Inv Cond Terminos' } })
 
@@ -133,6 +140,16 @@ describeDb('inventario entradas desde recepcion', () => {
       rol_id: rolLim.id
     })
     await UsuarioEmpresa.create({ usuario_id: limited.id, empresa_id: empresa.id })
+    const rolInv = await Rol.create({ nombre: `inv-only-rol-${suffix}` })
+    const [permInv] = await Permiso.findOrCreate({ where: { nombre: 'inventario:gestionar' } })
+    await RolPermiso.findOrCreate({ where: { rol_id: rolInv.id, permiso_id: permInv.id } })
+    const invOnly = await Usuario.create({
+      nombre_completo: 'inv-only',
+      usuario: `inv-only-${suffix}`,
+      password: 'Secret123!',
+      rol_id: rolInv.id
+    })
+    await UsuarioEmpresa.create({ usuario_id: invOnly.id, empresa_id: empresa.id })
 
     const app = express()
     app.use(cookieParser())
@@ -146,6 +163,7 @@ describeDb('inventario entradas desde recepcion', () => {
     app.use('/api/ordenes', ordenesRouter)
     app.use('/api/recepciones', recepcionesRouter)
     app.use('/api/inventario', inventarioRouter)
+    app.use('/api/centros-costos', centrosRouter)
     app.use(errorHandler)
     const server = app.listen(0)
     const base = `http://127.0.0.1:${server.address().port}`
@@ -302,6 +320,7 @@ describeDb('inventario entradas desde recepcion', () => {
     try {
       const S = await login(admin)
       const limS = await login(limited)
+      const invS = await login(invOnly)
 
       // (b) producto con control sin almacen -> 400
       const orden1 = await crearOCEnviada(S, { tipo: 'producto', id: productoControl.id }, 10)
@@ -320,6 +339,7 @@ describeDb('inventario entradas desde recepcion', () => {
       expect(mov1.tipo).toBe('entrada')
       expect(Number(mov1.cantidad)).toBe(4)
       expect(Number(mov1.costo_unitario_mxn)).toBe(5.5)
+      expect(mov1.centro_costo_id).toBe(centro.id)
       const ex1 = await InventarioExistencia.findOne({
         where: { almacen_id: almacen.id, producto_id: productoControl.id }
       })
@@ -486,6 +506,102 @@ describeDb('inventario entradas desde recepcion', () => {
         cantidad: 1
       })
       expect(ajAjena.status).toBe(403)
+
+      // --- Salidas manuales con centro de costo ---
+      const postSalida = async (body, headers = S) =>
+        fetch(`${base}/api/inventario/salidas`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(body)
+        })
+
+      // usuario solo-inventario puede cargar centros de costo (consumidor agregado)
+      const centrosInv = await fetch(
+        `${base}/api/centros-costos/opciones?empresa_id=${empresa.id}`,
+        { headers: invS }
+      )
+      expect(centrosInv.status).toBe(200)
+      expect((await centrosInv.json()).data.some((c) => c.id === centro.id)).toBe(true)
+
+      // salida sin permiso -> 403
+      const salSinPermiso = await postSalida(
+        {
+          almacen_id: almacen.id,
+          producto_id: productoControl.id,
+          centro_costo_id: centro.id,
+          cantidad: 1
+        },
+        limS
+      )
+      expect(salSinPermiso.status).toBe(403)
+
+      // salida valida descuenta y persiste centro (saldo era 5)
+      const salOk = await postSalida({
+        almacen_id: almacen.id,
+        producto_id: productoControl.id,
+        centro_costo_id: centro.id,
+        cantidad: 2,
+        comentario: 'consumo piso'
+      })
+      expect(salOk.status).toBe(201)
+      const salData = (await salOk.json()).data
+      expect(salData.tipo).toBe('salida')
+      expect(salData.centro_costo_id).toBe(centro.id)
+      ex = await InventarioExistencia.findOne({
+        where: { almacen_id: almacen.id, producto_id: productoControl.id }
+      })
+      expect(Number(ex.cantidad_existente)).toBe(3)
+
+      // sin centro -> 400 por schema
+      const salSinCentro = await postSalida({
+        almacen_id: almacen.id,
+        producto_id: productoControl.id,
+        cantidad: 1
+      })
+      expect(salSinCentro.status).toBe(400)
+
+      // centro de otra empresa -> 400
+      const salCentroAjeno = await postSalida({
+        almacen_id: almacen.id,
+        producto_id: productoControl.id,
+        centro_costo_id: centroB.id,
+        cantidad: 1
+      })
+      expect(salCentroAjeno.status).toBe(400)
+
+      // cantidad mayor al saldo -> 409 sin tocar saldo
+      const salExcede = await postSalida({
+        almacen_id: almacen.id,
+        producto_id: productoControl.id,
+        centro_costo_id: centro.id,
+        cantidad: 99
+      })
+      expect(salExcede.status).toBe(409)
+      ex = await InventarioExistencia.findOne({
+        where: { almacen_id: almacen.id, producto_id: productoControl.id }
+      })
+      expect(Number(ex.cantidad_existente)).toBe(3)
+
+      // filtro de movimientos por centro
+      const movCentro = await fetch(
+        `${base}/api/inventario/movimientos?centro_costo_id=${centro.id}&tipo=salida`,
+        { headers: S }
+      )
+      expect(movCentro.status).toBe(200)
+      const movCentroData = (await movCentro.json()).data
+      expect(movCentroData.length).toBe(1)
+      expect(movCentroData[0].centroCosto.clave).toBe(centro.clave)
+
+      // ajuste con centro persiste el centro
+      const ajConCentro = await postAjuste({
+        almacen_id: almacen.id,
+        producto_id: productoControl.id,
+        tipo: 'ajuste_positivo',
+        centro_costo_id: centro.id,
+        cantidad: 1
+      })
+      expect(ajConCentro.status).toBe(201)
+      expect((await ajConCentro.json()).data.centro_costo_id).toBe(centro.id)
     } finally {
       server.close()
     }

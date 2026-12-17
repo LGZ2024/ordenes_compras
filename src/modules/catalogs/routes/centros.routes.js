@@ -15,7 +15,8 @@ centrosRouter.get(
   requireAnyPermission([
     'solicitudes:gestionar',
     'centros_costos:gestionar',
-    'presupuestos:gestionar'
+    'presupuestos:gestionar',
+    'inventario:gestionar'
   ]),
   centrosController.opciones
 )

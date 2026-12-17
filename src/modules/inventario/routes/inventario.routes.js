@@ -4,7 +4,7 @@ import { authenticate } from '../../../shared/middleware/authMiddleware.js'
 import { loadActiveUser } from '../../../shared/middleware/loadActiveUser.js'
 import { requirePermission } from '../../../shared/middleware/requirePermission.js'
 import { validateSchema } from '../../../shared/middleware/validateSchema.js'
-import { ajusteSchema } from '../validation/inventario.schema.js'
+import { ajusteSchema, salidaSchema } from '../validation/inventario.schema.js'
 
 export const inventarioRouter = Router()
 
@@ -18,6 +18,12 @@ inventarioRouter.get(
   '/movimientos',
   requirePermission('inventario:gestionar'),
   inventarioController.movimientos
+)
+inventarioRouter.post(
+  '/salidas',
+  requirePermission('inventario:gestionar'),
+  validateSchema(salidaSchema),
+  inventarioController.salida
 )
 inventarioRouter.post(
   '/ajustes',

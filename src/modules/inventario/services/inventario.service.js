@@ -4,6 +4,7 @@ import { InventarioExistencia } from '../../../models/inventario_existencias.js'
 import { MovimientoInventario } from '../../../models/movimientos_inventario.js'
 import { Almacen } from '../../../models/almacenes.js'
 import { Producto } from '../../../models/productos.js'
+import { CentroCosto } from '../../../models/centros_costos.js'
 import { Empresa } from '../../../models/empresas.js'
 import { UnidadMedida } from '../../../models/unidades_medidas.js'
 import { Usuario } from '../../../models/usuarios.js'
@@ -35,7 +36,8 @@ const movimientoInclude = (empresaIds) => [
     as: 'producto',
     attributes: ['id', 'sku', 'nombre', 'unidad_medida_id']
   },
-  { model: Usuario, as: 'usuario', attributes: ['id', 'usuario', 'nombre_completo'] }
+  { model: Usuario, as: 'usuario', attributes: ['id', 'usuario', 'nombre_completo'] },
+  { model: CentroCosto, as: 'centroCosto', attributes: ['id', 'clave', 'nombre'] }
 ]
 
 export async function listExistencias(query, userId) {
@@ -78,7 +80,7 @@ export async function listExistencias(query, userId) {
 export async function listMovimientos(query, userId) {
   const scope = await empresaScope(userId, query.empresa_id)
   const { page, limit, offset, where, order } = parseListQuery(query, {
-    allowedFilters: ['almacen_id', 'producto_id', 'tipo'],
+    allowedFilters: ['almacen_id', 'producto_id', 'tipo', 'centro_costo_id'],
     allowedSorts: ['created_at', 'cantidad'],
     defaultSort: [['created_at', 'DESC']]
   })
@@ -95,49 +97,129 @@ export async function listMovimientos(query, userId) {
   return { rows, count, page, limit }
 }
 
-export async function registrarAjuste(data, userId) {
-  return sequelize.transaction(async (transaction) => {
-    const almacen = await Almacen.findByPk(data.almacen_id, { transaction })
-    if (!almacen) throw new NotFoundError('Almacén no encontrado', { id: data.almacen_id })
-    if (!almacen.activo) throw new ValidationError('El almacén está inactivo')
-    await assertEmpresaAsignada(almacen.empresa_id, userId)
+const resolverAlmacenProducto = async (data, userId, transaction) => {
+  const almacen = await Almacen.findByPk(data.almacen_id, { transaction })
+  if (!almacen) throw new NotFoundError('Almacén no encontrado', { id: data.almacen_id })
+  if (!almacen.activo) throw new ValidationError('El almacén está inactivo')
+  await assertEmpresaAsignada(almacen.empresa_id, userId)
 
-    const producto = await Producto.findByPk(data.producto_id, { transaction })
-    if (!producto) throw new NotFoundError('Producto no encontrado', { id: data.producto_id })
-    if (Number(producto.empresa_id) !== Number(almacen.empresa_id)) {
-      throw new ValidationError('El producto no pertenece a la empresa del almacén')
-    }
+  const producto = await Producto.findByPk(data.producto_id, { transaction })
+  if (!producto) throw new NotFoundError('Producto no encontrado', { id: data.producto_id })
+  if (Number(producto.empresa_id) !== Number(almacen.empresa_id)) {
+    throw new ValidationError('El producto no pertenece a la empresa del almacén')
+  }
+  return { almacen, producto }
+}
 
-    const cantidad = Math.round(Number(data.cantidad) * 100) / 100
-    const base = {
+const validarCentroCosto = async (centroCostoId, empresaId, transaction) => {
+  const centro = await CentroCosto.findOne({
+    where: { id: centroCostoId, empresa_id: empresaId, activo: true },
+    transaction
+  })
+  if (!centro) {
+    throw new ValidationError(
+      'El centro de costo no pertenece a la empresa del almacén o está inactivo'
+    )
+  }
+  return centro
+}
+
+// Descuento compartido (ajuste negativo hoy; salida manual y surtido B mañana):
+// lock de existencia, valida saldo, crea movimiento y decrementa en la misma tx.
+const descontarExistenciaEnTx = async (
+  transaction,
+  { almacen, producto, cantidad, tipo, usuarioId, comentario, centroCostoId = null, detalleId = null, etapa = null }
+) => {
+  const fila = await InventarioExistencia.findOne({
+    where: { almacen_id: almacen.id, producto_id: producto.id },
+    lock: transaction.LOCK.UPDATE,
+    transaction
+  })
+  if (!fila || Number(fila.cantidad_existente) < cantidad) {
+    throw new ConflictError('Existencia insuficiente')
+  }
+  const movimiento = await MovimientoInventario.create(
+    {
       almacen_id: almacen.id,
       producto_id: producto.id,
-      tipo: data.tipo,
+      tipo,
       cantidad,
       costo_unitario_mxn: null,
       concepto_recepcion_id: null,
-      comentario: data.comentario ?? null,
-      usuario_id: userId
-    }
+      solicitud_inventario_detalle_id: detalleId,
+      etapa_solicitud: etapa,
+      centro_costo_id: centroCostoId,
+      comentario: comentario ?? null,
+      usuario_id: usuarioId
+    },
+    { transaction }
+  )
+  fila.cantidad_existente = Math.round((Number(fila.cantidad_existente) - cantidad) * 100) / 100
+  fila.updated_at = new Date()
+  await fila.save({ transaction })
+  return movimiento
+}
+
+export async function registrarAjuste(data, userId) {
+  return sequelize.transaction(async (transaction) => {
+    const { almacen, producto } = await resolverAlmacenProducto(data, userId, transaction)
+    const cantidad = Math.round(Number(data.cantidad) * 100) / 100
+    const centroCostoId =
+      data.centro_costo_id != null
+        ? (await validarCentroCosto(data.centro_costo_id, almacen.empresa_id, transaction)).id
+        : null
 
     let movimiento
     if (data.tipo === 'ajuste_positivo') {
-      movimiento = await MovimientoInventario.create(base, { transaction })
+      movimiento = await MovimientoInventario.create(
+        {
+          almacen_id: almacen.id,
+          producto_id: producto.id,
+          tipo: data.tipo,
+          cantidad,
+          costo_unitario_mxn: null,
+          concepto_recepcion_id: null,
+          centro_costo_id: centroCostoId,
+          comentario: data.comentario ?? null,
+          usuario_id: userId
+        },
+        { transaction }
+      )
       await sumarExistencia(almacen.id, producto.id, cantidad, transaction)
     } else {
-      const fila = await InventarioExistencia.findOne({
-        where: { almacen_id: almacen.id, producto_id: producto.id },
-        lock: transaction.LOCK.UPDATE,
-        transaction
+      movimiento = await descontarExistenciaEnTx(transaction, {
+        almacen,
+        producto,
+        cantidad,
+        tipo: data.tipo,
+        usuarioId: userId,
+        comentario: data.comentario ?? null,
+        centroCostoId
       })
-      if (!fila || Number(fila.cantidad_existente) < cantidad) {
-        throw new ConflictError('Existencia insuficiente')
-      }
-      movimiento = await MovimientoInventario.create(base, { transaction })
-      fila.cantidad_existente = Math.round((Number(fila.cantidad_existente) - cantidad) * 100) / 100
-      fila.updated_at = new Date()
-      await fila.save({ transaction })
     }
+
+    return MovimientoInventario.findByPk(movimiento.id, {
+      include: movimientoInclude([almacen.empresa_id]),
+      transaction
+    })
+  })
+}
+
+export async function registrarSalida(data, userId) {
+  return sequelize.transaction(async (transaction) => {
+    const { almacen, producto } = await resolverAlmacenProducto(data, userId, transaction)
+    const centro = await validarCentroCosto(data.centro_costo_id, almacen.empresa_id, transaction)
+    const cantidad = Math.round(Number(data.cantidad) * 100) / 100
+
+    const movimiento = await descontarExistenciaEnTx(transaction, {
+      almacen,
+      producto,
+      cantidad,
+      tipo: 'salida',
+      usuarioId: userId,
+      comentario: data.comentario ?? null,
+      centroCostoId: centro.id
+    })
 
     return MovimientoInventario.findByPk(movimiento.id, {
       include: movimientoInclude([almacen.empresa_id]),
