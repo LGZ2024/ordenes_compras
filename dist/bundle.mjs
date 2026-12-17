@@ -8851,8 +8851,12 @@ __webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependen
 /* harmony import */ var _shared_utils_toConflict_js__WEBPACK_IMPORTED_MODULE_18__ = __webpack_require__(997);
 /* harmony import */ var _facturas_calc_js__WEBPACK_IMPORTED_MODULE_19__ = __webpack_require__(621);
 /* harmony import */ var _presupuestos_service_js__WEBPACK_IMPORTED_MODULE_20__ = __webpack_require__(8896);
-var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_2__, _models_conceptos_factura_js__WEBPACK_IMPORTED_MODULE_3__, _models_conceptos_factura_impuestos_js__WEBPACK_IMPORTED_MODULE_4__, _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_5__, _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_6__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_7__, _models_usuarios_js__WEBPACK_IMPORTED_MODULE_8__, _models_conceptos_orden_compra_js__WEBPACK_IMPORTED_MODULE_9__, _models_conceptos_orden_impuestos_js__WEBPACK_IMPORTED_MODULE_10__, _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_11__, _models_distribuciones_centro_costo_js__WEBPACK_IMPORTED_MODULE_12__, _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_13__, _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_14__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_16__, _presupuestos_service_js__WEBPACK_IMPORTED_MODULE_20__]);
-([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_2__, _models_conceptos_factura_js__WEBPACK_IMPORTED_MODULE_3__, _models_conceptos_factura_impuestos_js__WEBPACK_IMPORTED_MODULE_4__, _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_5__, _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_6__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_7__, _models_usuarios_js__WEBPACK_IMPORTED_MODULE_8__, _models_conceptos_orden_compra_js__WEBPACK_IMPORTED_MODULE_9__, _models_conceptos_orden_impuestos_js__WEBPACK_IMPORTED_MODULE_10__, _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_11__, _models_distribuciones_centro_costo_js__WEBPACK_IMPORTED_MODULE_12__, _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_13__, _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_14__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_16__, _presupuestos_service_js__WEBPACK_IMPORTED_MODULE_20__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+/* harmony import */ var _models_aplicaciones_pago_js__WEBPACK_IMPORTED_MODULE_21__ = __webpack_require__(8172);
+/* harmony import */ var _models_pagos_js__WEBPACK_IMPORTED_MODULE_22__ = __webpack_require__(1603);
+var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_2__, _models_conceptos_factura_js__WEBPACK_IMPORTED_MODULE_3__, _models_conceptos_factura_impuestos_js__WEBPACK_IMPORTED_MODULE_4__, _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_5__, _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_6__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_7__, _models_usuarios_js__WEBPACK_IMPORTED_MODULE_8__, _models_conceptos_orden_compra_js__WEBPACK_IMPORTED_MODULE_9__, _models_conceptos_orden_impuestos_js__WEBPACK_IMPORTED_MODULE_10__, _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_11__, _models_distribuciones_centro_costo_js__WEBPACK_IMPORTED_MODULE_12__, _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_13__, _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_14__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_16__, _presupuestos_service_js__WEBPACK_IMPORTED_MODULE_20__, _models_aplicaciones_pago_js__WEBPACK_IMPORTED_MODULE_21__, _models_pagos_js__WEBPACK_IMPORTED_MODULE_22__]);
+([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_2__, _models_conceptos_factura_js__WEBPACK_IMPORTED_MODULE_3__, _models_conceptos_factura_impuestos_js__WEBPACK_IMPORTED_MODULE_4__, _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_5__, _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_6__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_7__, _models_usuarios_js__WEBPACK_IMPORTED_MODULE_8__, _models_conceptos_orden_compra_js__WEBPACK_IMPORTED_MODULE_9__, _models_conceptos_orden_impuestos_js__WEBPACK_IMPORTED_MODULE_10__, _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_11__, _models_distribuciones_centro_costo_js__WEBPACK_IMPORTED_MODULE_12__, _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_13__, _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_14__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_16__, _presupuestos_service_js__WEBPACK_IMPORTED_MODULE_20__, _models_aplicaciones_pago_js__WEBPACK_IMPORTED_MODULE_21__, _models_pagos_js__WEBPACK_IMPORTED_MODULE_22__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+
+
 
 
 
@@ -8897,7 +8901,27 @@ const facturaInclude = [{
     as: 'conceptoOrden',
     attributes: ['id', 'descripcion', 'cantidad']
   }]
+}, {
+  model: _models_aplicaciones_pago_js__WEBPACK_IMPORTED_MODULE_21__/* .AplicacionPago */ .v,
+  as: 'aplicacionesPago',
+  attributes: ['id', 'pago_id', 'factura_id', 'monto_aplicado'],
+  include: [{
+    model: _models_pagos_js__WEBPACK_IMPORTED_MODULE_22__/* .Pago */ .Y,
+    as: 'pago',
+    attributes: ['id', 'folio', 'estado']
+  }]
 }];
+
+// Pagado/saldo derivados de aplicaciones a pagos no cancelados (centavos enteros)
+const conSaldo = facturaJson => {
+  const aplicadoC = (facturaJson.aplicacionesPago || []).filter(a => a.pago && a.pago.estado !== 'cancelado').reduce((acc, a) => acc + Math.round(Number(a.monto_aplicado) * 100), 0);
+  const aplicado = aplicadoC / 100;
+  return {
+    ...facturaJson,
+    aplicado,
+    saldo: Math.round((Number(facturaJson.total) - aplicado) * 100) / 100
+  };
+};
 const getUserEmpresa = async (empresaId, userId) => {
   await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_16__/* .assertEmpresaAsignada */ .Ky)(empresaId, userId);
 };
@@ -9056,7 +9080,7 @@ const facturaCargada = async (id, userId, transaction) => {
     transaction
   });
   return {
-    ...factura.toJSON(),
+    ...conSaldo(factura.toJSON()),
     historial
   };
 };
@@ -9123,7 +9147,7 @@ async function listFacturas(query, userId) {
     subQuery: false
   });
   return {
-    rows,
+    rows: rows.map(r => conSaldo(r.toJSON())),
     count,
     page,
     limit
@@ -11242,7 +11266,16 @@ async function listFacturasDisponibles(query, userId) {
     where: {
       empresa_id: scope.ids,
       proveedor_id: Number(query.proveedor_id),
-      moneda: query.moneda,
+      // Facturas legacy sin moneda capturada cuentan como MXN (igual que aplicarPago)
+      ...(query.moneda === 'MXN' ? {
+        [sequelize__WEBPACK_IMPORTED_MODULE_0__.Op.or]: [{
+          moneda: 'MXN'
+        }, {
+          moneda: null
+        }]
+      } : {
+        moneda: query.moneda
+      }),
       estado: 'aprobada'
     },
     order: [['fecha_vencimiento', 'ASC']],
