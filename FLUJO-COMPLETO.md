@@ -324,6 +324,14 @@ Cada concepto se reparte entre centros de costo (`distribuciones_centro_costo`):
   centros duplicados. Al crear/editar basta un reparto global; con
   `PUT /distribuciones` se ajusta **por renglón** y se exigen centros activos.
 
+> **Regla dura (reparto):** el mismo centro de costo **no puede seleccionarse
+> dos veces dentro del reparto de un concepto**. Se aplica en tres capas: el
+> front deshabilita las opciones ya elegidas en los demás selects del reparto,
+> el backend valida duplicados (`400`, `assertRepartoValido` y el chequeo por
+> renglón de `PUT /distribuciones`) y la BD lo impide con el único
+> `(concepto_solicitud_id, centro_costo_id)`. El mismo centro **sí** puede
+> aparecer en conceptos distintos (cada renglón tiene su propio reparto).
+
 **Al aprobar** ocurre todo o nada (misma transacción):
 
 1. La solicitud pasa a `aprobada`, se registra la aprobación nivel 1
