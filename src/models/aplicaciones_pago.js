@@ -13,7 +13,7 @@ const modelConfig = {
     allowNull: false
   },
   factura_id: {
-    type: DataTypes.INTEGER,
+    type: DataTypes.UUID,
     allowNull: false
   },
   monto_aplicado: {

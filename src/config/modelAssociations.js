@@ -38,6 +38,8 @@ import { MovimientoInventario } from '../models/movimientos_inventario.js'
 import { InventarioExistencia } from '../models/inventario_existencias.js'
 import { SolicitudInventario } from '../models/solicitudes_inventario.js'
 import { SolicitudInventarioDetalle } from '../models/solicitudes_inventario_detalle.js'
+import { Pago } from '../models/pagos.js'
+import { AplicacionPago } from '../models/aplicaciones_pago.js'
 
 import logger from '../shared/utils/logger.js'
 
@@ -319,6 +321,18 @@ export function setupAssociations() {
     foreignKey: 'solicitud_inventario_detalle_id',
     as: 'solicitudDetalle'
   })
+
+  // Pagos / cuentas por pagar
+  Pago.belongsTo(Empresa, { foreignKey: 'empresa_id', as: 'empresa' })
+  Pago.belongsTo(Proveedor, { foreignKey: 'proveedor_id', as: 'proveedor' })
+  Pago.belongsTo(Usuario, { foreignKey: 'procesado_por', as: 'procesadoPor' })
+  Pago.belongsTo(Usuario, { foreignKey: 'cancelado_por', as: 'canceladoPor' })
+  Pago.belongsTo(Usuario, { foreignKey: 'created_by', as: 'creadoPor' })
+  Pago.hasMany(AplicacionPago, { foreignKey: 'pago_id', as: 'aplicaciones' })
+  AplicacionPago.belongsTo(Pago, { foreignKey: 'pago_id', as: 'pago' })
+  AplicacionPago.belongsTo(FacturaProveedor, { foreignKey: 'factura_id', as: 'factura' })
+  AplicacionPago.belongsTo(Usuario, { foreignKey: 'created_by', as: 'creador' })
+  FacturaProveedor.hasMany(AplicacionPago, { foreignKey: 'factura_id', as: 'aplicacionesPago' })
 
   associationsReady = true
   logger.info('✔ Asociaciones configuradas correctamente')
