@@ -647,10 +647,7 @@ describeDb('facturas HTTP', () => {
     expect(created.status).toBe(201)
     const id = created.body.data.id
 
-    await OrdenCompra.update(
-      { facturacion_cerrada_en: new Date() },
-      { where: { id: fx.orden.id } }
-    )
+    await OrdenCompra.update({ facturacion_cerrada_en: new Date() }, { where: { id: fx.orden.id } })
     const patch = await req('PATCH', `/api/facturas/${id}`, gestion, { folio: folioUnico() })
     expect(patch.status).toBe(409)
     expect(patch.body.message).toContain('ya fue cerrada')
@@ -709,9 +706,7 @@ describeDb('facturas HTTP', () => {
     expect(cancelDraft.status).toBe(200)
     expect(cancelDraft.body.data.estado).toBe('cancelada')
     expect(cancelDraft.body.data.motivo_cancelacion).toBe('Duplicada')
-    const histCancel = cancelDraft.body.data.historial.find(
-      (h) => h.estado_nuevo === 'cancelada'
-    )
+    const histCancel = cancelDraft.body.data.historial.find((h) => h.estado_nuevo === 'cancelada')
     expect(histCancel.estado_anterior).toBe('borrador')
     expect(
       (await req('POST', `/api/facturas/${draft1}/cancelar`, gestion, { motivo: 'Otra vez' }))

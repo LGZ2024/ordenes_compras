@@ -3,10 +3,9 @@ import { idSchema, requireAtLeastOneKey } from '../../users/validation/common.sc
 import { fechaIsoSchema } from '../../../shared/validation/date.schema.js'
 
 const withMaxDecimals = (schema, max, label) =>
-  schema.refine(
-    (value) => Math.abs(value * 10 ** max - Math.round(value * 10 ** max)) < 1e-6,
-    { message: `${label} admite máximo ${max} decimales` }
-  )
+  schema.refine((value) => Math.abs(value * 10 ** max - Math.round(value * 10 ** max)) < 1e-6, {
+    message: `${label} admite máximo ${max} decimales`
+  })
 
 const impuestoSchema = z
   .object({

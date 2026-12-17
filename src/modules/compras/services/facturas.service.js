@@ -701,14 +701,7 @@ export async function cancelFactura(id, userId, motivo) {
       },
       { transaction }
     )
-    await escribirHistorialFactura(
-      factura.id,
-      anterior,
-      'cancelada',
-      userId,
-      motivo,
-      transaction
-    )
+    await escribirHistorialFactura(factura.id, anterior, 'cancelada', userId, motivo, transaction)
   })
   return getFactura(id, userId)
 }

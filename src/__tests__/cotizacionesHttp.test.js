@@ -68,8 +68,7 @@ describeDb('cotizaciones HTTP', () => {
     })
     const proveedor = await Proveedor.create({ razon_social: `Cot Prov ${suffix}` })
     let provN = 0
-    const nuevoProveedor = () =>
-      Proveedor.create({ razon_social: `Cot Prov ${suffix} ${++provN}` })
+    const nuevoProveedor = () => Proveedor.create({ razon_social: `Cot Prov ${suffix} ${++provN}` })
     const unidad = await UnidadMedida.create({
       codigo: `COTU${suffix % 10000000}`,
       nombre: `Unidad Cot ${suffix}`

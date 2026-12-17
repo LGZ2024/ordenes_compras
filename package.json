@@ -27,7 +27,7 @@
     "db:migrate": "cross-env NODE_ENV=development node scripts/verify-db.mjs",
     "db:seed": "cross-env NODE_ENV=development node scripts/seed-db.mjs",
     "verify:env": "cross-env NODE_ENV=development node scripts/verify-env.mjs",
-    "verify:plesk": "node scripts/check-plesk.mjs",
+    "verify:plesk": "cross-env PLESK_MODE=true node scripts/check-plesk.mjs",
     "check-port": "node scripts/check-port.mjs",
     "check-version": "node scripts/check-version.mjs",
     "build": "npm run build:prod",

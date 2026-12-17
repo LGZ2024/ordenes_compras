@@ -21,7 +21,10 @@ export const generarOrdenPdf = (orden) =>
     const { moneda } = orden
     const margenInferior = () => doc.page.maxY()
 
-    doc.fontSize(18).font('Helvetica-Bold').text(`Orden de Compra ${orden.folio}`, { align: 'left' })
+    doc
+      .fontSize(18)
+      .font('Helvetica-Bold')
+      .text(`Orden de Compra ${orden.folio}`, { align: 'left' })
     doc.moveDown(0.5)
     doc.fontSize(10).font('Helvetica')
     doc.text(`Fecha de orden: ${orden.fechaOrden || '—'}`)
@@ -36,7 +39,12 @@ export const generarOrdenPdf = (orden) =>
         doc.text(col.titulo, col.x, y, { width: col.width })
       }
       let yy = y + 16
-      doc.moveTo(40, yy - 2).lineTo(550, yy - 2).strokeColor('#999999').lineWidth(0.5).stroke()
+      doc
+        .moveTo(40, yy - 2)
+        .lineTo(550, yy - 2)
+        .strokeColor('#999999')
+        .lineWidth(0.5)
+        .stroke()
       return yy + 4
     }
 

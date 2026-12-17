@@ -135,7 +135,9 @@ const assertCitasValidas = async (solicitudId, conceptosInput) => {
     const referenciaPropia =
       propio.tipo_concepto === 'producto' ? propio.producto_id : propio.servicio_id
     if (Number(referencia) !== Number(referenciaPropia)) {
-      throw new ValidationError('El producto/servicio debe coincidir con el renglón de la solicitud')
+      throw new ValidationError(
+        'El producto/servicio debe coincidir con el renglón de la solicitud'
+      )
     }
   }
 }

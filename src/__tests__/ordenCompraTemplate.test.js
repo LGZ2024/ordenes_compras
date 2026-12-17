@@ -35,7 +35,9 @@ describe('ordenCompra template', () => {
         fechaEntrega: null,
         condicion: '<b>Cond</b>',
         moneda: 'MXN',
-        conceptos: [{ descripcion: '<a href="evil">Concepto</a>', cantidad: 1, precioUnitario: 1, total: 1 }],
+        conceptos: [
+          { descripcion: '<a href="evil">Concepto</a>', cantidad: 1, precioUnitario: 1, total: 1 }
+        ],
         subtotal: 1,
         impuestos: 0,
         retenciones: 0,

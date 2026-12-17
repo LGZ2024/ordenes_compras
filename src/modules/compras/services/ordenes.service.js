@@ -938,9 +938,7 @@ export async function enviarOrdenProveedor(ordenId, userId) {
       folio: orden.folio,
       nombre: orden.proveedor.razon_social,
       data,
-      attachments: [
-        { filename: `OrdenCompra-${orden.folio}.pdf`, content: pdf }
-      ]
+      attachments: [{ filename: `OrdenCompra-${orden.folio}.pdf`, content: pdf }]
     })
   } catch (error) {
     throw new InternalServerError(`No se pudo enviar el correo al proveedor: ${error.message}`)

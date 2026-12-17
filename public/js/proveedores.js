@@ -225,10 +225,14 @@
   const fillRefSelect = async () => {
     const opciones = await readJson(await window.apiFetch(refEndpoint()))
     const idsActivos = new Set(
-      preciosState.rows.filter((row) => row.activo).map((row) => Number(row.producto_id ?? row.servicio_id))
+      preciosState.rows
+        .filter((row) => row.activo)
+        .map((row) => Number(row.producto_id ?? row.servicio_id))
     )
     const idsBaja = new Set(
-      preciosState.rows.filter((row) => !row.activo).map((row) => Number(row.producto_id ?? row.servicio_id))
+      preciosState.rows
+        .filter((row) => !row.activo)
+        .map((row) => Number(row.producto_id ?? row.servicio_id))
     )
     document.getElementById('precios-producto').innerHTML =
       '<option value="">Seleccionar...</option>' +

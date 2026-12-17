@@ -16,9 +16,8 @@ const describeDb = process.env.RUN_DB_TESTS === '1' ? describe : describe.skip
 const enviarCorreoMock = jest.fn(async () => ({ messageId: 'mock-message-id' }))
 jest.unstable_mockModule('../emails/index.js', () => ({ enviarCorreo: enviarCorreoMock }))
 
-const { enviarOrdenProveedor, getOrdenPdf } = await import(
-  '../modules/compras/services/ordenes.service.js'
-)
+const { enviarOrdenProveedor, getOrdenPdf } =
+  await import('../modules/compras/services/ordenes.service.js')
 
 afterAll(() => cleanupFixtures(['envprov-', 'EnvProv ']))
 

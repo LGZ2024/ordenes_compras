@@ -271,8 +271,9 @@ export async function updateSolicitud(id, data, userId) {
     actual.updated_at = new Date()
     await actual.save({ transaction })
 
-    const reparto =
-      data.distribuciones ?? [{ centro_costo_id: actual.centro_costo_id, porcentaje: 100 }]
+    const reparto = data.distribuciones ?? [
+      { centro_costo_id: actual.centro_costo_id, porcentaje: 100 }
+    ]
 
     if (data.conceptos) {
       // Contra la empresa vigente post-assign y bajo lock (review: stale-empresa edge)

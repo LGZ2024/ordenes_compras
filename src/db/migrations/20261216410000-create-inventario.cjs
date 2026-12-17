@@ -34,7 +34,9 @@ module.exports = {
         `SELECT COUNT(*) AS n FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = '${table}' AND CONSTRAINT_NAME = '${name}'`
       )
       if (Number(rows[0].n) === 0) {
-        await sequelize.query(`ALTER TABLE \`${table}\` ADD CONSTRAINT \`${name}\` CHECK (${clause})`)
+        await sequelize.query(
+          `ALTER TABLE \`${table}\` ADD CONSTRAINT \`${name}\` CHECK (${clause})`
+        )
       }
     }
     const addIndex = async (table, name, cols) => {

@@ -18,7 +18,8 @@ import { UnidadMedida } from '../models/unidades_medidas.js'
 const require = createRequire(import.meta.url)
 const describeDb = process.env.RUN_DB_TESTS === '1' ? describe : describe.skip
 const suffixSeed = `${process.pid}-${Date.now()}`
-const suffix = parseInt(createHash('md5').update(suffixSeed).digest('hex').slice(0, 8), 16) % 1000000
+const suffix =
+  parseInt(createHash('md5').update(suffixSeed).digest('hex').slice(0, 8), 16) % 1000000
 
 describeDb('backfill unidades', () => {
   it('rellena conceptos de cotización y es idempotente', async () => {
@@ -40,7 +41,10 @@ describeDb('backfill unidades', () => {
       nombre: `BF Centro ${suffix}`
     })
     const proveedor = await Proveedor.create({ razon_social: `BF Prov ${suffix}` })
-    const unidadCitada = await UnidadMedida.create({ codigo: `BFC${suffix}`, nombre: `BF U1 ${suffix}` })
+    const unidadCitada = await UnidadMedida.create({
+      codigo: `BFC${suffix}`,
+      nombre: `BF U1 ${suffix}`
+    })
     const unidadProducto = await UnidadMedida.create({
       codigo: `BFP${suffix}`,
       nombre: `BF U2 ${suffix}`
@@ -109,23 +113,17 @@ describeDb('backfill unidades', () => {
         )
         return rows.map((row) => Number(row.unidad_medida_id))
       }
-      expect(await unidades()).toEqual([
-        unidadCitada.id,
-        unidadProducto.id,
-        unidadServicio.id
-      ])
+      expect(await unidades()).toEqual([unidadCitada.id, unidadProducto.id, unidadServicio.id])
 
       await migration.up(qi)
-      expect(await unidades()).toEqual([
-        unidadCitada.id,
-        unidadProducto.id,
-        unidadServicio.id
-      ])
+      expect(await unidades()).toEqual([unidadCitada.id, unidadProducto.id, unidadServicio.id])
       expect(conceptoCitadoId).toBeDefined()
       expect(conceptoProductoId).toBeDefined()
       expect(conceptoServicioId).toBeDefined()
     } finally {
-      await sequelize.query(`DELETE FROM conceptos_cotizacion WHERE cotizacion_id = ${cotizacionId}`)
+      await sequelize.query(
+        `DELETE FROM conceptos_cotizacion WHERE cotizacion_id = ${cotizacionId}`
+      )
       await sequelize.query(`DELETE FROM cotizaciones WHERE id = ${cotizacionId}`)
       await renglonCitado.destroy({ force: true })
       await solicitud.destroy({ force: true })

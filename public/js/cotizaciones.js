@@ -220,8 +220,7 @@
     div.querySelector('[data-con-ref]').addEventListener('change', (event) => {
       const opt = event.target.selectedOptions[0]
       if (opt) {
-        filaConcepto.dataset.unidadId =
-          opt.dataset.unidad || filaConcepto.dataset.unidadId || ''
+        filaConcepto.dataset.unidadId = opt.dataset.unidad || filaConcepto.dataset.unidadId || ''
       }
       updateSustitutoBadge(div)
       renderPriceSuggestion(div)
@@ -546,9 +545,7 @@
     }
 
     syncTipoCambio()
-    const solOpcion = solicitudes.data.find(
-      (s) => Number(s.id) === Number(cot?.solicitud?.id)
-    )
+    const solOpcion = solicitudes.data.find((s) => Number(s.id) === Number(cot?.solicitud?.id))
     const conceptosSol = new Map((solOpcion?.conceptos || []).map((c) => [Number(c.id), c]))
     for (const concepto of cot?.conceptos || []) {
       const cs = concepto.concepto_solicitud_id
@@ -785,12 +782,10 @@
       toast(`No se cargaron los precios de referencia: ${error.message}`, false)
     )
   })
-  document
-    .getElementById('cotizacion-moneda')
-    .addEventListener('change', () => {
-      syncTipoCambio()
-      validateAppliedReferenceCurrency()
-    })
+  document.getElementById('cotizacion-moneda').addEventListener('change', () => {
+    syncTipoCambio()
+    validateAppliedReferenceCurrency()
+  })
 
   document.getElementById('cotizacion-conceptos').addEventListener('click', (event) => {
     if (event.target.matches('[data-con-quitar]')) {
