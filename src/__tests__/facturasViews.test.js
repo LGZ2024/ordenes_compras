@@ -23,6 +23,7 @@ describe('facturas views', () => {
     expect(html).toContain('<th>Saldo</th>')
     expect(html).toContain('id="factura-total-neto"')
     expect(html).toContain('help-tip')
+    expect(html).toContain('help-tip-start')
     expect(html).toContain('atributo Serie del nodo Comprobante')
     expect(html).toContain('atributo UUID del Comprobante')
     expect(html).toContain('leyenda-campos')

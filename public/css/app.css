@@ -1463,6 +1463,18 @@ label.opt {
   opacity: 1;
 }
 
+/* Variante alineada a la izquierda: para iconos cerca del borde izquierdo del modal */
+.help-tip-start::after {
+  left: 0;
+  transform: none;
+  width: 240px;
+}
+
+.help-tip-start::before {
+  left: 10px;
+  transform: none;
+}
+
 /* Modal estándar (header navy + body scroll + footer) para dialogs con class="dlg" */
 dialog.dlg {
   width: min(880px, 95vw);
