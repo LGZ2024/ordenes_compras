@@ -61,11 +61,10 @@
         </table>
       </div>
 
-      <dialog id="ajuste-dialog">
-        <form id="ajuste-form" method="dialog">
+      <dialog id="ajuste-dialog" class="dlg dlg-sm"><form id="ajuste-form" method="dialog"><div class="dlg-header"><h3 id="ajuste-titulo">Ajuste de inventario</h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
           <input type="hidden" id="ajuste-almacen">
           <input type="hidden" id="ajuste-producto">
-          <h3 id="ajuste-titulo">Ajuste de inventario</h3>
+          
           <label>Tipo
             <select id="ajuste-tipo">
               <option value="ajuste_positivo">Ajuste positivo</option>
@@ -78,18 +77,17 @@
           <label>Comentario
             <input type="text" id="ajuste-comentario" maxlength="500">
           </label>
-          <div class="dialog-actions">
+          
+        </div><div class="dlg-footer">
             <button type="button" id="ajuste-cancelar">Cancelar</button>
             <button type="submit">Registrar ajuste</button>
-          </div>
-        </form>
+          </div></form>
       </dialog>
 
-      <dialog id="salida-dialog">
-        <form id="salida-form" method="dialog">
+      <dialog id="salida-dialog" class="dlg dlg-sm"><form id="salida-form" method="dialog"><div class="dlg-header"><h3 id="salida-titulo">Salida de inventario</h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
           <input type="hidden" id="salida-almacen">
           <input type="hidden" id="salida-producto">
-          <h3 id="salida-titulo">Salida de inventario</h3>
+          
           <label>Centro de costo
             <select id="salida-centro" required>
               <option value="">Seleccionar...</option>
@@ -101,11 +99,11 @@
           <label>Comentario
             <input type="text" id="salida-comentario" maxlength="500">
           </label>
-          <div class="dialog-actions">
+          
+        </div><div class="dlg-footer">
             <button type="button" id="salida-cancelar">Cancelar</button>
             <button type="submit">Registrar salida</button>
-          </div>
-        </form>
+          </div></form>
       </dialog>
     </main>
   </div>

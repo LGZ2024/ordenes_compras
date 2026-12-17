@@ -44,8 +44,7 @@
         <button type="button" id="usuarios-next">Siguiente</button>
       </div>
 
-      <dialog id="usuario-dialog">
-        <form id="usuario-form" method="dialog">
+      <dialog id="usuario-dialog" class="dlg"><form id="usuario-form" method="dialog"><div class="dlg-header"><h3>Usuario</h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
           <input type="hidden" id="usuario-id">
           <label>Nombre completo
             <input type="text" id="usuario-nombre" required minlength="3" maxlength="150">
@@ -70,11 +69,11 @@
             <legend>Empresas</legend>
             <div id="usuario-empresas"></div>
           </fieldset>
-          <div class="dialog-actions">
+          
+        </div><div class="dlg-footer">
             <button type="button" id="usuario-cancelar">Cancelar</button>
             <button type="submit" id="usuario-guardar">Guardar</button>
-          </div>
-        </form>
+          </div></form>
       </dialog>
     </main>
   </div>

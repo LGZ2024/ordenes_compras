@@ -47,8 +47,7 @@
         <button type="button" id="presupuestos-next">Siguiente</button>
       </div>
 
-      <dialog id="presupuesto-dialog">
-        <form id="presupuesto-form" method="dialog">
+      <dialog id="presupuesto-dialog" class="dlg dlg-sm"><form id="presupuesto-form" method="dialog"><div class="dlg-header"><h3>Presupuesto</h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
           <p class="leyenda-campos">* Campo obligatorio</p>
           <input type="hidden" id="presupuesto-id">
           <label class="req">Empresa
@@ -84,15 +83,15 @@
             <input type="checkbox" id="presupuesto-activo"> Activo
           </label>
 
-          <div class="dialog-actions">
+          
+        </div><div class="dlg-footer">
             <button type="button" id="presupuesto-cancelar">Cancelar</button>
             <button type="submit">Guardar</button>
-          </div>
-        </form>
+          </div></form>
       </dialog>
 
-      <dialog id="movimientos-dialog">
-        <h3 id="movimientos-titulo"></h3>
+      <dialog id="movimientos-dialog" class="dlg"><div class="dlg-header"><h3 id="movimientos-titulo"></h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
+        
         <div class="table-wrap">
           <table class="data-table" id="movimientos-table">
             <thead>
@@ -109,10 +108,10 @@
           </table>
           <div class="empty-state" aria-hidden="true">Sin movimientos</div>
         </div>
-        <div class="dialog-actions">
+        
+      </div><div class="dlg-footer">
           <button type="button" id="movimientos-cerrar">Cerrar</button>
-        </div>
-      </dialog>
+        </div></dialog>
     </main>
   </div>
   <%- include('../partials/bottom-scripts') %>

@@ -45,8 +45,7 @@
         <button type="button" id="proveedores-next">Siguiente</button>
       </div>
 
-      <dialog id="proveedor-dialog">
-        <form id="proveedor-form" method="dialog">
+      <dialog id="proveedor-dialog" class="dlg"><form id="proveedor-form" method="dialog"><div class="dlg-header"><h3>Proveedor</h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
           <p class="leyenda-campos">* Campo obligatorio</p>
           <label class="req">Razón social
             <input type="text" id="proveedor-razon" required maxlength="200">
@@ -82,16 +81,15 @@
             <input type="text" id="proveedor-cuenta" maxlength="50">
           </label>
           <label class="checkbox opt"><input type="checkbox" id="proveedor-activo" checked> Activo</label>
-          <div class="dialog-actions">
+          
+        </div><div class="dlg-footer">
             <button type="button" id="proveedor-cancelar">Cancelar</button>
             <button type="submit">Guardar</button>
-          </div>
-        </form>
+          </div></form>
       </dialog>
 
-      <dialog id="precios-dialog">
-        <form id="precios-form" method="dialog">
-          <h3 id="precios-title">Precios</h3>
+      <dialog id="precios-dialog" class="dlg"><form id="precios-form" method="dialog"><div class="dlg-header"><h3 id="precios-title">Precios</h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
+          
           <input type="hidden" id="precios-proveedor">
           <input type="hidden" id="precios-editando">
 
@@ -143,11 +141,11 @@
             </label>
           </div>
 
-          <div class="dialog-actions">
+          
+        </div><div class="dlg-footer">
             <button type="button" id="precios-cancelar">Cerrar</button>
             <button type="submit" id="precios-guardar">Guardar precio</button>
-          </div>
-        </form>
+          </div></form>
       </dialog>
     </main>
   </div>

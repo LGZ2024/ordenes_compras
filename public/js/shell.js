@@ -29,6 +29,12 @@
     syncToggle(collapsed)
   })
 
+  // Botón ✕ genérico de diálogos .dlg (header estándar)
+  document.addEventListener('click', (event) => {
+    const btn = event.target.closest('.dlg-close')
+    if (btn) btn.closest('dialog')?.close()
+  })
+
   logoutBtn?.addEventListener('click', async () => {
     try {
       const res = await window.apiFetch?.('/api/usuarios/logout', { method: 'POST' })

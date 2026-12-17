@@ -45,9 +45,8 @@
         <button type="button" id="pagos-next">Siguiente</button>
       </div>
 
-      <dialog id="pago-dialog">
-        <form id="pago-form" method="dialog">
-          <h3>Nuevo pago</h3>
+      <dialog id="pago-dialog" class="dlg"><form id="pago-form" method="dialog"><div class="dlg-header"><h3>Nuevo pago</h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
+          
           <label>Proveedor
             <select id="pago-proveedor" required></select>
           </label>
@@ -75,40 +74,45 @@
           <label>Referencia bancaria
             <input type="text" id="pago-referencia" maxlength="100">
           </label>
-          <div class="dialog-actions">
+          
+        </div><div class="dlg-footer">
             <button type="button" id="pago-cancelar">Cancelar</button>
             <button type="submit">Crear pago</button>
-          </div>
-        </form>
+          </div></form>
       </dialog>
 
-      <dialog id="pago-detalle">
-        <h3 id="pago-detalle-folio"></h3>
-        <div id="pago-detalle-info"></div>
-        <h4>Aplicaciones a facturas</h4>
-        <table class="data-table" id="pago-aplicaciones-tabla">
-          <thead>
-            <tr>
-              <th>Factura</th>
-              <th>Total factura</th>
-              <th>Aplicado</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody></tbody>
-        </table>
-        <form id="aplicar-form" method="dialog" style="display: none">
-          <label>Factura disponible
-            <select id="aplicar-factura" required></select>
-          </label>
-          <label>Monto a aplicar
-            <input type="number" id="aplicar-monto" min="0.01" step="0.01" required>
-          </label>
-          <div class="dialog-actions">
-            <button type="submit">Aplicar</button>
-          </div>
-        </form>
-        <div class="dialog-actions">
+      <dialog id="pago-detalle" class="dlg">
+        <div class="dlg-header">
+          <h3 id="pago-detalle-folio"></h3>
+          <button type="button" class="dlg-close" aria-label="Cerrar">&times;</button>
+        </div>
+        <div class="dlg-body">
+          <div id="pago-detalle-info"></div>
+          <h4>Aplicaciones a facturas</h4>
+          <table class="data-table" id="pago-aplicaciones-tabla">
+            <thead>
+              <tr>
+                <th>Factura</th>
+                <th>Total factura</th>
+                <th>Aplicado</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+          <form id="aplicar-form" method="dialog" style="display: none">
+            <label>Factura disponible
+              <select id="aplicar-factura" required></select>
+            </label>
+            <label>Monto a aplicar
+              <input type="number" id="aplicar-monto" min="0.01" step="0.01" required>
+            </label>
+            <div class="dialog-actions">
+              <button type="submit">Aplicar</button>
+            </div>
+          </form>
+        </div>
+        <div class="dlg-footer">
           <button type="button" id="pago-procesar">Procesar pago</button>
           <button type="button" id="pago-cancelar-pago">Cancelar pago</button>
           <button type="button" id="pago-cerrar">Cerrar</button>

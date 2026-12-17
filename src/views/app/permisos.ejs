@@ -37,8 +37,7 @@
         <button type="button" id="permisos-next">Siguiente</button>
       </div>
 
-      <dialog id="permiso-dialog">
-        <form id="permiso-form" method="dialog">
+      <dialog id="permiso-dialog" class="dlg dlg-sm"><form id="permiso-form" method="dialog"><div class="dlg-header"><h3>Permiso</h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
           <input type="hidden" id="permiso-id">
           <label>Nombre
             <input type="text" id="permiso-nombre" required minlength="3" maxlength="100"
@@ -51,11 +50,11 @@
             <legend>Módulo / Acción</legend>
             <div id="permiso-acciones"></div>
           </fieldset>
-          <div class="dialog-actions">
+          
+        </div><div class="dlg-footer">
             <button type="button" id="permiso-cancelar">Cancelar</button>
             <button type="submit">Guardar</button>
-          </div>
-        </form>
+          </div></form>
       </dialog>
     </main>
   </div>

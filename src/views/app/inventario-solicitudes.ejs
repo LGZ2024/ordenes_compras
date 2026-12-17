@@ -57,9 +57,8 @@
         <button type="button" id="solinv-next">Siguiente</button>
       </div>
 
-      <dialog id="solinv-dialog">
-        <form id="solinv-form" method="dialog">
-          <h3>Nueva solicitud interna</h3>
+      <dialog id="solinv-dialog" class="dlg"><form id="solinv-form" method="dialog"><div class="dlg-header"><h3>Nueva solicitud interna</h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
+          
           <label>Tipo
             <select id="solinv-tipo-crear">
               <option value="consumo_interno">Consumo interno</option>
@@ -83,15 +82,15 @@
             <div id="solinv-detalles"></div>
             <button type="button" id="solinv-agregar-prod">Agregar producto</button>
           </fieldset>
-          <div class="dialog-actions">
+          
+        </div><div class="dlg-footer">
             <button type="button" id="solinv-cancelar">Cancelar</button>
             <button type="submit">Crear solicitud</button>
-          </div>
-        </form>
+          </div></form>
       </dialog>
 
-      <dialog id="solinv-detalle">
-        <h3 id="solinv-detalle-folio"></h3>
+      <dialog id="solinv-detalle" class="dlg"><div class="dlg-header"><h3 id="solinv-detalle-folio"></h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
+        
         <div id="solinv-detalle-info"></div>
         <h4>Detalles</h4>
         <table class="data-table" id="solinv-detalle-tabla">
@@ -107,36 +106,34 @@
         </table>
         <h4>Historial</h4>
         <ul id="solinv-historial"></ul>
-        <div class="dialog-actions">
+        
+      </div><div class="dlg-footer">
           <button type="button" id="solinv-aprobar">Aprobar</button>
           <button type="button" id="solinv-rechazar">Rechazar</button>
           <button type="button" id="solinv-despachar">Despachar</button>
           <button type="button" id="solinv-recibir">Recibir</button>
           <button type="button" id="solinv-cancelar-sol">Cancelar solicitud</button>
           <button type="button" id="solinv-cerrar">Cerrar</button>
-        </div>
-      </dialog>
+        </div></dialog>
 
-      <dialog id="despacho-dialog">
-        <form id="despacho-form" method="dialog">
-          <h3>Despachar (surtido)</h3>
+      <dialog id="despacho-dialog" class="dlg"><form id="despacho-form" method="dialog"><div class="dlg-header"><h3>Despachar (surtido)</h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
+          
           <div id="despacho-filas"></div>
-          <div class="dialog-actions">
+          
+        </div><div class="dlg-footer">
             <button type="button" id="despacho-cancelar">Cancelar</button>
             <button type="submit">Registrar despacho</button>
-          </div>
-        </form>
+          </div></form>
       </dialog>
 
-      <dialog id="recepcion-inv-dialog">
-        <form id="recepcion-inv-form" method="dialog">
-          <h3>Recibir traspaso</h3>
+      <dialog id="recepcion-inv-dialog" class="dlg"><form id="recepcion-inv-form" method="dialog"><div class="dlg-header"><h3>Recibir traspaso</h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
+          
           <div id="recepcion-inv-filas"></div>
-          <div class="dialog-actions">
+          
+        </div><div class="dlg-footer">
             <button type="button" id="recepcion-inv-cancelar">Cancelar</button>
             <button type="submit">Registrar recepción</button>
-          </div>
-        </form>
+          </div></form>
       </dialog>
     </main>
   </div>

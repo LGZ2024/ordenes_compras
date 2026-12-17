@@ -43,8 +43,7 @@
         <button type="button" id="centros-next">Siguiente</button>
       </div>
 
-      <dialog id="centro-dialog">
-        <form id="centro-form" method="dialog">
+      <dialog id="centro-dialog" class="dlg dlg-sm"><form id="centro-form" method="dialog"><div class="dlg-header"><h3>Centro de costo</h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
           <p class="leyenda-campos">* Campo obligatorio</p>
           <input type="hidden" id="centro-id">
           <label class="req">Clave
@@ -54,11 +53,11 @@
             <input type="text" id="centro-nombre" required maxlength="150">
           </label>
           <label class="checkbox opt"><input type="checkbox" id="centro-activo" checked> Activo</label>
-          <div class="dialog-actions">
+          
+        </div><div class="dlg-footer">
             <button type="button" id="centro-cancelar">Cancelar</button>
             <button type="submit">Guardar</button>
-          </div>
-        </form>
+          </div></form>
       </dialog>
     </main>
   </div>

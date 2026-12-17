@@ -41,8 +41,7 @@
         <button type="button" id="unidades-next">Siguiente</button>
       </div>
 
-      <dialog id="unidad-dialog">
-        <form id="unidad-form" method="dialog">
+      <dialog id="unidad-dialog" class="dlg dlg-sm"><form id="unidad-form" method="dialog"><div class="dlg-header"><h3>Unidad de medida</h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
           <p class="leyenda-campos">* Campo obligatorio</p>
           <input type="hidden" id="unidad-id">
           <label class="req">Código
@@ -52,11 +51,11 @@
             <input type="text" id="unidad-nombre" required maxlength="100">
           </label>
           <label class="checkbox opt"><input type="checkbox" id="unidad-activo" checked> Activa</label>
-          <div class="dialog-actions">
+          
+        </div><div class="dlg-footer">
             <button type="button" id="unidad-cancelar">Cancelar</button>
             <button type="submit">Guardar</button>
-          </div>
-        </form>
+          </div></form>
       </dialog>
     </main>
   </div>

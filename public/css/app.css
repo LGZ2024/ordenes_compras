@@ -1236,3 +1236,177 @@ table {
   color: #6c757d;
   margin: 0 0 10px;
 }
+
+/* Modal estándar (header navy + body scroll + footer) para dialogs con class="dlg" */
+dialog.dlg {
+  width: min(880px, 95vw);
+  max-width: min(880px, 95vw);
+  border-radius: 12px;
+  border: none;
+  padding: 0;
+  overflow: hidden;
+}
+
+dialog.dlg-sm {
+  width: min(640px, 95vw);
+  max-width: min(640px, 95vw);
+}
+
+dialog.dlg form {
+  margin: 0;
+  padding: 0;
+}
+
+dialog.dlg .dlg-header {
+  background: #1a2744;
+  color: #fff;
+  padding: 14px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+dialog.dlg .dlg-header h3 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+dialog.dlg .dlg-close {
+  background: none;
+  border: none;
+  color: #fff;
+  font-size: 1.4rem;
+  cursor: pointer;
+  line-height: 1;
+}
+
+dialog.dlg .dlg-body {
+  padding: 20px 24px;
+  max-height: 70vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 20px;
+  align-items: start;
+}
+
+dialog.dlg .dlg-body > .full,
+dialog.dlg .dlg-body > fieldset,
+dialog.dlg .dlg-body > table,
+dialog.dlg .dlg-body > h4,
+dialog.dlg .dlg-body > ul,
+dialog.dlg .dlg-body > div,
+dialog.dlg .dlg-body > form,
+dialog.dlg .dlg-body > .leyenda-campos {
+  grid-column: 1 / -1;
+}
+
+dialog.dlg label:not(.checkbox) {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: #495057;
+}
+
+dialog.dlg select,
+dialog.dlg input[type='text'],
+dialog.dlg input[type='number'],
+dialog.dlg input[type='date'],
+dialog.dlg input[type='email'],
+dialog.dlg input[type='password'],
+dialog.dlg input[type='search'],
+dialog.dlg textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid #ced4da;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  font-family: inherit;
+  color: #212529;
+  background: #fff;
+}
+
+dialog.dlg select:focus,
+dialog.dlg input:focus,
+dialog.dlg textarea:focus {
+  outline: 2px solid #4a90d9;
+  border-color: transparent;
+}
+
+dialog.dlg select:disabled,
+dialog.dlg input:disabled,
+dialog.dlg textarea:disabled {
+  background: #e9ecef;
+  color: #6c757d;
+}
+
+dialog.dlg fieldset {
+  border: 1px solid #dee2e6;
+  border-radius: 8px;
+  padding: 14px;
+  margin: 0;
+}
+
+dialog.dlg fieldset legend {
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: #1a2744;
+  padding: 0 8px;
+}
+
+dialog.dlg .dlg-footer {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 24px;
+  flex-wrap: wrap;
+  background: #f8f9fa;
+  border-top: 1px solid #dee2e6;
+}
+
+dialog.dlg .dlg-footer button {
+  padding: 10px 24px;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  cursor: pointer;
+  font-weight: 500;
+}
+
+dialog.dlg .dlg-footer button[type='submit'] {
+  background: #0d6efd;
+  border: 1px solid #0d6efd;
+  color: #fff;
+}
+
+dialog.dlg .dlg-footer button[type='submit']:hover {
+  background: #0b5ed7;
+}
+
+@media (max-width: 640px) {
+  dialog.dlg {
+    width: 96vw;
+    max-width: 96vw;
+  }
+
+  dialog.dlg .dlg-body {
+    padding: 14px;
+    grid-template-columns: 1fr;
+  }
+
+  dialog.dlg .dlg-footer {
+    padding: 12px 14px;
+  }
+
+  dialog.dlg .dlg-footer button {
+    flex: 1;
+  }
+}

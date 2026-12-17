@@ -45,8 +45,7 @@
         <button type="button" id="productos-next">Siguiente</button>
       </div>
 
-      <dialog id="producto-dialog">
-        <form id="producto-form" method="dialog">
+      <dialog id="producto-dialog" class="dlg"><form id="producto-form" method="dialog"><div class="dlg-header"><h3>Producto</h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
           <p class="leyenda-campos">* Campo obligatorio</p>
           <input type="hidden" id="producto-id">
           <label class="opt">SKU
@@ -72,11 +71,11 @@
           </label>
           <label class="checkbox opt"><input type="checkbox" id="producto-inventario" checked> Controla inventario</label>
           <label class="checkbox opt"><input type="checkbox" id="producto-activo" checked> Activo</label>
-          <div class="dialog-actions">
+          
+        </div><div class="dlg-footer">
             <button type="button" id="producto-cancelar">Cancelar</button>
             <button type="submit">Guardar</button>
-          </div>
-        </form>
+          </div></form>
       </dialog>
     </main>
   </div>

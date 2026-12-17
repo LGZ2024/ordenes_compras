@@ -37,8 +37,7 @@
         <button type="button" id="roles-next">Siguiente</button>
       </div>
 
-      <dialog id="rol-dialog">
-        <form id="rol-form" method="dialog">
+      <dialog id="rol-dialog" class="dlg"><form id="rol-form" method="dialog"><div class="dlg-header"><h3>Rol</h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
           <input type="hidden" id="rol-id">
           <label>Nombre
             <input type="text" id="rol-nombre" required minlength="3" maxlength="100">
@@ -51,11 +50,11 @@
             <legend>Permisos</legend>
             <div id="rol-permisos"></div>
           </fieldset>
-          <div class="dialog-actions">
+          
+        </div><div class="dlg-footer">
             <button type="button" id="rol-cancelar">Cancelar</button>
             <button type="submit">Guardar</button>
-          </div>
-        </form>
+          </div></form>
       </dialog>
     </main>
   </div>
