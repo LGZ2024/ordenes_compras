@@ -533,6 +533,60 @@ describeDb('solicitudes HTTP', () => {
       )
       await lockDel.commit()
       expect((await staleDelete).status).toBe(403)
+
+      // multi-centro: la lista resume ambos centros y el detalle conserva el
+      // reparto tras aprobar (base de presupuestos: reserva por centro)
+      const centroA2 = await CentroCosto.create({
+        empresa_id: empresaA.id,
+        clave: `CA2${suffix % 10000}`,
+        nombre: `Centro A2 ${suffix}`
+      })
+      const solMultiRes = await fetch(`${base}/api/solicitudes`, {
+        method: 'POST',
+        headers: userS.headers,
+        body: buildCreate({
+          descripcion: `Sol E2E multi ${suffix}`,
+          conceptos: [
+            {
+              descripcion: 'Renglon multi',
+              tipo_concepto: 'producto',
+              producto_id: producto.id,
+              cantidad: 10,
+              unidad_medida_id: unidad.id,
+              precio_estimado: 10
+            }
+          ],
+          distribuciones: [
+            { centro_costo_id: centroA.id, porcentaje: 60 },
+            { centro_costo_id: centroA2.id, porcentaje: 40 }
+          ]
+        })
+      })
+      expect(solMultiRes.status).toBe(201)
+      const solMulti = (await solMultiRes.json()).data
+      const listaMulti = await (
+        await fetch(
+          `${base}/api/solicitudes?search=${encodeURIComponent(`Sol E2E multi ${suffix}`)}`,
+          { headers: userS.headers }
+        )
+      ).json()
+      const filaMulti = listaMulti.data.find((s) => s.id === solMulti.id)
+      expect(filaMulti.centros_resumen).toContain(centroA.clave)
+      expect(filaMulti.centros_resumen).toContain(centroA2.clave)
+
+      const aprobarMulti = await fetch(`${base}/api/solicitudes/${solMulti.id}/aprobar`, {
+        method: 'POST',
+        headers: aprS.headers
+      })
+      expect(aprobarMulti.status).toBe(200)
+      const detalleMulti = await (
+        await fetch(`${base}/api/solicitudes/${solMulti.id}`, { headers: userS.headers })
+      ).json()
+      expect(detalleMulti.data.estado).toBe('aprobada')
+      expect(detalleMulti.data.conceptos[0].distribuciones).toHaveLength(2)
+      expect(
+        detalleMulti.data.conceptos[0].distribuciones.map((d) => Number(d.porcentaje))
+      ).toEqual([60, 40])
     } finally {
       server.close()
     }

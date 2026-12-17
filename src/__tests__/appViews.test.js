@@ -95,6 +95,8 @@ describe('view sources', () => {
     expect(js).toContain('/api/productos/opciones?empresa_id=')
     expect(js).toContain('/api/servicios/opciones?empresa_id=')
     expect(js).toContain('refreshConceptoRefs')
+    expect(js).toContain('centros_resumen')
+    expect(js).toContain('renderRepartoLectura')
     expect(html).toContain('data-can-gestionar=')
     expect(js).toContain('canManage')
     expect(js).toContain('if (nuevaBtn)')

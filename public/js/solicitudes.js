@@ -63,7 +63,7 @@
         <td>${escapeHtml(row.fecha_solicitud)}</td>
         <td>${escapeHtml(row.solicitante ? row.solicitante.nombre_completo : '')}</td>
         <td>${escapeHtml(row.empresa ? row.empresa.nombre : '')}</td>
-        <td>${escapeHtml(row.centroCosto ? row.centroCosto.clave : '')}</td>
+        <td title="${escapeHtml(row.centros_resumen || '')}">${escapeHtml(row.centros_resumen || (row.centroCosto ? row.centroCosto.clave : ''))}</td>
         <td>${escapeHtml(ESTADOS[row.estado] || row.estado)}</td>
         <td>
           <button type="button" data-ver="${row.id}">Ver</button>
@@ -479,7 +479,7 @@
     if (decidible && canManage) {
       await renderReparto(sol.data)
     } else {
-      document.getElementById('detalle-reparto-seccion').style.display = 'none'
+      renderRepartoLectura(sol.data)
     }
     detalle.showModal()
   }
@@ -539,6 +539,33 @@
     }
   }
 
+  // Solo lectura (aprobada/decidida o sin permiso de gestión): la distribución
+  // se sigue viendo por renglón, sin controles de edición.
+  const renderRepartoLectura = (sol) => {
+    const seccion = document.getElementById('detalle-reparto-seccion')
+    const cont = document.getElementById('detalle-reparto')
+    if (!seccion || !cont) return
+    seccion.style.display = ''
+    const aplicarBtn = document.getElementById('detalle-aplicar-todos')
+    const guardarBtn = document.getElementById('detalle-guardar-reparto')
+    if (aplicarBtn) aplicarBtn.style.display = 'none'
+    if (guardarBtn) guardarBtn.style.display = 'none'
+    cont.innerHTML =
+      (sol.conceptos || [])
+        .map((c) => {
+          const dists = (c.distribuciones || []).length
+            ? c.distribuciones
+                .map(
+                  (d) =>
+                    `${escapeHtml(d.centroCosto ? d.centroCosto.clave : d.centro_costo_id)} ${Number(d.porcentaje)}%`
+                )
+                .join(' · ')
+            : escapeHtml(sol.centroCosto ? sol.centroCosto.clave : '—')
+          return `<div class="reparto-concepto"><p><strong>${escapeHtml(c.descripcion)}</strong></p><p>${dists}</p></div>`
+        })
+        .join('') || '<p>Sin distribución</p>'
+  }
+
   const renderReparto = async (sol) => {
     const seccion = document.getElementById('detalle-reparto-seccion')
     const cont = document.getElementById('detalle-reparto')
@@ -547,6 +574,10 @@
     )
     repartoCentros.splice(0, repartoCentros.length, ...opciones.data)
     seccion.style.display = ''
+    const aplicarBtn = document.getElementById('detalle-aplicar-todos')
+    const guardarBtn = document.getElementById('detalle-guardar-reparto')
+    if (aplicarBtn) aplicarBtn.style.display = ''
+    if (guardarBtn) guardarBtn.style.display = ''
     cont.innerHTML = (sol.conceptos || [])
       .map((c) => {
         const dists = c.distribuciones || []

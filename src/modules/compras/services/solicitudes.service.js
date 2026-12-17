@@ -161,9 +161,42 @@ export async function listSolicitudes(query, userId) {
     order,
     limit,
     offset,
-    include: solicitudInclude
+    distinct: true,
+    include: [
+      ...solicitudInclude,
+      {
+        model: ConceptoSolicitud,
+        as: 'conceptos',
+        attributes: ['id'],
+        include: [
+          {
+            model: DistribucionCentroCosto,
+            as: 'distribuciones',
+            attributes: ['centro_costo_id'],
+            include: [{ model: CentroCosto, as: 'centroCosto', attributes: ['id', 'clave'] }]
+          }
+        ]
+      }
+    ]
   })
-  return { rows, count, page, limit }
+  const rowsConCentros = rows.map((row) => {
+    const json = row.toJSON()
+    const vistos = new Map()
+    for (const concepto of json.conceptos || []) {
+      for (const dist of concepto.distribuciones || []) {
+        if (dist.centroCosto && !vistos.has(dist.centroCosto.id)) {
+          vistos.set(dist.centroCosto.id, dist.centroCosto.clave)
+        }
+      }
+    }
+    const claves = [...vistos.values()]
+    const { conceptos: _conceptos, ...resto } = json
+    return {
+      ...resto,
+      centros_resumen: claves.length ? claves.join(' · ') : json.centroCosto?.clave || ''
+    }
+  })
+  return { rows: rowsConCentros, count, page, limit }
 }
 
 export async function getSolicitud(id, userId, transaction) {
