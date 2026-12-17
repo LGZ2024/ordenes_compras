@@ -1,0 +1,205 @@
+;(function () {
+  const state = { page: 1, limit: 10, search: '', total: 0, empresaId: null, almacenId: '' }
+  const tbody = document.querySelector('#inventario-table tbody')
+  const movTbody = document.querySelector('#inventario-movimientos-table tbody')
+  const pageLabel = document.getElementById('inventario-page')
+  const empresaSelect = document.getElementById('inventario-empresa')
+  const almacenSelect = document.getElementById('inventario-almacen')
+  const dialog = document.getElementById('ajuste-dialog')
+  const form = document.getElementById('ajuste-form')
+
+  const escapeHtml = (value) =>
+    String(value ?? '')
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+
+  const toast = (text, ok = true) => {
+    if (typeof Toastify !== 'function') return
+    Toastify({ text, duration: 2500, style: { background: ok ? '#28a745' : '#dc3545' } }).showToast()
+  }
+
+  const readJson = async (res) => {
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) {
+      throw new Error(data.message || data.error || 'Error de solicitud')
+    }
+    return data
+  }
+
+  const prodLabel = (p) => {
+    if (!p) return '—'
+    const code = p.sku || ''
+    return escapeHtml(code ? `${code} — ${p.nombre}` : p.nombre)
+  }
+
+  const loadMovimientos = async () => {
+    if (!state.empresaId) {
+      movTbody.innerHTML = ''
+      return
+    }
+    const params = new URLSearchParams({ page: 1, limit: 20, empresa_id: state.empresaId })
+    if (state.almacenId) params.set('almacen_id', state.almacenId)
+    const data = await readJson(await window.apiFetch(`/api/inventario/movimientos?${params}`))
+    movTbody.innerHTML = data.data
+      .map(
+        (row) => `
+      <tr>
+        <td>${escapeHtml(row.created_at ? new Date(row.created_at).toLocaleString() : '')}</td>
+        <td>${escapeHtml(row.tipo)}</td>
+        <td>${prodLabel(row.producto)}</td>
+        <td>${escapeHtml(row.almacen ? `${row.almacen.codigo} — ${row.almacen.nombre}` : '')}</td>
+        <td>${row.cantidad}</td>
+        <td>${row.costo_unitario_mxn ?? '—'}</td>
+        <td>${escapeHtml(row.usuario ? row.usuario.nombre_completo : '')}</td>
+        <td>${escapeHtml(row.comentario || '')}</td>
+      </tr>`
+      )
+      .join('')
+  }
+
+  const load = async () => {
+    if (!state.empresaId) {
+      tbody.innerHTML = ''
+      pageLabel.textContent = '1'
+      state.total = 0
+      return
+    }
+    const params = new URLSearchParams({
+      page: state.page,
+      limit: state.limit,
+      empresa_id: state.empresaId
+    })
+    if (state.almacenId) params.set('almacen_id', state.almacenId)
+    if (state.search) params.set('search', state.search)
+    const data = await readJson(await window.apiFetch(`/api/inventario/existencias?${params}`))
+    state.total = data.total
+    const maxPage = Math.max(1, Math.ceil(state.total / state.limit))
+    if (state.page > maxPage) {
+      state.page = maxPage
+      return load()
+    }
+    pageLabel.textContent = data.page
+    tbody.innerHTML = data.data
+      .map(
+        (row) => `
+      <tr>
+        <td>${prodLabel(row.producto)}</td>
+        <td>${escapeHtml(row.almacen ? `${row.almacen.codigo} — ${row.almacen.nombre}` : '')}</td>
+        <td>${row.cantidad_existente}</td>
+        <td>${escapeHtml(row.producto?.unidadMedida ? row.producto.unidadMedida.nombre : '—')}</td>
+        <td>
+          <button type="button" data-ajuste="${row.almacen_id}:${row.producto_id}">Ajuste</button>
+        </td>
+      </tr>`
+      )
+      .join('')
+    await loadMovimientos()
+  }
+
+  const loadAlmacenes = async () => {
+    almacenSelect.innerHTML = '<option value="">Todos los almacenes</option>'
+    state.almacenId = ''
+    if (!state.empresaId) return
+    const data = await readJson(
+      await window.apiFetch(`/api/almacenes/opciones?empresa_id=${state.empresaId}`)
+    )
+    almacenSelect.innerHTML =
+      '<option value="">Todos los almacenes</option>' +
+      data.data
+        .map((a) => `<option value="${a.id}">${escapeHtml(`${a.codigo} — ${a.nombre}`)}</option>`)
+        .join('')
+  }
+
+  const openAjuste = (almacenId, productoId) => {
+    form.reset()
+    document.getElementById('ajuste-almacen').value = almacenId
+    document.getElementById('ajuste-producto').value = productoId
+    const fila = tbody.querySelector(`[data-ajuste="${almacenId}:${productoId}"]`)
+    const etiqueta = fila ? fila.closest('tr').querySelector('td').textContent : ''
+    document.getElementById('ajuste-titulo').textContent = `Ajuste — ${etiqueta}`
+    dialog.showModal()
+  }
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault()
+    const payload = {
+      almacen_id: Number(document.getElementById('ajuste-almacen').value),
+      producto_id: Number(document.getElementById('ajuste-producto').value),
+      tipo: document.getElementById('ajuste-tipo').value,
+      cantidad: Number(document.getElementById('ajuste-cantidad').value),
+      comentario: document.getElementById('ajuste-comentario').value.trim() || null
+    }
+    try {
+      await readJson(
+        await window.apiFetch('/api/inventario/ajustes', { method: 'POST', body: payload })
+      )
+      toast('Ajuste registrado')
+      dialog.close()
+      await load()
+    } catch (error) {
+      toast(error.message, false)
+    }
+  })
+
+  document.getElementById('ajuste-cancelar').addEventListener('click', () => dialog.close())
+
+  tbody.addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-ajuste]')
+    if (!btn) return
+    const [almacenId, productoId] = btn.dataset.ajuste.split(':')
+    openAjuste(almacenId, productoId)
+  })
+
+  let searchTimer
+  document.getElementById('inventario-search').addEventListener('input', (event) => {
+    clearTimeout(searchTimer)
+    searchTimer = setTimeout(() => {
+      state.search = event.target.value.trim()
+      state.page = 1
+      load().catch((error) => toast(error.message, false))
+    }, 300)
+  })
+  almacenSelect.addEventListener('change', (event) => {
+    state.almacenId = event.target.value
+    state.page = 1
+    load().catch((error) => toast(error.message, false))
+  })
+  empresaSelect.addEventListener('change', async (event) => {
+    state.empresaId = event.target.value ? Number(event.target.value) : null
+    state.page = 1
+    try {
+      await loadAlmacenes()
+      await load()
+    } catch (error) {
+      toast(error.message, false)
+    }
+  })
+  document.getElementById('inventario-prev').addEventListener('click', () => {
+    if (state.page > 1) state.page -= 1
+    load().catch((error) => toast(error.message, false))
+  })
+  document.getElementById('inventario-next').addEventListener('click', () => {
+    if (state.page * state.limit < state.total) {
+      state.page += 1
+      load().catch((error) => toast(error.message, false))
+    }
+  })
+
+  window
+    .apiFetch('/api/empresas/opciones')
+    .then(readJson)
+    .then(async (data) => {
+      empresaSelect.innerHTML = data.data
+        .map((e) => `<option value="${e.id}">${escapeHtml(e.nombre)}</option>`)
+        .join('')
+      if (data.data.length) {
+        state.empresaId = data.data[0].id
+        empresaSelect.value = String(data.data[0].id)
+      }
+      await loadAlmacenes()
+      return load()
+    })
+    .catch((error) => toast(error.message, false))
+})()

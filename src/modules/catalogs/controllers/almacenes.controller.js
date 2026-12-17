@@ -1,4 +1,5 @@
 import {
+  almacenesOpciones,
   createAlmacen,
   deactivateAlmacen,
   getAlmacen,
@@ -8,6 +9,10 @@ import {
 import { created, paginated, removed, success, updated } from '../../../shared/utils/response.js'
 
 export const almacenesController = {
+  async opciones(req, res) {
+    return success(res, await almacenesOpciones(req.currentUser.id, req.query.empresa_id))
+  },
+
   async list(req, res) {
     const { rows, count, page, limit } = await listAlmacenes(req.query, req.currentUser.id)
     return paginated(res, rows, count, page, limit)

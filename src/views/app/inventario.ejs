@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <%- include('../partials/head') %>
+</head>
+<body>
+  <%- include('../partials/topbar') %>
+  <div class="app-shell">
+    <%- include('../partials/sidebar') %>
+    <main class="app-content" data-view="inventario-view">
+      <h1>Inventario</h1>
+
+      <div class="view-toolbar">
+        <select id="inventario-empresa" aria-label="Empresa"></select>
+        <select id="inventario-almacen" aria-label="Almacén">
+          <option value="">Todos los almacenes</option>
+        </select>
+        <input type="search" id="inventario-search" placeholder="Buscar producto..." autocomplete="off">
+      </div>
+
+      <h2>Existencias</h2>
+      <div class="table-wrap">
+        <table class="data-table" id="inventario-table">
+          <thead>
+            <tr>
+              <th>Producto</th>
+              <th>Almacén</th>
+              <th>Existencia</th>
+              <th>Unidad</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <div class="empty-state" aria-hidden="true">Sin registros</div>
+      </div>
+
+      <div class="pagination">
+        <button type="button" id="inventario-prev">Anterior</button>
+        <span id="inventario-page">1</span>
+        <button type="button" id="inventario-next">Siguiente</button>
+      </div>
+
+      <h2>Movimientos recientes</h2>
+      <div class="table-wrap">
+        <table class="data-table" id="inventario-movimientos-table">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Tipo</th>
+              <th>Producto</th>
+              <th>Almacén</th>
+              <th>Cantidad</th>
+              <th>Costo unit. MXN</th>
+              <th>Usuario</th>
+              <th>Comentario</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <dialog id="ajuste-dialog">
+        <form id="ajuste-form" method="dialog">
+          <input type="hidden" id="ajuste-almacen">
+          <input type="hidden" id="ajuste-producto">
+          <h3 id="ajuste-titulo">Ajuste de inventario</h3>
+          <label>Tipo
+            <select id="ajuste-tipo">
+              <option value="ajuste_positivo">Ajuste positivo</option>
+              <option value="ajuste_negativo">Ajuste negativo</option>
+            </select>
+          </label>
+          <label>Cantidad
+            <input type="number" id="ajuste-cantidad" min="0.01" step="0.01" required>
+          </label>
+          <label>Comentario
+            <input type="text" id="ajuste-comentario" maxlength="500">
+          </label>
+          <div class="dialog-actions">
+            <button type="button" id="ajuste-cancelar">Cancelar</button>
+            <button type="submit">Registrar ajuste</button>
+          </div>
+        </form>
+      </dialog>
+    </main>
+  </div>
+  <%- include('../partials/bottom-scripts') %>
+  <script src="/js/inventario.js"></script>
+</body>
+</html>

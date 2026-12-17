@@ -49,4 +49,5 @@ export function registerViewRoutes(app) {
   viewRoute('/app/ordenes', ['ordenes:gestionar', 'ordenes:aprobar'], 'app/ordenes')
   viewRoute('/app/recepciones', 'recepciones:gestionar', 'app/recepciones')
   viewRoute('/app/facturas', ['facturas:gestionar', 'facturas:aprobar'], 'app/facturas')
+  viewRoute('/app/inventario', 'inventario:gestionar', 'app/inventario')
 }

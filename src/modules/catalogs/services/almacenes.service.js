@@ -69,6 +69,16 @@ export async function updateAlmacen(id, data, userId) {
   }
 }
 
+export async function almacenesOpciones(userId, empresaId) {
+  const scope = await empresaScope(userId, empresaId)
+  if (scope.vacio) return []
+  return Almacen.findAll({
+    where: { empresa_id: scope.ids, activo: true },
+    order: [['codigo', 'ASC']],
+    attributes: ['id', 'codigo', 'nombre']
+  })
+}
+
 export async function deactivateAlmacen(id, userId) {
   const almacen = await getAlmacen(id, userId)
   almacen.activo = false
