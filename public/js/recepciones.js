@@ -91,6 +91,8 @@
       data.data
         .map((a) => `<option value="${a.id}">${escapeHtml(`${a.codigo} — ${a.nombre}`)}</option>`)
         .join('')
+    const predeterminado = data.data.find((a) => a.es_default)
+    if (predeterminado) select.value = String(predeterminado.id)
   }
 
   const renderConceptos = (opcion) => {

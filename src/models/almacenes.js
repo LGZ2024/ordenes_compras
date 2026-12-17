@@ -24,6 +24,11 @@ const almacenesConfig = {
     allowNull: false,
     defaultValue: true
   },
+  es_default: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: false
+  },
   created_at: {
     type: DataTypes.DATE,
     allowNull: true,

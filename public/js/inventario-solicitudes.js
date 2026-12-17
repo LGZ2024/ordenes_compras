@@ -125,6 +125,8 @@
       .join('')
     origen.innerHTML = '<option value="">Seleccionar...</option>' + opts
     destino.innerHTML = '<option value="">Seleccionar...</option>' + opts
+    const predeterminado = data.data.find((a) => a.es_default)
+    if (predeterminado) origen.value = String(predeterminado.id)
   }
 
   const loadCentros = async () => {

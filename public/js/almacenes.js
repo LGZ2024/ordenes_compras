@@ -54,7 +54,7 @@
       <tr>
         <td>${row.id}</td>
         <td>${escapeHtml(row.codigo)}</td>
-        <td>${escapeHtml(row.nombre)}</td>
+        <td>${escapeHtml(row.nombre)}${row.es_default ? ' · Predeterminado' : ''}</td>
         <td>${row.activo ? 'Sí' : 'No'}</td>
         <td>
           <button type="button" data-edit="${row.id}">Editar</button>
@@ -78,6 +78,7 @@
     document.getElementById('almacen-codigo').value = almacen.data.codigo
     document.getElementById('almacen-nombre').value = almacen.data.nombre
     document.getElementById('almacen-activo').checked = almacen.data.activo
+    document.getElementById('almacen-default').checked = Boolean(almacen.data.es_default)
     dialog.showModal()
   }
 
@@ -87,7 +88,8 @@
     const payload = {
       codigo: document.getElementById('almacen-codigo').value,
       nombre: document.getElementById('almacen-nombre').value,
-      activo: document.getElementById('almacen-activo').checked
+      activo: document.getElementById('almacen-activo').checked,
+      es_default: document.getElementById('almacen-default').checked
     }
 
     try {

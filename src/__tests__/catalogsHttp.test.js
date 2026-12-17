@@ -588,6 +588,42 @@ describeDb('global catalogs HTTP', () => {
       expect(
         (await fetch(`${base}/api/servicios/${servA.id}`, { headers: servBS.headers })).status
       ).toBe(403)
+
+      // (g) almacén predeterminado: solo uno por empresa; el nuevo limpia al anterior
+      const almDef1 = await fetch(`${base}/api/almacenes`, {
+        method: 'POST',
+        headers: adminS.headers,
+        body: JSON.stringify({
+          empresa_id: empresaA.id,
+          codigo: `ALD1${suffix % 100000}`,
+          nombre: `Alm Def1 ${suffix}`,
+          es_default: true
+        })
+      })
+      expect(almDef1.status).toBe(201)
+      const almDef2 = await fetch(`${base}/api/almacenes`, {
+        method: 'POST',
+        headers: adminS.headers,
+        body: JSON.stringify({
+          empresa_id: empresaA.id,
+          codigo: `ALD2${suffix % 100000}`,
+          nombre: `Alm Def2 ${suffix}`,
+          es_default: true
+        })
+      })
+      expect(almDef2.status).toBe(201)
+      const def2 = (await almDef2.json()).data
+      const almAtras = await Almacen.findByPk(almacenA.id)
+      const def1Row = await Almacen.findOne({ where: { codigo: `ALD1${suffix % 100000}` } })
+      expect(almAtras.es_default).toBeFalsy()
+      expect(def1Row.es_default).toBeFalsy()
+      expect(def2.es_default).toBeTruthy()
+      const opsAlmDef = await (
+        await fetch(`${base}/api/almacenes/opciones?empresa_id=${empresaA.id}`, {
+          headers: almaceneroS.headers
+        })
+      ).json()
+      expect(opsAlmDef.data.find((a) => a.es_default)?.id).toBe(def2.id)
     } finally {
       server.close()
     }

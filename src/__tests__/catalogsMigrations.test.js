@@ -71,4 +71,10 @@ describeDb('catalogs migration', () => {
     )
     expect(Number(uni[0].n)).toBe(3)
   })
+
+  it('almacenes has es_default column', async () => {
+    const [cols] = await sequelize.query("SHOW COLUMNS FROM almacenes WHERE Field = 'es_default'")
+    expect(cols).toHaveLength(1)
+    expect(cols[0].Null).toBe('NO')
+  })
 })

@@ -44,10 +44,18 @@ export async function getAlmacen(id, userId) {
   return almacen
 }
 
+const limpiarDefaultsOtros = async (empresaId, exceptoId) => {
+  await Almacen.update(
+    { es_default: false },
+    { where: { empresa_id: empresaId, id: { [Op.ne]: exceptoId } } }
+  )
+}
+
 export async function createAlmacen(data, userId) {
   await assertEmpresaAsignada(data.empresa_id, userId)
   try {
     const almacen = await Almacen.create(data)
+    if (data.es_default) await limpiarDefaultsOtros(data.empresa_id, almacen.id)
     return getAlmacen(almacen.id, userId)
   } catch (error) {
     throw toConflict(error, 'El código de almacén ya existe para esta empresa')
@@ -63,6 +71,9 @@ export async function updateAlmacen(id, data, userId) {
   almacen.updated_at = new Date()
   try {
     await almacen.save()
+    if (data.es_default === true) {
+      await limpiarDefaultsOtros(almacen.empresa_id, almacen.id)
+    }
     return getAlmacen(id, userId)
   } catch (error) {
     throw toConflict(error, 'El código de almacén ya existe para esta empresa')
@@ -75,7 +86,7 @@ export async function almacenesOpciones(userId, empresaId) {
   return Almacen.findAll({
     where: { empresa_id: scope.ids, activo: true },
     order: [['codigo', 'ASC']],
-    attributes: ['id', 'codigo', 'nombre']
+    attributes: ['id', 'codigo', 'nombre', 'es_default']
   })
 }
 

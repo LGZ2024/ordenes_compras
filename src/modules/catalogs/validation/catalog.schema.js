@@ -83,7 +83,8 @@ export const createAlmacenSchema = z.object({
   empresa_id: idSchema,
   codigo: z.string().trim().min(1).max(30),
   nombre: z.string().trim().min(1).max(150),
-  activo: z.boolean().optional()
+  activo: z.boolean().optional(),
+  es_default: z.boolean().optional()
 })
 
 export const updateAlmacenSchema = createAlmacenSchema
