@@ -124,7 +124,7 @@
       <select data-con-ref required></select>
       <input type="text" data-con-descripcion placeholder="Descripción" value="${escapeHtml(fila.descripcion || '')}" required>
       <input type="number" data-con-cantidad placeholder="Cant." min="0.01" step="0.01" value="${fila.cantidad ?? ''}" required>
-      <input type="number" data-con-precio placeholder="Precio est. (opcional)" min="0" step="0.01" value="${fila.precio_estimado ?? ''}">
+      <input type="number" data-con-precio placeholder="Precio est." min="0" step="0.01" value="${fila.precio_estimado ?? ''}">
       <select data-con-unidad></select>
       <button type="button" data-con-quitar>Quitar</button>`
     cont.appendChild(div)
