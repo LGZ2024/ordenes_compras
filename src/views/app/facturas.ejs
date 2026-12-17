@@ -50,49 +50,147 @@
         <button type="button" id="facturas-next">Siguiente</button>
       </div>
 
+      <style>
+        #factura-dialog {
+          width: min(900px, 95vw); max-width: min(900px, 95vw); border-radius: 12px;
+          border: none; padding: 0; overflow: hidden; font-size: 16px;
+        }
+        #factura-dialog .dlg-header {
+          background: #1a2744; color: #fff; padding: 14px 24px;
+          display: flex; align-items: center; justify-content: space-between; gap: 12px;
+        }
+        #factura-dialog .dlg-header h3 { margin: 0; font-size: 1.1rem; font-weight: 600; }
+        #factura-dialog .dlg-header .dlg-close {
+          background: none; border: none; color: #fff; font-size: 1.4rem; cursor: pointer; line-height: 1;
+        }
+        #factura-dialog form { margin: 0; padding: 0; }
+        #factura-dialog .dlg-body {
+          padding: 20px 24px; max-height: 70vh; overflow-y: auto; overflow-x: hidden;
+        }
+        #factura-dialog .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 20px; }
+        #factura-dialog .form-grid .full { grid-column: 1 / -1; }
+        #factura-dialog label {
+          display: flex; flex-direction: column; gap: 4px; margin: 0;
+          font-size: 0.85rem; font-weight: 500; color: #495057;
+        }
+        #factura-dialog select,
+        #factura-dialog input[type="date"],
+        #factura-dialog input[type="text"],
+        #factura-dialog input[type="number"] {
+          width: 100%; min-width: 0; box-sizing: border-box;
+          padding: 8px 10px; border: 1px solid #ced4da; border-radius: 6px;
+          font-size: 0.9rem; font-family: inherit; color: #212529; background: #fff;
+        }
+        #factura-dialog select:focus,
+        #factura-dialog input:focus { outline: 2px solid #4a90d9; border-color: transparent; }
+        #factura-dialog select:disabled,
+        #factura-dialog input:disabled { background: #e9ecef; color: #6c757d; }
+        #factura-dialog fieldset {
+          border: 1px solid #dee2e6; border-radius: 8px; padding: 14px; margin: 18px 0 0 0;
+        }
+        #factura-dialog fieldset legend { font-weight: 600; font-size: 0.9rem; color: #1a2744; padding: 0 8px; }
+        #factura-dialog .factura-head,
+        #factura-dialog #factura-conceptos .accion-fila {
+          display: grid; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem;
+          grid-template-columns: minmax(0, 1.8fr) minmax(0, 0.7fr) minmax(0, 0.9fr) minmax(0, 1.2fr);
+        }
+        #factura-dialog #factura-conceptos .accion-fila > * { min-width: 0; width: 100%; box-sizing: border-box; }
+        #factura-dialog #factura-conceptos .accion-fila span {
+          font-size: 0.82rem; color: #495057; word-break: break-word;
+        }
+        #factura-dialog .factura-head span {
+          font-size: 0.7rem; font-weight: 600; color: #6c757d; text-transform: uppercase; letter-spacing: 0.4px;
+        }
+        #factura-documentos { font-size: 0.88rem; color: #495057; }
+        #factura-documentos p { margin: 4px 0; font-size: 0.88rem; }
+        #factura-documentos .accion-fila {
+          display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px;
+        }
+        #factura-subir-wrap { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+        #factura-subir-wrap input[type="file"] { flex: 1; min-width: 0; }
+        #factura-dialog .dlg-footer {
+          display: flex; justify-content: flex-end; align-items: center; gap: 8px;
+          padding: 14px 24px; flex-wrap: wrap; background: #f8f9fa; border-top: 1px solid #dee2e6;
+        }
+        #factura-dialog .dlg-footer button {
+          padding: 9px 16px; border-radius: 6px; font-size: 0.85rem; cursor: pointer;
+          border: 1px solid #ced4da; background: #fff; color: #495057;
+        }
+        #factura-dialog .dlg-footer #factura-guardar,
+        #factura-dialog .dlg-footer #factura-acciones button[data-factura-action="/aprobar"] {
+          background: #0d6efd; border-color: #0d6efd; color: #fff;
+        }
+        #factura-dialog .dlg-footer #factura-acciones button[data-factura-action="/cancelar"] {
+          background: #dc3545; border-color: #dc3545; color: #fff;
+        }
+        @media (max-width: 640px) {
+          #factura-dialog { width: 96vw; max-width: 96vw; }
+          #factura-dialog .dlg-body { padding: 14px; }
+          #factura-dialog .form-grid { grid-template-columns: 1fr; }
+          #factura-dialog .dlg-footer { padding: 12px 14px; }
+          #factura-dialog .dlg-footer button { flex: 1; }
+          #factura-dialog #factura-conceptos .accion-fila { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+          #factura-dialog #factura-conceptos .accion-fila > *:first-child { grid-column: 1 / -1; }
+          #factura-dialog .factura-head { display: none; }
+        }
+      </style>
+
       <dialog id="factura-dialog">
         <form id="factura-form" method="dialog">
-          <input type="hidden" id="factura-id">
-          <label>Orden de compra
-            <select id="factura-orden" required></select>
-          </label>
-          <label>Serie CFDI
-            <input type="text" id="factura-serie" class="form-control" required maxlength="20">
-          </label>
-          <label>Folio CFDI
-            <input type="text" id="factura-folio" class="form-control" required maxlength="20">
-          </label>
-          <label>UUID CFDI
-            <input type="text" id="factura-uuid" class="form-control" maxlength="36" placeholder="UUID opcional">
-          </label>
-          <label>Fecha emisión
-            <input type="date" id="factura-fecha-emision" class="form-control" required>
-          </label>
-          <label>Fecha vencimiento
-            <input type="date" id="factura-fecha-vencimiento" class="form-control" required>
-          </label>
-          <label>Emisión tipo
-            <select id="factura-emision-tipo">
-              <option value="normal">Normal</option>
-              <option value="reimpresa">Reimpresa</option>
-              <option value="correccion">Corrección</option>
-            </select>
-          </label>
-          <fieldset>
-            <legend>Conceptos</legend>
-            <div id="factura-conceptos"></div>
-          </fieldset>
-          <fieldset>
-            <legend>Documentos adjuntos (PDF / XML)</legend>
-            <div id="factura-documentos"></div>
-            <div id="factura-subir-wrap">
-              <input type="file" id="factura-archivo" accept=".pdf,.xml,application/pdf,text/xml,application/xml">
-              <button type="button" id="factura-subir">Subir documento</button>
+          <div class="dlg-header">
+            <h3 id="factura-detalle">Factura</h3>
+            <button type="button" class="dlg-close" id="factura-cerrar-x" aria-label="Cerrar">&times;</button>
+          </div>
+          <div class="dlg-body">
+            <input type="hidden" id="factura-id">
+            <div class="form-grid">
+              <label class="full">Orden de compra
+                <select id="factura-orden" required></select>
+              </label>
+              <label>Serie CFDI
+                <input type="text" id="factura-serie" class="form-control" required maxlength="20">
+              </label>
+              <label>Folio CFDI
+                <input type="text" id="factura-folio" class="form-control" required maxlength="20">
+              </label>
+              <label class="full">UUID CFDI
+                <input type="text" id="factura-uuid" class="form-control" maxlength="36" placeholder="UUID opcional">
+              </label>
+              <label>Fecha emisión
+                <input type="date" id="factura-fecha-emision" class="form-control" required>
+              </label>
+              <label>Fecha vencimiento
+                <input type="date" id="factura-fecha-vencimiento" class="form-control" required>
+              </label>
+              <label>Emisión tipo
+                <select id="factura-emision-tipo">
+                  <option value="normal">Normal</option>
+                  <option value="reimpresa">Reimpresa</option>
+                  <option value="correccion">Corrección</option>
+                </select>
+              </label>
             </div>
-          </fieldset>
+            <fieldset>
+              <legend>Conceptos</legend>
+              <div class="factura-head" aria-hidden="true">
+                <span>Descripción</span>
+                <span>Cantidad</span>
+                <span>Precio unitario</span>
+                <span>Impuesto</span>
+              </div>
+              <div id="factura-conceptos"></div>
+            </fieldset>
+            <fieldset>
+              <legend>Documentos adjuntos (PDF / XML)</legend>
+              <div id="factura-documentos"></div>
+              <div id="factura-subir-wrap">
+                <input type="file" id="factura-archivo" accept=".pdf,.xml,application/pdf,text/xml,application/xml">
+                <button type="button" id="factura-subir">Subir documento</button>
+              </div>
+            </fieldset>
+          </div>
         </form>
-        <h3 id="factura-detalle">Detalle de la factura</h3>
-        <div class="dialog-actions">
+        <div class="dlg-footer">
           <button type="button" id="factura-cancelar">Cerrar</button>
           <button type="button" id="factura-guardar" hidden>Guardar</button>
           <div id="factura-acciones"></div>

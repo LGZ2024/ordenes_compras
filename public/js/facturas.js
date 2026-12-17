@@ -158,6 +158,7 @@
         )
         .join('')
     renderLineas(null)
+    document.getElementById('factura-detalle').textContent = 'Nueva factura'
     document.getElementById('factura-documentos').innerHTML = ''
     document.getElementById('factura-subir-wrap').style.display = 'none'
 
@@ -378,6 +379,7 @@
     }
   })
   document.getElementById('factura-cancelar').addEventListener('click', () => dialog.close())
+  document.getElementById('factura-cerrar-x')?.addEventListener('click', () => dialog.close())
   document.getElementById('factura-guardar').addEventListener('click', () => {
     saveFactura().catch((error) => toast(error.message, false))
   })
