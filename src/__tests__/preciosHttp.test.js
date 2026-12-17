@@ -245,6 +245,7 @@ describeDb('precios proveedor HTTP', () => {
         await fetch(`${base}/api/productos/opciones`, { headers: provS.headers })
       ).json()
       expect(Object.keys(ops.data[0]).sort()).toEqual([
+        'controla_inventario',
         'empresa',
         'id',
         'nombre',
