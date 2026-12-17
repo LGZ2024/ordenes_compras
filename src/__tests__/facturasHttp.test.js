@@ -213,6 +213,12 @@ describeDb('facturas HTTP', () => {
           .cantidad_pendiente
       )
     ).toBe(5)
+    expect(
+      Number(
+        opcionParcial.conceptos.find((c) => c.id === parcialFixture.conceptoOrden.id)
+          .cantidad_recibida
+      )
+    ).toBe(5)
 
     await fixture.orden.update({ facturacion_cerrada_en: new Date() })
     const closedOptions = await req('GET', '/api/facturas/opciones-ordenes', headers)

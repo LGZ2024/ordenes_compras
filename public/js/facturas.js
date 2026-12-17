@@ -275,6 +275,15 @@
           c.cantidad_pendiente != null ? Number(c.cantidad_pendiente) : Number(c.cantidad)
         const sinPendiente = pendiente <= 0
         const soloLectura = !existente || sinPendiente
+        const recibido = c.cantidad_recibida != null ? Number(c.cantidad_recibida) : null
+        const avisoExceso =
+          existente && Number(existente.cantidad) > pendiente
+            ? `La cantidad facturada (${existente.cantidad}) excede la recibida pendiente (${pendiente}). Pulsa Editar y ajusta la cantidad.`
+            : ''
+        const avisoRecibido =
+          recibido != null && recibido < Number(c.cantidad || 0)
+            ? `Se recibió menos de lo ordenado: ${recibido} de ${c.cantidad}.`
+            : ''
         return `<div class="factura-linea" ${sinPendiente ? 'data-sin-pendiente="1"' : ''} ${soloLectura ? 'data-solo-lectura="1"' : ''} ${existente ? 'data-detalle="1"' : ''}>
           <div class="accion-fila" data-factura-linea data-concepto="${c.id}" data-max="${c.cantidad}">
             <input type="text" value="${escapeHtml(c.descripcion)}" disabled>
@@ -288,6 +297,7 @@
                 <div data-fimp-rows>${impuestos.map((imp) => impuestoRowFactura(imp, sinPendiente || !!existente, !existente)).join('')}</div>
             ${existente ? '' : `<button type="button" data-factura-add-impuesto ${sinPendiente ? 'disabled' : ''}>+ Impuesto</button>`}
           </div>
+          ${avisoExceso || avisoRecibido ? `<p class="factura-aviso-recibido">${escapeHtml(avisoExceso || avisoRecibido)}</p>` : ''}
         </div>`
       })
       .join('')
@@ -437,6 +447,7 @@
           c.conceptoOrden?.descripcion || c.descripcion || `Concepto ${c.concepto_orden_id}`,
         cantidad: c.conceptoOrden?.cantidad || c.cantidad,
         cantidad_pendiente: c.cantidad_pendiente,
+        cantidad_recibida: c.cantidad_recibida,
         distribuciones: c.distribuciones || [],
         precio_unitario: c.precio_unitario,
         impuestosDetalle: c.impuestosDetalle || []

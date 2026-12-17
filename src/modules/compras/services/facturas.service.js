@@ -292,6 +292,9 @@ const facturaCargada = async (id, userId, transaction) => {
   )
   json.conceptos = (json.conceptos || []).map((c) => ({
     ...c,
+    cantidad_recibida: c.concepto_orden_id
+      ? Number(recibidoPorConcepto.get(c.concepto_orden_id) || 0)
+      : Number(c.cantidad),
     cantidad_pendiente: c.concepto_orden_id
       ? Math.max(
           0,
@@ -460,6 +463,7 @@ export async function opcionesOrdenes(userId) {
       id: concepto.id,
       descripcion: concepto.descripcion,
       cantidad: Number(concepto.cantidad),
+      cantidad_recibida: Number(recibidoPorConcepto.get(concepto.id) || 0),
       cantidad_pendiente: Math.max(
         0,
         round4(
@@ -1007,25 +1011,35 @@ export async function sendFactura(id, userId) {
     )
     const conceptosOrden = await ConceptoOrdenCompra.findAll({
       where: { orden_compra_id: orden.id },
-      attributes: ['id', 'cantidad'],
+      attributes: ['id', 'cantidad', 'descripcion'],
       transaction
     })
     const ordenadoPorConcepto = new Map(
       conceptosOrden.map((concepto) => [concepto.id, Number(concepto.cantidad)])
     )
+    const descripcionPorConcepto = new Map(
+      conceptosOrden.map((concepto) => [concepto.id, concepto.descripcion])
+    )
     for (const concepto of conceptos) {
       const cantidad = Number(concepto.cantidad)
       const recibido = recibidoPorConcepto.get(concepto.concepto_orden_id) || 0
       const ordenado = ordenadoPorConcepto.get(concepto.concepto_orden_id) || 0
+      const descripcion = descripcionPorConcepto.get(concepto.concepto_orden_id) || 'concepto'
       if (cantidad > recibido) {
-        throw new ValidationError('La cantidad facturada excede la cantidad recibida')
+        throw new ValidationError(
+          `La cantidad facturada (${cantidad}) excede la cantidad recibida (${recibido}) en "${descripcion}". Se recibió menos de lo ordenado (${ordenado}); ajusta la cantidad en Editar antes de enviar.`
+        )
       }
       if (cantidad > ordenado) {
-        throw new ValidationError('La cantidad facturada excede la cantidad ordenada')
+        throw new ValidationError(
+          `La cantidad facturada (${cantidad}) excede la cantidad ordenada (${ordenado}) en "${descripcion}".`
+        )
       }
       const comprometido = comprometidoPorConcepto.get(concepto.concepto_orden_id) || 0
       if (round4(comprometido + cantidad) > round4(recibido)) {
-        throw new ValidationError('La cantidad facturada acumulada excede la cantidad recibida')
+        throw new ValidationError(
+          `La cantidad facturada acumulada (${round4(comprometido + cantidad)}) excede la cantidad recibida (${recibido}) en "${descripcion}". Se recibió menos de lo ordenado (${ordenado}); ajusta la cantidad en Editar antes de enviar.`
+        )
       }
     }
 

@@ -9957,6 +9957,7 @@ const facturaCargada = async (id, userId, transaction) => {
   const distPorCot = await distribucionesPorConceptoCotizacion((json.conceptos || []).map(c => c.conceptoOrden?.concepto_cotizacion_id), transaction);
   json.conceptos = (json.conceptos || []).map(c => ({
     ...c,
+    cantidad_recibida: c.concepto_orden_id ? Number(recibidoPorConcepto.get(c.concepto_orden_id) || 0) : Number(c.cantidad),
     cantidad_pendiente: c.concepto_orden_id ? Math.max(0, (0,_facturas_calc_js__WEBPACK_IMPORTED_MODULE_19__/* .round4 */ .XP)(Math.min(Number(c.conceptoOrden?.cantidad ?? 0), recibidoPorConcepto.get(c.concepto_orden_id) || 0) - (comprometidoPorConcepto.get(c.concepto_orden_id) || 0))) : Number(c.cantidad),
     distribuciones: (distPorCot.get(c.conceptoOrden?.concepto_cotizacion_id) || []).map(d => ({
       ...d,
@@ -10135,6 +10136,7 @@ async function opcionesOrdenes(userId) {
       id: concepto.id,
       descripcion: concepto.descripcion,
       cantidad: Number(concepto.cantidad),
+      cantidad_recibida: Number(recibidoPorConcepto.get(concepto.id) || 0),
       cantidad_pendiente: Math.max(0, (0,_facturas_calc_js__WEBPACK_IMPORTED_MODULE_19__/* .round4 */ .XP)(Math.min(Number(concepto.cantidad), recibidoPorConcepto.get(concepto.id) || 0) - (comprometidoPorConcepto.get(concepto.id) || 0))),
       precio_unitario: Number(concepto.precio_unitario),
       distribuciones: distPorCot.get(concepto.concepto_cotizacion_id) || [],
@@ -10648,23 +10650,25 @@ async function sendFactura(id, userId) {
       where: {
         orden_compra_id: orden.id
       },
-      attributes: ['id', 'cantidad'],
+      attributes: ['id', 'cantidad', 'descripcion'],
       transaction
     });
     const ordenadoPorConcepto = new Map(conceptosOrden.map(concepto => [concepto.id, Number(concepto.cantidad)]));
+    const descripcionPorConcepto = new Map(conceptosOrden.map(concepto => [concepto.id, concepto.descripcion]));
     for (const concepto of conceptos) {
       const cantidad = Number(concepto.cantidad);
       const recibido = recibidoPorConcepto.get(concepto.concepto_orden_id) || 0;
       const ordenado = ordenadoPorConcepto.get(concepto.concepto_orden_id) || 0;
+      const descripcion = descripcionPorConcepto.get(concepto.concepto_orden_id) || 'concepto';
       if (cantidad > recibido) {
-        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ValidationError */ .yI('La cantidad facturada excede la cantidad recibida');
+        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ValidationError */ .yI(`La cantidad facturada (${cantidad}) excede la cantidad recibida (${recibido}) en "${descripcion}". Se recibió menos de lo ordenado (${ordenado}); ajusta la cantidad en Editar antes de enviar.`);
       }
       if (cantidad > ordenado) {
-        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ValidationError */ .yI('La cantidad facturada excede la cantidad ordenada');
+        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ValidationError */ .yI(`La cantidad facturada (${cantidad}) excede la cantidad ordenada (${ordenado}) en "${descripcion}".`);
       }
       const comprometido = comprometidoPorConcepto.get(concepto.concepto_orden_id) || 0;
       if ((0,_facturas_calc_js__WEBPACK_IMPORTED_MODULE_19__/* .round4 */ .XP)(comprometido + cantidad) > (0,_facturas_calc_js__WEBPACK_IMPORTED_MODULE_19__/* .round4 */ .XP)(recibido)) {
-        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ValidationError */ .yI('La cantidad facturada acumulada excede la cantidad recibida');
+        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ValidationError */ .yI(`La cantidad facturada acumulada (${(0,_facturas_calc_js__WEBPACK_IMPORTED_MODULE_19__/* .round4 */ .XP)(comprometido + cantidad)}) excede la cantidad recibida (${recibido}) en "${descripcion}". Se recibió menos de lo ordenado (${ordenado}); ajusta la cantidad en Editar antes de enviar.`);
       }
     }
     await factura.update({
