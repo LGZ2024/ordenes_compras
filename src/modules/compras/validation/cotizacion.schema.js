@@ -52,7 +52,7 @@ export const createCotizacionSchema = z.object({
   solicitud_id: idSchema,
   proveedor_id: idSchema,
   numero_cotizacion: z.string().trim().min(1).max(50).nullable().optional(),
-  fecha_cotizacion: fechaIsoSchema.nullable().optional(),
+  fecha_cotizacion: fechaIsoSchema,
   fecha_vigencia: fechaIsoSchema.nullable().optional(),
   dias_entrega: z.number().int().min(0).nullable().optional(),
   condicion_pago_id: idSchema.nullish(),

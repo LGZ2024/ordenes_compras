@@ -35,15 +35,23 @@ describeDb('factura documentos HTTP', () => {
   const dirsSubidos = []
 
   afterAll(async () => {
-    for (const id of dirsSubidos) {
-      rmSync(join(paths.uploads, 'facturas', String(id)), {
-        recursive: true,
-        force: true,
-        maxRetries: 10,
-        retryDelay: 300
-      })
+    try {
+      for (const id of dirsSubidos) {
+        const dir = join(paths.uploads, 'facturas', String(id))
+        // Windows: el handle de descarga puede seguir abierto unos segundos; reintentar
+        for (let intento = 0; intento < 20; intento += 1) {
+          try {
+            rmSync(dir, { recursive: true, force: true })
+            break
+          } catch (error) {
+            if (intento === 19) throw error
+            Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 400)
+          }
+        }
+      }
+    } finally {
+      await cleanupFixtures(['adj-', 'Adj Emp ', 'Adj Prov '])
     }
-    await cleanupFixtures(['adj-', 'Adj Emp ', 'Adj Prov '])
   }, 60000)
 
   it('subir PDF/XML opcional, validar UUID, descargar y eliminar', async () => {
