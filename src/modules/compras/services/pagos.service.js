@@ -2,6 +2,7 @@ import { Op } from 'sequelize'
 import sequelize from '../../../db/db.js'
 import { Pago } from '../../../models/pagos.js'
 import { AplicacionPago } from '../../../models/aplicaciones_pago.js'
+import { PagoDocumento } from '../../../models/pago_documentos.js'
 import { FacturaProveedor } from '../../../models/facturas_proveedor.js'
 import { Empresa } from '../../../models/empresas.js'
 import { Proveedor } from '../../../models/proveedores.js'
@@ -42,6 +43,20 @@ const pagoInclude = [
       },
       { model: Usuario, as: 'creador', attributes: usuarioAttrs }
     ]
+  },
+  {
+    model: PagoDocumento,
+    as: 'documentos',
+    attributes: [
+      'id',
+      'tipo',
+      'nombre_original',
+      'mime',
+      'tamano_bytes',
+      'created_at',
+      'created_by'
+    ],
+    include: [{ model: Usuario, as: 'creadoPor', attributes: usuarioAttrs }]
   }
 ]
 

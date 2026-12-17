@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { ordenesController } from '../controllers/ordenes.controller.js'
+import { ordenDocumentosController } from '../controllers/orden-documentos.controller.js'
 import { authenticate } from '../../../shared/middleware/authMiddleware.js'
 import { loadActiveUser } from '../../../shared/middleware/loadActiveUser.js'
 import { requirePermission } from '../../../shared/middleware/requirePermission.js'
@@ -56,6 +57,21 @@ ordenesRouter.patch(
   ordenesController.update
 )
 ordenesRouter.delete('/:id', requirePermission('ordenes:gestionar'), ordenesController.remove)
+ordenesRouter.post(
+  '/:id/documentos',
+  requirePermission('ordenes:gestionar'),
+  ordenDocumentosController.subir
+)
+ordenesRouter.get(
+  '/:id/documentos/:documentoId/descargar',
+  requireAnyPermission(['ordenes:gestionar', 'ordenes:aprobar']),
+  ordenDocumentosController.descargar
+)
+ordenesRouter.delete(
+  '/:id/documentos/:documentoId',
+  requirePermission('ordenes:gestionar'),
+  ordenDocumentosController.eliminar
+)
 
 // ============ Aprobaciones y transiciones ============
 ordenesRouter.put(

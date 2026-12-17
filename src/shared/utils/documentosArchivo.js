@@ -29,7 +29,11 @@ export function extraerUuidXml(buffer) {
 }
 
 export function nombreSeguro(name) {
-  const base = String(name ?? 'archivo').replaceAll('\\', '/').split('/').pop() ?? ''
+  const base =
+    String(name ?? 'archivo')
+      .replaceAll('\\', '/')
+      .split('/')
+      .pop() ?? ''
   const limpio = [...base]
     .filter((ch) => {
       const c = ch.codePointAt(0)

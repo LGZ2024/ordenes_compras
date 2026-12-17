@@ -3,6 +3,7 @@ import {
   obtenerDescarga,
   subirDocumento
 } from '../services/factura-documentos.service.js'
+import { enviarDescarga } from '../services/adjuntos.service.js'
 import { created, updated } from '../../../shared/utils/response.js'
 import { ValidationError } from '../../../shared/utils/CustomError.js'
 
@@ -19,16 +20,12 @@ export const facturaDocumentosController = {
   },
 
   async descargar(req, res) {
-    const { rutaAbsoluta, nombreDescarga, mime } = await obtenerDescarga(
+    const descarga = await obtenerDescarga(
       req.params.id,
       req.params.documentoId,
       req.currentUser.id
     )
-    const nombreAscii = nombreDescarga.replace(/[^\x20-\x7E"]/g, '_').replaceAll('"', '')
-    res.set('Content-Type', mime)
-    res.set('Content-Disposition', `inline; filename="${nombreAscii}"`)
-    res.set('X-Content-Type-Options', 'nosniff')
-    return res.sendFile(rutaAbsoluta)
+    return enviarDescarga(res, descarga)
   },
 
   async eliminar(req, res) {

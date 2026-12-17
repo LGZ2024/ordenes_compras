@@ -4,6 +4,7 @@ import { OrdenCompra } from '../../../models/ordenes_compra.js'
 import { OrdenAprobacion } from '../../../models/orden_aprobaciones.js'
 import { ConceptoOrdenCompra } from '../../../models/conceptos_orden_compra.js'
 import { ConceptoOrdenImpuesto } from '../../../models/conceptos_orden_impuestos.js'
+import { OrdenDocumento } from '../../../models/orden_documentos.js'
 import { Cotizacion } from '../../../models/cotizaciones.js'
 import { ConceptoCotizacion } from '../../../models/conceptos_cotizacion.js'
 import { ConceptoCotizacionImpuesto } from '../../../models/conceptos_cotizacion_impuestos.js'
@@ -77,8 +78,28 @@ const nextFolioOrden = async (transaction) => {
   return `OC-${year}-${String(max + 1).padStart(4, '0')}`
 }
 
+const documentosIncludeOrden = [
+  {
+    model: OrdenDocumento,
+    as: 'documentos',
+    attributes: [
+      'id',
+      'tipo',
+      'nombre_original',
+      'mime',
+      'tamano_bytes',
+      'created_at',
+      'created_by'
+    ],
+    include: [{ model: Usuario, as: 'creadoPor', attributes: ['id', 'usuario', 'nombre_completo'] }]
+  }
+]
+
 export async function getOrden(id, userId, transaction) {
-  const orden = await OrdenCompra.findByPk(id, { include: ordenInclude, transaction })
+  const orden = await OrdenCompra.findByPk(id, {
+    include: [...ordenInclude, ...documentosIncludeOrden],
+    transaction
+  })
   if (!orden) throw new NotFoundError('Orden no encontrada', { id })
   await assertEmpresaAsignada(orden.solicitud.empresa_id, userId)
   // Historial de la orden + de sus decisiones de aprobación (spec: detalle con historial)

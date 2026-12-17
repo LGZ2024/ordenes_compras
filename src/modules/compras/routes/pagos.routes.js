@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { pagosController } from '../controllers/pagos.controller.js'
+import { pagoDocumentosController } from '../controllers/pago-documentos.controller.js'
 import { authenticate } from '../../../shared/middleware/authMiddleware.js'
 import { loadActiveUser } from '../../../shared/middleware/loadActiveUser.js'
 import { requirePermission } from '../../../shared/middleware/requirePermission.js'
@@ -45,10 +46,21 @@ pagosRouter.delete(
   requirePermission('pagos:gestionar'),
   pagosController.quitarAplicacion
 )
+pagosRouter.post('/:id/procesar', requirePermission('pagos:gestionar'), pagosController.procesar)
 pagosRouter.post(
-  '/:id/procesar',
+  '/:id/documentos',
   requirePermission('pagos:gestionar'),
-  pagosController.procesar
+  pagoDocumentosController.subir
+)
+pagosRouter.get(
+  '/:id/documentos/:documentoId/descargar',
+  requirePermission('pagos:gestionar'),
+  pagoDocumentosController.descargar
+)
+pagosRouter.delete(
+  '/:id/documentos/:documentoId',
+  requirePermission('pagos:gestionar'),
+  pagoDocumentosController.eliminar
 )
 pagosRouter.post(
   '/:id/cancelar',

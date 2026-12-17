@@ -40,6 +40,8 @@ import { SolicitudInventarioDetalle } from '../../../../models/solicitudes_inven
 import { Pago } from '../../../../models/pagos.js'
 import { AplicacionPago } from '../../../../models/aplicaciones_pago.js'
 import { FacturaDocumento } from '../../../../models/factura_documentos.js'
+import { OrdenDocumento } from '../../../../models/orden_documentos.js'
+import { PagoDocumento } from '../../../../models/pago_documentos.js'
 
 const likeAny = (field, prefixes) => ({
   [Op.or]: prefixes.map((prefix) => ({ [field]: { [Op.like]: `${prefix}%` } }))
@@ -116,6 +118,7 @@ export async function cleanupFixtures(prefixes) {
         if (pagoIds.length) {
           await AplicacionPago.destroy({ where: { pago_id: pagoIds } })
           await HistorialEstado.destroy({ where: { entidad: 'pago', entidad_id: pagoIds } })
+          await PagoDocumento.destroy({ where: { pago_id: pagoIds } })
           await Pago.destroy({ where: { id: pagoIds } })
         }
       }
@@ -149,6 +152,7 @@ export async function cleanupFixtures(prefixes) {
         paranoid: false
       })
       const conceptoOrdenIds = conceptosOrden.map((c) => c.id)
+      await OrdenDocumento.destroy({ where: { orden_compra_id: ordenIds } })
       if (conceptoOrdenIds.length) {
         await ConceptoOrdenImpuesto.destroy({
           where: { concepto_orden_id: conceptoOrdenIds },
@@ -225,6 +229,7 @@ export async function cleanupFixtures(prefixes) {
     if (pagoIds.length) {
       await AplicacionPago.destroy({ where: { pago_id: pagoIds } })
       await HistorialEstado.destroy({ where: { entidad: 'pago', entidad_id: pagoIds } })
+      await PagoDocumento.destroy({ where: { pago_id: pagoIds } })
       await Pago.destroy({ where: { id: pagoIds } })
     }
     const facturasDirectas = await FacturaProveedor.findAll({
