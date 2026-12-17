@@ -195,6 +195,7 @@
     let iva = 0
     let retenciones = 0
     const porCentro = new Map()
+    const filasReparto = []
     document.querySelectorAll('#factura-conceptos .accion-fila').forEach((fila) => {
       const cantidad = Number(fila.querySelector('[data-cantidad]').value) || 0
       const precio = Number(fila.querySelector('[data-precio]').value) || 0
@@ -202,23 +203,32 @@
       fila.querySelector('[data-linea-importe]').textContent = money(calc.base)
       fila.querySelector('[data-linea-iva]').textContent = money(calc.traslado)
       fila.querySelector('[data-linea-total]').textContent = money(calc.totalLinea)
-      fila
-        .closest('.factura-linea')
-        ?.querySelectorAll('[data-rep-centro]')
-        .forEach((el) => {
-          const monto = round4((calc.totalLinea * Number(el.dataset.repPct || 0)) / 100)
-          el.querySelector('[data-rep-monto]').textContent = money(monto)
-          const previo = porCentro.get(el.dataset.repCentro) || {
-            clave: el.dataset.repClave,
-            monto: 0
-          }
-          previo.monto = round4(previo.monto + monto)
-          porCentro.set(el.dataset.repCentro, previo)
-        })
+      const opcionConcepto = (state.opcion?.conceptos || []).find(
+        (x) => Number(x.id) === Number(fila.dataset.concepto)
+      )
+      const descripcion = fila.querySelector('input[type="text"]')?.value || ''
+      for (const d of opcionConcepto?.distribuciones || []) {
+        const monto = round4((calc.totalLinea * Number(d.porcentaje || 0)) / 100)
+        filasReparto.push({ descripcion, ...d, monto })
+        const previo = porCentro.get(d.centro_costo_id) || { clave: d.clave || '', monto: 0 }
+        previo.monto = round4(previo.monto + monto)
+        porCentro.set(d.centro_costo_id, previo)
+      }
       subtotal = round4(subtotal + calc.base)
       iva = round4(iva + calc.traslado)
       retenciones = round4(retenciones + calc.retencion)
     })
+    const repartoTabla = document.getElementById('factura-reparto-tabla')
+    if (repartoTabla) {
+      repartoTabla.innerHTML = filasReparto.length
+        ? `<table class="data-table"><thead><tr><th>Concepto</th><th>Centro de costo</th><th>%</th><th>Monto</th></tr></thead><tbody>${filasReparto
+            .map(
+              (r) =>
+                `<tr><td>${escapeHtml(r.descripcion)}</td><td>${escapeHtml(r.clave || '')} — ${escapeHtml(r.nombre || '')}</td><td>${r.porcentaje}%</td><td>${money(r.monto)}</td></tr>`
+            )
+            .join('')}</tbody></table>`
+        : '<p class="adjuntos-ayuda">Sin reparto por centro de costo</p>'
+    }
     const repartoTotal = document.getElementById('factura-reparto-total')
     if (repartoTotal) {
       repartoTotal.innerHTML = porCentro.size
@@ -274,11 +284,10 @@
             <span data-linea-iva title="${escapeHtml(impuestoTxt || 'Sin impuesto')}">—</span>
             <span data-linea-total>—</span>
           </div>
-          <div class="factura-impuestos">
-            <div data-fimp-rows>${impuestos.map((imp) => impuestoRowFactura(imp, sinPendiente || !!existente, !existente)).join('')}</div>
+              <div class="factura-impuestos"${existente ? ' style="display:none"' : ''}>
+                <div data-fimp-rows>${impuestos.map((imp) => impuestoRowFactura(imp, sinPendiente || !!existente, !existente)).join('')}</div>
             ${existente ? '' : `<button type="button" data-factura-add-impuesto ${sinPendiente ? 'disabled' : ''}>+ Impuesto</button>`}
           </div>
-          ${(c.distribuciones || []).length ? `<div class="factura-reparto">${c.distribuciones.map((d) => `<span data-rep-centro="${d.centro_costo_id}" data-rep-clave="${escapeHtml(d.clave || '')}" data-rep-nombre="${escapeHtml(d.nombre || '')}" data-rep-pct="${d.porcentaje}">${escapeHtml(d.clave || '')} — ${escapeHtml(d.nombre || '')} · ${d.porcentaje}% · <strong data-rep-monto>—</strong></span>`).join('')}</div>` : ''}
         </div>`
       })
       .join('')

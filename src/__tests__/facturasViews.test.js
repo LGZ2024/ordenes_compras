@@ -46,6 +46,8 @@ describe('facturas views', () => {
     expect(html).toContain('id="factura-archivo"')
     expect(html).toContain('id="factura-editar"')
     expect(html).toContain('id="factura-reparto-total"')
+    expect(html).toContain('id="factura-reparto-tabla"')
+    expect(html).toContain('<legend>Reparto por centro de costo</legend>')
     expect(html).toContain("include('../partials/bottom-scripts')")
     expect(html).toContain('/js/facturas.js')
     expect(html).not.toContain('/send')
@@ -94,7 +96,10 @@ describe('facturas views', () => {
     expect(src).toContain('puedeEditar')
     expect(src).toContain('setEditable(false)')
     expect(src).toContain("getElementById('factura-editar')")
-    expect(src).toContain('data-rep-monto')
+    expect(src).toContain("getElementById('factura-reparto-tabla')")
+    expect(src).toContain(
+      `<div class="factura-impuestos"\${existente ? ' style="display:none"' : ''}>`
+    )
     expect(src).toContain('distribuciones: c.distribuciones')
     expect(src).toContain('impuestoRowFactura(imp, sinPendiente || !!existente, !existente)')
     expect(src).toContain('tasa_o_cuota: 16')
