@@ -65,8 +65,17 @@
     document
       .querySelectorAll('#factura-conceptos [data-cantidad], #factura-conceptos [data-precio]')
       .forEach((input) => {
+        const linea = input.closest('.factura-linea')
         input.disabled =
-          !editable || input.closest('[data-factura-linea]')?.dataset.sinPendiente === '1'
+          !editable || linea?.dataset.sinPendiente === '1' || linea?.dataset.soloLectura === '1'
+      })
+    document
+      .querySelectorAll(
+        '#factura-conceptos [data-fimp-codigo], #factura-conceptos [data-fimp-naturaleza], #factura-conceptos [data-fimp-tasa], #factura-conceptos [data-fimp-exento], #factura-conceptos [data-fimp-quitar], #factura-conceptos [data-factura-add-impuesto]'
+      )
+      .forEach((input) => {
+        const linea = input.closest('.factura-linea')
+        input.disabled = !editable || linea?.dataset.sinPendiente === '1'
       })
   }
 
@@ -138,6 +147,48 @@
     return { base, traslado, retencion, totalLinea: round4(base + traslado - retencion) }
   }
 
+  const impuestoRowFactura = (imp = {}, soloLecturaImp = false) => {
+    const ocId = imp.concepto_orden_impuesto_id ?? imp.id ?? null
+    const codigo =
+      imp.codigo_impuesto ||
+      (imp.tipo_impuesto && !['traslado', 'retencion'].includes(imp.tipo_impuesto)
+        ? imp.tipo_impuesto
+        : '') ||
+      'IVA'
+    const naturaleza =
+      imp.naturaleza || (imp.tipo_impuesto === 'retencion' ? 'retencion' : 'traslado')
+    const tasa = imp.tasa_o_cuota ?? imp.tasa_cuota ?? 16
+    const exento = imp.exento === true || imp.tipo_factor === 'exento'
+    const dis = soloLecturaImp ? 'disabled' : ''
+    return `<div class="factura-impuesto-fila" data-ocid="${ocId ?? ''}">
+      <input type="text" data-fimp-codigo placeholder="IVA" value="${escapeHtml(codigo)}" ${dis}>
+      <select data-fimp-naturaleza ${dis}>
+        <option value="traslado"${naturaleza === 'traslado' ? ' selected' : ''}>Traslado</option>
+        <option value="retencion"${naturaleza === 'retencion' ? ' selected' : ''}>Retención</option>
+      </select>
+      <input type="number" data-fimp-tasa placeholder="Tasa %" min="0" step="0.0001" value="${exento ? 0 : tasa}" ${dis}>
+      <label><input type="checkbox" data-fimp-exento${exento ? ' checked' : ''} ${dis}> Exento</label>
+      <button type="button" data-fimp-quitar ${dis}>Quitar</button>
+    </div>`
+  }
+
+  const leerImpuestosLinea = (fila) => {
+    const linea = fila.closest('.factura-linea')
+    if (!linea) return []
+    return [...linea.querySelectorAll('.factura-impuesto-fila')]
+      .map((row) => {
+        const exento = row.querySelector('[data-fimp-exento]').checked
+        return {
+          concepto_orden_impuesto_id: row.dataset.ocid ? Number(row.dataset.ocid) : null,
+          tipo_impuesto: row.querySelector('[data-fimp-codigo]').value.trim() || 'IVA',
+          naturaleza: row.querySelector('[data-fimp-naturaleza]').value,
+          tasa_o_cuota: exento ? 0 : Number(row.querySelector('[data-fimp-tasa]').value || 0),
+          exento
+        }
+      })
+      .filter((imp) => imp.tipo_impuesto)
+  }
+
   const recalcularTotales = () => {
     let subtotal = 0
     let iva = 0
@@ -145,11 +196,7 @@
     document.querySelectorAll('#factura-conceptos .accion-fila').forEach((fila) => {
       const cantidad = Number(fila.querySelector('[data-cantidad]').value) || 0
       const precio = Number(fila.querySelector('[data-precio]').value) || 0
-      const calc = calcularLineaCliente(
-        cantidad,
-        precio,
-        impuestosPorConcepto.get(Number(fila.dataset.concepto)) || []
-      )
+      const calc = calcularLineaCliente(cantidad, precio, leerImpuestosLinea(fila))
       fila.querySelector('[data-linea-importe]').textContent = money(calc.base)
       fila.querySelector('[data-linea-iva]').textContent = money(calc.traslado)
       fila.querySelector('[data-linea-total]').textContent = money(calc.totalLinea)
@@ -176,37 +223,75 @@
     cont.innerHTML = (opcion?.conceptos || [])
       .map((c) => {
         const existente = existentesPorConcepto.get(Number(c.id))
-        const impuestos = existente?.impuestosDetalle?.length
+        const impuestosOrigen = existente?.impuestosDetalle?.length
           ? existente.impuestosDetalle
           : c.impuestosDetalle || []
+        const impuestos = impuestosOrigen.length
+          ? impuestosOrigen
+          : [{ tipo_impuesto: 'IVA', naturaleza: 'traslado', tasa_o_cuota: 16, exento: false }]
         impuestosPorConcepto.set(Number(c.id), impuestos)
         const impuestoTxt = impuestos
           .map((i) => {
-            if (i.tipo_factor === 'Exento' || i.tipo_factor === 'exento') {
-              return `${i.tipo_impuesto}: exento`
+            if (i.tipo_factor === 'Exento' || i.tipo_factor === 'exento' || i.exento) {
+              return `${i.codigo_impuesto || i.tipo_impuesto}: exento`
             }
-            return `${i.tipo_impuesto}: ${i.tasa_cuota ?? i.tasa_o_cuota ?? ''}`
+            return `${i.codigo_impuesto || i.tipo_impuesto}: ${i.tasa_cuota ?? i.tasa_o_cuota ?? ''}`
           })
           .join(', ')
         const pendiente =
           c.cantidad_pendiente != null ? Number(c.cantidad_pendiente) : Number(c.cantidad)
         const sinPendiente = pendiente <= 0
         const soloLectura = !existente || sinPendiente
-        return `<div class="accion-fila" data-factura-linea data-concepto="${c.id}" data-max="${c.cantidad}" ${soloLectura ? 'data-sin-pendiente="1"' : ''}>
+        return `<div class="factura-linea" ${sinPendiente ? 'data-sin-pendiente="1"' : ''} ${soloLectura ? 'data-solo-lectura="1"' : ''}>
+          <div class="accion-fila" data-factura-linea data-concepto="${c.id}" data-max="${c.cantidad}">
             <input type="text" value="${escapeHtml(c.descripcion)}" disabled>
             <input type="number" data-cantidad min="0" step="0.0001" max="${existente ? c.cantidad : pendiente}" value="${existente ? existente.cantidad : pendiente}" ${soloLectura ? 'disabled' : ''}>
             <input type="number" data-precio min="0.0001" step="0.0001" value="${existente ? existente.precio_unitario : c.precio_unitario || 0}" ${soloLectura ? 'disabled' : ''}>
-        <span data-linea-importe>—</span>
-        <span data-linea-iva title="${escapeHtml(impuestoTxt || 'Sin impuesto')}">—</span>
-        <span data-linea-total>—</span>
-      </div>`
+            <span data-linea-importe>—</span>
+            <span data-linea-iva title="${escapeHtml(impuestoTxt || 'Sin impuesto')}">—</span>
+            <span data-linea-total>—</span>
+          </div>
+          <div class="factura-impuestos">
+            <div data-fimp-rows>${impuestos.map((imp) => impuestoRowFactura(imp, sinPendiente)).join('')}</div>
+            <button type="button" data-factura-add-impuesto ${sinPendiente ? 'disabled' : ''}>+ Impuesto</button>
+          </div>
+        </div>`
       })
       .join('')
     recalcularTotales()
   }
 
   document.getElementById('factura-conceptos').addEventListener('input', (event) => {
-    if (event.target.matches('[data-cantidad], [data-precio]')) recalcularTotales()
+    if (
+      event.target.matches(
+        '[data-cantidad], [data-precio], [data-fimp-tasa], [data-fimp-naturaleza], [data-fimp-exento], [data-fimp-codigo]'
+      )
+    )
+      recalcularTotales()
+  })
+  document.getElementById('factura-conceptos').addEventListener('click', (event) => {
+    const addBtn = event.target.closest('[data-factura-add-impuesto]')
+    if (addBtn) {
+      addBtn
+        .closest('.factura-impuestos')
+        ?.querySelector('[data-fimp-rows]')
+        ?.insertAdjacentHTML(
+          'beforeend',
+          impuestoRowFactura({
+            tipo_impuesto: 'IVA',
+            naturaleza: 'traslado',
+            tasa_o_cuota: 16,
+            exento: false
+          })
+        )
+      recalcularTotales()
+      return
+    }
+    const quitarBtn = event.target.closest('[data-fimp-quitar]')
+    if (quitarBtn) {
+      quitarBtn.closest('.factura-impuesto-fila')?.remove()
+      recalcularTotales()
+    }
   })
 
   const collectLineas = () =>
@@ -214,7 +299,8 @@
       .map((fila) => ({
         concepto_orden_id: Number(fila.dataset.concepto),
         cantidad: Number(fila.querySelector('[data-cantidad]').value) || 0,
-        precio_unitario: Number(fila.querySelector('[data-precio]').value) || 0
+        precio_unitario: Number(fila.querySelector('[data-precio]').value) || 0,
+        impuestosDetalle: leerImpuestosLinea(fila)
       }))
       .filter((fila) => fila.cantidad > 0)
 

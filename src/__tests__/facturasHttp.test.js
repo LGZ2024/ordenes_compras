@@ -853,6 +853,34 @@ describeDb('facturas HTTP', () => {
     }
   })
 
+  it('crea factura con impuestosDetalle capturados en factura', async () => {
+    const headers = await login(fixture.usuarioGestion)
+    const res = await crear(headers, folioUnico(), {
+      conceptos: [
+        {
+          concepto_orden_id: fixture.conceptoOrden.id,
+          cantidad: 2,
+          precio_unitario: 100,
+          impuestosDetalle: [
+            { tipo_impuesto: 'IVA', naturaleza: 'traslado', tasa_o_cuota: 8, exento: false }
+          ]
+        },
+        {
+          concepto_orden_id: fixture.conceptoOrden2.id,
+          cantidad: 1,
+          precio_unitario: 50,
+          impuestosDetalle: [
+            { tipo_impuesto: 'IVA', naturaleza: 'traslado', tasa_o_cuota: 8, exento: false }
+          ]
+        }
+      ]
+    })
+    expect(res.status).toBe(201)
+    expect(Number(res.body.data.subtotal)).toBe(250)
+    expect(Number(res.body.data.impuestos)).toBe(20)
+    expect(Number(res.body.data.total)).toBe(270)
+  })
+
   it('actualizar factura borrador con proveedor distinto a la orden lo alinea y no falla', async () => {
     const headers = await login(fixture.usuarioGestion)
     const creada = await crear(headers)
