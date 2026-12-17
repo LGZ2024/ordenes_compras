@@ -37,4 +37,24 @@ describeDb('inventario migration', () => {
     )
     expect(Number(checks[0].n)).toBeGreaterThanOrEqual(1)
   })
+
+  it('adds centro_costo_id with FK and index to movimientos', async () => {
+    const [cols] = await sequelize.query(
+      "SHOW COLUMNS FROM movimientos_inventario WHERE Field = 'centro_costo_id'"
+    )
+    expect(cols).toHaveLength(1)
+    expect(cols[0].Null).toBe('YES')
+
+    const [fk] = await sequelize.query(
+      `SELECT REFERENCED_TABLE_NAME AS ref FROM information_schema.KEY_COLUMN_USAGE
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'movimientos_inventario'
+         AND CONSTRAINT_NAME = 'fk_movinv_centro_costo'`
+    )
+    expect(fk.map((r) => r.ref)).toEqual(['centros_costos'])
+
+    const [idx] = await sequelize.query(
+      "SHOW INDEX FROM movimientos_inventario WHERE Key_name = 'idx_movimientos_centro'"
+    )
+    expect(idx.map((row) => row.Column_name)).toEqual(['centro_costo_id'])
+  })
 })

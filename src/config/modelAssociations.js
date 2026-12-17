@@ -274,6 +274,10 @@ export function setupAssociations() {
     as: 'conceptoRecepcion'
   })
   MovimientoInventario.belongsTo(Usuario, { foreignKey: 'usuario_id', as: 'usuario' })
+  MovimientoInventario.belongsTo(CentroCosto, {
+    foreignKey: 'centro_costo_id',
+    as: 'centroCosto'
+  })
   Almacen.hasMany(MovimientoInventario, { foreignKey: 'almacen_id', as: 'movimientosInventario' })
   Producto.hasMany(MovimientoInventario, { foreignKey: 'producto_id', as: 'movimientosInventario' })
   ConceptoRecepcion.hasOne(MovimientoInventario, {

@@ -46,6 +46,10 @@ const modelConfig = {
     type: DataTypes.ENUM('surtido', 'recepcion_traspaso'),
     allowNull: true
   },
+  centro_costo_id: {
+    type: DataTypes.INTEGER,
+    allowNull: true
+  },
   usuario_id: {
     type: DataTypes.INTEGER,
     allowNull: false
