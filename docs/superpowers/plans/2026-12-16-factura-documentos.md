@@ -1,6 +1,6 @@
 # Adjuntos de factura (PDF + XML opcional) Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Adjuntar PDF y/o XML de la factura del proveedor, con validación de UUID del XML cuando llega.
 
@@ -38,9 +38,9 @@
 - Consumes: facturas_proveedor UUID (existente).
 - Produces: tabla spec §1; `FacturaProveedor.hasMany(FacturaDocumento, as 'documentos')`, documento belongsTo `factura` y `creadoPor` (Usuario created_by).
 
-- [ ] **Step 1: Test RED** — tabla existe, FK a facturas_proveedor, enum tipo contiene pdf/xml. Correr DB → FAIL.
-- [ ] **Step 2: Migración guarded + modelo espejo + asociaciones.**
-- [ ] **Step 3: Migrar ×2 + PASS. Commit** — `feat(db): tabla de documentos de factura`.
+- [x] **Step 1: Test RED** — tabla existe, FK a facturas_proveedor, enum tipo contiene pdf/xml. Correr DB → FAIL.
+- [x] **Step 2: Migración guarded + modelo espejo + asociaciones.**
+- [x] **Step 3: Migrar ×2 + PASS. Commit** — `feat(db): tabla de documentos de factura`.
 
 ### Task 2: Servicio de documentos + rutas + detalle
 
@@ -58,10 +58,10 @@
   - `eliminarDocumento(facturaId, documentoId, userId)`.
   - Rutas: `POST /api/facturas/:id/documentos` (gestionar), `GET /api/facturas/:id/documentos/:documentoId/descargar` (any gestionar|aprobar), `DELETE /api/facturas/:id/documentos/:documentoId` (gestionar).
 
-- [ ] **Step 1: Tests RED** multipart (FormData+Blob nativo): subir PDF buffer `%PDF-1.4...` → 201 tipo pdf; descargar → 200 body igual + disposition inline; subir XML con UUID = factura.uuid_cfdi → 201; XML con otro UUID → 400; XML en factura sin uuid → 201 y factura queda con ese UUID (GET factura); texto plano como `x.pdf` → 400; nombre `../evil.pdf` con contenido PDF → 201 y ruta sin `..`; subir a cancelada → 409; delete en borrador → 200 + descarga 404; delete en aprobada → 409; limited upload → 403; foraneo (otra empresa) upload/descarga → 403. afterAll: rm directorios `uploads/facturas/{ids}` + cleanupFixtures. Correr → FAIL (rutas no existen).
-- [ ] **Step 2: Implementar** service/controller/rutas/include detalle; cleanup helper (documentos antes de facturas en path órdenes y path PAGX directo).
-- [ ] **Step 3: Correr** facturaDocumentosHttp + facturasHttp DB → PASS; lint.
-- [ ] **Step 4: Commit** — `feat(facturas): adjuntos PDF y XML opcional con validacion UUID`.
+- [x] **Step 1: Tests RED** multipart (FormData+Blob nativo): subir PDF buffer `%PDF-1.4...` → 201 tipo pdf; descargar → 200 body igual + disposition inline; subir XML con UUID = factura.uuid_cfdi → 201; XML con otro UUID → 400; XML en factura sin uuid → 201 y factura queda con ese UUID (GET factura); texto plano como `x.pdf` → 400; nombre `../evil.pdf` con contenido PDF → 201 y ruta sin `..`; subir a cancelada → 409; delete en borrador → 200 + descarga 404; delete en aprobada → 409; limited upload → 403; foraneo (otra empresa) upload/descarga → 403. afterAll: rm directorios `uploads/facturas/{ids}` + cleanupFixtures. Correr → FAIL (rutas no existen).
+- [x] **Step 2: Implementar** service/controller/rutas/include detalle; cleanup helper (documentos antes de facturas en path órdenes y path PAGX directo).
+- [x] **Step 3: Correr** facturaDocumentosHttp + facturasHttp DB → PASS; lint.
+- [x] **Step 4: Commit** — `feat(facturas): adjuntos PDF y XML opcional con validacion UUID`.
 
 ### Task 3: UI documentos en detalle + api.js FormData + SW v49
 
@@ -75,14 +75,14 @@
 **Interfaces:**
 - Consumes: T2 endpoints; `r.documentos` del detalle.
 
-- [ ] **Step 1: Pins RED** — ejs contiene `id="factura-documentos"` e input file; js contiene `/documentos` y `FormData`; api.js contiene `instanceof FormData`. Correr → FAIL.
-- [ ] **Step 2: Implementar** según spec §3.
-- [ ] **Step 3: Correr** facturasViews + appViews + node --check + lint → PASS.
-- [ ] **Step 4: Commit** — `feat(facturas): UI de adjuntos PDF/XML en detalle (SW v49)`.
+- [x] **Step 1: Pins RED** — ejs contiene `id="factura-documentos"` e input file; js contiene `/documentos` y `FormData`; api.js contiene `instanceof FormData`. Correr → FAIL.
+- [x] **Step 2: Implementar** según spec §3.
+- [x] **Step 3: Correr** facturasViews + appViews + node --check + lint → PASS.
+- [x] **Step 4: Commit** — `feat(facturas): UI de adjuntos PDF/XML en detalle (SW v49)`.
 
 ### Task 4: Verificación final + dist + cierre
 
-- [ ] `db:migrate` ×2; lint; suite DB serial verde (63+ suites); sin-env verde.
-- [ ] `build:clean`; ledger `.superpowers/sdd/2026-12-16-factura-documentos/progress.md`; checkboxes; push.
+- [x] `db:migrate` ×2; lint; suite DB serial verde (63+ suites); sin-env verde.
+- [x] `build:clean`; ledger `.superpowers/sdd/2026-12-16-factura-documentos/progress.md`; checkboxes; push.
 
 **Fuera de alcance:** validación fiscal SAT completa, parseo totales XML, adjuntos en otras entidades, imágenes/excel, versiones/límites por tipo.

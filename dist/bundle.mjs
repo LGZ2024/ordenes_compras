@@ -5,9 +5,13 @@ import * as __WEBPACK_EXTERNAL_MODULE_crypto__ from "crypto";
 import * as __WEBPACK_EXTERNAL_MODULE_dotenv__ from "dotenv";
 import * as __WEBPACK_EXTERNAL_MODULE_express__ from "express";
 import * as __WEBPACK_EXTERNAL_MODULE_express_fileupload_7aacc68d__ from "express-fileupload";
+import * as __WEBPACK_EXTERNAL_MODULE_file_type_732db32b__ from "file-type";
 import * as __WEBPACK_EXTERNAL_MODULE_helmet__ from "helmet";
 import * as __WEBPACK_EXTERNAL_MODULE_jose__ from "jose";
 import * as __WEBPACK_EXTERNAL_MODULE_morgan__ from "morgan";
+import * as __WEBPACK_EXTERNAL_MODULE_node_crypto_803ecaf5__ from "node:crypto";
+import * as __WEBPACK_EXTERNAL_MODULE_node_fs_promises_4a3ebc43__ from "node:fs/promises";
+import * as __WEBPACK_EXTERNAL_MODULE_node_path_02319fef__ from "node:path";
 import * as __WEBPACK_EXTERNAL_MODULE_path__ from "path";
 import * as __WEBPACK_EXTERNAL_MODULE_sequelize__ from "sequelize";
 import * as __WEBPACK_EXTERNAL_MODULE_swagger_ui_express_613ebf08__ from "swagger-ui-express";
@@ -101,6 +105,17 @@ module.exports = x({ ["default"]: () => (__WEBPACK_EXTERNAL_MODULE_express_fileu
 
 /***/ },
 
+/***/ 9919
+(module, __unused_webpack_exports, __webpack_require__) {
+
+var x = (y) => {
+	var x = {}; __webpack_require__.d(x, y); return x
+} 
+var y = (x) => (() => (x))
+module.exports = x({ ["fileTypeFromBuffer"]: () => (__WEBPACK_EXTERNAL_MODULE_file_type_732db32b__.fileTypeFromBuffer) });
+
+/***/ },
+
 /***/ 7979
 (module, __unused_webpack_exports, __webpack_require__) {
 
@@ -131,6 +146,39 @@ var x = (y) => {
 } 
 var y = (x) => (() => (x))
 module.exports = x({ ["default"]: () => (__WEBPACK_EXTERNAL_MODULE_morgan__["default"]) });
+
+/***/ },
+
+/***/ 2561
+(module, __unused_webpack_exports, __webpack_require__) {
+
+var x = (y) => {
+	var x = {}; __webpack_require__.d(x, y); return x
+} 
+var y = (x) => (() => (x))
+module.exports = x({ ["randomUUID"]: () => (__WEBPACK_EXTERNAL_MODULE_node_crypto_803ecaf5__.randomUUID) });
+
+/***/ },
+
+/***/ 8298
+(module, __unused_webpack_exports, __webpack_require__) {
+
+var x = (y) => {
+	var x = {}; __webpack_require__.d(x, y); return x
+} 
+var y = (x) => (() => (x))
+module.exports = x({ ["mkdir"]: () => (__WEBPACK_EXTERNAL_MODULE_node_fs_promises_4a3ebc43__.mkdir), ["unlink"]: () => (__WEBPACK_EXTERNAL_MODULE_node_fs_promises_4a3ebc43__.unlink), ["writeFile"]: () => (__WEBPACK_EXTERNAL_MODULE_node_fs_promises_4a3ebc43__.writeFile) });
+
+/***/ },
+
+/***/ 5663
+(module, __unused_webpack_exports, __webpack_require__) {
+
+var x = (y) => {
+	var x = {}; __webpack_require__.d(x, y); return x
+} 
+var y = (x) => (() => (x))
+module.exports = x({ ["dirname"]: () => (__WEBPACK_EXTERNAL_MODULE_node_path_02319fef__.dirname), ["join"]: () => (__WEBPACK_EXTERNAL_MODULE_node_path_02319fef__.join) });
 
 /***/ },
 
@@ -525,9 +573,11 @@ __webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependen
 /* harmony import */ var _models_solicitudes_inventario_detalle_js__WEBPACK_IMPORTED_MODULE_39__ = __webpack_require__(401);
 /* harmony import */ var _models_pagos_js__WEBPACK_IMPORTED_MODULE_40__ = __webpack_require__(1603);
 /* harmony import */ var _models_aplicaciones_pago_js__WEBPACK_IMPORTED_MODULE_41__ = __webpack_require__(8172);
-/* harmony import */ var _shared_utils_logger_js__WEBPACK_IMPORTED_MODULE_42__ = __webpack_require__(3176);
-var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_models_usuarios_js__WEBPACK_IMPORTED_MODULE_0__, _models_roles_js__WEBPACK_IMPORTED_MODULE_1__, _models_permisos_js__WEBPACK_IMPORTED_MODULE_2__, _models_empresas_js__WEBPACK_IMPORTED_MODULE_3__, _models_usuario_empresas_js__WEBPACK_IMPORTED_MODULE_4__, _models_rol_permisos_js__WEBPACK_IMPORTED_MODULE_5__, _models_modulos_js__WEBPACK_IMPORTED_MODULE_6__, _models_acciones_js__WEBPACK_IMPORTED_MODULE_7__, _models_permiso_acciones_js__WEBPACK_IMPORTED_MODULE_8__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_9__, _models_productos_js__WEBPACK_IMPORTED_MODULE_10__, _models_servicios_js__WEBPACK_IMPORTED_MODULE_11__, _models_almacenes_js__WEBPACK_IMPORTED_MODULE_12__, _models_centros_costos_js__WEBPACK_IMPORTED_MODULE_13__, _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_14__, _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_15__, _models_proveedor_productos_js__WEBPACK_IMPORTED_MODULE_16__, _models_proveedor_servicios_js__WEBPACK_IMPORTED_MODULE_17__, _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_18__, _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_19__, _models_solicitud_aprobaciones_js__WEBPACK_IMPORTED_MODULE_20__, _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_21__, _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_22__, _models_conceptos_cotizacion_impuestos_js__WEBPACK_IMPORTED_MODULE_23__, _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_24__, _models_movimientos_presupuesto_js__WEBPACK_IMPORTED_MODULE_25__, _models_distribuciones_centro_costo_js__WEBPACK_IMPORTED_MODULE_26__, _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_27__, _models_orden_aprobaciones_js__WEBPACK_IMPORTED_MODULE_28__, _models_conceptos_orden_compra_js__WEBPACK_IMPORTED_MODULE_29__, _models_conceptos_orden_impuestos_js__WEBPACK_IMPORTED_MODULE_30__, _models_recepciones_js__WEBPACK_IMPORTED_MODULE_31__, _models_conceptos_recepcion_js__WEBPACK_IMPORTED_MODULE_32__, _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_33__, _models_conceptos_factura_js__WEBPACK_IMPORTED_MODULE_34__, _models_conceptos_factura_impuestos_js__WEBPACK_IMPORTED_MODULE_35__, _models_movimientos_inventario_js__WEBPACK_IMPORTED_MODULE_36__, _models_inventario_existencias_js__WEBPACK_IMPORTED_MODULE_37__, _models_solicitudes_inventario_js__WEBPACK_IMPORTED_MODULE_38__, _models_solicitudes_inventario_detalle_js__WEBPACK_IMPORTED_MODULE_39__, _models_pagos_js__WEBPACK_IMPORTED_MODULE_40__, _models_aplicaciones_pago_js__WEBPACK_IMPORTED_MODULE_41__]);
-([_models_usuarios_js__WEBPACK_IMPORTED_MODULE_0__, _models_roles_js__WEBPACK_IMPORTED_MODULE_1__, _models_permisos_js__WEBPACK_IMPORTED_MODULE_2__, _models_empresas_js__WEBPACK_IMPORTED_MODULE_3__, _models_usuario_empresas_js__WEBPACK_IMPORTED_MODULE_4__, _models_rol_permisos_js__WEBPACK_IMPORTED_MODULE_5__, _models_modulos_js__WEBPACK_IMPORTED_MODULE_6__, _models_acciones_js__WEBPACK_IMPORTED_MODULE_7__, _models_permiso_acciones_js__WEBPACK_IMPORTED_MODULE_8__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_9__, _models_productos_js__WEBPACK_IMPORTED_MODULE_10__, _models_servicios_js__WEBPACK_IMPORTED_MODULE_11__, _models_almacenes_js__WEBPACK_IMPORTED_MODULE_12__, _models_centros_costos_js__WEBPACK_IMPORTED_MODULE_13__, _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_14__, _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_15__, _models_proveedor_productos_js__WEBPACK_IMPORTED_MODULE_16__, _models_proveedor_servicios_js__WEBPACK_IMPORTED_MODULE_17__, _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_18__, _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_19__, _models_solicitud_aprobaciones_js__WEBPACK_IMPORTED_MODULE_20__, _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_21__, _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_22__, _models_conceptos_cotizacion_impuestos_js__WEBPACK_IMPORTED_MODULE_23__, _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_24__, _models_movimientos_presupuesto_js__WEBPACK_IMPORTED_MODULE_25__, _models_distribuciones_centro_costo_js__WEBPACK_IMPORTED_MODULE_26__, _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_27__, _models_orden_aprobaciones_js__WEBPACK_IMPORTED_MODULE_28__, _models_conceptos_orden_compra_js__WEBPACK_IMPORTED_MODULE_29__, _models_conceptos_orden_impuestos_js__WEBPACK_IMPORTED_MODULE_30__, _models_recepciones_js__WEBPACK_IMPORTED_MODULE_31__, _models_conceptos_recepcion_js__WEBPACK_IMPORTED_MODULE_32__, _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_33__, _models_conceptos_factura_js__WEBPACK_IMPORTED_MODULE_34__, _models_conceptos_factura_impuestos_js__WEBPACK_IMPORTED_MODULE_35__, _models_movimientos_inventario_js__WEBPACK_IMPORTED_MODULE_36__, _models_inventario_existencias_js__WEBPACK_IMPORTED_MODULE_37__, _models_solicitudes_inventario_js__WEBPACK_IMPORTED_MODULE_38__, _models_solicitudes_inventario_detalle_js__WEBPACK_IMPORTED_MODULE_39__, _models_pagos_js__WEBPACK_IMPORTED_MODULE_40__, _models_aplicaciones_pago_js__WEBPACK_IMPORTED_MODULE_41__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+/* harmony import */ var _models_factura_documentos_js__WEBPACK_IMPORTED_MODULE_42__ = __webpack_require__(5671);
+/* harmony import */ var _shared_utils_logger_js__WEBPACK_IMPORTED_MODULE_43__ = __webpack_require__(3176);
+var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_models_usuarios_js__WEBPACK_IMPORTED_MODULE_0__, _models_roles_js__WEBPACK_IMPORTED_MODULE_1__, _models_permisos_js__WEBPACK_IMPORTED_MODULE_2__, _models_empresas_js__WEBPACK_IMPORTED_MODULE_3__, _models_usuario_empresas_js__WEBPACK_IMPORTED_MODULE_4__, _models_rol_permisos_js__WEBPACK_IMPORTED_MODULE_5__, _models_modulos_js__WEBPACK_IMPORTED_MODULE_6__, _models_acciones_js__WEBPACK_IMPORTED_MODULE_7__, _models_permiso_acciones_js__WEBPACK_IMPORTED_MODULE_8__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_9__, _models_productos_js__WEBPACK_IMPORTED_MODULE_10__, _models_servicios_js__WEBPACK_IMPORTED_MODULE_11__, _models_almacenes_js__WEBPACK_IMPORTED_MODULE_12__, _models_centros_costos_js__WEBPACK_IMPORTED_MODULE_13__, _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_14__, _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_15__, _models_proveedor_productos_js__WEBPACK_IMPORTED_MODULE_16__, _models_proveedor_servicios_js__WEBPACK_IMPORTED_MODULE_17__, _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_18__, _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_19__, _models_solicitud_aprobaciones_js__WEBPACK_IMPORTED_MODULE_20__, _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_21__, _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_22__, _models_conceptos_cotizacion_impuestos_js__WEBPACK_IMPORTED_MODULE_23__, _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_24__, _models_movimientos_presupuesto_js__WEBPACK_IMPORTED_MODULE_25__, _models_distribuciones_centro_costo_js__WEBPACK_IMPORTED_MODULE_26__, _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_27__, _models_orden_aprobaciones_js__WEBPACK_IMPORTED_MODULE_28__, _models_conceptos_orden_compra_js__WEBPACK_IMPORTED_MODULE_29__, _models_conceptos_orden_impuestos_js__WEBPACK_IMPORTED_MODULE_30__, _models_recepciones_js__WEBPACK_IMPORTED_MODULE_31__, _models_conceptos_recepcion_js__WEBPACK_IMPORTED_MODULE_32__, _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_33__, _models_conceptos_factura_js__WEBPACK_IMPORTED_MODULE_34__, _models_conceptos_factura_impuestos_js__WEBPACK_IMPORTED_MODULE_35__, _models_movimientos_inventario_js__WEBPACK_IMPORTED_MODULE_36__, _models_inventario_existencias_js__WEBPACK_IMPORTED_MODULE_37__, _models_solicitudes_inventario_js__WEBPACK_IMPORTED_MODULE_38__, _models_solicitudes_inventario_detalle_js__WEBPACK_IMPORTED_MODULE_39__, _models_pagos_js__WEBPACK_IMPORTED_MODULE_40__, _models_aplicaciones_pago_js__WEBPACK_IMPORTED_MODULE_41__, _models_factura_documentos_js__WEBPACK_IMPORTED_MODULE_42__]);
+([_models_usuarios_js__WEBPACK_IMPORTED_MODULE_0__, _models_roles_js__WEBPACK_IMPORTED_MODULE_1__, _models_permisos_js__WEBPACK_IMPORTED_MODULE_2__, _models_empresas_js__WEBPACK_IMPORTED_MODULE_3__, _models_usuario_empresas_js__WEBPACK_IMPORTED_MODULE_4__, _models_rol_permisos_js__WEBPACK_IMPORTED_MODULE_5__, _models_modulos_js__WEBPACK_IMPORTED_MODULE_6__, _models_acciones_js__WEBPACK_IMPORTED_MODULE_7__, _models_permiso_acciones_js__WEBPACK_IMPORTED_MODULE_8__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_9__, _models_productos_js__WEBPACK_IMPORTED_MODULE_10__, _models_servicios_js__WEBPACK_IMPORTED_MODULE_11__, _models_almacenes_js__WEBPACK_IMPORTED_MODULE_12__, _models_centros_costos_js__WEBPACK_IMPORTED_MODULE_13__, _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_14__, _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_15__, _models_proveedor_productos_js__WEBPACK_IMPORTED_MODULE_16__, _models_proveedor_servicios_js__WEBPACK_IMPORTED_MODULE_17__, _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_18__, _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_19__, _models_solicitud_aprobaciones_js__WEBPACK_IMPORTED_MODULE_20__, _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_21__, _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_22__, _models_conceptos_cotizacion_impuestos_js__WEBPACK_IMPORTED_MODULE_23__, _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_24__, _models_movimientos_presupuesto_js__WEBPACK_IMPORTED_MODULE_25__, _models_distribuciones_centro_costo_js__WEBPACK_IMPORTED_MODULE_26__, _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_27__, _models_orden_aprobaciones_js__WEBPACK_IMPORTED_MODULE_28__, _models_conceptos_orden_compra_js__WEBPACK_IMPORTED_MODULE_29__, _models_conceptos_orden_impuestos_js__WEBPACK_IMPORTED_MODULE_30__, _models_recepciones_js__WEBPACK_IMPORTED_MODULE_31__, _models_conceptos_recepcion_js__WEBPACK_IMPORTED_MODULE_32__, _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_33__, _models_conceptos_factura_js__WEBPACK_IMPORTED_MODULE_34__, _models_conceptos_factura_impuestos_js__WEBPACK_IMPORTED_MODULE_35__, _models_movimientos_inventario_js__WEBPACK_IMPORTED_MODULE_36__, _models_inventario_existencias_js__WEBPACK_IMPORTED_MODULE_37__, _models_solicitudes_inventario_js__WEBPACK_IMPORTED_MODULE_38__, _models_solicitudes_inventario_detalle_js__WEBPACK_IMPORTED_MODULE_39__, _models_pagos_js__WEBPACK_IMPORTED_MODULE_40__, _models_aplicaciones_pago_js__WEBPACK_IMPORTED_MODULE_41__, _models_factura_documentos_js__WEBPACK_IMPORTED_MODULE_42__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+
 
 
 
@@ -1124,8 +1174,22 @@ function setupAssociations() {
     foreignKey: 'factura_id',
     as: 'aplicacionesPago'
   });
+
+  // Adjuntos de factura (PDF / XML opcional)
+  _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_33__/* .FacturaProveedor */ .R.hasMany(_models_factura_documentos_js__WEBPACK_IMPORTED_MODULE_42__/* .FacturaDocumento */ .Z, {
+    foreignKey: 'factura_id',
+    as: 'documentos'
+  });
+  _models_factura_documentos_js__WEBPACK_IMPORTED_MODULE_42__/* .FacturaDocumento */ .Z.belongsTo(_models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_33__/* .FacturaProveedor */ .R, {
+    foreignKey: 'factura_id',
+    as: 'factura'
+  });
+  _models_factura_documentos_js__WEBPACK_IMPORTED_MODULE_42__/* .FacturaDocumento */ .Z.belongsTo(_models_usuarios_js__WEBPACK_IMPORTED_MODULE_0__/* .Usuario */ .P, {
+    foreignKey: 'created_by',
+    as: 'creadoPor'
+  });
   associationsReady = true;
-  _shared_utils_logger_js__WEBPACK_IMPORTED_MODULE_42__/* ["default"] */ .A.info('✔ Asociaciones configuradas correctamente');
+  _shared_utils_logger_js__WEBPACK_IMPORTED_MODULE_43__/* ["default"] */ .A.info('✔ Asociaciones configuradas correctamente');
 }
 __webpack_async_result__();
 } catch(e) { __webpack_async_result__(e); } });
@@ -2884,6 +2948,74 @@ const Empresa = _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.defin
     name: 'uq_empresas_rfc',
     unique: true,
     fields: ['rfc']
+  }]
+});
+__webpack_async_result__();
+} catch(e) { __webpack_async_result__(e); } });
+
+/***/ },
+
+/***/ 5671
+(__webpack_module__, __webpack_exports__, __webpack_require__) {
+
+__webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependencies__, __webpack_async_result__) => { try {
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   Z: () => (/* binding */ FacturaDocumento)
+/* harmony export */ });
+/* harmony import */ var sequelize__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(8265);
+/* harmony import */ var _db_db_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(9815);
+var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_db_db_js__WEBPACK_IMPORTED_MODULE_1__]);
+var __webpack_async_dependencies_result__ = (__webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+_db_db_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_async_dependencies_result__[0];
+
+
+const modelConfig = {
+  id: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.INTEGER,
+    primaryKey: true,
+    autoIncrement: true,
+    allowNull: false
+  },
+  factura_id: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.UUID,
+    allowNull: false
+  },
+  tipo: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.ENUM('pdf', 'xml'),
+    allowNull: false
+  },
+  nombre_original: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.STRING(255),
+    allowNull: false
+  },
+  ruta_relativa: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.STRING(500),
+    allowNull: false
+  },
+  mime: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.STRING(100),
+    allowNull: false
+  },
+  tamano_bytes: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.BIGINT,
+    allowNull: false
+  },
+  created_at: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.DATE,
+    defaultValue: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.NOW
+  },
+  created_by: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.INTEGER,
+    allowNull: false
+  }
+};
+const FacturaDocumento = _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.define('factura_documentos', modelConfig, {
+  tableName: 'factura_documentos',
+  timestamps: false,
+  freezeTableName: true,
+  indexes: [{
+    name: 'idx_factura_documentos_factura',
+    fields: ['factura_id']
   }]
 });
 __webpack_async_result__();
@@ -7435,6 +7567,50 @@ __webpack_async_result__();
 
 /***/ },
 
+/***/ 360
+(__webpack_module__, __webpack_exports__, __webpack_require__) {
+
+__webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependencies__, __webpack_async_result__) => { try {
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   k: () => (/* binding */ facturaDocumentosController)
+/* harmony export */ });
+/* harmony import */ var _services_factura_documentos_service_js__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(4964);
+/* harmony import */ var _shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(8053);
+/* harmony import */ var _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(4835);
+var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_services_factura_documentos_service_js__WEBPACK_IMPORTED_MODULE_0__]);
+var __webpack_async_dependencies_result__ = (__webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+_services_factura_documentos_service_js__WEBPACK_IMPORTED_MODULE_0__ = __webpack_async_dependencies_result__[0];
+
+
+
+const facturaDocumentosController = {
+  async subir(req, res) {
+    const crudo = req.files?.archivo;
+    const archivo = Array.isArray(crudo) ? crudo[0] : crudo;
+    if (!archivo) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_2__/* .ValidationError */ .yI('Debe enviar un archivo');
+    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .created */ .zu)(res, await (0,_services_factura_documentos_service_js__WEBPACK_IMPORTED_MODULE_0__/* .subirDocumento */ .YT)(req.params.id, archivo, req.currentUser.id), 'Documento adjunto registrado');
+  },
+  async descargar(req, res) {
+    const {
+      rutaAbsoluta,
+      nombreDescarga,
+      mime
+    } = await (0,_services_factura_documentos_service_js__WEBPACK_IMPORTED_MODULE_0__/* .obtenerDescarga */ .e1)(req.params.id, req.params.documentoId, req.currentUser.id);
+    const nombreAscii = nombreDescarga.replace(/[^\x20-\x7E"]/g, '_').replaceAll('"', '');
+    res.set('Content-Type', mime);
+    res.set('Content-Disposition', `inline; filename="${nombreAscii}"`);
+    res.set('X-Content-Type-Options', 'nosniff');
+    return res.sendFile(rutaAbsoluta);
+  },
+  async eliminar(req, res) {
+    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .updated */ .C2)(res, await (0,_services_factura_documentos_service_js__WEBPACK_IMPORTED_MODULE_0__/* .eliminarDocumento */ .Q3)(req.params.id, req.params.documentoId, req.currentUser.id), 'Documento eliminado');
+  }
+};
+__webpack_async_result__();
+} catch(e) { __webpack_async_result__(e); } });
+
+/***/ },
+
 /***/ 3123
 (__webpack_module__, __webpack_exports__, __webpack_require__) {
 
@@ -7831,14 +8007,16 @@ __webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependen
 /* harmony export */ });
 /* harmony import */ var express__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(2674);
 /* harmony import */ var _controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(3123);
-/* harmony import */ var _shared_middleware_authMiddleware_js__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(869);
-/* harmony import */ var _shared_middleware_loadActiveUser_js__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__(4046);
-/* harmony import */ var _shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_4__ = __webpack_require__(5339);
-/* harmony import */ var _shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__ = __webpack_require__(5387);
-/* harmony import */ var _shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__ = __webpack_require__(8926);
-/* harmony import */ var _validation_factura_schema_mjs__WEBPACK_IMPORTED_MODULE_7__ = __webpack_require__(4648);
-var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__, _shared_middleware_loadActiveUser_js__WEBPACK_IMPORTED_MODULE_3__, _shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_4__, _shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__]);
-([_controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__, _shared_middleware_loadActiveUser_js__WEBPACK_IMPORTED_MODULE_3__, _shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_4__, _shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+/* harmony import */ var _controllers_factura_documentos_controller_js__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(360);
+/* harmony import */ var _shared_middleware_authMiddleware_js__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__(869);
+/* harmony import */ var _shared_middleware_loadActiveUser_js__WEBPACK_IMPORTED_MODULE_4__ = __webpack_require__(4046);
+/* harmony import */ var _shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_5__ = __webpack_require__(5339);
+/* harmony import */ var _shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_6__ = __webpack_require__(5387);
+/* harmony import */ var _shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_7__ = __webpack_require__(8926);
+/* harmony import */ var _validation_factura_schema_mjs__WEBPACK_IMPORTED_MODULE_8__ = __webpack_require__(4648);
+var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__, _controllers_factura_documentos_controller_js__WEBPACK_IMPORTED_MODULE_2__, _shared_middleware_loadActiveUser_js__WEBPACK_IMPORTED_MODULE_4__, _shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_5__, _shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_6__]);
+([_controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__, _controllers_factura_documentos_controller_js__WEBPACK_IMPORTED_MODULE_2__, _shared_middleware_loadActiveUser_js__WEBPACK_IMPORTED_MODULE_4__, _shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_5__, _shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_6__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+
 
 
 
@@ -7848,17 +8026,20 @@ var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_con
 
 
 const facturasRouter = (0,express__WEBPACK_IMPORTED_MODULE_0__.Router)();
-facturasRouter.use(_shared_middleware_authMiddleware_js__WEBPACK_IMPORTED_MODULE_2__/* .authenticate */ .Q, _shared_middleware_loadActiveUser_js__WEBPACK_IMPORTED_MODULE_3__/* .loadActiveUser */ .o);
-facturasRouter.get('/opciones-ordenes', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requireAnyPermission */ .H)(['facturas:gestionar', 'facturas:aprobar']), _controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .facturasController */ .s.opcionesOrdenes);
-facturasRouter.get('/', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requireAnyPermission */ .H)(['facturas:gestionar', 'facturas:aprobar']), _controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .facturasController */ .s.list);
-facturasRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('facturas:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_factura_schema_mjs__WEBPACK_IMPORTED_MODULE_7__/* .createFacturaSchema */ .m6), _controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .facturasController */ .s.create);
-facturasRouter.get('/:id', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requireAnyPermission */ .H)(['facturas:gestionar', 'facturas:aprobar']), _controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .facturasController */ .s.getOne);
-facturasRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('facturas:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_factura_schema_mjs__WEBPACK_IMPORTED_MODULE_7__/* .updateFacturaSchema */ .T8), _controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .facturasController */ .s.update);
-facturasRouter.post('/:id/enviar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('facturas:gestionar'), _controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .facturasController */ .s.send);
-facturasRouter.post('/:id/aprobar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('facturas:aprobar'), _controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .facturasController */ .s.approve);
-facturasRouter.post('/:id/rechazar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('facturas:aprobar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_factura_schema_mjs__WEBPACK_IMPORTED_MODULE_7__/* .motivoSchema */ .Mc), _controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .facturasController */ .s.reject);
-facturasRouter.post('/:id/cancelar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('facturas:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_factura_schema_mjs__WEBPACK_IMPORTED_MODULE_7__/* .motivoSchema */ .Mc), _controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .facturasController */ .s.cancel);
-facturasRouter.post('/ordenes/:ordenId/cerrar-facturacion', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('facturas:gestionar'), _controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .facturasController */ .s.cerrarFacturacion);
+facturasRouter.use(_shared_middleware_authMiddleware_js__WEBPACK_IMPORTED_MODULE_3__/* .authenticate */ .Q, _shared_middleware_loadActiveUser_js__WEBPACK_IMPORTED_MODULE_4__/* .loadActiveUser */ .o);
+facturasRouter.get('/opciones-ordenes', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requireAnyPermission */ .H)(['facturas:gestionar', 'facturas:aprobar']), _controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .facturasController */ .s.opcionesOrdenes);
+facturasRouter.get('/', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requireAnyPermission */ .H)(['facturas:gestionar', 'facturas:aprobar']), _controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .facturasController */ .s.list);
+facturasRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_6__/* .requirePermission */ .P)('facturas:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_7__/* .validateSchema */ .i)(_validation_factura_schema_mjs__WEBPACK_IMPORTED_MODULE_8__/* .createFacturaSchema */ .m6), _controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .facturasController */ .s.create);
+facturasRouter.post('/:id/documentos', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_6__/* .requirePermission */ .P)('facturas:gestionar'), _controllers_factura_documentos_controller_js__WEBPACK_IMPORTED_MODULE_2__/* .facturaDocumentosController */ .k.subir);
+facturasRouter.get('/:id/documentos/:documentoId/descargar', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requireAnyPermission */ .H)(['facturas:gestionar', 'facturas:aprobar']), _controllers_factura_documentos_controller_js__WEBPACK_IMPORTED_MODULE_2__/* .facturaDocumentosController */ .k.descargar);
+facturasRouter.delete('/:id/documentos/:documentoId', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_6__/* .requirePermission */ .P)('facturas:gestionar'), _controllers_factura_documentos_controller_js__WEBPACK_IMPORTED_MODULE_2__/* .facturaDocumentosController */ .k.eliminar);
+facturasRouter.get('/:id', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requireAnyPermission */ .H)(['facturas:gestionar', 'facturas:aprobar']), _controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .facturasController */ .s.getOne);
+facturasRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_6__/* .requirePermission */ .P)('facturas:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_7__/* .validateSchema */ .i)(_validation_factura_schema_mjs__WEBPACK_IMPORTED_MODULE_8__/* .updateFacturaSchema */ .T8), _controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .facturasController */ .s.update);
+facturasRouter.post('/:id/enviar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_6__/* .requirePermission */ .P)('facturas:gestionar'), _controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .facturasController */ .s.send);
+facturasRouter.post('/:id/aprobar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_6__/* .requirePermission */ .P)('facturas:aprobar'), _controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .facturasController */ .s.approve);
+facturasRouter.post('/:id/rechazar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_6__/* .requirePermission */ .P)('facturas:aprobar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_7__/* .validateSchema */ .i)(_validation_factura_schema_mjs__WEBPACK_IMPORTED_MODULE_8__/* .motivoSchema */ .Mc), _controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .facturasController */ .s.reject);
+facturasRouter.post('/:id/cancelar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_6__/* .requirePermission */ .P)('facturas:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_7__/* .validateSchema */ .i)(_validation_factura_schema_mjs__WEBPACK_IMPORTED_MODULE_8__/* .motivoSchema */ .Mc), _controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .facturasController */ .s.cancel);
+facturasRouter.post('/ordenes/:ordenId/cerrar-facturacion', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_6__/* .requirePermission */ .P)('facturas:gestionar'), _controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .facturasController */ .s.cerrarFacturacion);
 __webpack_async_result__();
 } catch(e) { __webpack_async_result__(e); } });
 
@@ -8706,6 +8887,214 @@ __webpack_async_result__();
 
 /***/ },
 
+/***/ 4964
+(__webpack_module__, __webpack_exports__, __webpack_require__) {
+
+__webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependencies__, __webpack_async_result__) => { try {
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   Q3: () => (/* binding */ eliminarDocumento),
+/* harmony export */   YT: () => (/* binding */ subirDocumento),
+/* harmony export */   e1: () => (/* binding */ obtenerDescarga)
+/* harmony export */ });
+/* harmony import */ var node_crypto__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(2561);
+/* harmony import */ var node_fs_promises__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(8298);
+/* harmony import */ var node_path__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(5663);
+/* harmony import */ var file_type__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__(9919);
+/* harmony import */ var _db_db_js__WEBPACK_IMPORTED_MODULE_4__ = __webpack_require__(9815);
+/* harmony import */ var _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_5__ = __webpack_require__(5377);
+/* harmony import */ var _models_factura_documentos_js__WEBPACK_IMPORTED_MODULE_6__ = __webpack_require__(5671);
+/* harmony import */ var _config_paths_js__WEBPACK_IMPORTED_MODULE_7__ = __webpack_require__(1566);
+/* harmony import */ var _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_8__ = __webpack_require__(3657);
+/* harmony import */ var _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_9__ = __webpack_require__(4835);
+/* harmony import */ var _shared_utils_logger_js__WEBPACK_IMPORTED_MODULE_10__ = __webpack_require__(3176);
+var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_db_db_js__WEBPACK_IMPORTED_MODULE_4__, _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_5__, _models_factura_documentos_js__WEBPACK_IMPORTED_MODULE_6__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_8__]);
+([_db_db_js__WEBPACK_IMPORTED_MODULE_4__, _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_5__, _models_factura_documentos_js__WEBPACK_IMPORTED_MODULE_6__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_8__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+
+
+
+
+
+
+
+
+
+
+
+const MAX_BYTES = 10 * 1024 * 1024;
+const ESTADOS_CON_ADJUNTOS = ['borrador', 'pendiente_revision', 'aprobada'];
+
+// Tipo por contenido real, nunca por extension ni mime declarado.
+const detectarDocumento = async buffer => {
+  const ft = await (0,file_type__WEBPACK_IMPORTED_MODULE_3__.fileTypeFromBuffer)(buffer);
+  if (ft?.mime === 'application/pdf') return {
+    tipo: 'pdf',
+    mime: 'application/pdf'
+  };
+  const texto = buffer.subarray(0, 2048).toString('utf8').replace(/^﻿/, '').trimStart();
+  if (texto.startsWith('<?xml') || texto.startsWith('<Comprobante')) {
+    const mime = ft?.mime === 'application/xml' || ft?.mime === 'text/xml' ? ft.mime : 'application/xml';
+    return {
+      tipo: 'xml',
+      mime
+    };
+  }
+  return null;
+};
+const extraerUuidXml = buffer => {
+  const match = buffer.toString('utf8').match(/UUID="([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})"/);
+  return match ? match[1].toUpperCase() : null;
+};
+const nombreSeguro = name => {
+  const base = String(name ?? 'archivo').replaceAll('\\', '/').split('/').pop() ?? '';
+  const limpio = [...base].filter(ch => {
+    const c = ch.codePointAt(0);
+    return c >= 32 && c !== 127;
+  }).join('').slice(0, 255);
+  return limpio || 'archivo';
+};
+const sinRuta = documento => {
+  const {
+    ruta_relativa: _ruta,
+    ...safe
+  } = documento.toJSON();
+  return safe;
+};
+async function subirDocumento(facturaId, archivo, userId) {
+  if (!archivo?.data?.length) {
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_9__/* .ValidationError */ .yI('Debe enviar un archivo');
+  }
+  if (archivo.data.length > MAX_BYTES) {
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_9__/* .ValidationError */ .yI('El archivo excede el máximo de 10 MB');
+  }
+  const detectado = await detectarDocumento(archivo.data);
+  if (!detectado) {
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_9__/* .ValidationError */ .yI('Solo se aceptan archivos PDF o XML');
+  }
+  let rutaAbsoluta = null;
+  try {
+    return await _db_db_js__WEBPACK_IMPORTED_MODULE_4__/* ["default"] */ .A.transaction(async transaction => {
+      const factura = await _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_5__/* .FacturaProveedor */ .R.findByPk(facturaId, {
+        transaction,
+        lock: transaction.LOCK.UPDATE
+      });
+      if (!factura) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_9__/* .NotFoundError */ .m_('Factura no encontrada', {
+        id: facturaId
+      });
+      await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_8__/* .assertEmpresaAsignada */ .Ky)(factura.empresa_id, userId);
+      if (!ESTADOS_CON_ADJUNTOS.includes(factura.estado)) {
+        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_9__/* .ConflictError */ .fK('No se pueden adjuntar documentos a una factura en este estado');
+      }
+      if (detectado.tipo === 'xml') {
+        const uuidXml = extraerUuidXml(archivo.data);
+        if (uuidXml) {
+          if (factura.uuid_cfdi && uuidXml !== String(factura.uuid_cfdi).toUpperCase()) {
+            throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_9__/* .ValidationError */ .yI('El UUID del XML no coincide con el UUID de la factura');
+          }
+          if (!factura.uuid_cfdi) {
+            factura.uuid_cfdi = uuidXml;
+            factura.updated_at = new Date();
+            await factura.save({
+              transaction
+            });
+          }
+        }
+      }
+      const nombreArchivo = `${(0,node_crypto__WEBPACK_IMPORTED_MODULE_0__.randomUUID)()}.${detectado.tipo}`;
+      const rutaRelativa = `facturas/${factura.id}/${nombreArchivo}`;
+      rutaAbsoluta = (0,node_path__WEBPACK_IMPORTED_MODULE_2__.join)(_config_paths_js__WEBPACK_IMPORTED_MODULE_7__/* .paths */ .f.uploads, rutaRelativa);
+      await (0,node_fs_promises__WEBPACK_IMPORTED_MODULE_1__.mkdir)((0,node_path__WEBPACK_IMPORTED_MODULE_2__.dirname)(rutaAbsoluta), {
+        recursive: true
+      });
+      await (0,node_fs_promises__WEBPACK_IMPORTED_MODULE_1__.writeFile)(rutaAbsoluta, archivo.data);
+      const documento = await _models_factura_documentos_js__WEBPACK_IMPORTED_MODULE_6__/* .FacturaDocumento */ .Z.create({
+        factura_id: factura.id,
+        tipo: detectado.tipo,
+        nombre_original: nombreSeguro(archivo.name),
+        ruta_relativa: rutaRelativa,
+        mime: detectado.mime,
+        tamano_bytes: archivo.data.length,
+        created_by: userId
+      }, {
+        transaction
+      });
+      return sinRuta(documento);
+    });
+  } catch (error) {
+    if (rutaAbsoluta) await (0,node_fs_promises__WEBPACK_IMPORTED_MODULE_1__.unlink)(rutaAbsoluta).catch(() => {});
+    throw error;
+  }
+}
+const cargarFacturaYDocumento = async (facturaId, documentoId, userId, transaction, lock = false) => {
+  const factura = await _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_5__/* .FacturaProveedor */ .R.findByPk(facturaId, {
+    attributes: ['id', 'empresa_id', 'estado'],
+    transaction,
+    ...(lock ? {
+      lock: transaction.LOCK.UPDATE
+    } : {})
+  });
+  if (!factura) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_9__/* .NotFoundError */ .m_('Factura no encontrada', {
+    id: facturaId
+  });
+  await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_8__/* .assertEmpresaAsignada */ .Ky)(factura.empresa_id, userId);
+  const documento = await _models_factura_documentos_js__WEBPACK_IMPORTED_MODULE_6__/* .FacturaDocumento */ .Z.findOne({
+    where: {
+      id: documentoId,
+      factura_id: factura.id
+    },
+    ...(lock ? {
+      lock: transaction.LOCK.UPDATE
+    } : {}),
+    transaction
+  });
+  if (!documento) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_9__/* .NotFoundError */ .m_('Documento no encontrado', {
+    id: documentoId
+  });
+  return {
+    factura,
+    documento
+  };
+};
+async function obtenerDescarga(facturaId, documentoId, userId) {
+  const {
+    documento
+  } = await cargarFacturaYDocumento(facturaId, documentoId, userId);
+  return {
+    rutaAbsoluta: (0,node_path__WEBPACK_IMPORTED_MODULE_2__.join)(_config_paths_js__WEBPACK_IMPORTED_MODULE_7__/* .paths */ .f.uploads, documento.ruta_relativa),
+    nombreDescarga: nombreSeguro(documento.nombre_original),
+    mime: documento.mime
+  };
+}
+async function eliminarDocumento(facturaId, documentoId, userId) {
+  let rutaAbsoluta = null;
+  await _db_db_js__WEBPACK_IMPORTED_MODULE_4__/* ["default"] */ .A.transaction(async transaction => {
+    const {
+      factura,
+      documento
+    } = await cargarFacturaYDocumento(facturaId, documentoId, userId, transaction, true);
+    if (factura.estado !== 'borrador') {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_9__/* .ConflictError */ .fK('Solo se pueden eliminar documentos de una factura en borrador');
+    }
+    rutaAbsoluta = (0,node_path__WEBPACK_IMPORTED_MODULE_2__.join)(_config_paths_js__WEBPACK_IMPORTED_MODULE_7__/* .paths */ .f.uploads, documento.ruta_relativa);
+    await documento.destroy({
+      transaction
+    });
+  });
+  if (rutaAbsoluta) {
+    await (0,node_fs_promises__WEBPACK_IMPORTED_MODULE_1__.unlink)(rutaAbsoluta).catch(error => _shared_utils_logger_js__WEBPACK_IMPORTED_MODULE_10__/* ["default"] */ .A.warn('No se pudo borrar archivo adjunto', {
+      rutaAbsoluta,
+      error: error.message
+    }));
+  }
+  return {
+    id: documentoId,
+    eliminado: true
+  };
+}
+__webpack_async_result__();
+} catch(e) { __webpack_async_result__(e); } });
+
+/***/ },
+
 /***/ 621
 (__unused_webpack___webpack_module__, __webpack_exports__, __webpack_require__) {
 
@@ -8852,9 +9241,11 @@ __webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependen
 /* harmony import */ var _facturas_calc_js__WEBPACK_IMPORTED_MODULE_19__ = __webpack_require__(621);
 /* harmony import */ var _presupuestos_service_js__WEBPACK_IMPORTED_MODULE_20__ = __webpack_require__(8896);
 /* harmony import */ var _models_aplicaciones_pago_js__WEBPACK_IMPORTED_MODULE_21__ = __webpack_require__(8172);
-/* harmony import */ var _models_pagos_js__WEBPACK_IMPORTED_MODULE_22__ = __webpack_require__(1603);
-var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_2__, _models_conceptos_factura_js__WEBPACK_IMPORTED_MODULE_3__, _models_conceptos_factura_impuestos_js__WEBPACK_IMPORTED_MODULE_4__, _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_5__, _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_6__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_7__, _models_usuarios_js__WEBPACK_IMPORTED_MODULE_8__, _models_conceptos_orden_compra_js__WEBPACK_IMPORTED_MODULE_9__, _models_conceptos_orden_impuestos_js__WEBPACK_IMPORTED_MODULE_10__, _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_11__, _models_distribuciones_centro_costo_js__WEBPACK_IMPORTED_MODULE_12__, _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_13__, _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_14__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_16__, _presupuestos_service_js__WEBPACK_IMPORTED_MODULE_20__, _models_aplicaciones_pago_js__WEBPACK_IMPORTED_MODULE_21__, _models_pagos_js__WEBPACK_IMPORTED_MODULE_22__]);
-([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_2__, _models_conceptos_factura_js__WEBPACK_IMPORTED_MODULE_3__, _models_conceptos_factura_impuestos_js__WEBPACK_IMPORTED_MODULE_4__, _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_5__, _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_6__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_7__, _models_usuarios_js__WEBPACK_IMPORTED_MODULE_8__, _models_conceptos_orden_compra_js__WEBPACK_IMPORTED_MODULE_9__, _models_conceptos_orden_impuestos_js__WEBPACK_IMPORTED_MODULE_10__, _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_11__, _models_distribuciones_centro_costo_js__WEBPACK_IMPORTED_MODULE_12__, _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_13__, _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_14__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_16__, _presupuestos_service_js__WEBPACK_IMPORTED_MODULE_20__, _models_aplicaciones_pago_js__WEBPACK_IMPORTED_MODULE_21__, _models_pagos_js__WEBPACK_IMPORTED_MODULE_22__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+/* harmony import */ var _models_factura_documentos_js__WEBPACK_IMPORTED_MODULE_22__ = __webpack_require__(5671);
+/* harmony import */ var _models_pagos_js__WEBPACK_IMPORTED_MODULE_23__ = __webpack_require__(1603);
+var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_2__, _models_conceptos_factura_js__WEBPACK_IMPORTED_MODULE_3__, _models_conceptos_factura_impuestos_js__WEBPACK_IMPORTED_MODULE_4__, _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_5__, _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_6__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_7__, _models_usuarios_js__WEBPACK_IMPORTED_MODULE_8__, _models_conceptos_orden_compra_js__WEBPACK_IMPORTED_MODULE_9__, _models_conceptos_orden_impuestos_js__WEBPACK_IMPORTED_MODULE_10__, _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_11__, _models_distribuciones_centro_costo_js__WEBPACK_IMPORTED_MODULE_12__, _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_13__, _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_14__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_16__, _presupuestos_service_js__WEBPACK_IMPORTED_MODULE_20__, _models_aplicaciones_pago_js__WEBPACK_IMPORTED_MODULE_21__, _models_factura_documentos_js__WEBPACK_IMPORTED_MODULE_22__, _models_pagos_js__WEBPACK_IMPORTED_MODULE_23__]);
+([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_2__, _models_conceptos_factura_js__WEBPACK_IMPORTED_MODULE_3__, _models_conceptos_factura_impuestos_js__WEBPACK_IMPORTED_MODULE_4__, _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_5__, _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_6__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_7__, _models_usuarios_js__WEBPACK_IMPORTED_MODULE_8__, _models_conceptos_orden_compra_js__WEBPACK_IMPORTED_MODULE_9__, _models_conceptos_orden_impuestos_js__WEBPACK_IMPORTED_MODULE_10__, _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_11__, _models_distribuciones_centro_costo_js__WEBPACK_IMPORTED_MODULE_12__, _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_13__, _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_14__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_16__, _presupuestos_service_js__WEBPACK_IMPORTED_MODULE_20__, _models_aplicaciones_pago_js__WEBPACK_IMPORTED_MODULE_21__, _models_factura_documentos_js__WEBPACK_IMPORTED_MODULE_22__, _models_pagos_js__WEBPACK_IMPORTED_MODULE_23__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+
 
 
 
@@ -8906,9 +9297,19 @@ const facturaInclude = [{
   as: 'aplicacionesPago',
   attributes: ['id', 'pago_id', 'factura_id', 'monto_aplicado'],
   include: [{
-    model: _models_pagos_js__WEBPACK_IMPORTED_MODULE_22__/* .Pago */ .Y,
+    model: _models_pagos_js__WEBPACK_IMPORTED_MODULE_23__/* .Pago */ .Y,
     as: 'pago',
     attributes: ['id', 'folio', 'estado']
+  }]
+}];
+const documentosInclude = [{
+  model: _models_factura_documentos_js__WEBPACK_IMPORTED_MODULE_22__/* .FacturaDocumento */ .Z,
+  as: 'documentos',
+  attributes: ['id', 'tipo', 'nombre_original', 'mime', 'tamano_bytes', 'created_at', 'created_by'],
+  include: [{
+    model: _models_usuarios_js__WEBPACK_IMPORTED_MODULE_8__/* .Usuario */ .P,
+    as: 'creadoPor',
+    attributes: ['id', 'usuario', 'nombre_completo']
   }]
 }];
 
@@ -9064,7 +9465,11 @@ const escribirHistorialFactura = (facturaId, anterior, nuevo, userId, comentario
 });
 const facturaCargada = async (id, userId, transaction) => {
   const factura = await _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_2__/* .FacturaProveedor */ .R.findByPk(id, {
-    include: facturaInclude,
+    include: [...facturaInclude, ...documentosInclude],
+    order: [[{
+      model: _models_factura_documentos_js__WEBPACK_IMPORTED_MODULE_22__/* .FacturaDocumento */ .Z,
+      as: 'documentos'
+    }, 'created_at', 'ASC']],
     transaction
   });
   if (!factura) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .NotFoundError */ .m_('Factura no encontrada', {
