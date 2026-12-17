@@ -39,6 +39,7 @@ import { SolicitudInventario } from '../../../../models/solicitudes_inventario.j
 import { SolicitudInventarioDetalle } from '../../../../models/solicitudes_inventario_detalle.js'
 import { Pago } from '../../../../models/pagos.js'
 import { AplicacionPago } from '../../../../models/aplicaciones_pago.js'
+import { FacturaDocumento } from '../../../../models/factura_documentos.js'
 
 const likeAny = (field, prefixes) => ({
   [Op.or]: prefixes.map((prefix) => ({ [field]: { [Op.like]: `${prefix}%` } }))
@@ -124,6 +125,7 @@ export async function cleanupFixtures(prefixes) {
       })
       const facturaIds = facturas.map((f) => f.id)
       if (facturaIds.length) {
+        await FacturaDocumento.destroy({ where: { factura_id: facturaIds } })
         const conceptosFactura = await ConceptoFactura.findAll({
           where: { factura_id: facturaIds },
           attributes: ['id']
@@ -231,6 +233,7 @@ export async function cleanupFixtures(prefixes) {
     })
     const facturaDirectaIds = facturasDirectas.map((f) => f.id)
     if (facturaDirectaIds.length) {
+      await FacturaDocumento.destroy({ where: { factura_id: facturaDirectaIds } })
       await AplicacionPago.destroy({ where: { factura_id: facturaDirectaIds } })
       await HistorialEstado.destroy({
         where: { entidad: 'factura_proveedor', entidad_uuid: facturaDirectaIds }

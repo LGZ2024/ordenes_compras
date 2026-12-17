@@ -20,6 +20,7 @@ import { toConflict } from '../../../shared/utils/toConflict.js'
 import { calcularLinea, calcularTotales, round2, round4 } from './facturas.calc.js'
 import { registrarMovimiento } from './presupuestos.service.js'
 import { AplicacionPago } from '../../../models/aplicaciones_pago.js'
+import { FacturaDocumento } from '../../../models/factura_documentos.js'
 import { Pago } from '../../../models/pagos.js'
 
 const facturaInclude = [
@@ -55,6 +56,23 @@ const facturaInclude = [
     as: 'aplicacionesPago',
     attributes: ['id', 'pago_id', 'factura_id', 'monto_aplicado'],
     include: [{ model: Pago, as: 'pago', attributes: ['id', 'folio', 'estado'] }]
+  }
+]
+
+const documentosInclude = [
+  {
+    model: FacturaDocumento,
+    as: 'documentos',
+    attributes: [
+      'id',
+      'tipo',
+      'nombre_original',
+      'mime',
+      'tamano_bytes',
+      'created_at',
+      'created_by'
+    ],
+    include: [{ model: Usuario, as: 'creadoPor', attributes: ['id', 'usuario', 'nombre_completo'] }]
   }
 ]
 
@@ -211,7 +229,8 @@ const escribirHistorialFactura = (facturaId, anterior, nuevo, userId, comentario
 
 const facturaCargada = async (id, userId, transaction) => {
   const factura = await FacturaProveedor.findByPk(id, {
-    include: facturaInclude,
+    include: [...facturaInclude, ...documentosInclude],
+    order: [[{ model: FacturaDocumento, as: 'documentos' }, 'created_at', 'ASC']],
     transaction
   })
   if (!factura) throw new NotFoundError('Factura no encontrada', { id })

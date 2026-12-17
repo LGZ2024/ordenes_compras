@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { facturasController } from '../controllers/facturas.controller.js'
+import { facturaDocumentosController } from '../controllers/factura-documentos.controller.js'
 import { authenticate } from '../../../shared/middleware/authMiddleware.js'
 import { loadActiveUser } from '../../../shared/middleware/loadActiveUser.js'
 import { requireAnyPermission } from '../../../shared/middleware/requireAnyPermission.js'
@@ -30,6 +31,21 @@ facturasRouter.post(
   requirePermission('facturas:gestionar'),
   validateSchema(createFacturaSchema),
   facturasController.create
+)
+facturasRouter.post(
+  '/:id/documentos',
+  requirePermission('facturas:gestionar'),
+  facturaDocumentosController.subir
+)
+facturasRouter.get(
+  '/:id/documentos/:documentoId/descargar',
+  requireAnyPermission(['facturas:gestionar', 'facturas:aprobar']),
+  facturaDocumentosController.descargar
+)
+facturasRouter.delete(
+  '/:id/documentos/:documentoId',
+  requirePermission('facturas:gestionar'),
+  facturaDocumentosController.eliminar
 )
 facturasRouter.get(
   '/:id',
