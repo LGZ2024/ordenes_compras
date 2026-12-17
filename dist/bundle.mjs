@@ -3661,7 +3661,7 @@ const modelConfig = {
     allowNull: false
   },
   tipo: {
-    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.ENUM('pdf', 'xml'),
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.ENUM('pdf', 'xml', 'imagen'),
     allowNull: false
   },
   nombre_original: {
@@ -3885,7 +3885,7 @@ const modelConfig = {
     allowNull: false
   },
   tipo: {
-    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.ENUM('pdf', 'xml'),
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.ENUM('pdf', 'xml', 'imagen'),
     allowNull: false
   },
   nombre_original: {
@@ -8510,7 +8510,8 @@ function crearServicioAdjuntos(config) {
     carpeta,
     estadosSubida,
     cargar,
-    validarXml
+    validarXml,
+    tiposPermitidos = ['pdf', 'xml']
   } = config;
   const sinRuta = documento => {
     const {
@@ -8551,8 +8552,8 @@ function crearServicioAdjuntos(config) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_2__/* .ValidationError */ .yI('El archivo excede el máximo de 10 MB');
     }
     const detectado = await (0,_shared_utils_documentosArchivo_js__WEBPACK_IMPORTED_MODULE_4__/* .detectarDocumento */ .h0)(archivo.data);
-    if (!detectado) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_2__/* .ValidationError */ .yI('Solo se aceptan archivos PDF o XML');
+    if (!detectado || !tiposPermitidos.includes(detectado.tipo)) {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_2__/* .ValidationError */ .yI(tiposPermitidos.includes('imagen') ? 'Solo se aceptan archivos PDF, XML o imagen' : 'Solo se aceptan archivos PDF o XML');
     }
     let rutaAbsoluta = null;
     try {
@@ -10564,6 +10565,7 @@ const servicio = (0,_adjuntos_service_js__WEBPACK_IMPORTED_MODULE_4__/* .crearSe
   fkCampo: 'orden_compra_id',
   carpeta: 'ordenes',
   estadosSubida: ['borrador', 'pendiente_aprobacion', 'generada', 'enviada', 'completada'],
+  tiposPermitidos: ['pdf', 'xml', 'imagen'],
   cargar: async (transaction, id, lock) => {
     const orden = await _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_0__/* .OrdenCompra */ .r.findByPk(id, {
       include: [{
@@ -11771,6 +11773,7 @@ const servicio = (0,_adjuntos_service_js__WEBPACK_IMPORTED_MODULE_3__/* .crearSe
   fkCampo: 'pago_id',
   carpeta: 'pagos',
   estadosSubida: ['borrador', 'procesado'],
+  tiposPermitidos: ['pdf', 'xml', 'imagen'],
   cargar: async (transaction, id, lock) => {
     const pago = await _models_pagos_js__WEBPACK_IMPORTED_MODULE_0__/* .Pago */ .Y.findByPk(id, {
       transaction,
@@ -18222,10 +18225,19 @@ const MAX_BYTES_DOCUMENTO = 10 * 1024 * 1024;
 
 // Tipo por contenido real, nunca por extension ni mime declarado.
 async function detectarDocumento(buffer) {
-  const ft = await __WEBPACK_EXTERNAL_MODULE_file_type_732db32b_fileTypeFromBuffer__(buffer);
+  let ft = null;
+  try {
+    ft = await __WEBPACK_EXTERNAL_MODULE_file_type_732db32b_fileTypeFromBuffer__(buffer);
+  } catch {
+    ft = null;
+  }
   if (ft?.mime === 'application/pdf') return {
     tipo: 'pdf',
     mime: 'application/pdf'
+  };
+  if (ft?.mime === 'image/png' || ft?.mime === 'image/jpeg') return {
+    tipo: 'imagen',
+    mime: ft.mime
   };
   let texto = buffer.subarray(0, 2048).toString('utf8');
   if (texto.charCodeAt(0) === 0xfeff) texto = texto.slice(1);
