@@ -182,6 +182,22 @@
       )
       .join('')
 
+    const puedeSubir = esBorrador || r.estado === 'procesado'
+    document.getElementById('pago-subir-wrap').style.display = puedeSubir ? '' : 'none'
+    const docsPago = r.documentos || []
+    document.getElementById('pago-documentos').innerHTML = docsPago.length
+      ? docsPago
+          .map(
+            (d) => `
+      <div class="accion-fila">
+        <span>${escapeHtml(d.tipo.toUpperCase())} — ${escapeHtml(d.nombre_original)}</span>
+        <a href="/api/pagos/${r.id}/documentos/${d.id}/descargar" target="_blank" rel="noopener">Descargar</a>
+        ${esBorrador ? `<button type="button" data-quitar-pago-doc="${d.id}">Quitar</button>` : ''}
+      </div>`
+          )
+          .join('')
+      : '<p>Sin documentos adjuntos</p>'
+
     document.getElementById('pago-procesar').style.display = esBorrador ? '' : 'none'
     document.getElementById('pago-cancelar-pago').style.display =
       r.estado === 'borrador' || r.estado === 'procesado' ? '' : 'none'
@@ -226,6 +242,45 @@
       document.getElementById('aplicar-monto').value = ''
       await pintarDetalle(pagoId)
       await load()
+    } catch (error) {
+      toast(error.message, false)
+    }
+  })
+
+  document.getElementById('pago-subir').addEventListener('click', async () => {
+    const id = state.detalle?.id
+    const input = document.getElementById('pago-archivo')
+    const file = input.files?.[0]
+    if (!id || !file) {
+      toast('Selecciona un archivo PDF o XML', false)
+      return
+    }
+    const formData = new FormData()
+    formData.append('archivo', file)
+    try {
+      await readJson(
+        await window.apiFetch(`/api/pagos/${id}/documentos`, { method: 'POST', body: formData })
+      )
+      toast('Documento adjunto registrado')
+      input.value = ''
+      await pintarDetalle(id)
+    } catch (error) {
+      toast(error.message, false)
+    }
+  })
+
+  document.getElementById('pago-documentos').addEventListener('click', async (event) => {
+    const btn = event.target.closest('[data-quitar-pago-doc]')
+    if (!btn || !state.detalle) return
+    const pagoId = state.detalle.id
+    try {
+      await readJson(
+        await window.apiFetch(`/api/pagos/${pagoId}/documentos/${btn.dataset.quitarPagoDoc}`, {
+          method: 'DELETE'
+        })
+      )
+      toast('Documento eliminado')
+      await pintarDetalle(pagoId)
     } catch (error) {
       toast(error.message, false)
     }

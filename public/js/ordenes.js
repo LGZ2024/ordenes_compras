@@ -162,6 +162,30 @@
     }
   })
 
+  const renderDocumentosOrden = (o) => {
+    const cont = document.getElementById('detalle-ord-documentos')
+    const puedeSubir =
+      canManage &&
+      ['borrador', 'pendiente_aprobacion', 'generada', 'enviada', 'completada'].includes(o.estado)
+    document.getElementById('ord-subir-wrap').style.display = puedeSubir ? '' : 'none'
+    const docs = o.documentos || []
+    if (!docs.length) {
+      cont.innerHTML = '<p>Sin documentos adjuntos</p>'
+      return
+    }
+    const puedeQuitar = canManage && o.estado === 'borrador'
+    cont.innerHTML = docs
+      .map(
+        (d) => `
+      <div class="accion-fila">
+        <span>${escapeHtml(d.tipo.toUpperCase())} — ${escapeHtml(d.nombre_original)}</span>
+        <a href="/api/ordenes/${o.id}/documentos/${d.id}/descargar" target="_blank" rel="noopener">Descargar</a>
+        ${puedeQuitar ? `<button type="button" data-quitar-ord-doc="${d.id}">Quitar</button>` : ''}
+      </div>`
+      )
+      .join('')
+  }
+
   const pintarDetalle = async (id) => {
     const orden = await readJson(await window.apiFetch(`/api/ordenes/${id}`))
     state.detalle = orden.data
@@ -281,6 +305,7 @@
     const decidible = o.estado === 'pendiente_aprobacion'
     if (aprobarBtn) aprobarBtn.style.display = decidible ? '' : 'none'
     if (rechazarBtn) rechazarBtn.style.display = decidible ? '' : 'none'
+    renderDocumentosOrden(o)
 
     detalle.showModal()
   }
@@ -447,6 +472,45 @@
   })
 
   document.getElementById('detalle-ord-cerrar').addEventListener('click', () => detalle.close())
+
+  document.getElementById('ord-subir')?.addEventListener('click', async () => {
+    const id = state.detalle?.id
+    const input = document.getElementById('ord-archivo')
+    const file = input.files?.[0]
+    if (!id || !file) {
+      toast('Selecciona un archivo PDF o XML', false)
+      return
+    }
+    const formData = new FormData()
+    formData.append('archivo', file)
+    try {
+      await readJson(
+        await window.apiFetch(`/api/ordenes/${id}/documentos`, { method: 'POST', body: formData })
+      )
+      toast('Documento adjunto registrado')
+      input.value = ''
+      await pintarDetalle(id)
+    } catch (error) {
+      toast(error.message, false)
+    }
+  })
+
+  document.getElementById('detalle-ord-documentos')?.addEventListener('click', async (event) => {
+    const btn = event.target.closest('[data-quitar-ord-doc]')
+    if (!btn || !state.detalle) return
+    try {
+      await readJson(
+        await window.apiFetch(
+          `/api/ordenes/${state.detalle.id}/documentos/${btn.dataset.quitarOrdDoc}`,
+          { method: 'DELETE' }
+        )
+      )
+      toast('Documento eliminado')
+      await pintarDetalle(state.detalle.id)
+    } catch (error) {
+      toast(error.message, false)
+    }
+  })
 
   // Botón "Cerrar facturación" en detalle de orden
   const facturarCerrarBtn = document.getElementById('ord-facturar-cerrar')
