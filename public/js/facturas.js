@@ -75,7 +75,8 @@
       )
       .forEach((input) => {
         const linea = input.closest('.factura-linea')
-        input.disabled = !editable || linea?.dataset.sinPendiente === '1'
+        input.disabled =
+          !editable || linea?.dataset.sinPendiente === '1' || linea?.dataset.detalle === '1'
       })
   }
 
@@ -242,7 +243,7 @@
           c.cantidad_pendiente != null ? Number(c.cantidad_pendiente) : Number(c.cantidad)
         const sinPendiente = pendiente <= 0
         const soloLectura = !existente || sinPendiente
-        return `<div class="factura-linea" ${sinPendiente ? 'data-sin-pendiente="1"' : ''} ${soloLectura ? 'data-solo-lectura="1"' : ''}>
+        return `<div class="factura-linea" ${sinPendiente ? 'data-sin-pendiente="1"' : ''} ${soloLectura ? 'data-solo-lectura="1"' : ''} ${existente ? 'data-detalle="1"' : ''}>
           <div class="accion-fila" data-factura-linea data-concepto="${c.id}" data-max="${c.cantidad}">
             <input type="text" value="${escapeHtml(c.descripcion)}" disabled>
             <input type="number" data-cantidad min="0" step="0.0001" max="${existente ? c.cantidad : pendiente}" value="${existente ? existente.cantidad : pendiente}" ${soloLectura ? 'disabled' : ''}>
@@ -331,6 +332,7 @@
     setEditable(true)
     document.getElementById('factura-orden').disabled = false
     document.getElementById('factura-guardar').hidden = false
+    document.getElementById('factura-editar').hidden = true
     document.getElementById('factura-acciones').innerHTML = ''
     if (!state.opciones.length) {
       toast('No hay órdenes abiertas para facturar', false)
@@ -409,9 +411,10 @@
     }
     renderLineas(state.opcion, existentes)
 
-    const editable = canManage && ['borrador', 'rechazada'].includes(r.estado)
-    setEditable(editable)
-    document.getElementById('factura-guardar').hidden = !editable
+    const puedeEditar = canManage && ['borrador', 'rechazada'].includes(r.estado)
+    setEditable(false)
+    document.getElementById('factura-editar').hidden = !puedeEditar
+    document.getElementById('factura-guardar').hidden = true
     document.getElementById('factura-detalle').textContent =
       `Detalle: ${r.serie || ''}-${r.folio || ''} · ${ESTADOS[r.estado] || r.estado} · ${money(r.total)}` +
       (r.estado === 'aprobada' ? ` · Pagado ${money(r.aplicado)} · Saldo ${money(r.saldo)}` : '')
@@ -588,6 +591,14 @@
   })
   document.getElementById('factura-cancelar').addEventListener('click', () => dialog.close())
   document.getElementById('factura-cerrar-x')?.addEventListener('click', () => dialog.close())
+  document.getElementById('factura-editar')?.addEventListener('click', () => {
+    state.enviarHabilitado = false
+    const enviarBtn = document.getElementById('factura-enviar')
+    if (enviarBtn) enviarBtn.hidden = true
+    setEditable(true)
+    document.getElementById('factura-editar').hidden = true
+    document.getElementById('factura-guardar').hidden = false
+  })
   document.getElementById('factura-guardar').addEventListener('click', () => {
     saveFactura().catch((error) => toast(error.message, false))
   })
