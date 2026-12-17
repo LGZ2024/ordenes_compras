@@ -147,7 +147,7 @@
     return { base, traslado, retencion, totalLinea: round4(base + traslado - retencion) }
   }
 
-  const impuestoRowFactura = (imp = {}, soloLecturaImp = false) => {
+  const impuestoRowFactura = (imp = {}, soloLecturaImp = false, mostrarControles = true) => {
     const ocId = imp.concepto_orden_impuesto_id ?? imp.id ?? null
     const codigo =
       imp.codigo_impuesto ||
@@ -167,8 +167,8 @@
         <option value="retencion"${naturaleza === 'retencion' ? ' selected' : ''}>Retención</option>
       </select>
       <input type="number" data-fimp-tasa placeholder="Tasa %" min="0" step="0.0001" value="${exento ? 0 : tasa}" ${dis}>
-      <label><input type="checkbox" data-fimp-exento${exento ? ' checked' : ''} ${dis}> Exento</label>
-      <button type="button" data-fimp-quitar ${dis}>Quitar</button>
+      ${mostrarControles ? `<label><input type="checkbox" data-fimp-exento${exento ? ' checked' : ''} ${dis}> Exento</label>` : exento ? '<span>Exento</span>' : ''}
+      ${mostrarControles ? `<button type="button" data-fimp-quitar ${dis}>Quitar</button>` : ''}
     </div>`
   }
 
@@ -177,7 +177,7 @@
     if (!linea) return []
     return [...linea.querySelectorAll('.factura-impuesto-fila')]
       .map((row) => {
-        const exento = row.querySelector('[data-fimp-exento]').checked
+        const exento = row.querySelector('[data-fimp-exento]')?.checked || false
         return {
           concepto_orden_impuesto_id: row.dataset.ocid ? Number(row.dataset.ocid) : null,
           tipo_impuesto: row.querySelector('[data-fimp-codigo]').value.trim() || 'IVA',
@@ -252,8 +252,8 @@
             <span data-linea-total>—</span>
           </div>
           <div class="factura-impuestos">
-            <div data-fimp-rows>${impuestos.map((imp) => impuestoRowFactura(imp, sinPendiente)).join('')}</div>
-            <button type="button" data-factura-add-impuesto ${sinPendiente ? 'disabled' : ''}>+ Impuesto</button>
+            <div data-fimp-rows>${impuestos.map((imp) => impuestoRowFactura(imp, sinPendiente || !!existente, !existente)).join('')}</div>
+            ${existente ? '' : `<button type="button" data-factura-add-impuesto ${sinPendiente ? 'disabled' : ''}>+ Impuesto</button>`}
           </div>
         </div>`
       })

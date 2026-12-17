@@ -88,6 +88,8 @@ describe('facturas views', () => {
     expect(src).toContain('data-factura-add-impuesto')
     expect(src).toContain('leerImpuestosLinea')
     expect(src).toContain('impuestosDetalle: leerImpuestosLinea(fila)')
+    expect(src).toContain('mostrarControles')
+    expect(src).toContain('impuestoRowFactura(imp, sinPendiente || !!existente, !existente)')
     expect(src).toContain('tasa_o_cuota: 16')
     expect(src).toContain('data-linea-importe')
     expect(src).toContain('data-linea-total')
