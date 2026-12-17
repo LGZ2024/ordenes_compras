@@ -26,7 +26,8 @@
       headers: finalHeaders
     })
 
-    if (response.status === 401 || response.status === 403) {
+    // 403 = sin permiso (no sesión expirada): se devuelve y cada vista muestra el mensaje
+    if (response.status === 401) {
       window.location.href = '/'
       throw new Error('Sesión expirada')
     }

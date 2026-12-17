@@ -6,6 +6,7 @@ import { requirePermission } from '../../../shared/middleware/requirePermission.
 import { validateSchema } from '../../../shared/middleware/validateSchema.js'
 import {
   createUsuarioSchema,
+  resetPasswordSchema,
   setUsuarioEmpresasSchema,
   updateUsuarioSchema
 } from '../validation/usuario.schema.js'
@@ -29,6 +30,12 @@ usuariosRouter.patch(
   usuariosController.update
 )
 usuariosRouter.delete('/:id', requirePermission('usuarios:gestionar'), usuariosController.remove)
+usuariosRouter.put(
+  '/:id/password',
+  requirePermission('usuarios:gestionar'),
+  validateSchema(resetPasswordSchema),
+  usuariosController.resetPassword
+)
 usuariosRouter.put(
   '/:id/empresas',
   requirePermission('usuarios:gestionar'),

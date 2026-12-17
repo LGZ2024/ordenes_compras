@@ -48,8 +48,9 @@
         <td>${escapeHtml(row.rol ? row.rol.nombre : '')}</td>
         <td>${row.activo ? 'Sí' : 'No'}</td>
         <td>
-          <button type="button" data-edit="${row.id}">Editar</button>
-          <button type="button" data-deactivate="${row.id}">Desactivar</button>
+        <button type="button" data-edit="${row.id}">Editar</button>
+        <button type="button" data-reset-password="${row.id}">Restablecer contraseña</button>
+        <button type="button" data-deactivate="${row.id}">Desactivar</button>
         </td>
       </tr>`
       )
@@ -144,9 +145,26 @@
 
   tbody.addEventListener('click', (event) => {
     const edit = event.target.closest('[data-edit]')
+    const reset = event.target.closest('[data-reset-password]')
     const deactivate = event.target.closest('[data-deactivate]')
     if (edit) {
       openEdit(Number(edit.dataset.edit)).catch((error) => toast(error.message, false))
+    }
+    if (reset) {
+      const password = prompt('Nueva contraseña (mínimo 8 caracteres):')
+      if (!password) return
+      if (password.length < 8) {
+        toast('La contraseña debe tener al menos 8 caracteres', false)
+        return
+      }
+      window
+        .apiFetch(`/api/usuarios/${reset.dataset.resetPassword}/password`, {
+          method: 'PUT',
+          body: { password }
+        })
+        .then(readJson)
+        .then(() => toast('Contraseña restablecida'))
+        .catch((error) => toast(error.message, false))
     }
     if (deactivate) {
       if (!confirm('¿Desactivar este usuario?')) return

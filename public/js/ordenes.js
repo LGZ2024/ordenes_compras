@@ -13,8 +13,9 @@
   const dialog = document.getElementById('orden-dialog')
   const form = document.getElementById('orden-form')
   const detalle = document.getElementById('orden-detalle')
-  const canManage =
-    document.querySelector('[data-view="ordenes-view"]')?.dataset.canGestionar === 'true'
+  const ordenesView = document.querySelector('[data-view="ordenes-view"]')
+  const canManage = ordenesView?.dataset.canGestionar === 'true'
+  const currentUserId = Number(ordenesView?.dataset.userId)
 
   const ESTADOS = {
     borrador: 'Borrador',
@@ -302,7 +303,12 @@
     }
     const aprobarBtn = document.getElementById('ord-aprobar')
     const rechazarBtn = document.getElementById('ord-rechazar')
-    const decidible = o.estado === 'pendiente_aprobacion'
+    const pendienteNivel = (o.aprobaciones || [])
+      .filter((a) => a.estado === 'pendiente')
+      .sort((a, b) => a.nivel - b.nivel)[0]
+    const esMiTurno =
+      Boolean(pendienteNivel) && Number(pendienteNivel.aprobador_id) === currentUserId
+    const decidible = o.estado === 'pendiente_aprobacion' && esMiTurno
     if (aprobarBtn) aprobarBtn.style.display = decidible ? '' : 'none'
     if (rechazarBtn) rechazarBtn.style.display = decidible ? '' : 'none'
     renderDocumentosOrden(o)

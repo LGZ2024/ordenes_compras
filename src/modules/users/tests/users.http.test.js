@@ -167,6 +167,39 @@ describeDb('users module HTTP', () => {
         (await fetch(`${base}/api/permisos/opciones`, { headers: limitedSession })).status
       ).toBe(403)
 
+      // reset de contraseña por admin: reactiva, vieja no entra, nueva sí
+      await limitedUser.update({ activo: false })
+      const resetRes = await fetch(`${base}/api/usuarios/${limitedUser.id}/password`, {
+        method: 'PUT',
+        headers: { ...sessionHeaders, 'Content-Type': 'application/json', 'x-csrf-token': csrf },
+        body: JSON.stringify({ password: 'NuevaClave123' })
+      })
+      expect(resetRes.status).toBe(200)
+      const loginVieja = await fetch(`${base}/api/usuarios/login`, {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify({ user: limitedUser.usuario, password: 'Secret123!' })
+      })
+      expect(loginVieja.status).toBe(401)
+      const loginNueva = await fetch(`${base}/api/usuarios/login`, {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify({ user: limitedUser.usuario, password: 'NuevaClave123' })
+      })
+      expect(loginNueva.status).toBe(200)
+      const resetDenegado = await fetch(`${base}/api/usuarios/${admin.id}/password`, {
+        method: 'PUT',
+        headers: { ...limitedSession, 'Content-Type': 'application/json', 'x-csrf-token': csrf },
+        body: JSON.stringify({ password: 'OtraClave123' })
+      })
+      expect(resetDenegado.status).toBe(403)
+      const resetInexistente = await fetch(`${base}/api/usuarios/999999999/password`, {
+        method: 'PUT',
+        headers: { ...sessionHeaders, 'Content-Type': 'application/json', 'x-csrf-token': csrf },
+        body: JSON.stringify({ password: 'OtraClave123' })
+      })
+      expect(resetInexistente.status).toBe(404)
+
       await admin.update({ activo: false })
       const staleRes = await fetch(`${base}/api/usuarios`, { headers: sessionHeaders })
       expect(staleRes.status).toBe(403)

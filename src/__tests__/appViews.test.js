@@ -282,6 +282,8 @@ describe('view sources', () => {
     const js = read('public/js/ordenes.js')
     expect(js).toContain('/api/ordenes')
     expect(js).toContain('enviar-aprobacion')
+    expect(html).toContain('data-user-id=')
+    expect(js).toContain('esMiTurno')
     expect(html).toContain('id="detalle-ord-documentos"')
     expect(js).toContain('/documentos')
     expect(js).toContain('aprobaciones')
@@ -538,6 +540,8 @@ describe('view sources', () => {
     const api = read('public/js/api.js')
     expect(api).toContain('x-csrf-token')
     expect(api).toContain("location.href = '/'")
+    expect(api).toContain('response.status === 401')
+    expect(api).not.toContain('status === 403')
   })
 
   it('api.js stops callers after auth redirect', () => {

@@ -161,6 +161,18 @@ export async function updateUsuario(id, data, currentUserId) {
   }
 }
 
+// Restablecimiento por administrador: el hook beforeUpdate hashea la nueva contraseña.
+// Reactiva la cuenta: si estaba desactivada, el reset es la vía de recuperación.
+export async function resetPassword(id, newPassword) {
+  const usuario = await Usuario.findByPk(id)
+  if (!usuario) throw new NotFoundError('Usuario no encontrado', { id })
+  usuario.password = newPassword
+  usuario.activo = true
+  usuario.updated_at = new Date()
+  await usuario.save()
+  return getUsuario(id)
+}
+
 export async function deactivateUsuario(id, currentUserId) {
   if (Number(id) === Number(currentUserId)) {
     throw new ConflictError('No puedes desactivar tu propio usuario')

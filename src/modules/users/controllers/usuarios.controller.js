@@ -4,6 +4,7 @@ import {
   getPermisosDeRol,
   getUsuario,
   listUsuarios,
+  resetPassword,
   updateUsuario
 } from '../services/usuarios.service.js'
 import { setUsuarioEmpresas } from '../services/empresas.service.js'
@@ -44,6 +45,14 @@ export const usuariosController = {
       ...safeUsuario(usuario),
       permisos: await getPermisosDeRol(usuario.rol_id)
     })
+  },
+
+  async resetPassword(req, res) {
+    return updated(
+      res,
+      safeUsuario(await resetPassword(req.params.id, req.body.password)),
+      'Contraseña restablecida correctamente'
+    )
   },
 
   async setEmpresas(req, res) {

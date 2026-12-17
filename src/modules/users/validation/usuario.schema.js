@@ -32,6 +32,10 @@ export const updateUsuarioSchema = createUsuarioSchema
   .partial()
   .refine(requireAtLeastOneKey, { message: 'Debe enviar al menos un campo' })
 
+export const resetPasswordSchema = z.object({
+  password: z.string().min(8).max(72)
+})
+
 export const setUsuarioEmpresasSchema = z.object({
   empresa_ids: idsSchema
 })

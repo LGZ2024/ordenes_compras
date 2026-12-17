@@ -7,7 +7,7 @@
   <%- include('../partials/topbar') %>
   <div class="app-shell">
     <%- include('../partials/sidebar') %>
-    <main class="app-content" data-view="ordenes-view" data-can-gestionar="<%= (locals.viewPermisos || []).includes('ordenes:gestionar') %>">
+    <main class="app-content" data-view="ordenes-view" data-can-gestionar="<%= (locals.viewPermisos || []).includes('ordenes:gestionar') %>" data-user-id="<%= usuario.id %>">
       <h1>Órdenes de compra</h1>
 
       <div class="view-toolbar">
