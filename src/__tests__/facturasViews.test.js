@@ -82,6 +82,7 @@ describe('facturas views', () => {
     expect(src).toContain('cantidad_pendiente')
     expect(src).toContain('sinPendiente')
     expect(src).toContain('data-sin-pendiente')
+    expect(src).toContain('const soloLectura = !existente || sinPendiente')
     expect(src).toContain('cantidad_pendiente: c.cantidad_pendiente')
     expect(src).toContain('data-linea-importe')
     expect(src).toContain('data-linea-total')

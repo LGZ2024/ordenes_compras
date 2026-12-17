@@ -191,10 +191,11 @@
         const pendiente =
           c.cantidad_pendiente != null ? Number(c.cantidad_pendiente) : Number(c.cantidad)
         const sinPendiente = pendiente <= 0
-        return `<div class="accion-fila" data-factura-linea data-concepto="${c.id}" data-max="${c.cantidad}" ${sinPendiente ? 'data-sin-pendiente="1"' : ''}>
-        <input type="text" value="${escapeHtml(c.descripcion)}" disabled>
-        <input type="number" data-cantidad min="0" step="0.0001" max="${existente ? c.cantidad : pendiente}" value="${existente ? existente.cantidad : pendiente}" ${sinPendiente ? 'disabled' : ''}>
-        <input type="number" data-precio min="0.0001" step="0.0001" value="${existente ? existente.precio_unitario : c.precio_unitario || 0}" ${sinPendiente ? 'disabled' : ''}>
+        const soloLectura = !existente || sinPendiente
+        return `<div class="accion-fila" data-factura-linea data-concepto="${c.id}" data-max="${c.cantidad}" ${soloLectura ? 'data-sin-pendiente="1"' : ''}>
+            <input type="text" value="${escapeHtml(c.descripcion)}" disabled>
+            <input type="number" data-cantidad min="0" step="0.0001" max="${existente ? c.cantidad : pendiente}" value="${existente ? existente.cantidad : pendiente}" ${soloLectura ? 'disabled' : ''}>
+            <input type="number" data-precio min="0.0001" step="0.0001" value="${existente ? existente.precio_unitario : c.precio_unitario || 0}" ${soloLectura ? 'disabled' : ''}>
         <span data-linea-importe>—</span>
         <span data-linea-iva title="${escapeHtml(impuestoTxt || 'Sin impuesto')}">—</span>
         <span data-linea-total>—</span>
