@@ -34,6 +34,8 @@ import { ConceptoRecepcion } from '../models/conceptos_recepcion.js'
 import { FacturaProveedor } from '../models/facturas_proveedor.js'
 import { ConceptoFactura } from '../models/conceptos_factura.js'
 import { ConceptoFacturaImpuesto } from '../models/conceptos_factura_impuestos.js'
+import { MovimientoInventario } from '../models/movimientos_inventario.js'
+import { InventarioExistencia } from '../models/inventario_existencias.js'
 
 import logger from '../shared/utils/logger.js'
 
@@ -263,6 +265,26 @@ export function setupAssociations() {
     foreignKey: 'orden_compra_id',
     as: 'conceptosRecepcion'
   })
+
+  // Inventario (entradas desde recepcion + ajustes manuales)
+  MovimientoInventario.belongsTo(Almacen, { foreignKey: 'almacen_id', as: 'almacen' })
+  MovimientoInventario.belongsTo(Producto, { foreignKey: 'producto_id', as: 'producto' })
+  MovimientoInventario.belongsTo(ConceptoRecepcion, {
+    foreignKey: 'concepto_recepcion_id',
+    as: 'conceptoRecepcion'
+  })
+  MovimientoInventario.belongsTo(Usuario, { foreignKey: 'usuario_id', as: 'usuario' })
+  Almacen.hasMany(MovimientoInventario, { foreignKey: 'almacen_id', as: 'movimientosInventario' })
+  Producto.hasMany(MovimientoInventario, { foreignKey: 'producto_id', as: 'movimientosInventario' })
+  ConceptoRecepcion.hasOne(MovimientoInventario, {
+    foreignKey: 'concepto_recepcion_id',
+    as: 'movimientoInventario'
+  })
+
+  InventarioExistencia.belongsTo(Almacen, { foreignKey: 'almacen_id', as: 'almacen' })
+  InventarioExistencia.belongsTo(Producto, { foreignKey: 'producto_id', as: 'producto' })
+  Almacen.hasMany(InventarioExistencia, { foreignKey: 'almacen_id', as: 'existencias' })
+  Producto.hasMany(InventarioExistencia, { foreignKey: 'producto_id', as: 'existencias' })
 
   associationsReady = true
   logger.info('✔ Asociaciones configuradas correctamente')

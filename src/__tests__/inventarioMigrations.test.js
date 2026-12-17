@@ -1,0 +1,38 @@
+import { describe, expect, it } from '@jest/globals'
+import sequelize from '../db/db.js'
+
+const describeDb = process.env.RUN_DB_TESTS === '1' ? describe : describe.skip
+
+describeDb('inventario migration', () => {
+  it('creates movimientos_inventario and inventario_existencias', async () => {
+    const tables = await sequelize.getQueryInterface().showAllTables()
+    expect(tables).toEqual(
+      expect.arrayContaining(['movimientos_inventario', 'inventario_existencias'])
+    )
+  })
+
+  it('keeps composite PK and unique indexes from the models', async () => {
+    const [pkIdx] = await sequelize.query('SHOW INDEX FROM inventario_existencias WHERE Key_name = \'PRIMARY\'')
+    expect(pkIdx.map((row) => row.Column_name)).toEqual(['almacen_id', 'producto_id'])
+
+    const [uqIdx] = await sequelize.query(
+      "SHOW INDEX FROM movimientos_inventario WHERE Key_name = 'uq_movimiento_inventario_recepcion'"
+    )
+    expect(uqIdx.map((row) => row.Column_name)).toEqual(['concepto_recepcion_id'])
+  })
+
+  it('keeps FKs and the non-negative existencia CHECK', async () => {
+    const [fks] = await sequelize.query(
+      `SELECT COUNT(*) AS n FROM information_schema.KEY_COLUMN_USAGE
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'movimientos_inventario'
+         AND REFERENCED_TABLE_NAME IS NOT NULL`
+    )
+    expect(Number(fks[0].n)).toBeGreaterThanOrEqual(3)
+
+    const [checks] = await sequelize.query(
+      `SELECT COUNT(*) AS n FROM information_schema.CHECK_CONSTRAINTS
+       WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = 'inventario_existencias'`
+    )
+    expect(Number(checks[0].n)).toBeGreaterThanOrEqual(1)
+  })
+})
