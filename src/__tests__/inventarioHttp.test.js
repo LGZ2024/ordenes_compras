@@ -391,10 +391,9 @@ describeDb('inventario entradas desde recepcion', () => {
       const movSinPermiso = await fetch(`${base}/api/inventario/movimientos`, { headers: limS })
       expect(movSinPermiso.status).toBe(403)
 
-      const exRes = await fetch(
-        `${base}/api/inventario/existencias?almacen_id=${almacen.id}`,
-        { headers: S }
-      )
+      const exRes = await fetch(`${base}/api/inventario/existencias?almacen_id=${almacen.id}`, {
+        headers: S
+      })
       expect(exRes.status).toBe(200)
       const exData = (await exRes.json()).data
       const filaControl = exData.find((f) => Number(f.producto_id) === productoControl.id)
@@ -402,10 +401,9 @@ describeDb('inventario entradas desde recepcion', () => {
       expect(Number(filaControl.cantidad_existente)).toBe(7)
       expect(exData.some((f) => Number(f.producto_id) === productoNoControl.id)).toBe(false)
 
-      const exAjena = await fetch(
-        `${base}/api/inventario/existencias?empresa_id=${empresaB.id}`,
-        { headers: S }
-      )
+      const exAjena = await fetch(`${base}/api/inventario/existencias?empresa_id=${empresaB.id}`, {
+        headers: S
+      })
       expect(exAjena.status).toBe(403)
 
       const movRes = await fetch(

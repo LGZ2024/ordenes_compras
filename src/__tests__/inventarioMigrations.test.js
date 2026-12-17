@@ -12,7 +12,9 @@ describeDb('inventario migration', () => {
   })
 
   it('keeps composite PK and unique indexes from the models', async () => {
-    const [pkIdx] = await sequelize.query('SHOW INDEX FROM inventario_existencias WHERE Key_name = \'PRIMARY\'')
+    const [pkIdx] = await sequelize.query(
+      "SHOW INDEX FROM inventario_existencias WHERE Key_name = 'PRIMARY'"
+    )
     expect(pkIdx.map((row) => row.Column_name)).toEqual(['almacen_id', 'producto_id'])
 
     const [uqIdx] = await sequelize.query(

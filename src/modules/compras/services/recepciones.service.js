@@ -141,7 +141,11 @@ const cargarOrdenEnviada = async (
 const assertAlmacenDeOrden = async (almacenId, orden, transaction) => {
   if (almacenId == null) return
   const almacen = await Almacen.findByPk(almacenId, { transaction })
-  if (!almacen || !almacen.activo || Number(almacen.empresa_id) !== Number(orden.solicitud.empresa_id)) {
+  if (
+    !almacen ||
+    !almacen.activo ||
+    Number(almacen.empresa_id) !== Number(orden.solicitud.empresa_id)
+  ) {
     throw new ValidationError('El almacén no pertenece a la empresa de la orden')
   }
 }
@@ -174,9 +178,7 @@ const registrarEntradasInventario = async ({
     attributes: ['id', 'controla_inventario'],
     transaction
   })
-  const controlIds = new Set(
-    productos.filter((p) => p.controla_inventario).map((p) => p.id)
-  )
+  const controlIds = new Set(productos.filter((p) => p.controla_inventario).map((p) => p.id))
   const lineas = candidatas.filter((l) => controlIds.has(l.conceptoOrden.producto_id))
   if (!lineas.length) return 0
   if (almacenId == null) {
@@ -217,9 +219,7 @@ const assertRecepcionSinInventario = async (recepcionId, transaction) => {
     transaction
   })
   if (conMovimientos > 0) {
-    throw new ConflictError(
-      'La recepción ya generó movimientos de inventario; corrija con ajustes'
-    )
+    throw new ConflictError('La recepción ya generó movimientos de inventario; corrija con ajustes')
   }
 }
 

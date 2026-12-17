@@ -17,7 +17,11 @@
 
   const toast = (text, ok = true) => {
     if (typeof Toastify !== 'function') return
-    Toastify({ text, duration: 2500, style: { background: ok ? '#28a745' : '#dc3545' } }).showToast()
+    Toastify({
+      text,
+      duration: 2500,
+      style: { background: ok ? '#28a745' : '#dc3545' }
+    }).showToast()
   }
 
   const readJson = async (res) => {

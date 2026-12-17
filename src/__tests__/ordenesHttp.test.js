@@ -792,7 +792,9 @@ describeDb('ordenes HTTP', () => {
       empresa_id: empresa.id,
       nombre: `Ord Prod A4 ${suffix}`,
       clasificacion: 'P',
-      unidad_medida_id: unidad.id
+      unidad_medida_id: unidad.id,
+      // Sin control de inventario: la recepción de este flujo no postea stock (ver inventarioHttp)
+      controla_inventario: false
     })
     const proveedor = await Proveedor.create({ razon_social: `Ord Prov A4 ${suffix}` })
     const [cond] = await CondicionPago.findOrCreate({ where: { nombre: 'Ord Cond Términos' } })
