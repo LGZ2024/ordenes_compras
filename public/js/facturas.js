@@ -12,7 +12,8 @@
     search: '',
     opciones: [],
     opcion: null,
-    detalle: null
+    detalle: null,
+    enviarHabilitado: false
   }
   const tbody = document.querySelector('#facturas-table tbody')
   const pageLabel = document.getElementById('facturas-page')
@@ -71,6 +72,7 @@
   // Enviar solo opera sobre datos ya guardados: al editar, se oculta hasta Guardar.
   const marcarSinGuardar = (event) => {
     if (event?.target?.id === 'factura-archivo') return
+    state.enviarHabilitado = false
     const enviarBtn = document.getElementById('factura-enviar')
     if (enviarBtn) enviarBtn.hidden = true
   }
@@ -325,7 +327,7 @@
     const acciones = []
     if (canManage && r.estado === 'borrador') {
       acciones.push(
-        '<button type="button" id="factura-enviar" data-factura-action="/enviar">Enviar</button>'
+        `<button type="button" id="factura-enviar" data-factura-action="/enviar" ${state.enviarHabilitado ? '' : 'hidden'}>Enviar</button>`
       )
     }
     if (canApprove && r.estado === 'pendiente_revision') {
@@ -373,7 +375,13 @@
       )
       toast(response.message || (id ? 'Factura actualizada' : 'Factura creada'))
       await load()
-      dialog.close()
+      if (id) {
+        state.enviarHabilitado = true
+        dialog.close()
+        await openEdit(id)
+      } else {
+        dialog.close()
+      }
     } catch (error) {
       toast(error.message || 'Error', false)
     }
@@ -385,7 +393,10 @@
   })
   tbody.addEventListener('click', (event) => {
     const button = event.target.closest('[data-ver]')
-    if (button) openEdit(button.dataset.ver).catch((error) => toast(error.message, false))
+    if (button) {
+      state.enviarHabilitado = false
+      openEdit(button.dataset.ver).catch((error) => toast(error.message, false))
+    }
   })
   const setupDropzoneFactura = () => {
     const wrap = document.getElementById('factura-subir-wrap')
@@ -432,6 +443,7 @@
       toast('Documento adjunto registrado')
       input.value = ''
       document.getElementById('factura-seleccionado').textContent = 'Sin archivos seleccionados'
+      state.enviarHabilitado = true
       await openEdit(id)
     } catch (error) {
       toast(error.message, false)
