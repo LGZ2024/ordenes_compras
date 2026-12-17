@@ -1,6 +1,6 @@
 # Salidas de inventario manuales Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Registrar salidas de consumo desde almacén con centro de costo imputado, reutilizando el mismo helper que el futuro flujo de solicitudes internas (B).
 
@@ -39,11 +39,11 @@
 - Consumes: tabla `movimientos_inventario` de tarea 1 del plan MVP (ya migrada).
 - Produces: columna + FK `fk_movinv_centro_costo` → `centros_costos.id` + índice `idx_movimientos_centro`; alias asociación `centroCosto`.
 
-- [ ] **Step 1: Test RED** — extender inventarioMigrations: `SHOW COLUMNS` contiene `centro_costo_id`; FK en `information_schema.KEY_COLUMN_USAGE` con `CONSTRAINT_NAME='fk_movinv_centro_costo'`; índice `idx_movimientos_centro` existe. Correr DB → FAIL.
-- [ ] **Step 2: Migración guarded** — `information_schema.COLUMNS` count para saltar `ADD COLUMN centro_costo_id INT NULL`; FK e índice con guards patrón repo; `down` fail-closed.
-- [ ] **Step 3: Modelo + asociación** según Interfaces; `node --check` ambos.
-- [ ] **Step 4: Migrar ×2 + test PASS.**
-- [ ] **Step 5: Commit** — `feat(db): centro_costo_id en movimientos de inventario`.
+- [x] **Step 1: Test RED** — extender inventarioMigrations: `SHOW COLUMNS` contiene `centro_costo_id`; FK en `information_schema.KEY_COLUMN_USAGE` con `CONSTRAINT_NAME='fk_movinv_centro_costo'`; índice `idx_movimientos_centro` existe. Correr DB → FAIL.
+- [x] **Step 2: Migración guarded** — `information_schema.COLUMNS` count para saltar `ADD COLUMN centro_costo_id INT NULL`; FK e índice con guards patrón repo; `down` fail-closed.
+- [x] **Step 3: Modelo + asociación** según Interfaces; `node --check` ambos.
+- [x] **Step 4: Migrar ×2 + test PASS.**
+- [x] **Step 5: Commit** — `feat(db): centro_costo_id en movimientos de inventario`.
 
 ### Task 2: Backend salidas + centro en entrada/ajuste/listado
 
@@ -66,10 +66,10 @@
   - `listMovimientos`: filtro `centro_costo_id` en allowedFilters; include `centroCosto` (id/clave/nombre) en listados y en respuesta de ajuste/salida.
   - Ruta `POST /salidas` → `requirePermission('inventario:gestionar')` + `validateSchema(salidaSchema)`; controller `salida` → `created(... 'Salida registrada exitosamente')`.
 
-- [ ] **Step 1: Tests RED** en inventarioHttp: (a) entrada recepción existente ahora aserta `mov1.centro_costo_id === centro.id`; (b) salida válida (centro de la empresa) descuenta existencia y movimiento tipo salida con centro; (c) salida sin `centro_costo_id` → 400; (d) salida con centro de empresaB → 400; (e) salida cantidad > saldo → 409; (f) ajuste con centro válido persiste centro; (g) `GET /api/centros-costos/opciones?empresa_id=` con usuario solo-inventario... (reusar `limited` NO tiene inventario; crear usuario `inv-only` con solo `inventario:gestionar` + empresa asignada) → 200. Correr → FAIL.
-- [ ] **Step 2: Implementar** según Interfaces (helper + refactor + endpoints + hook centro + include/filtro + any-permission centros).
-- [ ] **Step 3: Correr** inventarioHttp + recepcionesHttp DB → PASS (regresión ajustes/entradas); lint.
-- [ ] **Step 4: Commit** — `feat(inventario): salidas manuales con centro de costo`.
+- [x] **Step 1: Tests RED** en inventarioHttp: (a) entrada recepción existente ahora aserta `mov1.centro_costo_id === centro.id`; (b) salida válida (centro de la empresa) descuenta existencia y movimiento tipo salida con centro; (c) salida sin `centro_costo_id` → 400; (d) salida con centro de empresaB → 400; (e) salida cantidad > saldo → 409; (f) ajuste con centro válido persiste centro; (g) `GET /api/centros-costos/opciones?empresa_id=` con usuario solo-inventario... (reusar `limited` NO tiene inventario; crear usuario `inv-only` con solo `inventario:gestionar` + empresa asignada) → 200. Correr → FAIL.
+- [x] **Step 2: Implementar** según Interfaces (helper + refactor + endpoints + hook centro + include/filtro + any-permission centros).
+- [x] **Step 3: Correr** inventarioHttp + recepcionesHttp DB → PASS (regresión ajustes/entradas); lint.
+- [x] **Step 4: Commit** — `feat(inventario): salidas manuales con centro de costo`.
 
 ### Task 3: Vista — botón/dialog salida + columna centro + SW v43
 
@@ -82,18 +82,18 @@
 **Interfaces:**
 - Consumes: `POST /api/inventario/salidas` (T2), `GET /api/centros-costos/opciones?empresa_id=` (consumidor agregado T2).
 
-- [ ] **Step 1: Pins RED** — js contiene `/api/inventario/salidas` y `data-salida`; html contiene `id="salida-dialog"` y `Centro costo`. Correr appViews → FAIL.
-- [ ] **Step 2: Implementar** EJS+JS+SW según Interfaces (patrón dialog ajuste existente; centros se cargan al abrir con empresa actual `state.empresaId`).
-- [ ] **Step 3: Correr** appViews + `node --check public/js/inventario.js` + lint → PASS.
-- [ ] **Step 4: Commit** — `feat(inventario): dialog de salida con centro de costo (SW v43)`.
+- [x] **Step 1: Pins RED** — js contiene `/api/inventario/salidas` y `data-salida`; html contiene `id="salida-dialog"` y `Centro costo`. Correr appViews → FAIL.
+- [x] **Step 2: Implementar** EJS+JS+SW según Interfaces (patrón dialog ajuste existente; centros se cargan al abrir con empresa actual `state.empresaId`).
+- [x] **Step 3: Correr** appViews + `node --check public/js/inventario.js` + lint → PASS.
+- [x] **Step 4: Commit** — `feat(inventario): dialog de salida con centro de costo (SW v43)`.
 
 ### Task 4: Verificación final + dist + cierre
 
 **Files:**
 - Modify: `dist/bundle.mjs`, plan (checkboxes), ledger `.superpowers/sdd/2026-12-16-salidas-inventario/progress.md` (crear)
 
-- [ ] `db:migrate` ×2 sin pendientes; lint limpio.
-- [ ] Suite DB serial `-w 1` todo verde; suite sin env verde.
-- [ ] `build:clean` bundle commiteado; ledger + checkboxes; push.
+- [x] `db:migrate` ×2 sin pendientes; lint limpio.
+- [x] Suite DB serial `-w 1` todo verde; suite sin env verde.
+- [x] `build:clean` bundle commiteado; ledger + checkboxes; push.
 
 **Fuera de alcance:** flujo solicitud interna (B), traspasos, valuación promedio, devoluciones, pagos/CxP, adjuntos.
