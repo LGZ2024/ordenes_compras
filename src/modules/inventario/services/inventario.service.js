@@ -128,7 +128,17 @@ const validarCentroCosto = async (centroCostoId, empresaId, transaction) => {
 // lock de existencia, valida saldo, crea movimiento y decrementa en la misma tx.
 const descontarExistenciaEnTx = async (
   transaction,
-  { almacen, producto, cantidad, tipo, usuarioId, comentario, centroCostoId = null, detalleId = null, etapa = null }
+  {
+    almacen,
+    producto,
+    cantidad,
+    tipo,
+    usuarioId,
+    comentario,
+    centroCostoId = null,
+    detalleId = null,
+    etapa = null
+  }
 ) => {
   const fila = await InventarioExistencia.findOne({
     where: { almacen_id: almacen.id, producto_id: producto.id },

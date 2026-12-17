@@ -127,7 +127,11 @@ const cargarOrdenEnviada = async (
 ) => {
   const orden = await OrdenCompra.findByPk(ordenId, {
     include: [
-      { model: SolicitudCompra, as: 'solicitud', attributes: ['id', 'empresa_id', 'centro_costo_id'] }
+      {
+        model: SolicitudCompra,
+        as: 'solicitud',
+        attributes: ['id', 'empresa_id', 'centro_costo_id']
+      }
     ],
     transaction,
     lock: transaction.LOCK.UPDATE
