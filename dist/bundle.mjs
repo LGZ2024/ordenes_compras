@@ -13454,10 +13454,45 @@ async function listSolicitudes(query, userId) {
     order,
     limit,
     offset,
-    include: solicitudInclude
+    distinct: true,
+    include: [...solicitudInclude, {
+      model: _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_3__/* .ConceptoSolicitud */ .i,
+      as: 'conceptos',
+      attributes: ['id'],
+      include: [{
+        model: _models_distribuciones_centro_costo_js__WEBPACK_IMPORTED_MODULE_12__/* .DistribucionCentroCosto */ .B,
+        as: 'distribuciones',
+        attributes: ['centro_costo_id'],
+        include: [{
+          model: _models_centros_costos_js__WEBPACK_IMPORTED_MODULE_6__/* .CentroCosto */ .K,
+          as: 'centroCosto',
+          attributes: ['id', 'clave']
+        }]
+      }]
+    }]
+  });
+  const rowsConCentros = rows.map(row => {
+    const json = row.toJSON();
+    const vistos = new Map();
+    for (const concepto of json.conceptos || []) {
+      for (const dist of concepto.distribuciones || []) {
+        if (dist.centroCosto && !vistos.has(dist.centroCosto.id)) {
+          vistos.set(dist.centroCosto.id, dist.centroCosto.clave);
+        }
+      }
+    }
+    const claves = [...vistos.values()];
+    const {
+      conceptos: _conceptos,
+      ...resto
+    } = json;
+    return {
+      ...resto,
+      centros_resumen: claves.length ? claves.join(' · ') : json.centroCosto?.clave || ''
+    };
   });
   return {
-    rows,
+    rows: rowsConCentros,
     count,
     page,
     limit
