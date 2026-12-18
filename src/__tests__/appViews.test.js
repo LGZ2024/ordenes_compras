@@ -364,7 +364,8 @@ describe('view sources', () => {
 
     const js = read('public/js/ordenes.js')
     expect(js).toContain('/api/ordenes')
-    expect(js).toContain('enviar-aprobacion')
+    expect(html).not.toContain('id="ord-enviar-aprobacion"')
+    expect(html).not.toContain('id="ord-enviar"')
     expect(html).toContain('data-user-id=')
     expect(js).toContain('esMiTurno')
     expect(html).toContain('id="detalle-ord-documentos"')

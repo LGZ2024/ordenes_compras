@@ -12071,8 +12071,28 @@ async function decidirAprobacion(ordenId, nivel, data, userId) {
       id: ordenId
     });
     await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_24__/* .assertEmpresaAsignada */ .Ky)(orden.solicitud.empresa_id, userId);
-    if (orden.estado !== 'pendiente_aprobacion') {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_26__/* .ConflictError */ .fK('Solo se pueden registrar decisiones mientras la orden esta pendiente de aprobacion');
+    if (!['borrador', 'pendiente_aprobacion'].includes(orden.estado)) {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_26__/* .ConflictError */ .fK('Solo se pueden registrar decisiones mientras la orden esta en borrador o pendiente de aprobacion');
+    }
+    if (orden.estado === 'borrador') {
+      const existeNivel = await _models_orden_aprobaciones_js__WEBPACK_IMPORTED_MODULE_3__/* .OrdenAprobacion */ .p.findOne({
+        where: {
+          orden_compra_id: orden.id,
+          nivel
+        },
+        attributes: ['id'],
+        transaction
+      });
+      if (!existeNivel) {
+        await _models_orden_aprobaciones_js__WEBPACK_IMPORTED_MODULE_3__/* .OrdenAprobacion */ .p.create({
+          orden_compra_id: orden.id,
+          aprobador_id: orden.elaborado_por || userId,
+          nivel,
+          estado: 'pendiente'
+        }, {
+          transaction
+        });
+      }
     }
     const aprobacion = await _models_orden_aprobaciones_js__WEBPACK_IMPORTED_MODULE_3__/* .OrdenAprobacion */ .p.findOne({
       where: {

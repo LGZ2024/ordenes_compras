@@ -753,6 +753,12 @@ describeDb('ordenes HTTP', () => {
       expect(ordenDirecta.cotizacion_id).toBeTruthy()
       expect(Number(ordenDirecta.total)).toBe(232)
       expect(ordenDirecta.condicion_pago_id).toBe(cond.id)
+      const aprobarOrdenDirecta = await fetch(
+        `${base}/api/ordenes/${ordenDirecta.id}/aprobaciones/1/decidir`,
+        { method: 'POST', headers: S, body: JSON.stringify({ estado: 'aprobada' }) }
+      )
+      expect(aprobarOrdenDirecta.status).toBe(200)
+      expect((await aprobarOrdenDirecta.json()).data.estado).toBe('generada')
       const ordenDirecta2 = await fetch(`${base}/api/ordenes/desde-solicitud`, {
         method: 'POST',
         headers: S,

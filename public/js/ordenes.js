@@ -340,10 +340,6 @@
     }
 
     // Botones por estado (los de aprobación ya vienen gateados por permiso en EJS)
-    document.getElementById('ord-enviar-aprobacion').style.display =
-      canManage && o.estado === 'borrador' ? '' : 'none'
-    document.getElementById('ord-enviar').style.display =
-      canManage && o.estado === 'generada' ? '' : 'none'
     document.getElementById('ord-completar').style.display =
       canManage && o.estado === 'enviada' ? '' : 'none'
     const envProvBtn = document.getElementById('ord-enviar-proveedor')
@@ -366,9 +362,10 @@
     const pendienteNivel = (o.aprobaciones || [])
       .filter((a) => a.estado === 'pendiente')
       .sort((a, b) => a.nivel - b.nivel)[0]
-    const esMiTurno =
-      Boolean(pendienteNivel) && Number(pendienteNivel.aprobador_id) === currentUserId
-    const decidible = o.estado === 'pendiente_aprobacion' && esMiTurno
+    const esMiTurno = pendienteNivel
+      ? Number(pendienteNivel.aprobador_id) === currentUserId
+      : o.estado === 'borrador' && Number(o.elaborado_por) === currentUserId
+    const decidible = ['borrador', 'pendiente_aprobacion'].includes(o.estado) && esMiTurno
     if (aprobarBtn) aprobarBtn.style.display = decidible ? '' : 'none'
     if (rechazarBtn) rechazarBtn.style.display = decidible ? '' : 'none'
     renderDocumentosOrden(o)
@@ -381,10 +378,11 @@
     const pendiente = (o.aprobaciones || [])
       .filter((a) => a.estado === 'pendiente')
       .sort((a, b) => a.nivel - b.nivel)[0]
-    if (!pendiente) {
+    if (!pendiente && o.estado !== 'borrador') {
       toast('No hay niveles pendientes', false)
       return
     }
+    const nivelDecidir = pendiente?.nivel || 1
     const body = { estado }
     if (estado === 'rechazada') {
       const comentario = prompt('Motivo del rechazo:')
@@ -393,7 +391,7 @@
     }
     try {
       await readJson(
-        await window.apiFetch(`/api/ordenes/${o.id}/aprobaciones/${pendiente.nivel}/decidir`, {
+        await window.apiFetch(`/api/ordenes/${o.id}/aprobaciones/${nivelDecidir}/decidir`, {
           method: 'POST',
           body
         })
@@ -419,12 +417,6 @@
     }
   }
 
-  document.getElementById('ord-enviar-aprobacion').addEventListener('click', () => {
-    transicion('enviar-aprobacion', 'Enviada a aprobación').catch((e) => toast(e.message, false))
-  })
-  document.getElementById('ord-enviar').addEventListener('click', () => {
-    transicion('enviar', 'Orden enviada').catch((e) => toast(e.message, false))
-  })
   document.getElementById('ord-completar').addEventListener('click', () => {
     transicion('completar', 'Orden completada', '¿Marcar como completada?').catch((e) =>
       toast(e.message, false)

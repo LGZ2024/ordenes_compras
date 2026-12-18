@@ -869,10 +869,29 @@ export async function decidirAprobacion(ordenId, nivel, data, userId) {
     })
     if (!orden) throw new NotFoundError('Orden no encontrada', { id: ordenId })
     await assertEmpresaAsignada(orden.solicitud.empresa_id, userId)
-    if (orden.estado !== 'pendiente_aprobacion') {
+    if (!['borrador', 'pendiente_aprobacion'].includes(orden.estado)) {
       throw new ConflictError(
-        'Solo se pueden registrar decisiones mientras la orden esta pendiente de aprobacion'
+        'Solo se pueden registrar decisiones mientras la orden esta en borrador o pendiente de aprobacion'
       )
+    }
+
+    if (orden.estado === 'borrador') {
+      const existeNivel = await OrdenAprobacion.findOne({
+        where: { orden_compra_id: orden.id, nivel },
+        attributes: ['id'],
+        transaction
+      })
+      if (!existeNivel) {
+        await OrdenAprobacion.create(
+          {
+            orden_compra_id: orden.id,
+            aprobador_id: orden.elaborado_por || userId,
+            nivel,
+            estado: 'pendiente'
+          },
+          { transaction }
+        )
+      }
     }
 
     const aprobacion = await OrdenAprobacion.findOne({
