@@ -41,7 +41,8 @@ const permisosCatalogo = [
   'almacenes:gestionar',
   'centros_costos:gestionar',
   'condiciones_pago:gestionar',
-  'monedas:gestionar'
+  'monedas:gestionar',
+  'temporadas:gestionar'
 ]
 
 export async function up() {

@@ -422,6 +422,26 @@
     document.querySelectorAll('[data-con-impuestos]').forEach((box) => {
       box.style.display = directa ? '' : 'none'
     })
+    const metodoField = document.getElementById('solicitud-metodo-field')
+    if (metodoField) {
+      metodoField.style.display = directa ? '' : 'none'
+      metodoField.classList.toggle('req', directa)
+      metodoField.classList.toggle('opt', !directa)
+    }
+    const metodoSelect = document.getElementById('solicitud-metodo')
+    if (metodoSelect) metodoSelect.required = directa
+  }
+
+  const fillTemporadas = async (selectedId) => {
+    const opciones = await readJson(await window.apiFetch('/api/temporadas/opciones'))
+    const select = document.getElementById('solicitud-temporada')
+    select.innerHTML =
+      '<option value="">Seleccionar temporada...</option>' +
+      opciones.data
+        .map((t) => `<option value="${t.id}">${escapeHtml(t.temporada)}</option>`)
+        .join('')
+    if (selectedId) select.value = String(selectedId)
+    return select.value
   }
 
   const fillEmpresas = async (selectedId) => {
@@ -444,6 +464,7 @@
     if (conceptosCont) conceptosCont.innerHTML = ''
     document.getElementById('solicitud-flujo').value = 'con_cotizacion'
     const empresaId = await fillEmpresas()
+    await fillTemporadas()
     await fillProveedores()
     syncFlujoSolicitud()
     await loadCentrosDistribucion(empresaId)
@@ -470,6 +491,8 @@
     document.getElementById('solicitud-flujo').value =
       datos.requiere_cotizacion === false ? 'directa' : 'con_cotizacion'
     const empresaId = await fillEmpresas(datos.empresa_id)
+    await fillTemporadas(datos.temporada_id || undefined)
+    document.getElementById('solicitud-metodo').value = datos.metodo_pago || ''
     await fillProveedores(datos.proveedor_id || undefined)
     await loadCentrosDistribucion(empresaId)
     for (const concepto of datos.conceptos || []) addConceptoRow(concepto)
@@ -504,9 +527,11 @@
     const proveedorValor = document.getElementById('solicitud-proveedor').value
     const payload = {
       empresa_id: Number(document.getElementById('solicitud-empresa').value),
+      temporada_id: Number(document.getElementById('solicitud-temporada').value),
       centro_costo_id: conceptos[0]?.distribuciones?.[0]?.centro_costo_id ?? null,
       requiere_cotizacion: !esDirecta,
       proveedor_id: esDirecta && proveedorValor ? Number(proveedorValor) : null,
+      metodo_pago: esDirecta ? document.getElementById('solicitud-metodo').value || null : null,
       tipo: document.getElementById('solicitud-tipo').value,
       fecha_solicitud: document.getElementById('solicitud-fecha').value,
       fecha_requerida: document.getElementById('solicitud-requerida').value || null,
@@ -556,6 +581,8 @@
       <p><strong>Tipo:</strong> ${escapeHtml(sol.data.tipo)}</p>
       <p><strong>Flujo:</strong> ${sol.data.requiere_cotizacion === false ? 'Directa sin cotización' : 'Con cotización'}</p>
       ${sol.data.proveedor ? `<p><strong>Proveedor:</strong> ${escapeHtml(sol.data.proveedor.razon_social || '')}</p>` : ''}
+      <p><strong>Temporada:</strong> ${escapeHtml(sol.data.temporada ? sol.data.temporada.temporada : '—')}</p>
+      ${sol.data.metodo_pago ? `<p><strong>Método de pago:</strong> ${escapeHtml(sol.data.metodo_pago === 'transferencia' ? 'Transferencia' : sol.data.metodo_pago === 'deposito' ? 'Depósito' : 'Contado')}</p>` : ''}
       <p><strong>Fecha:</strong> ${escapeHtml(sol.data.fecha_solicitud)}</p>
       <p><strong>Fecha requerida:</strong> ${escapeHtml(sol.data.fecha_requerida || '—')}</p>
       <p class="full"><strong>Descripción:</strong> ${escapeHtml(sol.data.descripcion)}</p>

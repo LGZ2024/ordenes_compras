@@ -22,6 +22,7 @@ import { UsuarioEmpresa } from '../models/usuario_empresas.js'
 import { CentroCosto } from '../models/centros_costos.js'
 import { Proveedor } from '../models/proveedores.js'
 import { Producto } from '../models/productos.js'
+import { Temporada } from '../models/temporadas.js'
 import { Servicio } from '../models/servicios.js'
 import { UnidadMedida } from '../models/unidades_medidas.js'
 import { CondicionPago } from '../models/condiciones_pago.js'
@@ -199,6 +200,12 @@ describeDb('inventario entradas desde recepcion', () => {
           empresa_id: empresa.id,
           centro_costo_id: centro.id,
           tipo: esServicio ? 'servicio' : 'material',
+          temporada_id: (
+            await Temporada.findOrCreate({
+              where: { temporada: '2026-2027' },
+              defaults: { temporada: '2026-2027', activo: true }
+            })
+          )[0].id,
           descripcion: `Inv E2E sol ${n} ${suffix}`,
           justificacion: 'inventario test',
           fecha_solicitud: '2026-12-10',

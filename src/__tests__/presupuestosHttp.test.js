@@ -17,6 +17,7 @@ import { Empresa } from '../models/empresas.js'
 import { UsuarioEmpresa } from '../models/usuario_empresas.js'
 import { CentroCosto } from '../models/centros_costos.js'
 import { SolicitudCompra } from '../models/solicitudes_compras.js'
+import { Temporada } from '../models/temporadas.js'
 
 const describeDb = process.env.RUN_DB_TESTS === '1' ? describe : describe.skip
 
@@ -475,6 +476,12 @@ describeDb('presupuestos HTTP', () => {
           centro_costo_id: centroR1.id,
           tipo: 'material',
           fecha_solicitud: '2026-12-10',
+          temporada_id: (
+            await Temporada.findOrCreate({
+              where: { temporada: '2026-2027' },
+              defaults: { temporada: '2026-2027', activo: true }
+            })
+          )[0].id,
           descripcion: `Presu E2E sol ${suffix}-${n}`,
           justificacion: 'reserva test',
           conceptos: [
@@ -615,18 +622,17 @@ describeDb('presupuestos HTTP', () => {
       ).json()
       expect(Number(presuChicoAfter.data.monto_reservado)).toBe(0)
 
-      // 5) precio estimado requerido
+      // 5) con cotización: precio estimado nulo aprueba sin reserva (el precio va en cotización)
       const solSinPrecio = await crearSolicitud({ producto_id: producto.id, precio_estimado: null })
       const aprobar5 = await fetch(`${base}/api/solicitudes/${solSinPrecio.id}/aprobar`, {
         method: 'POST',
         headers: S
       })
-      expect(aprobar5.status).toBe(400)
-      expect((await aprobar5.json()).message).toContain('precio estimado')
+      expect(aprobar5.status).toBe(200)
       const solSinPrecioAfter = await (
         await fetch(`${base}/api/solicitudes/${solSinPrecio.id}`, { headers: S })
       ).json()
-      expect(solSinPrecioAfter.data.estado).toBe('pendiente_revision')
+      expect(solSinPrecioAfter.data.estado).toBe('aprobada')
 
       // 6) rechazar no reserva
       const solRech = await crearSolicitud({ producto_id: producto.id })
@@ -846,6 +852,12 @@ describeDb('presupuestos HTTP', () => {
         body: JSON.stringify({
           empresa_id: empresa.id,
           centro_costo_id: centro.id,
+          temporada_id: (
+            await Temporada.findOrCreate({
+              where: { temporada: '2026-2027' },
+              defaults: { temporada: '2026-2027', activo: true }
+            })
+          )[0].id,
           tipo: 'material',
           fecha_solicitud: '2026-12-10',
           descripcion: `Presu E2E race sol ${suffix}`,
@@ -1031,6 +1043,12 @@ describeDb('presupuestos HTTP', () => {
         body: JSON.stringify({
           empresa_id: empresa.id,
           centro_costo_id: centro.id,
+          temporada_id: (
+            await Temporada.findOrCreate({
+              where: { temporada: '2026-2027' },
+              defaults: { temporada: '2026-2027', activo: true }
+            })
+          )[0].id,
           tipo: 'material',
           fecha_solicitud: '2026-12-10',
           descripcion: `Presu E2E hard sol ${suffix}`,

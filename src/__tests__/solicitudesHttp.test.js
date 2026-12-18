@@ -19,6 +19,7 @@ import { CentroCosto } from '../models/centros_costos.js'
 import { UnidadMedida } from '../models/unidades_medidas.js'
 import { Producto } from '../models/productos.js'
 import { Proveedor } from '../models/proveedores.js'
+import { Temporada } from '../models/temporadas.js'
 
 const describeDb = process.env.RUN_DB_TESTS === '1' ? describe : describe.skip
 
@@ -74,6 +75,10 @@ describeDb('solicitudes HTTP', () => {
       nombre: `Sol Prod ${suffix}`,
       unidad_medida_id: unidad.id,
       clasificacion: 'P'
+    })
+    const [temporada] = await Temporada.findOrCreate({
+      where: { temporada: '2026-2027' },
+      defaults: { temporada: '2026-2027', activo: true }
     })
 
     const GESTIONAR = ['solicitudes:gestionar']
@@ -161,6 +166,7 @@ describeDb('solicitudes HTTP', () => {
       JSON.stringify({
         empresa_id: empresaA.id,
         centro_costo_id: centroA.id,
+        temporada_id: temporada.id,
         tipo: 'material',
         descripcion: `Sol E2E ${suffix}`,
         justificacion: 'Prueba del plan',
@@ -331,6 +337,7 @@ describeDb('solicitudes HTTP', () => {
           descripcion: `Sol E2E directa impuesto ${suffix}`,
           requiere_cotizacion: false,
           proveedor_id: proveedorSol.id,
+          metodo_pago: 'transferencia',
           conceptos: [
             {
               descripcion: 'Directa con IVA',

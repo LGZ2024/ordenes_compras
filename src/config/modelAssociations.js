@@ -19,6 +19,7 @@ import { ProveedorServicio } from '../models/proveedor_servicios.js'
 import { SolicitudCompra } from '../models/solicitudes_compras.js'
 import { ConceptoSolicitud } from '../models/conceptos_solicituds.js'
 import { ConceptoSolicitudImpuesto } from '../models/conceptos_solicitud_impuestos.js'
+import { Temporada } from '../models/temporadas.js'
 import { SolicitudAprobacion } from '../models/solicitud_aprobaciones.js'
 import { Cotizacion } from '../models/cotizaciones.js'
 import { ConceptoCotizacion } from '../models/conceptos_cotizacion.js'
@@ -116,6 +117,7 @@ export function setupAssociations() {
   SolicitudCompra.belongsTo(Empresa, { foreignKey: 'empresa_id', as: 'empresa' })
   SolicitudCompra.belongsTo(CentroCosto, { foreignKey: 'centro_costo_id', as: 'centroCosto' })
   SolicitudCompra.belongsTo(Proveedor, { foreignKey: 'proveedor_id', as: 'proveedor' })
+  SolicitudCompra.belongsTo(Temporada, { foreignKey: 'temporada_id', as: 'temporada' })
   SolicitudCompra.hasMany(ConceptoSolicitud, { foreignKey: 'solicitud_id', as: 'conceptos' })
   SolicitudCompra.hasMany(SolicitudAprobacion, { foreignKey: 'solicitud_id', as: 'aprobaciones' })
   ConceptoSolicitud.belongsTo(SolicitudCompra, { foreignKey: 'solicitud_id', as: 'solicitud' })

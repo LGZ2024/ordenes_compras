@@ -27,6 +27,10 @@ const solicitudesComprasConfig = {
     type: DataTypes.INTEGER,
     allowNull: false
   },
+  temporada_id: {
+    type: DataTypes.INTEGER,
+    allowNull: true
+  },
   requiere_cotizacion: {
     type: DataTypes.BOOLEAN,
     allowNull: false,
@@ -34,6 +38,10 @@ const solicitudesComprasConfig = {
   },
   proveedor_id: {
     type: DataTypes.INTEGER,
+    allowNull: true
+  },
+  metodo_pago: {
+    type: DataTypes.ENUM('transferencia', 'deposito', 'contado'),
     allowNull: true
   },
   tipo: {

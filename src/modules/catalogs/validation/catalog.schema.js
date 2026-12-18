@@ -31,6 +31,15 @@ export const updateUnidadMedidaSchema = createUnidadMedidaSchema
   .partial()
   .refine(requireAtLeastOneKey, { message: 'Debe enviar al menos un campo' })
 
+export const createTemporadaSchema = z.object({
+  temporada: z.string().trim().min(1).max(20),
+  activo: z.boolean().optional()
+})
+
+export const updateTemporadaSchema = createTemporadaSchema
+  .partial()
+  .refine(requireAtLeastOneKey, { message: 'Debe enviar al menos un campo' })
+
 export const createCondicionPagoSchema = z.object({
   nombre: z.string().trim().min(1).max(100),
   dias_credito: z.number().int().min(0).nullable().optional(),

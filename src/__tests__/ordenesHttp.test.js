@@ -21,6 +21,7 @@ import { UsuarioEmpresa } from '../models/usuario_empresas.js'
 import { CentroCosto } from '../models/centros_costos.js'
 import { Proveedor } from '../models/proveedores.js'
 import { Producto } from '../models/productos.js'
+import { Temporada } from '../models/temporadas.js'
 import { UnidadMedida } from '../models/unidades_medidas.js'
 import { OrdenCompra } from '../models/ordenes_compra.js'
 import { CondicionPago } from '../models/condiciones_pago.js'
@@ -73,6 +74,10 @@ describeDb('ordenes HTTP', () => {
       unidad_medida_id: unidad.id
     })
     const proveedor = await Proveedor.create({ razon_social: `Ord Prov ${suffix}` })
+    const [temporada] = await Temporada.findOrCreate({
+      where: { temporada: '2026-2027' },
+      defaults: { temporada: '2026-2027', activo: true }
+    })
     const [cond] = await CondicionPago.findOrCreate({ where: { nombre: 'Ord Cond Términos' } })
 
     const PERMS = [
@@ -153,6 +158,7 @@ describeDb('ordenes HTTP', () => {
           empresa_id: empresa.id,
           centro_costo_id: centro.id,
           tipo: 'material',
+          temporada_id: temporada.id,
           descripcion: `Ord E2E ${etiqueta} ${suffix}`,
           justificacion: 'ordenes test',
           fecha_solicitud: '2026-12-10',
@@ -690,7 +696,9 @@ describeDb('ordenes HTTP', () => {
           centro_costo_id: centro.id,
           requiere_cotizacion: false,
           proveedor_id: proveedor.id,
+          metodo_pago: 'contado',
           tipo: 'material',
+          temporada_id: temporada.id,
           descripcion: `Ord E2E Directa ${suffix}`,
           justificacion: 'Compra directa',
           fecha_solicitud: '2026-12-12',
@@ -858,6 +866,10 @@ describeDb('ordenes HTTP', () => {
       controla_inventario: false
     })
     const proveedor = await Proveedor.create({ razon_social: `Ord Prov A4 ${suffix}` })
+    const [temporada] = await Temporada.findOrCreate({
+      where: { temporada: '2026-2027' },
+      defaults: { temporada: '2026-2027', activo: true }
+    })
     const [cond] = await CondicionPago.findOrCreate({ where: { nombre: 'Ord Cond Términos' } })
 
     const PERMS = [
@@ -937,6 +949,7 @@ describeDb('ordenes HTTP', () => {
           empresa_id: empresa.id,
           centro_costo_id: centro.id,
           tipo: 'material',
+          temporada_id: temporada.id,
           descripcion: `Ord E2E a4 ${suffix}`,
           justificacion: 'aprobaciones test',
           fecha_solicitud: '2026-12-10',

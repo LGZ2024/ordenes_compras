@@ -6,7 +6,7 @@
     <% const currentPath = locals.current || '' %>
     <% const permisos = locals.viewPermisos || [] %>
     <% const seccionSistema = ['usuarios:gestionar', 'roles:gestionar', 'permisos:gestionar'] %>
-    <% const seccionCatalogos = ['proveedores:gestionar', 'productos:gestionar', 'servicios:gestionar', 'unidades_medida:gestionar', 'almacenes:gestionar', 'centros_costos:gestionar', 'condiciones_pago:gestionar', 'monedas:gestionar'] %>
+    <% const seccionCatalogos = ['proveedores:gestionar', 'productos:gestionar', 'servicios:gestionar', 'unidades_medida:gestionar', 'almacenes:gestionar', 'centros_costos:gestionar', 'condiciones_pago:gestionar', 'monedas:gestionar', 'temporadas:gestionar'] %>
     <% if (seccionSistema.some((p) => permisos.includes(p))) { %>
       <li class="nav-section">Sistema</li>
     <% } %>
@@ -45,6 +45,9 @@
     <% } %>
     <% if (permisos.includes('monedas:gestionar')) { %>
       <li<%- currentPath === '/app/monedas' ? ' class="active"' : '' %>><a href="/app/monedas" title="Monedas" aria-label="Monedas"><i class="fa fa-money" aria-hidden="true"></i><span class="nav-label">Monedas</span></a></li>
+    <% } %>
+    <% if (permisos.includes('temporadas:gestionar')) { %>
+      <li<%- currentPath === '/app/temporadas' ? ' class="active"' : '' %>><a href="/app/temporadas" title="Temporadas" aria-label="Temporadas"><i class="fa fa-calendar" aria-hidden="true"></i><span class="nav-label">Temporadas</span></a></li>
     <% } %>
     <% const seccionCompras = ['solicitudes:gestionar', 'solicitudes:aprobar', 'cotizaciones:gestionar', 'cotizaciones:seleccionar', 'presupuestos:gestionar', 'ordenes:gestionar', 'ordenes:aprobar', 'recepciones:gestionar', 'facturas:gestionar', 'facturas:aprobar', 'inventario:gestionar', 'inventario:solicitar', 'pagos:gestionar'] %>
     <% if (seccionCompras.some((p) => permisos.includes(p))) { %>

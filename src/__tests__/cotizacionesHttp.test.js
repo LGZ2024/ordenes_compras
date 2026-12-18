@@ -19,6 +19,7 @@ import { UsuarioEmpresa } from '../models/usuario_empresas.js'
 import { CentroCosto } from '../models/centros_costos.js'
 import { Proveedor } from '../models/proveedores.js'
 import { Producto } from '../models/productos.js'
+import { Temporada } from '../models/temporadas.js'
 import { UnidadMedida } from '../models/unidades_medidas.js'
 import { ConceptoSolicitud } from '../models/conceptos_solicituds.js'
 import { SolicitudCompra } from '../models/solicitudes_compras.js'
@@ -78,6 +79,10 @@ describeDb('cotizaciones HTTP', () => {
       nombre: `Cot Prod ${suffix}`,
       clasificacion: 'P',
       unidad_medida_id: unidad.id
+    })
+    const [temporada] = await Temporada.findOrCreate({
+      where: { temporada: '2026-2027' },
+      defaults: { temporada: '2026-2027', activo: true }
     })
     await ProveedorProducto.create({
       proveedor_id: proveedor.id,
@@ -863,6 +868,7 @@ describeDb('cotizaciones HTTP', () => {
           empresa_id: empresaA.id,
           centro_costo_id: centroA.id,
           tipo: 'material',
+          temporada_id: temporada.id,
           descripcion: `Cot E2E race ${suffix}`,
           justificacion: 'race lock test',
           fecha_solicitud: '2026-12-10',

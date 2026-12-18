@@ -150,6 +150,9 @@
               <label class="req">Empresa
                 <select id="solicitud-empresa" required></select>
               </label>
+              <label class="req">Temporada
+                <select id="solicitud-temporada" required></select>
+              </label>
               <label class="req">Tipo
                 <select id="solicitud-tipo" required>
                   <option value="material">Material</option>
@@ -170,6 +173,14 @@
               </label>
               <label class="opt" id="solicitud-proveedor-field" style="display: none">Proveedor
                 <select id="solicitud-proveedor"></select>
+              </label>
+              <label class="opt" id="solicitud-metodo-field" style="display: none">Método de pago
+                <select id="solicitud-metodo">
+                  <option value="">Seleccionar método...</option>
+                  <option value="transferencia">Transferencia</option>
+                  <option value="deposito">Depósito</option>
+                  <option value="contado">Contado</option>
+                </select>
               </label>
             </div>
             <label style="display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; font-weight: 500; color: #495057; margin-top: 12px;" class="req">Descripción

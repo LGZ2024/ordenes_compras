@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <%- include('../partials/head') %>
+</head>
+<body>
+  <%- include('../partials/topbar') %>
+  <div class="app-shell">
+    <%- include('../partials/sidebar') %>
+    <main class="app-content" data-view="temporadas-view">
+      <h1>Temporadas</h1>
+
+      <div class="view-toolbar">
+        <input type="search" id="temporadas-search" placeholder="Buscar temporada..." autocomplete="off">
+        <select id="temporadas-activo">
+          <option value="">Todas</option>
+          <option value="true">Activas</option>
+          <option value="false">Inactivas</option>
+        </select>
+        <button type="button" id="temporadas-nueva">Nueva temporada</button>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table" id="temporadas-table">
+          <thead>
+            <tr>
+              <th>Temporada</th>
+              <th>Activo</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <div class="empty-state" aria-hidden="true">Sin registros</div>
+      </div>
+
+      <div class="pagination">
+        <button type="button" id="temporadas-prev">Anterior</button>
+        <span id="temporadas-page">1</span>
+        <button type="button" id="temporadas-next">Siguiente</button>
+      </div>
+
+      <dialog id="temporada-dialog" class="dlg dlg-sm"><form id="temporada-form" method="dialog"><div class="dlg-header"><h3>Temporada</h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
+          <p class="leyenda-campos">* Campo obligatorio</p>
+          <input type="hidden" id="temporada-id">
+          <label class="req">Temporada
+            <input type="text" id="temporada-nombre" required maxlength="20" placeholder="2026-2027">
+          </label>
+          <label class="checkbox opt"><input type="checkbox" id="temporada-activo" checked> Activa</label>
+
+        </div><div class="dlg-footer">
+            <button type="button" id="temporada-cancelar">Cancelar</button>
+            <button type="submit">Guardar</button>
+          </div></form>
+      </dialog>
+    </main>
+  </div>
+  <%- include('../partials/bottom-scripts') %>
+  <script src="/js/temporadas.js"></script>
+</body>
+</html>

@@ -12,6 +12,8 @@ import { Producto } from '../../../models/productos.js'
 import { Servicio } from '../../../models/servicios.js'
 import { DistribucionCentroCosto } from '../../../models/distribuciones_centro_costo.js'
 import { ConceptoSolicitudImpuesto } from '../../../models/conceptos_solicitud_impuestos.js'
+import { Temporada } from '../../../models/temporadas.js'
+import { assertTemporadaActiva } from '../../catalogs/services/temporadas.service.js'
 import { Proveedor } from '../../../models/proveedores.js'
 import { PresupuestoCentroCosto } from '../../../models/presupuestos_centro_costo.js'
 import { registrarMovimiento } from './presupuestos.service.js'
@@ -24,7 +26,8 @@ const solicitudInclude = [
   { model: Usuario, as: 'solicitante', attributes: ['id', 'usuario', 'nombre_completo'] },
   { model: Empresa, as: 'empresa', attributes: ['id', 'nombre'] },
   { model: CentroCosto, as: 'centroCosto', attributes: ['id', 'clave', 'nombre'] },
-  { model: Proveedor, as: 'proveedor', attributes: ['id', 'razon_social'] }
+  { model: Proveedor, as: 'proveedor', attributes: ['id', 'razon_social'] },
+  { model: Temporada, as: 'temporada', attributes: ['id', 'temporada'] }
 ]
 
 const detailInclude = [
@@ -86,6 +89,12 @@ const assertProveedorDirecta = async (proveedorId) => {
   const proveedor = await Proveedor.findByPk(proveedorId)
   if (!proveedor) throw new ValidationError('El proveedor no existe')
   if (!proveedor.activo) throw new ValidationError('El proveedor está inactivo')
+}
+
+const assertMetodoPagoDirecta = (metodoPago) => {
+  if (metodoPago == null) {
+    throw new ValidationError('metodo_pago es requerido en solicitud directa sin cotización')
+  }
 }
 
 const assertPreciosDirecta = (conceptos) => {
@@ -273,8 +282,11 @@ export async function createSolicitud(data, userId) {
   }
   const requiereCotizacion = data.requiere_cotizacion !== false
   const proveedorId = requiereCotizacion ? null : (data.proveedor_id ?? null)
+  const metodoPago = requiereCotizacion ? null : (data.metodo_pago ?? null)
+  await assertTemporadaActiva(data.temporada_id)
   if (!requiereCotizacion) {
     await assertProveedorDirecta(proveedorId)
+    assertMetodoPagoDirecta(metodoPago)
     assertPreciosDirecta(data.conceptos)
   }
 
@@ -292,6 +304,8 @@ export async function createSolicitud(data, userId) {
             centro_costo_id: data.centro_costo_id,
             requiere_cotizacion: requiereCotizacion,
             proveedor_id: proveedorId,
+            metodo_pago: metodoPago,
+            temporada_id: data.temporada_id,
             tipo: data.tipo,
             descripcion: data.descripcion,
             justificacion: data.justificacion ?? '',
@@ -365,6 +379,12 @@ export async function updateSolicitud(id, data, userId) {
     await assertProveedorDirecta(proveedorId)
     if (data.conceptos) assertPreciosDirecta(data.conceptos)
   }
+  const temporadaId = data.temporada_id ?? solicitud.temporada_id ?? null
+  await assertTemporadaActiva(temporadaId)
+  const metodoPago = requiereCotizacion ? null : (data.metodo_pago ?? solicitud.metodo_pago ?? null)
+  if (!requiereCotizacion) {
+    assertMetodoPagoDirecta(metodoPago)
+  }
 
   return sequelize.transaction(async (transaction) => {
     // Re-valida estado con lock: una aprobación concurrente gana y esto hace409 (I14)
@@ -384,6 +404,8 @@ export async function updateSolicitud(id, data, userId) {
     Object.assign(actual, fields)
     actual.requiere_cotizacion = requiereCotizacion
     actual.proveedor_id = proveedorId
+    actual.metodo_pago = metodoPago
+    actual.temporada_id = temporadaId
     if (actual.justificacion == null) actual.justificacion = ''
     actual.updated_at = new Date()
     await actual.save({ transaction })

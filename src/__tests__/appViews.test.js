@@ -98,6 +98,8 @@ describe('view sources', () => {
     expect(js).toContain('centros_resumen')
     expect(html).toContain('id="solicitud-flujo"')
     expect(html).toContain('id="solicitud-proveedor"')
+    expect(html).toContain('id="solicitud-temporada"')
+    expect(html).toContain('id="solicitud-metodo"')
     expect(js).toContain('data-con-reparto')
     expect(js).toContain('opt.dataset.descripcion')
     expect(js).toContain('getRepartoDeCard')
@@ -512,13 +514,14 @@ describe('view sources', () => {
       '/app/almacenes',
       '/app/centros-costos',
       '/app/condiciones-pago',
-      '/app/monedas'
+      '/app/monedas',
+      '/app/temporadas'
     ]
     for (const href of hrefs) {
       expect(sidebar).toContain(`href="${href}"`)
       expect(read('src/server/viewRoutes.js')).toContain(`'${href}'`)
     }
-    expect(read('src/server/viewRoutes.js').match(/viewRoute\(/g)).toHaveLength(20)
+    expect(read('src/server/viewRoutes.js').match(/viewRoute\(/g)).toHaveLength(21)
     // FA4.7 build lacks fa-box/fa-ruler — use glyphs that exist in the vendored CSS
     expect(sidebar).toContain('fa-cube')
     expect(sidebar).toContain('fa-arrows-h')
@@ -559,6 +562,7 @@ describe('view sources', () => {
       'centros-costos',
       'condiciones-pago',
       'monedas',
+      'temporadas',
       'cotizaciones',
       'presupuestos',
       'ordenes',
@@ -576,6 +580,7 @@ describe('view sources', () => {
       'permisos',
       'proveedores',
       'monedas',
+      'temporadas',
       'unidades-medida',
       'condiciones-pago',
       'productos',
