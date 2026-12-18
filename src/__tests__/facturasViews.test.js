@@ -47,6 +47,7 @@ describe('facturas views', () => {
     expect(html).toContain('id="factura-editar"')
     expect(html).toContain('id="factura-reparto-total"')
     expect(html).toContain('id="factura-reparto-tabla"')
+    expect(html).toContain('grid-template-columns: 110px 150px 110px auto auto')
     expect(html).toContain('<legend>Reparto por centro de costo</legend>')
     expect(html).toContain("include('../partials/bottom-scripts')")
     expect(html).toContain('/js/facturas.js')

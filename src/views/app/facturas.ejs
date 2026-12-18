@@ -101,9 +101,10 @@
         }
         #factura-dialog .factura-totales strong { font-variant-numeric: tabular-nums; color: #212529; }
         #factura-dialog .factura-impuestos { margin: 0 0 0.6rem 0.25rem; font-size: 0.82rem; color: #495057; }
-        #factura-dialog .factura-impuesto-fila { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
-        #factura-dialog .factura-impuesto-fila input[type="text"] { width: 90px; }
-        #factura-dialog .factura-impuesto-fila input[type="number"] { width: 90px; }
+        #factura-dialog .factura-impuesto-fila { display: grid; grid-template-columns: 110px 150px 110px auto auto; gap: 8px; align-items: center; margin-bottom: 6px; }
+        #factura-dialog .factura-impuesto-fila input[type="text"],
+        #factura-dialog .factura-impuesto-fila input[type="number"],
+        #factura-dialog .factura-impuesto-fila select { width: 100%; min-width: 0; box-sizing: border-box; }
         #factura-dialog [data-factura-add-impuesto], #factura-dialog [data-fimp-quitar] {
           padding: 4px 10px; font-size: 0.8rem; border-radius: 6px; border: 1px solid #ced4da; background: #fff; color: #495057;
         }
@@ -149,6 +150,7 @@
           #factura-dialog #factura-conceptos .accion-fila { grid-template-columns: repeat(2, minmax(0, 1fr)); }
           #factura-dialog #factura-conceptos .accion-fila > *:first-child { grid-column: 1 / -1; }
           #factura-dialog .factura-head { display: none; }
+          #factura-dialog .factura-impuesto-fila { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
       </style>
 
