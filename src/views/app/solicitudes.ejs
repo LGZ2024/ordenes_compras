@@ -133,6 +133,10 @@
           #solicitud-dialog .concepto-card .accion-fila { margin-bottom: 8px; }
           #solicitud-dialog .concepto-reparto { padding-left: 8px; }
           #solicitud-dialog [data-con-add-centro] { background: #e7f1ff; color: #0d6efd; border: 1px dashed #0d6efd; border-radius: 6px; padding: 6px 12px; cursor: pointer; font-size: 0.8rem; font-weight: 500; }
+          #solicitud-dialog .concepto-impuestos { padding-left: 8px; margin-bottom: 8px; font-size: 0.82rem; color: #495057; }
+          #solicitud-dialog .concepto-impuesto-fila { display: grid; grid-template-columns: 110px 130px 110px 100px auto; gap: 8px; align-items: center; margin-bottom: 6px; }
+          #solicitud-dialog .concepto-impuesto-fila input, #solicitud-dialog .concepto-impuesto-fila select { width: 100%; min-width: 0; box-sizing: border-box; padding: 6px 8px; border: 1px solid #ced4da; border-radius: 4px; font-size: 0.85rem; }
+          #solicitud-dialog [data-con-add-impuesto], #solicitud-dialog [data-simp-quitar] { padding: 4px 10px; font-size: 0.8rem; border-radius: 6px; border: 1px solid #ced4da; background: #fff; color: #495057; }
         </style>
         <div class="dlg-header">
           <h3>Nueva solicitud de compra</h3>
@@ -171,8 +175,8 @@
             <label style="display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; font-weight: 500; color: #495057; margin-top: 12px;" class="req">Descripción
               <textarea id="solicitud-descripcion" required maxlength="2000" rows="2" style="padding: 8px 10px; border: 1px solid #ced4da; border-radius: 6px; font-size: 0.9rem; width: 100%; box-sizing: border-box; resize: vertical; min-height: 60px;"></textarea>
             </label>
-            <label style="display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; font-weight: 500; color: #495057; margin-top: 12px;" class="req">Justificación
-              <textarea id="solicitud-justificacion" required maxlength="2000" rows="2" style="padding: 8px 10px; border: 1px solid #ced4da; border-radius: 6px; font-size: 0.9rem; width: 100%; box-sizing: border-box; resize: vertical; min-height: 60px;"></textarea>
+            <label style="display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; font-weight: 500; color: #495057; margin-top: 12px;" class="opt">Justificación
+              <textarea id="solicitud-justificacion" maxlength="2000" rows="2" style="padding: 8px 10px; border: 1px solid #ced4da; border-radius: 6px; font-size: 0.9rem; width: 100%; box-sizing: border-box; resize: vertical; min-height: 60px;"></textarea>
             </label>
 
             <fieldset>

@@ -18,6 +18,7 @@ import { ProveedorProducto } from '../models/proveedor_productos.js'
 import { ProveedorServicio } from '../models/proveedor_servicios.js'
 import { SolicitudCompra } from '../models/solicitudes_compras.js'
 import { ConceptoSolicitud } from '../models/conceptos_solicituds.js'
+import { ConceptoSolicitudImpuesto } from '../models/conceptos_solicitud_impuestos.js'
 import { SolicitudAprobacion } from '../models/solicitud_aprobaciones.js'
 import { Cotizacion } from '../models/cotizaciones.js'
 import { ConceptoCotizacion } from '../models/conceptos_cotizacion.js'
@@ -119,6 +120,14 @@ export function setupAssociations() {
   SolicitudCompra.hasMany(SolicitudAprobacion, { foreignKey: 'solicitud_id', as: 'aprobaciones' })
   ConceptoSolicitud.belongsTo(SolicitudCompra, { foreignKey: 'solicitud_id', as: 'solicitud' })
   ConceptoSolicitud.belongsTo(UnidadMedida, { foreignKey: 'unidad_medida_id', as: 'unidadMedida' })
+  ConceptoSolicitud.hasMany(ConceptoSolicitudImpuesto, {
+    foreignKey: 'concepto_solicitud_id',
+    as: 'impuestosDetalle'
+  })
+  ConceptoSolicitudImpuesto.belongsTo(ConceptoSolicitud, {
+    foreignKey: 'concepto_solicitud_id',
+    as: 'conceptoSolicitud'
+  })
   SolicitudAprobacion.belongsTo(SolicitudCompra, { foreignKey: 'solicitud_id', as: 'solicitud' })
   SolicitudAprobacion.belongsTo(Usuario, { foreignKey: 'aprobador_id', as: 'aprobador' })
   Usuario.hasMany(SolicitudCompra, { foreignKey: 'solicitante_id', as: 'solicitudes' })

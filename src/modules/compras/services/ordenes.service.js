@@ -10,6 +10,7 @@ import { ConceptoCotizacion } from '../../../models/conceptos_cotizacion.js'
 import { ConceptoCotizacionImpuesto } from '../../../models/conceptos_cotizacion_impuestos.js'
 import { SolicitudCompra } from '../../../models/solicitudes_compras.js'
 import { ConceptoSolicitud } from '../../../models/conceptos_solicituds.js'
+import { ConceptoSolicitudImpuesto } from '../../../models/conceptos_solicitud_impuestos.js'
 import { DistribucionCentroCosto } from '../../../models/distribuciones_centro_costo.js'
 import { PresupuestoCentroCosto } from '../../../models/presupuestos_centro_costo.js'
 import { HistorialEstado } from '../../../models/historial_estados.js'
@@ -393,7 +394,7 @@ export async function createOrdenDesdeSolicitudDirecta(data, userId) {
         },
         { transaction }
       )
-      await ConceptoCotizacion.bulkCreate(
+      const conceptosCotizacionCreados = await ConceptoCotizacion.bulkCreate(
         conceptos.map((c) => ({
           cotizacion_id: cotizacion.id,
           concepto_solicitud_id: c.id,
@@ -410,6 +411,37 @@ export async function createOrdenDesdeSolicitudDirecta(data, userId) {
         })),
         { transaction }
       )
+      const impuestosSolicitud = await ConceptoSolicitudImpuesto.findAll({
+        where: { concepto_solicitud_id: conceptos.map((c) => c.id) },
+        transaction
+      })
+      if (impuestosSolicitud.length) {
+        const cotPorSolicitud = new Map(
+          conceptosCotizacionCreados.map((cc) => [cc.concepto_solicitud_id, cc])
+        )
+        await ConceptoCotizacionImpuesto.bulkCreate(
+          impuestosSolicitud.map((imp) => {
+            const cc = cotPorSolicitud.get(imp.concepto_solicitud_id)
+            const base = round4(Number(cc.cantidad) * Number(cc.precio_unitario))
+            let importe = 0
+            if (imp.tipo_factor === 'tasa') {
+              importe = round4((base * Number(imp.tasa_cuota || 0)) / 100)
+            } else if (imp.tipo_factor === 'cuota') {
+              importe = round4(base * Number(imp.tasa_cuota || 0))
+            }
+            return {
+              concepto_cotizacion_id: cc.id,
+              codigo_impuesto: imp.codigo_impuesto,
+              tipo_impuesto: imp.tipo_impuesto,
+              tipo_factor: imp.tipo_factor,
+              tasa_cuota: imp.tasa_cuota,
+              base,
+              importe
+            }
+          }),
+          { transaction }
+        )
+      }
       await writeHistorialOrden(
         'cotizacion',
         cotizacion.id,

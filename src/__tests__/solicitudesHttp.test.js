@@ -306,6 +306,54 @@ describeDb('solicitudes HTTP', () => {
         })
       })
       expect(directaSinPrecio.status).toBe(400)
+      const sinJustificacion = await fetch(`${base}/api/solicitudes`, {
+        method: 'POST',
+        headers: userS.headers,
+        body: buildCreate({
+          descripcion: `Sol E2E sin justificacion ${suffix}`,
+          justificacion: undefined,
+          conceptos: [
+            {
+              descripcion: 'Sin justificacion',
+              tipo_concepto: 'producto',
+              producto_id: producto.id,
+              cantidad: 1,
+              precio_estimado: 10
+            }
+          ]
+        })
+      })
+      expect(sinJustificacion.status).toBe(201)
+      const directaConImpuesto = await fetch(`${base}/api/solicitudes`, {
+        method: 'POST',
+        headers: userS.headers,
+        body: buildCreate({
+          descripcion: `Sol E2E directa impuesto ${suffix}`,
+          requiere_cotizacion: false,
+          proveedor_id: proveedorSol.id,
+          conceptos: [
+            {
+              descripcion: 'Directa con IVA',
+              tipo_concepto: 'producto',
+              producto_id: producto.id,
+              cantidad: 2,
+              precio_estimado: 100,
+              impuestos: [
+                {
+                  codigo_impuesto: 'IVA16',
+                  tipo_impuesto: 'traslado',
+                  tipo_factor: 'tasa',
+                  tasa_cuota: 16
+                }
+              ]
+            }
+          ]
+        })
+      })
+      expect(directaConImpuesto.status).toBe(201)
+      const directaImpBody = (await directaConImpuesto.json()).data
+      expect(directaImpBody.conceptos[0].impuestosDetalle).toHaveLength(1)
+      expect(Number(directaImpBody.conceptos[0].impuestosDetalle[0].importe)).toBe(32)
       const centroFlujo = await CentroCosto.create({
         empresa_id: empresaA.id,
         clave: `CAF${suffix % 10000}`,

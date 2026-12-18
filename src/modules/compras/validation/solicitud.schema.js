@@ -2,6 +2,23 @@ import { z } from 'zod'
 import { idSchema, requireAtLeastOneKey } from '../../users/validation/common.schema.js'
 import { fechaIsoSchema } from '../../../shared/validation/date.schema.js'
 
+const impuestoSolicitudSchema = z
+  .object({
+    codigo_impuesto: z.string().trim().min(1).max(10),
+    tipo_impuesto: z.enum(['traslado', 'retencion']),
+    tipo_factor: z.enum(['tasa', 'cuota', 'exento']),
+    tasa_cuota: z.number().min(0).nullable().optional()
+  })
+  .superRefine((impuesto, ctx) => {
+    if (impuesto.tipo_factor === 'exento') {
+      if (impuesto.tasa_cuota != null) {
+        ctx.addIssue({ code: 'custom', message: 'exento no lleva tasa_cuota' })
+      }
+    } else if (impuesto.tasa_cuota == null) {
+      ctx.addIssue({ code: 'custom', message: 'tasa y cuota requieren tasa_cuota' })
+    }
+  })
+
 const conceptoSchema = z
   .object({
     descripcion: z.string().trim().min(1),
@@ -20,6 +37,7 @@ const conceptoSchema = z
       )
       .min(1)
       .optional(),
+    impuestos: z.array(impuestoSolicitudSchema).optional(),
     moneda_estimacion: z
       .string()
       .trim()
@@ -92,7 +110,7 @@ export const createSolicitudSchema = z
     proveedor_id: idSchema.nullable().optional(),
     tipo: z.enum(['material', 'servicio']),
     descripcion: z.string().trim().min(1),
-    justificacion: z.string().trim().min(1),
+    justificacion: z.string().trim().max(2000).nullable().optional(),
     fecha_solicitud: fechaIsoSchema,
     fecha_requerida: fechaIsoSchema.nullable().optional(),
     conceptos: z.array(conceptoSchema).min(1),
@@ -108,7 +126,7 @@ export const updateSolicitudSchema = z
     proveedor_id: idSchema.nullable().optional(),
     tipo: z.enum(['material', 'servicio']).optional(),
     descripcion: z.string().trim().min(1).optional(),
-    justificacion: z.string().trim().min(1).optional(),
+    justificacion: z.string().trim().max(2000).nullable().optional(),
     fecha_solicitud: fechaIsoSchema.optional(),
     fecha_requerida: fechaIsoSchema.nullable().optional(),
     conceptos: z.array(conceptoSchema).min(1).optional(),

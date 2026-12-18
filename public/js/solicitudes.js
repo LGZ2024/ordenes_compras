@@ -113,6 +113,38 @@
     return '<option value="servicio">Servicio</option>'
   }
 
+  const impuestoRowSolicitud = (imp = {}) => `
+    <div class="concepto-impuesto-fila">
+      <input type="text" data-simp-codigo placeholder="IVA16" value="${escapeHtml(imp.codigo_impuesto || 'IVA16')}">
+      <select data-simp-tipo>
+        <option value="traslado"${imp.tipo_impuesto === 'traslado' ? ' selected' : ''}>Traslado</option>
+        <option value="retencion"${imp.tipo_impuesto === 'retencion' ? ' selected' : ''}>Retención</option>
+      </select>
+      <select data-simp-factor>
+        <option value="tasa"${imp.tipo_factor === 'tasa' ? ' selected' : ''}>Tasa</option>
+        <option value="cuota"${imp.tipo_factor === 'cuota' ? ' selected' : ''}>Cuota</option>
+        <option value="exento"${imp.tipo_factor === 'exento' ? ' selected' : ''}>Exento</option>
+      </select>
+      <input type="number" data-simp-tasa placeholder="Tasa/Cuota" min="0" step="0.0001" value="${imp.tasa_cuota ?? 16}">
+      <button type="button" data-simp-quitar>Quitar</button>
+    </div>`
+
+  const leerImpuestosSolicitud = (card) => {
+    if (!card) return []
+    return [...card.querySelectorAll('.concepto-impuesto-fila')]
+      .map((row) => {
+        const factor = row.querySelector('[data-simp-factor]').value
+        return {
+          codigo_impuesto: row.querySelector('[data-simp-codigo]').value.trim() || 'IVA16',
+          tipo_impuesto: row.querySelector('[data-simp-tipo]').value,
+          tipo_factor: factor,
+          tasa_cuota:
+            factor === 'exento' ? null : Number(row.querySelector('[data-simp-tasa]').value || 0)
+        }
+      })
+      .filter((imp) => imp.codigo_impuesto)
+  }
+
   const addConceptoRow = (fila = {}) => {
     const cont = document.getElementById('solicitud-conceptos')
     const div = document.createElement('div')
@@ -130,12 +162,30 @@
         <select data-con-unidad></select>
         <button type="button" data-con-quitar>Quitar</button>
       </div>
+      <div class="concepto-impuestos" data-con-impuestos>
+        <div data-simp-rows></div>
+        <button type="button" data-con-add-impuesto>+ Impuesto</button>
+      </div>
       <div class="concepto-reparto" data-con-reparto>
         <div class="reparto-rows"></div>
         <div class="reparto-total"><strong>Total: <span data-rep-total>0</span>%</strong><span class="reparto-aviso" data-rep-aviso></span></div>
         <button type="button" data-con-add-centro>+ Centro de costo</button>
       </div>`
     cont.appendChild(div)
+    const impuestosBox = div.querySelector('[data-simp-rows]')
+    const impuestosInit = fila.impuestosDetalle?.length
+      ? fila.impuestosDetalle
+      : fila.impuestos?.length
+        ? fila.impuestos
+        : [
+            {
+              codigo_impuesto: 'IVA16',
+              tipo_impuesto: 'traslado',
+              tipo_factor: 'tasa',
+              tasa_cuota: 16
+            }
+          ]
+    impuestosBox.innerHTML = impuestosInit.map((imp) => impuestoRowSolicitud(imp)).join('')
     const repartoBox = div.querySelector('[data-con-reparto] .reparto-rows')
     const dists = fila.distribuciones?.length
       ? fila.distribuciones
@@ -362,6 +412,9 @@
       input.required = directa
       input.placeholder = directa ? 'Precio *' : 'Precio est.'
     })
+    document.querySelectorAll('[data-con-impuestos]').forEach((box) => {
+      box.style.display = directa ? '' : 'none'
+    })
   }
 
   const fillEmpresas = async (selectedId) => {
@@ -420,6 +473,7 @@
   form.addEventListener('submit', async (event) => {
     event.preventDefault()
     const id = document.getElementById('solicitud-id').value
+    const esDirectaSubmit = document.getElementById('solicitud-flujo').value === 'directa'
     const conceptos = [...document.querySelectorAll('#solicitud-conceptos .accion-fila')].map(
       (row) => {
         const tipo = row.querySelector('[data-con-tipo]').value
@@ -434,6 +488,7 @@
           cantidad: Number(row.querySelector('[data-con-cantidad]').value),
           unidad_medida_id: unidad ? Number(unidad) : null,
           precio_estimado: precio === '' ? null : Number(precio),
+          impuestos: esDirectaSubmit ? leerImpuestosSolicitud(row.closest('.concepto-card')) : [],
           distribuciones: getRepartoDeCard(row.closest('.concepto-card'))
         }
       }
@@ -835,6 +890,26 @@
   document.getElementById('solicitud-conceptos').addEventListener('click', (event) => {
     if (event.target.matches('[data-con-quitar]')) {
       event.target.closest('.concepto-card')?.remove()
+      return
+    }
+    const addImpBtn = event.target.closest('[data-con-add-impuesto]')
+    if (addImpBtn) {
+      addImpBtn
+        .closest('[data-con-impuestos]')
+        ?.querySelector('[data-simp-rows]')
+        ?.insertAdjacentHTML(
+          'beforeend',
+          impuestoRowSolicitud({
+            codigo_impuesto: 'IVA16',
+            tipo_impuesto: 'traslado',
+            tipo_factor: 'tasa',
+            tasa_cuota: 16
+          })
+        )
+      return
+    }
+    if (event.target.matches('[data-simp-quitar]')) {
+      event.target.closest('.concepto-impuesto-fila')?.remove()
       return
     }
     const addCentroBtn = event.target.closest('[data-con-add-centro]')

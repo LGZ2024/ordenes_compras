@@ -11,6 +11,7 @@ import { UnidadMedida } from '../../../models/unidades_medidas.js'
 import { Producto } from '../../../models/productos.js'
 import { Servicio } from '../../../models/servicios.js'
 import { DistribucionCentroCosto } from '../../../models/distribuciones_centro_costo.js'
+import { ConceptoSolicitudImpuesto } from '../../../models/conceptos_solicitud_impuestos.js'
 import { Proveedor } from '../../../models/proveedores.js'
 import { PresupuestoCentroCosto } from '../../../models/presupuestos_centro_costo.js'
 import { registrarMovimiento } from './presupuestos.service.js'
@@ -37,7 +38,8 @@ const detailInclude = [
         model: DistribucionCentroCosto,
         as: 'distribuciones',
         include: [{ model: CentroCosto, as: 'centroCosto', attributes: ['id', 'clave', 'nombre'] }]
-      }
+      },
+      { model: ConceptoSolicitudImpuesto, as: 'impuestosDetalle' }
     ]
   },
   {
@@ -92,7 +94,35 @@ const assertPreciosDirecta = (conceptos) => {
   }
 }
 
-const sinDistribuciones = ({ distribuciones: _distribuciones, ...resto }) => resto
+const sinDistribuciones = ({ distribuciones: _distribuciones, impuestos: _impuestos, ...resto }) =>
+  resto
+
+const round4Solicitud = (value) => Math.round((Number(value || 0) + Number.EPSILON) * 10000) / 10000
+
+const persistirImpuestosSolicitud = async (conceptosCreados, conceptosInput, transaction) => {
+  const filas = []
+  conceptosCreados.forEach((creado, idx) => {
+    const base = round4Solicitud(Number(creado.cantidad) * Number(creado.precio_estimado || 0))
+    for (const imp of conceptosInput[idx]?.impuestos || []) {
+      let importe = 0
+      if (imp.tipo_factor === 'tasa')
+        importe = round4Solicitud((base * Number(imp.tasa_cuota)) / 100)
+      else if (imp.tipo_factor === 'cuota') importe = round4Solicitud(base * Number(imp.tasa_cuota))
+      filas.push({
+        concepto_solicitud_id: creado.id,
+        codigo_impuesto: imp.codigo_impuesto,
+        tipo_impuesto: imp.tipo_impuesto,
+        tipo_factor: imp.tipo_factor,
+        tasa_cuota: imp.tipo_factor === 'exento' ? null : imp.tasa_cuota,
+        base,
+        importe
+      })
+    }
+  })
+  if (filas.length) {
+    await ConceptoSolicitudImpuesto.bulkCreate(filas, { transaction })
+  }
+}
 
 const assertRepartoValido = async (reparto, empresaId) => {
   const total = reparto.reduce((suma, fila) => suma + Number(fila.porcentaje), 0)
@@ -264,7 +294,7 @@ export async function createSolicitud(data, userId) {
             proveedor_id: proveedorId,
             tipo: data.tipo,
             descripcion: data.descripcion,
-            justificacion: data.justificacion,
+            justificacion: data.justificacion ?? '',
             estado: 'pendiente_revision'
           },
           { transaction }
@@ -287,6 +317,9 @@ export async function createSolicitud(data, userId) {
           ),
           { transaction }
         )
+        if (!requiereCotizacion) {
+          await persistirImpuestosSolicitud(conceptosCreados, data.conceptos, transaction)
+        }
         await writeHistorial(
           solicitud.id,
           null,
@@ -351,6 +384,7 @@ export async function updateSolicitud(id, data, userId) {
     Object.assign(actual, fields)
     actual.requiere_cotizacion = requiereCotizacion
     actual.proveedor_id = proveedorId
+    if (actual.justificacion == null) actual.justificacion = ''
     actual.updated_at = new Date()
     await actual.save({ transaction })
 
@@ -361,6 +395,18 @@ export async function updateSolicitud(id, data, userId) {
     if (data.conceptos) {
       // Contra la empresa vigente post-assign y bajo lock (review: stale-empresa edge)
       await assertCatalogoPropio(data.conceptos, actual.empresa_id)
+      const conceptosPrevios = await ConceptoSolicitud.findAll({
+        where: { solicitud_id: actual.id },
+        attributes: ['id'],
+        transaction
+      })
+      if (conceptosPrevios.length) {
+        await ConceptoSolicitudImpuesto.destroy({
+          where: { concepto_solicitud_id: conceptosPrevios.map((c) => c.id) },
+          force: true,
+          transaction
+        })
+      }
       await ConceptoSolicitud.destroy({
         where: { solicitud_id: actual.id },
         force: true,
@@ -384,6 +430,9 @@ export async function updateSolicitud(id, data, userId) {
         ),
         { transaction }
       )
+      if (!requiereCotizacion) {
+        await persistirImpuestosSolicitud(conceptosCreados, data.conceptos, transaction)
+      }
     } else if (data.distribuciones) {
       // Reemplaza el reparto de todos los conceptos vigentes con el enviado
       const conceptosVigentes = await ConceptoSolicitud.findAll({

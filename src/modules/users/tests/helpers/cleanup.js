@@ -42,6 +42,8 @@ import { AplicacionPago } from '../../../../models/aplicaciones_pago.js'
 import { FacturaDocumento } from '../../../../models/factura_documentos.js'
 import { OrdenDocumento } from '../../../../models/orden_documentos.js'
 import { PagoDocumento } from '../../../../models/pago_documentos.js'
+import { ConceptoSolicitud } from '../../../../models/conceptos_solicituds.js'
+import { ConceptoSolicitudImpuesto } from '../../../../models/conceptos_solicitud_impuestos.js'
 
 const likeAny = (field, prefixes) => ({
   [Op.or]: prefixes.map((prefix) => ({ [field]: { [Op.like]: `${prefix}%` } }))
@@ -214,6 +216,17 @@ export async function cleanupFixtures(prefixes) {
     await HistorialEstado.destroy({
       where: { entidad: 'solicitud', entidad_id: solicitudIds }
     })
+    const conceptosSol = await ConceptoSolicitud.findAll({
+      where: { solicitud_id: solicitudIds },
+      attributes: ['id'],
+      paranoid: false
+    })
+    if (conceptosSol.length) {
+      await ConceptoSolicitudImpuesto.destroy({
+        where: { concepto_solicitud_id: conceptosSol.map((c) => c.id) },
+        force: true
+      })
+    }
     await SolicitudCompra.destroy({ where: { id: solicitudIds }, force: true })
   }
 

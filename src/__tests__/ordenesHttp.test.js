@@ -700,7 +700,15 @@ describeDb('ordenes HTTP', () => {
               tipo_concepto: 'producto',
               producto_id: producto.id,
               cantidad: 2,
-              precio_estimado: 100
+              precio_estimado: 100,
+              impuestos: [
+                {
+                  codigo_impuesto: 'IVA16',
+                  tipo_impuesto: 'traslado',
+                  tipo_factor: 'tasa',
+                  tasa_cuota: 16
+                }
+              ]
             }
           ]
         })
@@ -726,7 +734,7 @@ describeDb('ordenes HTTP', () => {
       expect(ordenDirectaRes.status).toBe(201)
       const ordenDirecta = (await ordenDirectaRes.json()).data
       expect(ordenDirecta.cotizacion_id).toBeTruthy()
-      expect(Number(ordenDirecta.total)).toBe(200)
+      expect(Number(ordenDirecta.total)).toBe(232)
       const ordenDirecta2 = await fetch(`${base}/api/ordenes/desde-solicitud`, {
         method: 'POST',
         headers: S,
