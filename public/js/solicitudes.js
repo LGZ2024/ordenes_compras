@@ -162,7 +162,7 @@
         <select data-con-unidad></select>
         <button type="button" data-con-quitar>Quitar</button>
       </div>
-      <div class="concepto-impuestos" data-con-impuestos>
+      <div class="concepto-impuestos" data-con-impuestos${esDirecta ? '' : ' style="display:none"'}>
         <div data-simp-rows></div>
         <button type="button" data-con-add-impuesto>+ Impuesto</button>
       </div>

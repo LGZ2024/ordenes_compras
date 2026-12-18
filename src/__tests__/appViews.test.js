@@ -103,6 +103,7 @@ describe('view sources', () => {
     expect(js).toContain('getRepartoDeCard')
     expect(html).not.toContain('id="solicitud-justificacion" required')
     expect(js).toContain('data-con-impuestos')
+    expect(js).toContain(`esDirecta ? '' : ' style="display:none"'`)
     expect(js).toContain('renderRepartoLectura')
     expect(html).toContain('aria-label="Ayuda Precio estimado"')
     expect(js).toContain("'Precio est.'")
