@@ -50,7 +50,16 @@
         <button type="button" id="ordenes-next">Siguiente</button>
       </div>
 
-      <dialog id="orden-dialog" class="dlg"><form id="orden-form" method="dialog"><div class="dlg-header"><h3>Nueva orden</h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
+      <dialog id="orden-dialog" class="dlg"><style>
+        #orden-dialog .orden-info-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 16px; margin-bottom: 10px; }
+        #orden-dialog .orden-info-grid span { display: block; font-size: 0.68rem; font-weight: 600; color: #6c757d; text-transform: uppercase; letter-spacing: 0.4px; }
+        #orden-dialog .orden-info-grid strong { font-size: 0.9rem; color: #1a2744; }
+        #orden-dialog .orden-totales-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; background: #f8fafc; border: 1px solid #e9ecef; border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; }
+        #orden-dialog .orden-totales-bar span { display: block; font-size: 0.72rem; color: #6c757d; }
+        #orden-dialog .orden-totales-bar strong { font-size: 1rem; color: #1a2744; }
+        #orden-dialog .orden-totales-bar .tot-neto { color: #0d6efd; }
+        @media (max-width: 640px) { #orden-dialog .orden-info-grid, #orden-dialog .orden-totales-bar { grid-template-columns: 1fr 1fr; } }
+      </style><form id="orden-form" method="dialog"><div class="dlg-header"><h3>Nueva orden</h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
           <p class="leyenda-campos">* Campo obligatorio</p>
           <label class="req">Solicitud (proveedor seleccionado)
             <select id="orden-solicitud" required></select>
@@ -64,7 +73,7 @@
           </label>
 
           <fieldset>
-            <legend>Conceptos (cantidades ≤ cotizadas)</legend>
+            <legend>Conceptos</legend>
             <div id="orden-conceptos"></div>
           </fieldset>
 

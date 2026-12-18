@@ -12376,7 +12376,7 @@ async function ordenesOpcionesSolicitudes(userId) {
         [sequelize__WEBPACK_IMPORTED_MODULE_0__.Op.in]: ['proveedor_seleccionado', 'aprobada']
       }
     },
-    attributes: ['id', 'folio', 'empresa_id', 'requiere_cotizacion', 'proveedor_id'],
+    attributes: ['id', 'folio', 'empresa_id', 'requiere_cotizacion', 'proveedor_id', 'fecha_solicitud'],
     order: [['id', 'DESC']]
   });
   if (!solicitudes.length) return [];
@@ -12397,7 +12397,7 @@ async function ordenesOpcionesSolicitudes(userId) {
         }
       }]
     },
-    attributes: ['id', 'solicitud_id', 'proveedor_id', 'numero_cotizacion', 'moneda', 'tipo_cambio_mxn', 'condicion_pago_id', 'fecha_vigencia'],
+    attributes: ['id', 'solicitud_id', 'proveedor_id', 'numero_cotizacion', 'moneda', 'tipo_cambio_mxn', 'condicion_pago_id', 'fecha_cotizacion', 'fecha_vigencia'],
     include: [{
       model: _models_proveedores_js__WEBPACK_IMPORTED_MODULE_16__/* .Proveedor */ .z,
       as: 'proveedor',
@@ -12425,7 +12425,11 @@ async function ordenesOpcionesSolicitudes(userId) {
     where: {
       cotizacion_id: quoteIds
     },
-    attributes: ['id', 'cotizacion_id', 'concepto_solicitud_id', 'descripcion', 'cantidad', 'tipo_concepto', 'producto_id', 'servicio_id', 'precio_unitario', 'unidad_medida_id']
+    attributes: ['id', 'cotizacion_id', 'concepto_solicitud_id', 'descripcion', 'cantidad', 'tipo_concepto', 'producto_id', 'servicio_id', 'precio_unitario', 'unidad_medida_id'],
+    include: [{
+      model: _models_conceptos_cotizacion_impuestos_js__WEBPACK_IMPORTED_MODULE_9__/* .ConceptoCotizacionImpuesto */ .l,
+      as: 'impuestosDetalle'
+    }]
   });
   const solicitudesPorId = new Map(solicitudes.map(s => [s.id, s]));
   const conceptosPorQuote = new Map();
@@ -12441,6 +12445,7 @@ async function ordenesOpcionesSolicitudes(userId) {
       folio: solicitud.folio,
       empresa_id: solicitud.empresa_id,
       proveedor: quote.proveedor,
+      fecha: quote.fecha_cotizacion || solicitud.fecha_solicitud,
       cotizacion: {
         id: quote.id,
         numero_cotizacion: quote.numero_cotizacion,
@@ -12459,7 +12464,11 @@ async function ordenesOpcionesSolicitudes(userId) {
       where: {
         solicitud_id: directas.map(s => s.id)
       },
-      attributes: ['id', 'solicitud_id', 'descripcion', 'cantidad', 'tipo_concepto', 'producto_id', 'servicio_id', 'precio_estimado', 'unidad_medida_id']
+      attributes: ['id', 'solicitud_id', 'descripcion', 'cantidad', 'tipo_concepto', 'producto_id', 'servicio_id', 'precio_estimado', 'unidad_medida_id', 'moneda_estimacion'],
+      include: [{
+        model: _models_conceptos_solicitud_impuestos_js__WEBPACK_IMPORTED_MODULE_12__/* .ConceptoSolicitudImpuesto */ .W,
+        as: 'impuestosDetalle'
+      }]
     });
     const proveedores = await _models_proveedores_js__WEBPACK_IMPORTED_MODULE_16__/* .Proveedor */ .z.findAll({
       where: {
@@ -12480,7 +12489,9 @@ async function ordenesOpcionesSolicitudes(userId) {
         producto_id: c.producto_id,
         servicio_id: c.servicio_id,
         precio_unitario: Number(c.precio_estimado || 0),
-        unidad_medida_id: c.unidad_medida_id
+        moneda_estimacion: c.moneda_estimacion || 'MXN',
+        unidad_medida_id: c.unidad_medida_id,
+        impuestosDetalle: (c.impuestosDetalle || []).map(i => i.toJSON())
       });
     }
     resultado.push(...directas.map(s => ({
@@ -12488,6 +12499,8 @@ async function ordenesOpcionesSolicitudes(userId) {
       folio: s.folio,
       empresa_id: s.empresa_id,
       proveedor: proveedorPorId.get(s.proveedor_id) || null,
+      fecha: s.fecha_solicitud,
+      moneda: conceptosPorSolicitud.get(s.id)?.[0]?.moneda_estimacion || 'MXN',
       cotizacion: null,
       es_directa: true,
       conceptos: conceptosPorSolicitud.get(s.id) || []

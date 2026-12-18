@@ -1251,7 +1251,14 @@ export async function ordenesOpcionesSolicitudes(userId) {
       empresa_id: scope.ids,
       estado: { [Op.in]: ['proveedor_seleccionado', 'aprobada'] }
     },
-    attributes: ['id', 'folio', 'empresa_id', 'requiere_cotizacion', 'proveedor_id'],
+    attributes: [
+      'id',
+      'folio',
+      'empresa_id',
+      'requiere_cotizacion',
+      'proveedor_id',
+      'fecha_solicitud'
+    ],
     order: [['id', 'DESC']]
   })
   if (!solicitudes.length) return []
@@ -1274,6 +1281,7 @@ export async function ordenesOpcionesSolicitudes(userId) {
       'moneda',
       'tipo_cambio_mxn',
       'condicion_pago_id',
+      'fecha_cotizacion',
       'fecha_vigencia'
     ],
     include: [
@@ -1314,7 +1322,8 @@ export async function ordenesOpcionesSolicitudes(userId) {
       'servicio_id',
       'precio_unitario',
       'unidad_medida_id'
-    ]
+    ],
+    include: [{ model: ConceptoCotizacionImpuesto, as: 'impuestosDetalle' }]
   })
 
   const solicitudesPorId = new Map(solicitudes.map((s) => [s.id, s]))
@@ -1332,6 +1341,7 @@ export async function ordenesOpcionesSolicitudes(userId) {
       folio: solicitud.folio,
       empresa_id: solicitud.empresa_id,
       proveedor: quote.proveedor,
+      fecha: quote.fecha_cotizacion || solicitud.fecha_solicitud,
       cotizacion: {
         id: quote.id,
         numero_cotizacion: quote.numero_cotizacion,
@@ -1364,8 +1374,10 @@ export async function ordenesOpcionesSolicitudes(userId) {
         'producto_id',
         'servicio_id',
         'precio_estimado',
-        'unidad_medida_id'
-      ]
+        'unidad_medida_id',
+        'moneda_estimacion'
+      ],
+      include: [{ model: ConceptoSolicitudImpuesto, as: 'impuestosDetalle' }]
     })
     const proveedores = await Proveedor.findAll({
       where: { id: [...new Set(directas.map((s) => s.proveedor_id))] },
@@ -1384,7 +1396,9 @@ export async function ordenesOpcionesSolicitudes(userId) {
         producto_id: c.producto_id,
         servicio_id: c.servicio_id,
         precio_unitario: Number(c.precio_estimado || 0),
-        unidad_medida_id: c.unidad_medida_id
+        moneda_estimacion: c.moneda_estimacion || 'MXN',
+        unidad_medida_id: c.unidad_medida_id,
+        impuestosDetalle: (c.impuestosDetalle || []).map((i) => i.toJSON())
       })
     }
     resultado.push(
@@ -1393,6 +1407,8 @@ export async function ordenesOpcionesSolicitudes(userId) {
         folio: s.folio,
         empresa_id: s.empresa_id,
         proveedor: proveedorPorId.get(s.proveedor_id) || null,
+        fecha: s.fecha_solicitud,
+        moneda: conceptosPorSolicitud.get(s.id)?.[0]?.moneda_estimacion || 'MXN',
         cotizacion: null,
         es_directa: true,
         conceptos: conceptosPorSolicitud.get(s.id) || []

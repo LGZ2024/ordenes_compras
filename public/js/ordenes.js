@@ -112,23 +112,65 @@
       cont.innerHTML = ''
       return
     }
-    info.innerHTML = opcion.es_directa
-      ? `<p><strong>Solicitud directa sin cotización</strong> — ${escapeHtml(opcion.proveedor?.razon_social || '')}</p><p>El precio viene de la solicitud; quien crea la orden será su aprobador.</p>`
-      : `<p><strong>Cotización:</strong> ${escapeHtml(
-          opcion.cotizacion.numero_cotizacion || `#${opcion.cotizacion.id}`
-        )} — ${escapeHtml(opcion.cotizacion.moneda)} · Tipo de cambio ${escapeHtml(String(opcion.cotizacion.tipo_cambio_mxn ?? '—'))} · vigencia ${escapeHtml(
-          opcion.cotizacion.fecha_vigencia || 'sin límite'
-        )} · Condición de pago: ${escapeHtml(opcion.cotizacion.condicion_pago || '—')}</p><p><strong>Proveedor:</strong> ${escapeHtml(opcion.proveedor?.razon_social || '')}</p>`
-    cont.innerHTML = opcion.conceptos
+    const lineaPreview = (c) => {
+      const base = Number(c.cantidad || 0) * Number(c.precio_unitario || 0)
+      let traslado = 0
+      let retencion = 0
+      for (const imp of c.impuestosDetalle || []) {
+        const importe = Number(imp.importe || 0)
+        if (imp.tipo_impuesto === 'retencion' || imp.naturaleza === 'retencion') {
+          retencion += importe
+        } else {
+          traslado += importe
+        }
+      }
+      return { base, traslado, retencion, total: base + traslado - retencion }
+    }
+    const lineasPreview = opcion.conceptos.map((c) => ({ c, ...lineaPreview(c) }))
+    const totSub = lineasPreview.reduce((acc, l) => acc + l.base, 0)
+    const totImp = lineasPreview.reduce((acc, l) => acc + l.traslado, 0)
+    const totRet = lineasPreview.reduce((acc, l) => acc + l.retencion, 0)
+    const monedaPreview = opcion.cotizacion?.moneda || opcion.moneda || 'MXN'
+    const detalleCotizacion = opcion.es_directa
+      ? 'Solicitud directa sin cotización — el precio viene de la solicitud.'
+      : `Cotización ${escapeHtml(opcion.cotizacion.numero_cotizacion || `#${opcion.cotizacion.id}`)} · Tipo de cambio ${escapeHtml(String(opcion.cotizacion.tipo_cambio_mxn ?? '—'))} · vigencia ${escapeHtml(opcion.cotizacion.fecha_vigencia || 'sin límite')} · Condición de pago: ${escapeHtml(opcion.cotizacion.condicion_pago || '—')}`
+    info.innerHTML = `
+      <div class="orden-info-grid">
+        <div><span>Solicitud</span><strong>${escapeHtml(opcion.folio)}</strong></div>
+        <div><span>Proveedor</span><strong>${escapeHtml(opcion.proveedor?.razon_social || '')}</strong></div>
+        <div><span>Fecha</span><strong id="orden-info-fecha">${escapeHtml(document.getElementById('orden-fecha').value || '—')}</strong></div>
+        <div><span>Entrega</span><strong id="orden-info-entrega">${escapeHtml(document.getElementById('orden-entrega').value || '—')}</strong></div>
+        <div><span>Moneda</span><strong>${escapeHtml(monedaPreview)}</strong></div>
+      </div>
+      <div class="orden-totales-bar">
+        <div><span>Subtotal</span><strong>${money(totSub)}</strong></div>
+        <div><span>Impuestos</span><strong>${money(totImp)}</strong></div>
+        <div><span>Retenciones</span><strong>${money(totRet)}</strong></div>
+        <div><span>Total</span><strong class="tot-neto">${money(totSub + totImp - totRet)}</strong></div>
+      </div>
+      <p class="adjuntos-ayuda">${detalleCotizacion}</p>`
+    cont.innerHTML = `<table class="data-table"><thead><tr><th>Descripción</th><th>Cantidad</th><th>Precio</th><th>Impuestos</th><th>Total</th></tr></thead><tbody>${lineasPreview
       .map(
-        (c) => `
-      <div class="accion-fila" data-cc="${c.id}">
-        <input type="text" value="${escapeHtml(c.descripcion)}" disabled>
-        <input type="number" data-cc-cantidad min="0.01" step="0.01" max="${c.cantidad}" value="${c.cantidad}" required>
-        <input type="text" value="${money(c.precio_unitario)}" disabled>
-      </div>`
+        (l) => `
+      <tr>
+        <td>${escapeHtml(l.c.descripcion)}</td>
+        <td>${l.c.cantidad}</td>
+        <td>${money(l.c.precio_unitario)}</td>
+        <td>${money(l.traslado)}</td>
+        <td>${money(l.total)}</td>
+      </tr>`
       )
-      .join('')
+      .join('')}</tbody></table>
+      <p class="adjuntos-ayuda">Conceptos de solo lectura: se toman tal cual de la ${opcion.es_directa ? 'solicitud directa' : 'cotización seleccionada'}.</p>`
+  })
+
+  document.getElementById('orden-fecha')?.addEventListener('change', (event) => {
+    const el = document.getElementById('orden-info-fecha')
+    if (el) el.textContent = event.target.value || '—'
+  })
+  document.getElementById('orden-entrega')?.addEventListener('change', (event) => {
+    const el = document.getElementById('orden-info-entrega')
+    if (el) el.textContent = event.target.value || '—'
   })
 
   form.addEventListener('submit', async (event) => {
@@ -139,16 +181,10 @@
       toast('Selecciona una solicitud', false)
       return
     }
-    const conceptos = [...document.querySelectorAll('#orden-conceptos .accion-fila')].map((row) =>
+    const conceptos = opcion.conceptos.map((c) =>
       opcion.es_directa
-        ? {
-            concepto_solicitud_id: Number(row.dataset.cc),
-            cantidad: Number(row.querySelector('[data-cc-cantidad]').value)
-          }
-        : {
-            concepto_cotizacion_id: Number(row.dataset.cc),
-            cantidad: Number(row.querySelector('[data-cc-cantidad]').value)
-          }
+        ? { concepto_solicitud_id: Number(c.id), cantidad: Number(c.cantidad) }
+        : { concepto_cotizacion_id: Number(c.id), cantidad: Number(c.cantidad) }
     )
     try {
       await readJson(

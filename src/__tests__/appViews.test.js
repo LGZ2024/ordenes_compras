@@ -331,8 +331,8 @@ describe('view sources', () => {
 
     expect(read('src/views/app/proveedores.ejs')).toContain('<select id="precios-tipo" required>')
     expect(read('src/views/app/inventario.ejs')).toContain('<select id="ajuste-tipo" required>')
-    expect(read('public/js/ordenes.js')).toContain('data-cc-cantidad min="0.01" step="0.01"')
-    expect(read('public/js/ordenes.js')).toContain('value="${c.cantidad}" required>')
+    expect(read('public/js/ordenes.js')).toContain('orden-totales-bar')
+    expect(read('public/js/ordenes.js')).not.toContain('data-cc-cantidad')
   })
 
   it('supplier prices dialog fits the viewport and keeps its table usable', () => {
@@ -375,7 +375,9 @@ describe('view sources', () => {
     expect(js).toContain('aprobaciones')
     // review minors: sin controles muertos en editor de aprobadores + max de cantidad
     expect(html).not.toContain('id="aprobador-usuario"')
-    expect(js).toContain('max="${c.cantidad}"')
+    expect(js).toContain('orden-info-grid')
+    expect(js).toContain('orden-totales-bar')
+    expect(js).not.toContain('data-cc-cantidad')
 
     // entrada a recepciones desde la OC enviada (módulo recepciones)
     expect(html).toContain('Registrar recepcion')
