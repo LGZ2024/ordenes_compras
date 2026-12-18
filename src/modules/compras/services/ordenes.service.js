@@ -11,6 +11,7 @@ import { ConceptoCotizacionImpuesto } from '../../../models/conceptos_cotizacion
 import { SolicitudCompra } from '../../../models/solicitudes_compras.js'
 import { ConceptoSolicitud } from '../../../models/conceptos_solicituds.js'
 import { ConceptoSolicitudImpuesto } from '../../../models/conceptos_solicitud_impuestos.js'
+import { Temporada } from '../../../models/temporadas.js'
 import { DistribucionCentroCosto } from '../../../models/distribuciones_centro_costo.js'
 import { PresupuestoCentroCosto } from '../../../models/presupuestos_centro_costo.js'
 import { HistorialEstado } from '../../../models/historial_estados.js'
@@ -1257,8 +1258,11 @@ export async function ordenesOpcionesSolicitudes(userId) {
       'empresa_id',
       'requiere_cotizacion',
       'proveedor_id',
-      'fecha_solicitud'
+      'fecha_solicitud',
+      'temporada_id',
+      'metodo_pago'
     ],
+    include: [{ model: Temporada, as: 'temporada', attributes: ['id', 'temporada'] }],
     order: [['id', 'DESC']]
   })
   if (!solicitudes.length) return []
@@ -1341,6 +1345,8 @@ export async function ordenesOpcionesSolicitudes(userId) {
       folio: solicitud.folio,
       empresa_id: solicitud.empresa_id,
       proveedor: quote.proveedor,
+      temporada: solicitud.temporada?.temporada || null,
+      metodo_pago: solicitud.metodo_pago || null,
       fecha: quote.fecha_cotizacion || solicitud.fecha_solicitud,
       cotizacion: {
         id: quote.id,
@@ -1407,6 +1413,8 @@ export async function ordenesOpcionesSolicitudes(userId) {
         folio: s.folio,
         empresa_id: s.empresa_id,
         proveedor: proveedorPorId.get(s.proveedor_id) || null,
+        temporada: s.temporada?.temporada || null,
+        metodo_pago: s.metodo_pago || null,
         fecha: s.fecha_solicitud,
         moneda: conceptosPorSolicitud.get(s.id)?.[0]?.moneda_estimacion || 'MXN',
         cotizacion: null,

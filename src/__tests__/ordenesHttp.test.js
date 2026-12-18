@@ -737,6 +737,8 @@ describeDb('ordenes HTTP', () => {
       const opcionDirecta = opsDirecta.find((o) => o.solicitud_id === solDirectaId)
       expect(opcionDirecta).toBeTruthy()
       expect(opcionDirecta.es_directa).toBe(true)
+      expect(opcionDirecta.temporada).toBe('2026-2027')
+      expect(opcionDirecta.metodo_pago).toBe('contado')
       expect(opcionDirecta.conceptos[0].impuestosDetalle).toHaveLength(1)
       const ordenDirectaRes = await fetch(`${base}/api/ordenes/desde-solicitud`, {
         method: 'POST',

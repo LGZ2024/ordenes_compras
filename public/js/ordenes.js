@@ -141,6 +141,18 @@
         <div><span>Fecha</span><strong id="orden-info-fecha">${escapeHtml(document.getElementById('orden-fecha').value || '—')}</strong></div>
         <div><span>Entrega</span><strong id="orden-info-entrega">${escapeHtml(document.getElementById('orden-entrega').value || '—')}</strong></div>
         <div><span>Moneda</span><strong>${escapeHtml(monedaPreview)}</strong></div>
+        <div><span>Temporada</span><strong>${escapeHtml(opcion.temporada || '—')}</strong></div>
+        <div><span>Método de pago</span><strong>${escapeHtml(
+          opcion.es_directa
+            ? opcion.metodo_pago === 'transferencia'
+              ? 'Transferencia'
+              : opcion.metodo_pago === 'deposito'
+                ? 'Depósito'
+                : opcion.metodo_pago === 'contado'
+                  ? 'Contado'
+                  : '—'
+            : opcion.cotizacion?.condicion_pago || '—'
+        )}</strong></div>
       </div>
       <div class="orden-totales-bar">
         <div><span>Subtotal</span><strong>${money(totSub)}</strong></div>
