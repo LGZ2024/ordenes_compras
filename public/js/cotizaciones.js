@@ -215,7 +215,7 @@
           <input type="number" data-con-cantidad placeholder="Cant." min="0.01" step="0.01" value="${fila.cantidad ?? ''}" required>
         </label>
         <label class="req con-precio"><span>Precio unitario <span class="help-tip" tabindex="0" aria-label="Ayuda Precio unitario" data-tip="Precio que cobra el proveedor por unidad, antes de impuestos.">?</span></span>
-          <input type="number" data-con-precio placeholder="Precio" min="0" step="0.0001" value="${fila.precio_unitario ?? ''}" required>
+          <input type="number" data-con-precio placeholder="Precio" min="0" step="0.0001" value="${fila.precio_unitario || 0}" required>
         </label>
         <button type="button" data-con-impuesto>+ Impuesto</button>
         <button type="button" data-con-quitar>Quitar</button>
