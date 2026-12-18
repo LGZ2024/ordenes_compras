@@ -1537,19 +1537,23 @@ const money = (value, moneda) => Number(value ?? 0).toLocaleString('es-MX', {
 const COLUMNAS = [{
   titulo: 'Descripción',
   x: 40,
-  width: 260
+  width: 200
 }, {
   titulo: 'Cant.',
-  x: 310,
-  width: 60
+  x: 245,
+  width: 50
 }, {
   titulo: 'Precio',
+  x: 300,
+  width: 75
+}, {
+  titulo: 'Impuestos',
   x: 380,
   width: 80
 }, {
   titulo: 'Total',
-  x: 470,
-  width: 80
+  x: 465,
+  width: 85
 }];
 const generarOrdenPdf = orden => new Promise((resolve, reject) => {
   const doc = new __WEBPACK_EXTERNAL_MODULE_pdfkit_default__({
@@ -1570,10 +1574,36 @@ const generarOrdenPdf = orden => new Promise((resolve, reject) => {
   });
   doc.moveDown(0.5);
   doc.fontSize(10).font('Helvetica');
+  if (orden.empresa) {
+    doc.font('Helvetica-Bold').text('Empresa:');
+    doc.font('Helvetica');
+    doc.text(`${orden.empresa.nombre || '—'}${orden.empresa.rfc ? ` · RFC ${orden.empresa.rfc}` : ''}`);
+  }
+  doc.moveDown(0.3);
+  doc.font('Helvetica-Bold').text('Proveedor:');
+  doc.font('Helvetica');
+  const prov = orden.proveedorDetalle || {};
+  doc.text(`${orden.proveedor || prov.razon_social || '—'}`);
+  if (prov.nombre_comercial) doc.text(`Nombre comercial: ${prov.nombre_comercial}`);
+  if (prov.rfc) doc.text(`RFC: ${prov.rfc}`);
+  if (prov.contacto || prov.correo || prov.telefono) {
+    doc.text([prov.contacto, prov.correo, prov.telefono].filter(Boolean).join(' · '));
+  }
+  const direccionProv = [prov.direccion, prov.ciudad, prov.estado].filter(Boolean).join(', ');
+  if (direccionProv) doc.text(direccionProv);
+  doc.moveDown(0.5);
+  doc.text(`Solicitud: ${orden.solicitudFolio || '—'}`);
   doc.text(`Fecha de orden: ${orden.fechaOrden || '—'}`);
   doc.text(`Fecha de entrega: ${orden.fechaEntrega || '—'}`);
-  doc.text(`Proveedor: ${orden.proveedor || '—'}`);
-  doc.text(`Moneda: ${orden.moneda}`);
+  if (orden.fechaRequerida) doc.text(`Fecha requerida: ${orden.fechaRequerida}`);
+  if (orden.temporada) doc.text(`Temporada: ${orden.temporada}`);
+  doc.text(`Moneda: ${orden.moneda}${Number(orden.tipoCambio) > 1 ? ` · Tipo de cambio ${orden.tipoCambio}` : ''}`);
+  if (orden.condicion) doc.text(`Condición de pago: ${orden.condicion}`);
+  if (orden.metodoPago) doc.text(`Método de pago: ${orden.metodoPago}`);
+  if (orden.cotizacionNumero) {
+    doc.text(`Cotización: ${orden.cotizacionNumero}${orden.cotizacionVigencia ? ` · Vigencia ${orden.cotizacionVigencia}` : ''}`);
+  }
+  if (orden.elaboradoPor) doc.text(`Elaboró: ${orden.elaboradoPor}`);
   doc.moveDown(1);
   const encabezadoTabla = y => {
     doc.font('Helvetica-Bold').fontSize(10);
@@ -1594,17 +1624,20 @@ const generarOrdenPdf = orden => new Promise((resolve, reject) => {
       y = encabezadoTabla(doc.page.margins.top);
       doc.font('Helvetica').fontSize(10);
     }
-    doc.text(concepto.descripcion, 40, y, {
-      width: 260
+    doc.text(concepto.unidad ? `${concepto.descripcion} (${concepto.unidad})` : concepto.descripcion, 40, y, {
+      width: 200
     });
-    doc.text(String(concepto.cantidad), 310, y, {
-      width: 60
+    doc.text(String(concepto.cantidad), 245, y, {
+      width: 50
     });
-    doc.text(money(concepto.precioUnitario, moneda), 380, y, {
+    doc.text(money(concepto.precioUnitario, moneda), 300, y, {
+      width: 75
+    });
+    doc.text(money(concepto.impuestos ?? 0, moneda), 380, y, {
       width: 80
     });
-    doc.text(money(concepto.total, moneda), 470, y, {
-      width: 80
+    doc.text(money(concepto.total, moneda), 465, y, {
+      width: 85
     });
     y += 18;
   }
@@ -1630,11 +1663,28 @@ const generarOrdenPdf = orden => new Promise((resolve, reject) => {
     width: 210,
     align: 'right'
   });
-  y += 40;
-  if (y > margenInferior() - 20) {
+  y += 46;
+  if (y > margenInferior() - 90) {
     doc.addPage();
     y = doc.page.margins.top;
   }
+  doc.font('Helvetica-Bold').fontSize(10);
+  doc.text('Firmas', 40, y);
+  y += 34;
+  doc.font('Helvetica').fontSize(9);
+  const bloqueFirma = (x, titulo, nombre) => {
+    doc.moveTo(x, y + 22).lineTo(x + 150, y + 22).strokeColor('#999999').lineWidth(0.5).stroke();
+    doc.text(titulo, x, y + 28, {
+      width: 150
+    });
+    if (nombre) doc.text(nombre, x, y + 40, {
+      width: 150
+    });
+  };
+  bloqueFirma(40, 'Elaboró', orden.elaboradoPor);
+  bloqueFirma(220, 'Aprobó', orden.aprobadoPor);
+  bloqueFirma(400, 'Proveedor (aceptación)', orden.proveedor);
+  y += 70;
   doc.fontSize(8).font('Helvetica').fillColor('#666666').text('Documento generado desde el sistema de Órdenes de Compra', 40, y, {
     width: 510,
     align: 'center'
@@ -11186,8 +11236,10 @@ __webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependen
 /* harmony import */ var _emails_index_js__WEBPACK_IMPORTED_MODULE_28__ = __webpack_require__(1028);
 /* harmony import */ var _emails_ordenCompraPdf_js__WEBPACK_IMPORTED_MODULE_29__ = __webpack_require__(7499);
 /* harmony import */ var _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_30__ = __webpack_require__(5155);
-var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_2__, _models_orden_aprobaciones_js__WEBPACK_IMPORTED_MODULE_3__, _models_conceptos_orden_compra_js__WEBPACK_IMPORTED_MODULE_4__, _models_conceptos_orden_impuestos_js__WEBPACK_IMPORTED_MODULE_5__, _models_orden_documentos_js__WEBPACK_IMPORTED_MODULE_6__, _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_7__, _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_8__, _models_conceptos_cotizacion_impuestos_js__WEBPACK_IMPORTED_MODULE_9__, _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_10__, _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_11__, _models_conceptos_solicitud_impuestos_js__WEBPACK_IMPORTED_MODULE_12__, _models_temporadas_js__WEBPACK_IMPORTED_MODULE_13__, _models_distribuciones_centro_costo_js__WEBPACK_IMPORTED_MODULE_14__, _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_15__, _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_16__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_17__, _models_empresas_js__WEBPACK_IMPORTED_MODULE_18__, _models_roles_js__WEBPACK_IMPORTED_MODULE_19__, _models_permisos_js__WEBPACK_IMPORTED_MODULE_20__, _models_usuarios_js__WEBPACK_IMPORTED_MODULE_21__, _presupuestos_service_js__WEBPACK_IMPORTED_MODULE_22__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_24__, _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_30__]);
-([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_2__, _models_orden_aprobaciones_js__WEBPACK_IMPORTED_MODULE_3__, _models_conceptos_orden_compra_js__WEBPACK_IMPORTED_MODULE_4__, _models_conceptos_orden_impuestos_js__WEBPACK_IMPORTED_MODULE_5__, _models_orden_documentos_js__WEBPACK_IMPORTED_MODULE_6__, _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_7__, _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_8__, _models_conceptos_cotizacion_impuestos_js__WEBPACK_IMPORTED_MODULE_9__, _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_10__, _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_11__, _models_conceptos_solicitud_impuestos_js__WEBPACK_IMPORTED_MODULE_12__, _models_temporadas_js__WEBPACK_IMPORTED_MODULE_13__, _models_distribuciones_centro_costo_js__WEBPACK_IMPORTED_MODULE_14__, _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_15__, _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_16__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_17__, _models_empresas_js__WEBPACK_IMPORTED_MODULE_18__, _models_roles_js__WEBPACK_IMPORTED_MODULE_19__, _models_permisos_js__WEBPACK_IMPORTED_MODULE_20__, _models_usuarios_js__WEBPACK_IMPORTED_MODULE_21__, _presupuestos_service_js__WEBPACK_IMPORTED_MODULE_22__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_24__, _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_30__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+/* harmony import */ var _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_31__ = __webpack_require__(4746);
+var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_2__, _models_orden_aprobaciones_js__WEBPACK_IMPORTED_MODULE_3__, _models_conceptos_orden_compra_js__WEBPACK_IMPORTED_MODULE_4__, _models_conceptos_orden_impuestos_js__WEBPACK_IMPORTED_MODULE_5__, _models_orden_documentos_js__WEBPACK_IMPORTED_MODULE_6__, _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_7__, _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_8__, _models_conceptos_cotizacion_impuestos_js__WEBPACK_IMPORTED_MODULE_9__, _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_10__, _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_11__, _models_conceptos_solicitud_impuestos_js__WEBPACK_IMPORTED_MODULE_12__, _models_temporadas_js__WEBPACK_IMPORTED_MODULE_13__, _models_distribuciones_centro_costo_js__WEBPACK_IMPORTED_MODULE_14__, _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_15__, _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_16__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_17__, _models_empresas_js__WEBPACK_IMPORTED_MODULE_18__, _models_roles_js__WEBPACK_IMPORTED_MODULE_19__, _models_permisos_js__WEBPACK_IMPORTED_MODULE_20__, _models_usuarios_js__WEBPACK_IMPORTED_MODULE_21__, _presupuestos_service_js__WEBPACK_IMPORTED_MODULE_22__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_24__, _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_30__, _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_31__]);
+([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_2__, _models_orden_aprobaciones_js__WEBPACK_IMPORTED_MODULE_3__, _models_conceptos_orden_compra_js__WEBPACK_IMPORTED_MODULE_4__, _models_conceptos_orden_impuestos_js__WEBPACK_IMPORTED_MODULE_5__, _models_orden_documentos_js__WEBPACK_IMPORTED_MODULE_6__, _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_7__, _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_8__, _models_conceptos_cotizacion_impuestos_js__WEBPACK_IMPORTED_MODULE_9__, _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_10__, _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_11__, _models_conceptos_solicitud_impuestos_js__WEBPACK_IMPORTED_MODULE_12__, _models_temporadas_js__WEBPACK_IMPORTED_MODULE_13__, _models_distribuciones_centro_costo_js__WEBPACK_IMPORTED_MODULE_14__, _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_15__, _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_16__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_17__, _models_empresas_js__WEBPACK_IMPORTED_MODULE_18__, _models_roles_js__WEBPACK_IMPORTED_MODULE_19__, _models_permisos_js__WEBPACK_IMPORTED_MODULE_20__, _models_usuarios_js__WEBPACK_IMPORTED_MODULE_21__, _presupuestos_service_js__WEBPACK_IMPORTED_MODULE_22__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_24__, _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_30__, _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_31__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+
 
 
 
@@ -11223,11 +11275,20 @@ const round4 = value => Number(value.toFixed(4));
 const ordenInclude = [{
   model: _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_10__/* .SolicitudCompra */ .P,
   as: 'solicitud',
-  attributes: ['id', 'folio', 'estado', 'empresa_id', 'fecha_requerida', 'fecha_solicitud']
+  attributes: ['id', 'folio', 'estado', 'empresa_id', 'fecha_requerida', 'fecha_solicitud', 'temporada_id', 'metodo_pago', 'condicion_pago_id'],
+  include: [{
+    model: _models_temporadas_js__WEBPACK_IMPORTED_MODULE_13__/* .Temporada */ .S,
+    as: 'temporada',
+    attributes: ['id', 'temporada']
+  }, {
+    model: _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_30__/* .CondicionPago */ .y,
+    as: 'condicionPago',
+    attributes: ['id', 'nombre']
+  }]
 }, {
   model: _models_proveedores_js__WEBPACK_IMPORTED_MODULE_17__/* .Proveedor */ .z,
   as: 'proveedor',
-  attributes: ['id', 'razon_social', 'nombre_comercial', 'correo']
+  attributes: ['id', 'razon_social', 'nombre_comercial', 'rfc', 'contacto', 'telefono', 'correo', 'direccion', 'ciudad', 'estado']
 }, {
   model: _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_7__/* .Cotizacion */ .K,
   as: 'cotizacion',
@@ -11238,6 +11299,10 @@ const ordenInclude = [{
   include: [{
     model: _models_conceptos_orden_impuestos_js__WEBPACK_IMPORTED_MODULE_5__/* .ConceptoOrdenImpuesto */ .G,
     as: 'impuestosDetalle'
+  }, {
+    model: _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_31__/* .UnidadMedida */ .Q,
+    as: 'unidadMedida',
+    attributes: ['id', 'codigo', 'nombre']
   }]
 }, {
   model: _models_orden_aprobaciones_js__WEBPACK_IMPORTED_MODULE_3__/* .OrdenAprobacion */ .p,
@@ -12273,17 +12338,44 @@ async function completarOrden(id, userId) {
 }
 const construirDatosOrden = async orden => {
   const condicion = orden.condicion_pago_id ? await _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_30__/* .CondicionPago */ .y.findByPk(orden.condicion_pago_id) : null;
+  const empresa = orden.solicitud?.empresa_id ? await _models_empresas_js__WEBPACK_IMPORTED_MODULE_18__.Empresa.findByPk(orden.solicitud.empresa_id) : null;
+  const elaborador = orden.elaborado_por ? await _models_usuarios_js__WEBPACK_IMPORTED_MODULE_21__/* .Usuario */ .P.findByPk(orden.elaborado_por, {
+    attributes: ['id', 'nombre_completo']
+  }) : null;
+  const aprobacionAprobada = (orden.aprobaciones || []).find(a => a.estado === 'aprobada');
+  const etiquetasMetodo = {
+    transferencia: 'Transferencia',
+    deposito: 'Depósito',
+    contado: 'Contado'
+  };
   return {
     folio: orden.folio,
     fechaOrden: orden.fecha_orden,
     fechaEntrega: orden.fecha_entrega || null,
+    fechaRequerida: orden.solicitud?.fecha_requerida || null,
+    solicitudFolio: orden.solicitud?.folio || null,
+    empresa: empresa ? {
+      nombre: empresa.razon_social || empresa.nombre,
+      rfc: empresa.rfc || null
+    } : null,
     proveedor: orden.proveedor.razon_social,
-    condicion: condicion?.nombre || null,
+    proveedorDetalle: orden.proveedor,
+    condicion: condicion?.nombre || orden.solicitud?.condicionPago?.nombre || null,
+    metodoPago: orden.solicitud?.metodo_pago ? etiquetasMetodo[orden.solicitud.metodo_pago] || orden.solicitud.metodo_pago : null,
+    temporada: orden.solicitud?.temporada?.temporada || null,
+    cotizacionNumero: orden.cotizacion?.numero_cotizacion || null,
+    cotizacionVigencia: orden.cotizacion?.fecha_vigencia || null,
+    tipoCambio: orden.tipo_cambio_mxn,
+    elaboradoPor: elaborador?.nombre_completo || null,
+    aprobadoPor: aprobacionAprobada?.aprobador?.nombre_completo || null,
     moneda: orden.moneda,
     conceptos: (orden.conceptos || []).map(c => ({
       descripcion: c.descripcion,
+      unidad: c.unidadMedida?.nombre || c.unidadMedida?.codigo || null,
       cantidad: c.cantidad,
       precioUnitario: c.precio_unitario,
+      impuestos: c.impuestos,
+      retenciones: c.retenciones,
       total: c.total
     })),
     subtotal: orden.subtotal,

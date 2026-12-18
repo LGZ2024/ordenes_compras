@@ -35,6 +35,7 @@ import logger from '../../../shared/utils/logger.js'
 import { enviarCorreo } from '../../../emails/index.js'
 import { generarOrdenPdf } from '../../../emails/ordenCompraPdf.js'
 import { CondicionPago } from '../../../models/condiciones_pago.js'
+import { UnidadMedida } from '../../../models/unidades_medidas.js'
 
 const round4 = (value) => Number(value.toFixed(4))
 
@@ -42,12 +43,37 @@ const ordenInclude = [
   {
     model: SolicitudCompra,
     as: 'solicitud',
-    attributes: ['id', 'folio', 'estado', 'empresa_id', 'fecha_requerida', 'fecha_solicitud']
+    attributes: [
+      'id',
+      'folio',
+      'estado',
+      'empresa_id',
+      'fecha_requerida',
+      'fecha_solicitud',
+      'temporada_id',
+      'metodo_pago',
+      'condicion_pago_id'
+    ],
+    include: [
+      { model: Temporada, as: 'temporada', attributes: ['id', 'temporada'] },
+      { model: CondicionPago, as: 'condicionPago', attributes: ['id', 'nombre'] }
+    ]
   },
   {
     model: Proveedor,
     as: 'proveedor',
-    attributes: ['id', 'razon_social', 'nombre_comercial', 'correo']
+    attributes: [
+      'id',
+      'razon_social',
+      'nombre_comercial',
+      'rfc',
+      'contacto',
+      'telefono',
+      'correo',
+      'direccion',
+      'ciudad',
+      'estado'
+    ]
   },
   {
     model: Cotizacion,
@@ -57,7 +83,10 @@ const ordenInclude = [
   {
     model: ConceptoOrdenCompra,
     as: 'conceptos',
-    include: [{ model: ConceptoOrdenImpuesto, as: 'impuestosDetalle' }]
+    include: [
+      { model: ConceptoOrdenImpuesto, as: 'impuestosDetalle' },
+      { model: UnidadMedida, as: 'unidadMedida', attributes: ['id', 'codigo', 'nombre'] }
+    ]
   },
   {
     model: OrdenAprobacion,
@@ -1115,17 +1144,50 @@ const construirDatosOrden = async (orden) => {
   const condicion = orden.condicion_pago_id
     ? await CondicionPago.findByPk(orden.condicion_pago_id)
     : null
+  const empresa = orden.solicitud?.empresa_id
+    ? await Empresa.findByPk(orden.solicitud.empresa_id)
+    : null
+  const elaborador = orden.elaborado_por
+    ? await Usuario.findByPk(orden.elaborado_por, { attributes: ['id', 'nombre_completo'] })
+    : null
+  const aprobacionAprobada = (orden.aprobaciones || []).find((a) => a.estado === 'aprobada')
+  const etiquetasMetodo = {
+    transferencia: 'Transferencia',
+    deposito: 'Depósito',
+    contado: 'Contado'
+  }
   return {
     folio: orden.folio,
     fechaOrden: orden.fecha_orden,
     fechaEntrega: orden.fecha_entrega || null,
+    fechaRequerida: orden.solicitud?.fecha_requerida || null,
+    solicitudFolio: orden.solicitud?.folio || null,
+    empresa: empresa
+      ? {
+          nombre: empresa.razon_social || empresa.nombre,
+          rfc: empresa.rfc || null
+        }
+      : null,
     proveedor: orden.proveedor.razon_social,
-    condicion: condicion?.nombre || null,
+    proveedorDetalle: orden.proveedor,
+    condicion: condicion?.nombre || orden.solicitud?.condicionPago?.nombre || null,
+    metodoPago: orden.solicitud?.metodo_pago
+      ? etiquetasMetodo[orden.solicitud.metodo_pago] || orden.solicitud.metodo_pago
+      : null,
+    temporada: orden.solicitud?.temporada?.temporada || null,
+    cotizacionNumero: orden.cotizacion?.numero_cotizacion || null,
+    cotizacionVigencia: orden.cotizacion?.fecha_vigencia || null,
+    tipoCambio: orden.tipo_cambio_mxn,
+    elaboradoPor: elaborador?.nombre_completo || null,
+    aprobadoPor: aprobacionAprobada?.aprobador?.nombre_completo || null,
     moneda: orden.moneda,
     conceptos: (orden.conceptos || []).map((c) => ({
       descripcion: c.descripcion,
+      unidad: c.unidadMedida?.nombre || c.unidadMedida?.codigo || null,
       cantidad: c.cantidad,
       precioUnitario: c.precio_unitario,
+      impuestos: c.impuestos,
+      retenciones: c.retenciones,
       total: c.total
     })),
     subtotal: orden.subtotal,

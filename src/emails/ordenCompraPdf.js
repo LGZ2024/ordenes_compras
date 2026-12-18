@@ -4,10 +4,11 @@ const money = (value, moneda) =>
   Number(value ?? 0).toLocaleString('es-MX', { style: 'currency', currency: moneda })
 
 const COLUMNAS = [
-  { titulo: 'Descripción', x: 40, width: 260 },
-  { titulo: 'Cant.', x: 310, width: 60 },
-  { titulo: 'Precio', x: 380, width: 80 },
-  { titulo: 'Total', x: 470, width: 80 }
+  { titulo: 'Descripción', x: 40, width: 200 },
+  { titulo: 'Cant.', x: 245, width: 50 },
+  { titulo: 'Precio', x: 300, width: 75 },
+  { titulo: 'Impuestos', x: 380, width: 80 },
+  { titulo: 'Total', x: 465, width: 85 }
 ]
 
 export const generarOrdenPdf = (orden) =>
@@ -27,10 +28,42 @@ export const generarOrdenPdf = (orden) =>
       .text(`Orden de Compra ${orden.folio}`, { align: 'left' })
     doc.moveDown(0.5)
     doc.fontSize(10).font('Helvetica')
+    if (orden.empresa) {
+      doc.font('Helvetica-Bold').text('Empresa:')
+      doc.font('Helvetica')
+      doc.text(
+        `${orden.empresa.nombre || '—'}${orden.empresa.rfc ? ` · RFC ${orden.empresa.rfc}` : ''}`
+      )
+    }
+    doc.moveDown(0.3)
+    doc.font('Helvetica-Bold').text('Proveedor:')
+    doc.font('Helvetica')
+    const prov = orden.proveedorDetalle || {}
+    doc.text(`${orden.proveedor || prov.razon_social || '—'}`)
+    if (prov.nombre_comercial) doc.text(`Nombre comercial: ${prov.nombre_comercial}`)
+    if (prov.rfc) doc.text(`RFC: ${prov.rfc}`)
+    if (prov.contacto || prov.correo || prov.telefono) {
+      doc.text([prov.contacto, prov.correo, prov.telefono].filter(Boolean).join(' · '))
+    }
+    const direccionProv = [prov.direccion, prov.ciudad, prov.estado].filter(Boolean).join(', ')
+    if (direccionProv) doc.text(direccionProv)
+    doc.moveDown(0.5)
+    doc.text(`Solicitud: ${orden.solicitudFolio || '—'}`)
     doc.text(`Fecha de orden: ${orden.fechaOrden || '—'}`)
     doc.text(`Fecha de entrega: ${orden.fechaEntrega || '—'}`)
-    doc.text(`Proveedor: ${orden.proveedor || '—'}`)
-    doc.text(`Moneda: ${orden.moneda}`)
+    if (orden.fechaRequerida) doc.text(`Fecha requerida: ${orden.fechaRequerida}`)
+    if (orden.temporada) doc.text(`Temporada: ${orden.temporada}`)
+    doc.text(
+      `Moneda: ${orden.moneda}${Number(orden.tipoCambio) > 1 ? ` · Tipo de cambio ${orden.tipoCambio}` : ''}`
+    )
+    if (orden.condicion) doc.text(`Condición de pago: ${orden.condicion}`)
+    if (orden.metodoPago) doc.text(`Método de pago: ${orden.metodoPago}`)
+    if (orden.cotizacionNumero) {
+      doc.text(
+        `Cotización: ${orden.cotizacionNumero}${orden.cotizacionVigencia ? ` · Vigencia ${orden.cotizacionVigencia}` : ''}`
+      )
+    }
+    if (orden.elaboradoPor) doc.text(`Elaboró: ${orden.elaboradoPor}`)
     doc.moveDown(1)
 
     const encabezadoTabla = (y) => {
@@ -56,10 +89,16 @@ export const generarOrdenPdf = (orden) =>
         y = encabezadoTabla(doc.page.margins.top)
         doc.font('Helvetica').fontSize(10)
       }
-      doc.text(concepto.descripcion, 40, y, { width: 260 })
-      doc.text(String(concepto.cantidad), 310, y, { width: 60 })
-      doc.text(money(concepto.precioUnitario, moneda), 380, y, { width: 80 })
-      doc.text(money(concepto.total, moneda), 470, y, { width: 80 })
+      doc.text(
+        concepto.unidad ? `${concepto.descripcion} (${concepto.unidad})` : concepto.descripcion,
+        40,
+        y,
+        { width: 200 }
+      )
+      doc.text(String(concepto.cantidad), 245, y, { width: 50 })
+      doc.text(money(concepto.precioUnitario, moneda), 300, y, { width: 75 })
+      doc.text(money(concepto.impuestos ?? 0, moneda), 380, y, { width: 80 })
+      doc.text(money(concepto.total, moneda), 465, y, { width: 85 })
       y += 18
     }
 
@@ -83,11 +122,29 @@ export const generarOrdenPdf = (orden) =>
       align: 'right'
     })
 
-    y += 40
-    if (y > margenInferior() - 20) {
+    y += 46
+    if (y > margenInferior() - 90) {
       doc.addPage()
       y = doc.page.margins.top
     }
+    doc.font('Helvetica-Bold').fontSize(10)
+    doc.text('Firmas', 40, y)
+    y += 34
+    doc.font('Helvetica').fontSize(9)
+    const bloqueFirma = (x, titulo, nombre) => {
+      doc
+        .moveTo(x, y + 22)
+        .lineTo(x + 150, y + 22)
+        .strokeColor('#999999')
+        .lineWidth(0.5)
+        .stroke()
+      doc.text(titulo, x, y + 28, { width: 150 })
+      if (nombre) doc.text(nombre, x, y + 40, { width: 150 })
+    }
+    bloqueFirma(40, 'Elaboró', orden.elaboradoPor)
+    bloqueFirma(220, 'Aprobó', orden.aprobadoPor)
+    bloqueFirma(400, 'Proveedor (aceptación)', orden.proveedor)
+    y += 70
     doc
       .fontSize(8)
       .font('Helvetica')

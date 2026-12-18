@@ -5,13 +5,43 @@ const orden = {
   folio: 'OC-TEST-001',
   fechaOrden: '2026-12-16',
   fechaEntrega: '2026-12-20',
+  fechaRequerida: '2026-12-19',
+  solicitudFolio: 'SOL-TEST-001',
+  empresa: { nombre: 'Empresa Demo SA', rfc: 'EDE120101AB1' },
   proveedor: 'Esteren',
+  proveedorDetalle: {
+    razon_social: 'Esteren',
+    nombre_comercial: 'Esteren SA',
+    rfc: 'EST010101XX1',
+    correo: 'ventas@esteren.test',
+    telefono: '555-1234',
+    direccion: 'Av. Prueba 123',
+    ciudad: 'CDMX',
+    estado: 'CDMX'
+  },
+  condicion: 'Crédito 30',
+  metodoPago: 'Transferencia',
+  temporada: '2026-2027',
+  cotizacionNumero: 'COT-TEST-001',
+  tipoCambio: 1,
+  elaboradoPor: 'Ana Elaboradora',
+  aprobadoPor: 'Luis Aprobador',
   moneda: 'MXN',
-  conceptos: [{ descripcion: 'Ratón', cantidad: 10, precioUnitario: 48, total: 480 }],
+  conceptos: [
+    {
+      descripcion: 'Ratón',
+      unidad: 'pieza',
+      cantidad: 10,
+      precioUnitario: 48,
+      impuestos: 76.8,
+      retenciones: 0,
+      total: 556.8
+    }
+  ],
   subtotal: 480,
-  impuestos: 0,
+  impuestos: 76.8,
   retenciones: 0,
-  total: 480
+  total: 556.8
 }
 
 describe('ordenCompraPdf', () => {
@@ -29,6 +59,17 @@ describe('ordenCompraPdf', () => {
         .join('') + crudo
     expect(texto).toContain('OC-TEST-001')
     expect(texto).toContain('Ratón')
+    expect(texto).toContain('Empresa Demo SA')
+    expect(texto).toContain('EDE120101AB1')
+    expect(texto).toContain('EST010101XX1')
+    expect(texto).toContain('SOL-TEST-001')
+    expect(texto).toContain('2026-2027')
+    expect(texto).toContain('Crédito 30')
+    expect(texto).toContain('Transferencia')
+    expect(texto).toContain('COT-TEST-001')
+    expect(texto).toContain('Ana Elaboradora')
+    expect(texto).toContain('Luis Aprobador')
+    expect(texto).toContain('pieza')
   })
 
   it('pagina listas largas sin desbordarse', async () => {
