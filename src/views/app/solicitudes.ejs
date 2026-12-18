@@ -129,6 +129,10 @@
             background: #e7f1ff; color: #0d6efd; border: 1px dashed #0d6efd; border-radius: 6px; padding: 8px 16px; cursor: pointer; font-size: 0.85rem; font-weight: 500; width: 100%;
           }
           #solicitud-dialog #solicitud-add-centro:hover { background: #d0e4ff; }
+          #solicitud-dialog .concepto-card { border: 1px solid #e9ecef; border-radius: 8px; padding: 8px; margin-bottom: 10px; background: #f8f9fa; }
+          #solicitud-dialog .concepto-card .accion-fila { margin-bottom: 8px; }
+          #solicitud-dialog .concepto-reparto { padding-left: 8px; }
+          #solicitud-dialog [data-con-add-centro] { background: #e7f1ff; color: #0d6efd; border: 1px dashed #0d6efd; border-radius: 6px; padding: 6px 12px; cursor: pointer; font-size: 0.8rem; font-weight: 500; }
         </style>
         <div class="dlg-header">
           <h3>Nueva solicitud de compra</h3>
@@ -154,6 +158,15 @@
               <label class="opt">Fecha requerida
                 <input type="date" id="solicitud-requerida">
               </label>
+              <label class="req">Flujo
+                <select id="solicitud-flujo" required>
+                  <option value="con_cotizacion">Con cotización</option>
+                  <option value="directa">Directa sin cotización</option>
+                </select>
+              </label>
+              <label class="opt" id="solicitud-proveedor-field" style="display: none">Proveedor
+                <select id="solicitud-proveedor"></select>
+              </label>
             </div>
             <label style="display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; font-weight: 500; color: #495057; margin-top: 12px;" class="req">Descripción
               <textarea id="solicitud-descripcion" required maxlength="2000" rows="2" style="padding: 8px 10px; border: 1px solid #ced4da; border-radius: 6px; font-size: 0.9rem; width: 100%; box-sizing: border-box; resize: vertical; min-height: 60px;"></textarea>
@@ -177,20 +190,7 @@
               <button type="button" id="solicitud-add-concepto">+ Agregar concepto</button>
             </fieldset>
 
-            <fieldset style="margin-top: 16px;">
-              <legend>Distribución por centro de costo</legend>
-              <div class="reparto-header">
-                <span>Centro de costo *</span>
-                <span>Porcentaje (%) *</span>
-                <span></span>
-              </div>
-              <div id="solicitud-reparto"></div>
-              <div class="reparto-total">
-                <strong>Total: <span id="reparto-pct-total">0</span>%</strong>
-                <span id="reparto-pct-aviso" class="reparto-aviso"></span>
-              </div>
-              <button type="button" id="solicitud-add-centro">+ Agregar centro de costo</button>
-            </fieldset>
+            <p class="adjuntos-ayuda">La distribución por centro de costo se captura en cada concepto agregado.</p>
           </div>
           <div class="dlg-footer">
             <button type="button" id="solicitud-cancelar-footer">Cancelar</button>

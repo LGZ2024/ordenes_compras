@@ -116,18 +116,38 @@
   const addConceptoRow = (fila = {}) => {
     const cont = document.getElementById('solicitud-conceptos')
     const div = document.createElement('div')
-    div.className = 'accion-fila'
+    div.className = 'concepto-card'
+    const esDirecta = document.getElementById('solicitud-flujo')?.value === 'directa'
     div.innerHTML = `
-      <select data-con-tipo>
-        ${tipoConceptoOptions()}
-      </select>
-      <select data-con-ref required></select>
-      <input type="text" data-con-descripcion placeholder="Descripción" value="${escapeHtml(fila.descripcion || '')}" required>
-      <input type="number" data-con-cantidad placeholder="Cant." min="0.01" step="0.01" value="${fila.cantidad ?? ''}" required>
-      <input type="number" data-con-precio placeholder="Precio est." min="0" step="0.01" value="${fila.precio_estimado || 0}">
-      <select data-con-unidad></select>
-      <button type="button" data-con-quitar>Quitar</button>`
+      <div class="accion-fila">
+        <select data-con-tipo>
+          ${tipoConceptoOptions()}
+        </select>
+        <select data-con-ref required></select>
+        <input type="text" data-con-descripcion placeholder="Descripción" value="${escapeHtml(fila.descripcion || '')}" required>
+        <input type="number" data-con-cantidad placeholder="Cant." min="0.01" step="0.01" value="${fila.cantidad ?? ''}" required>
+        <input type="number" data-con-precio placeholder="${esDirecta ? 'Precio *' : 'Precio est.'}" min="0" step="0.01" value="${fila.precio_estimado || 0}" ${esDirecta ? 'required' : ''}>
+        <select data-con-unidad></select>
+        <button type="button" data-con-quitar>Quitar</button>
+      </div>
+      <div class="concepto-reparto" data-con-reparto>
+        <div class="reparto-rows"></div>
+        <div class="reparto-total"><strong>Total: <span data-rep-total>0</span>%</strong><span class="reparto-aviso" data-rep-aviso></span></div>
+        <button type="button" data-con-add-centro>+ Centro de costo</button>
+      </div>`
     cont.appendChild(div)
+    const repartoBox = div.querySelector('[data-con-reparto] .reparto-rows')
+    const dists = fila.distribuciones?.length
+      ? fila.distribuciones
+      : centrosDisponibles.length
+        ? [{ centro_costo_id: centrosDisponibles[0].id, porcentaje: 100 }]
+        : []
+    for (const dist of dists) {
+      addRepartoRowTo(repartoBox, {
+        centro_costo_id: dist.centro_costo_id,
+        porcentaje: Number(dist.porcentaje)
+      })
+    }
 
     const tipoSelect = div.querySelector('[data-con-tipo]')
     if (fila.tipo_concepto) tipoSelect.value = fila.tipo_concepto
@@ -197,11 +217,11 @@
     </div>`
 
   const loadCentrosDistribucion = async (empresaId) => {
-    const repartoCont = document.getElementById('solicitud-reparto')
     if (!empresaId) {
       centrosDisponibles = []
-      if (repartoCont) repartoCont.innerHTML = ''
-      updateRepartoTotal()
+      document.querySelectorAll('[data-con-reparto] .reparto-rows').forEach((box) => {
+        box.innerHTML = ''
+      })
       return
     }
     try {
@@ -209,20 +229,28 @@
         await window.apiFetch(`/api/centros-costos/opciones?empresa_id=${empresaId}`)
       )
       centrosDisponibles = opciones.data || []
-      if (repartoCont) repartoCont.innerHTML = ''
-      updateRepartoTotal()
+      document.querySelectorAll('.concepto-card').forEach((card) => {
+        const box = card.querySelector('[data-con-reparto] .reparto-rows')
+        if (!box) return
+        box.innerHTML = ''
+        addRepartoRowTo(box, {
+          centro_costo_id: centrosDisponibles[0]?.id,
+          porcentaje: 100
+        })
+      })
     } catch (error) {
       toast(error.message, false)
     }
   }
 
-  const updateRepartoTotal = () => {
-    const total = [...document.querySelectorAll('#solicitud-reparto [data-rep-pct]')].reduce(
+  const updateCardRepartoTotal = (box) => {
+    const cont = box.closest('[data-con-reparto]')
+    const total = [...box.querySelectorAll('[data-rep-pct]')].reduce(
       (sum, input) => sum + (Number(input.value) || 0),
       0
     )
-    const totalEl = document.getElementById('reparto-pct-total')
-    const avisoEl = document.getElementById('reparto-pct-aviso')
+    const totalEl = cont?.querySelector('[data-rep-total]')
+    const avisoEl = cont?.querySelector('[data-rep-aviso]')
     if (totalEl) totalEl.textContent = total.toFixed(2).replace(/\.00$/, '')
     if (avisoEl) {
       if (total > 100) {
@@ -238,8 +266,8 @@
     }
   }
 
-  const updateRepartoSelects = () => {
-    const selects = [...document.querySelectorAll('#solicitud-reparto [data-rep-centro]')]
+  const updateCardRepartoSelects = (box) => {
+    const selects = [...box.querySelectorAll('[data-rep-centro]')]
     const seleccionados = new Set(selects.map((s) => s.value).filter((v) => v !== ''))
     selects.forEach((select) => {
       const valorActual = select.value
@@ -254,8 +282,7 @@
     })
   }
 
-  const addRepartoRow = (dist = {}) => {
-    const cont = document.getElementById('solicitud-reparto')
+  const addRepartoRowTo = (box, dist = {}) => {
     if (!centrosDisponibles.length) {
       toast('Selecciona primero una empresa con centros de costo', false)
       return
@@ -263,15 +290,18 @@
     const div = document.createElement('div')
     div.innerHTML = repartoRowHtml(centrosDisponibles, dist)
     const row = div.firstElementChild
-    cont.appendChild(row)
-    row.querySelector('[data-rep-pct]').addEventListener('input', updateRepartoTotal)
-    row.querySelector('[data-rep-centro]').addEventListener('change', updateRepartoSelects)
-    updateRepartoSelects()
-    updateRepartoTotal()
+    box.appendChild(row)
+    row.querySelector('[data-rep-pct]').addEventListener('input', () => updateCardRepartoTotal(box))
+    row
+      .querySelector('[data-rep-centro]')
+      .addEventListener('change', () => updateCardRepartoSelects(box))
+    updateCardRepartoSelects(box)
+    updateCardRepartoTotal(box)
   }
 
-  const getRepartoData = () => {
-    return [...document.querySelectorAll('#solicitud-reparto .reparto-fila')]
+  const getRepartoDeCard = (card) => {
+    if (!card) return []
+    return [...card.querySelectorAll('[data-con-reparto] .reparto-fila')]
       .map((fila) => ({
         centro_costo_id: Number(fila.querySelector('[data-rep-centro]').value),
         porcentaje: Number(fila.querySelector('[data-rep-pct]').value)
@@ -279,24 +309,59 @@
       .filter((r) => r.centro_costo_id && r.porcentaje > 0)
   }
 
-  const validateReparto = () => {
-    const filas = [...document.querySelectorAll('#solicitud-reparto .reparto-fila')]
-    if (filas.length === 0) return { ok: true, message: '' }
-    const datos = getRepartoData()
-    // Validar centros duplicados
-    const ids = datos.map((r) => r.centro_costo_id)
-    const duplicados = ids.filter((id, i) => ids.indexOf(id) !== i)
-    if (duplicados.length > 0) {
-      return { ok: false, message: 'No puedes seleccionar el mismo centro de costo dos veces' }
-    }
-    const total = datos.reduce((sum, r) => sum + r.porcentaje, 0)
-    if (Math.abs(total - 100) > 0.01) {
-      return {
-        ok: false,
-        message: `La distribución debe sumar exactamente 100% (actual: ${total.toFixed(2)}%)`
+  const validateRepartoConceptos = () => {
+    const cards = [...document.querySelectorAll('.concepto-card')]
+    if (!cards.length) return { ok: false, message: 'Agrega al menos un concepto' }
+    for (let i = 0; i < cards.length; i += 1) {
+      const datos = getRepartoDeCard(cards[i])
+      if (!datos.length) {
+        return { ok: false, message: `Agrega un centro de costo en el concepto ${i + 1}` }
+      }
+      const ids = datos.map((r) => r.centro_costo_id)
+      const duplicados = ids.filter((id, j) => ids.indexOf(id) !== j)
+      if (duplicados.length > 0) {
+        return {
+          ok: false,
+          message: `Concepto ${i + 1}: no puedes seleccionar el mismo centro de costo dos veces`
+        }
+      }
+      const total = datos.reduce((sum, r) => sum + r.porcentaje, 0)
+      if (Math.abs(total - 100) > 0.01) {
+        return {
+          ok: false,
+          message: `Concepto ${i + 1}: la distribución debe sumar exactamente 100% (actual: ${total.toFixed(2)}%)`
+        }
       }
     }
     return { ok: true, message: '' }
+  }
+
+  const fillProveedores = async (selectedId) => {
+    const opciones = await readJson(await window.apiFetch('/api/proveedores/opciones'))
+    const select = document.getElementById('solicitud-proveedor')
+    select.innerHTML =
+      '<option value="">Seleccionar proveedor...</option>' +
+      opciones.data
+        .map((p) => `<option value="${p.id}">${escapeHtml(p.razon_social)}</option>`)
+        .join('')
+    if (selectedId) select.value = String(selectedId)
+    return select.value
+  }
+
+  const syncFlujoSolicitud = () => {
+    const directa = document.getElementById('solicitud-flujo')?.value === 'directa'
+    const field = document.getElementById('solicitud-proveedor-field')
+    if (field) {
+      field.style.display = directa ? '' : 'none'
+      field.classList.toggle('req', directa)
+      field.classList.toggle('opt', !directa)
+    }
+    const proveedorSelect = document.getElementById('solicitud-proveedor')
+    if (proveedorSelect) proveedorSelect.required = directa
+    document.querySelectorAll('#solicitud-conceptos [data-con-precio]').forEach((input) => {
+      input.required = directa
+      input.placeholder = directa ? 'Precio *' : 'Precio est.'
+    })
   }
 
   const fillEmpresas = async (selectedId) => {
@@ -316,13 +381,13 @@
     const titulo = document.querySelector('#solicitud-dialog .dlg-header h3')
     if (titulo) titulo.textContent = 'Nueva solicitud de compra'
     const conceptosCont = document.getElementById('solicitud-conceptos')
-    const repartoCont = document.getElementById('solicitud-reparto')
     if (conceptosCont) conceptosCont.innerHTML = ''
-    if (repartoCont) repartoCont.innerHTML = ''
+    document.getElementById('solicitud-flujo').value = 'con_cotizacion'
     const empresaId = await fillEmpresas()
+    await fillProveedores()
+    syncFlujoSolicitud()
     await loadCentrosDistribucion(empresaId)
     addConceptoRow()
-    addRepartoRow()
     dialog.showModal()
   }
 
@@ -340,37 +405,15 @@
     if (titulo) titulo.textContent = 'Editar solicitud de compra'
 
     const conceptosCont = document.getElementById('solicitud-conceptos')
-    const repartoCont = document.getElementById('solicitud-reparto')
     if (conceptosCont) conceptosCont.innerHTML = ''
-    if (repartoCont) repartoCont.innerHTML = ''
 
+    document.getElementById('solicitud-flujo').value =
+      datos.requiere_cotizacion === false ? 'directa' : 'con_cotizacion'
     const empresaId = await fillEmpresas(datos.empresa_id)
+    await fillProveedores(datos.proveedor_id || undefined)
     await loadCentrosDistribucion(empresaId)
     for (const concepto of datos.conceptos || []) addConceptoRow(concepto)
-
-    const conceptos = datos.conceptos || []
-    const repartos = conceptos.map((concepto) =>
-      (concepto.distribuciones || [])
-        .map((dist) => `${dist.centro_costo_id}:${Number(dist.porcentaje)}`)
-        .sort()
-        .join('|')
-    )
-    if (new Set(repartos).size > 1) {
-      toast(
-        'Los conceptos tenían repartos distintos; se mostrará el del primer concepto y se unificará al guardar'
-      )
-    }
-    const base = (conceptos[0] && conceptos[0].distribuciones) || []
-    if (base.length) {
-      for (const dist of base) {
-        addRepartoRow({
-          centro_costo_id: dist.centro_costo_id,
-          porcentaje: Number(dist.porcentaje)
-        })
-      }
-    } else {
-      addRepartoRow()
-    }
+    syncFlujoSolicitud()
     dialog.showModal()
   }
 
@@ -390,25 +433,28 @@
           servicio_id: tipo === 'servicio' ? refId : null,
           cantidad: Number(row.querySelector('[data-con-cantidad]').value),
           unidad_medida_id: unidad ? Number(unidad) : null,
-          precio_estimado: precio === '' ? null : Number(precio)
+          precio_estimado: precio === '' ? null : Number(precio),
+          distribuciones: getRepartoDeCard(row.closest('.concepto-card'))
         }
       }
     )
-    const distribuciones = getRepartoData()
+    const esDirecta = document.getElementById('solicitud-flujo').value === 'directa'
+    const proveedorValor = document.getElementById('solicitud-proveedor').value
     const payload = {
       empresa_id: Number(document.getElementById('solicitud-empresa').value),
-      centro_costo_id: distribuciones.length > 0 ? distribuciones[0].centro_costo_id : null,
+      centro_costo_id: conceptos[0]?.distribuciones?.[0]?.centro_costo_id ?? null,
+      requiere_cotizacion: !esDirecta,
+      proveedor_id: esDirecta && proveedorValor ? Number(proveedorValor) : null,
       tipo: document.getElementById('solicitud-tipo').value,
       fecha_solicitud: document.getElementById('solicitud-fecha').value,
       fecha_requerida: document.getElementById('solicitud-requerida').value || null,
       descripcion: document.getElementById('solicitud-descripcion').value,
       justificacion: document.getElementById('solicitud-justificacion').value,
-      conceptos,
-      distribuciones
+      conceptos
     }
 
-    // Validar distribución si hay filas
-    const repartoValidacion = validateReparto()
+    // Validar distribución por concepto
+    const repartoValidacion = validateRepartoConceptos()
     if (!repartoValidacion.ok) {
       toast(repartoValidacion.message, false)
       return
@@ -446,6 +492,8 @@
       <p><strong>Solicitante:</strong> ${escapeHtml(sol.data.solicitante ? sol.data.solicitante.nombre_completo : '')}</p>
       <p><strong>Empresa:</strong> ${escapeHtml(sol.data.empresa ? sol.data.empresa.nombre : '')}</p>
       <p><strong>Tipo:</strong> ${escapeHtml(sol.data.tipo)}</p>
+      <p><strong>Flujo:</strong> ${sol.data.requiere_cotizacion === false ? 'Directa sin cotización' : 'Con cotización'}</p>
+      ${sol.data.proveedor ? `<p><strong>Proveedor:</strong> ${escapeHtml(sol.data.proveedor.razon_social || '')}</p>` : ''}
       <p><strong>Fecha:</strong> ${escapeHtml(sol.data.fecha_solicitud)}</p>
       <p><strong>Fecha requerida:</strong> ${escapeHtml(sol.data.fecha_requerida || '—')}</p>
       <p class="full"><strong>Descripción:</strong> ${escapeHtml(sol.data.descripcion)}</p>
@@ -786,21 +834,27 @@
 
   document.getElementById('solicitud-conceptos').addEventListener('click', (event) => {
     if (event.target.matches('[data-con-quitar]')) {
-      event.target.closest('.accion-fila')?.remove()
+      event.target.closest('.concepto-card')?.remove()
+      return
     }
-  })
-
-  document.getElementById('solicitud-add-centro').addEventListener('click', () => {
-    addRepartoRow()
-  })
-
-  document.getElementById('solicitud-reparto').addEventListener('click', (event) => {
+    const addCentroBtn = event.target.closest('[data-con-add-centro]')
+    if (addCentroBtn) {
+      const box = addCentroBtn.closest('[data-con-reparto]')?.querySelector('.reparto-rows')
+      if (box) addRepartoRowTo(box, {})
+      return
+    }
     if (event.target.matches('[data-rep-quitar]')) {
-      event.target.closest('.reparto-fila')?.remove()
-      updateRepartoSelects()
-      updateRepartoTotal()
+      const fila = event.target.closest('.reparto-fila')
+      const box = fila?.parentElement
+      fila?.remove()
+      if (box) {
+        updateCardRepartoSelects(box)
+        updateCardRepartoTotal(box)
+      }
     }
   })
+
+  document.getElementById('solicitud-flujo')?.addEventListener('change', syncFlujoSolicitud)
 
   tbody.addEventListener('click', (event) => {
     const ver = event.target.closest('[data-ver]')
