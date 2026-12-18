@@ -389,7 +389,7 @@ export async function createOrdenDesdeSolicitudDirecta(data, userId) {
           fecha_cotizacion: data.fecha_orden,
           fecha_vigencia: null,
           dias_entrega: null,
-          condicion_pago_id: null,
+          condicion_pago_id: solicitud.condicion_pago_id ?? null,
           moneda: conceptos[0].moneda_estimacion || 'MXN',
           tipo_cambio_mxn: conceptos[0].tipo_cambio_mxn_estimado || 1,
           subtotal,
@@ -1260,9 +1260,13 @@ export async function ordenesOpcionesSolicitudes(userId) {
       'proveedor_id',
       'fecha_solicitud',
       'temporada_id',
-      'metodo_pago'
+      'metodo_pago',
+      'condicion_pago_id'
     ],
-    include: [{ model: Temporada, as: 'temporada', attributes: ['id', 'temporada'] }],
+    include: [
+      { model: Temporada, as: 'temporada', attributes: ['id', 'temporada'] },
+      { model: CondicionPago, as: 'condicionPago', attributes: ['id', 'nombre'] }
+    ],
     order: [['id', 'DESC']]
   })
   if (!solicitudes.length) return []
@@ -1347,6 +1351,7 @@ export async function ordenesOpcionesSolicitudes(userId) {
       proveedor: quote.proveedor,
       temporada: solicitud.temporada?.temporada || null,
       metodo_pago: solicitud.metodo_pago || null,
+      condicion_pago: solicitud.condicionPago?.nombre || null,
       fecha: quote.fecha_cotizacion || solicitud.fecha_solicitud,
       cotizacion: {
         id: quote.id,
@@ -1415,6 +1420,7 @@ export async function ordenesOpcionesSolicitudes(userId) {
         proveedor: proveedorPorId.get(s.proveedor_id) || null,
         temporada: s.temporada?.temporada || null,
         metodo_pago: s.metodo_pago || null,
+        condicion_pago: s.condicionPago?.nombre || null,
         fecha: s.fecha_solicitud,
         moneda: conceptosPorSolicitud.get(s.id)?.[0]?.moneda_estimacion || 'MXN',
         cotizacion: null,

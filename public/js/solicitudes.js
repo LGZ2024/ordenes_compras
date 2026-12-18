@@ -430,6 +430,14 @@
     }
     const metodoSelect = document.getElementById('solicitud-metodo')
     if (metodoSelect) metodoSelect.required = directa
+    const condicionField = document.getElementById('solicitud-condicion-field')
+    if (condicionField) {
+      condicionField.style.display = directa ? '' : 'none'
+      condicionField.classList.toggle('req', directa)
+      condicionField.classList.toggle('opt', !directa)
+    }
+    const condicionSelect = document.getElementById('solicitud-condicion')
+    if (condicionSelect) condicionSelect.required = directa
   }
 
   const fillTemporadas = async (selectedId) => {
@@ -440,6 +448,16 @@
       opciones.data
         .map((t) => `<option value="${t.id}">${escapeHtml(t.temporada)}</option>`)
         .join('')
+    if (selectedId) select.value = String(selectedId)
+    return select.value
+  }
+
+  const fillCondiciones = async (selectedId) => {
+    const opciones = await readJson(await window.apiFetch('/api/condiciones-pago/opciones'))
+    const select = document.getElementById('solicitud-condicion')
+    select.innerHTML =
+      '<option value="">Seleccionar condición...</option>' +
+      opciones.data.map((c) => `<option value="${c.id}">${escapeHtml(c.nombre)}</option>`).join('')
     if (selectedId) select.value = String(selectedId)
     return select.value
   }
@@ -465,6 +483,7 @@
     document.getElementById('solicitud-flujo').value = 'con_cotizacion'
     const empresaId = await fillEmpresas()
     await fillTemporadas()
+    await fillCondiciones()
     await fillProveedores()
     syncFlujoSolicitud()
     await loadCentrosDistribucion(empresaId)
@@ -492,6 +511,7 @@
       datos.requiere_cotizacion === false ? 'directa' : 'con_cotizacion'
     const empresaId = await fillEmpresas(datos.empresa_id)
     await fillTemporadas(datos.temporada_id || undefined)
+    await fillCondiciones(datos.condicion_pago_id || undefined)
     document.getElementById('solicitud-metodo').value = datos.metodo_pago || ''
     await fillProveedores(datos.proveedor_id || undefined)
     await loadCentrosDistribucion(empresaId)
@@ -532,6 +552,10 @@
       requiere_cotizacion: !esDirecta,
       proveedor_id: esDirecta && proveedorValor ? Number(proveedorValor) : null,
       metodo_pago: esDirecta ? document.getElementById('solicitud-metodo').value || null : null,
+      condicion_pago_id:
+        esDirecta && document.getElementById('solicitud-condicion').value
+          ? Number(document.getElementById('solicitud-condicion').value)
+          : null,
       tipo: document.getElementById('solicitud-tipo').value,
       fecha_solicitud: document.getElementById('solicitud-fecha').value,
       fecha_requerida: document.getElementById('solicitud-requerida').value || null,
@@ -583,6 +607,7 @@
       ${sol.data.proveedor ? `<p><strong>Proveedor:</strong> ${escapeHtml(sol.data.proveedor.razon_social || '')}</p>` : ''}
       <p><strong>Temporada:</strong> ${escapeHtml(sol.data.temporada ? sol.data.temporada.temporada : '—')}</p>
       ${sol.data.metodo_pago ? `<p><strong>Método de pago:</strong> ${escapeHtml(sol.data.metodo_pago === 'transferencia' ? 'Transferencia' : sol.data.metodo_pago === 'deposito' ? 'Depósito' : 'Contado')}</p>` : ''}
+      ${sol.data.condicionPago ? `<p><strong>Condición de pago:</strong> ${escapeHtml(sol.data.condicionPago.nombre || '')}</p>` : ''}
       <p><strong>Fecha:</strong> ${escapeHtml(sol.data.fecha_solicitud)}</p>
       <p><strong>Fecha requerida:</strong> ${escapeHtml(sol.data.fecha_requerida || '—')}</p>
       <p class="full"><strong>Descripción:</strong> ${escapeHtml(sol.data.descripcion)}</p>

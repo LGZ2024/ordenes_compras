@@ -151,6 +151,11 @@
                 : opcion.metodo_pago === 'contado'
                   ? 'Contado'
                   : '—'
+            : '—'
+        )}</strong></div>
+        <div><span>Condición de pago</span><strong>${escapeHtml(
+          opcion.es_directa
+            ? opcion.condicion_pago || '—'
             : opcion.cotizacion?.condicion_pago || '—'
         )}</strong></div>
       </div>

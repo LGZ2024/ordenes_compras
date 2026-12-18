@@ -66,7 +66,7 @@ export const createCotizacionSchema = z
     fecha_cotizacion: fechaIsoSchema,
     fecha_vigencia: fechaIsoSchema.nullable().optional(),
     dias_entrega: z.number().int().min(0).nullable().optional(),
-    condicion_pago_id: idSchema.nullish(),
+    condicion_pago_id: idSchema,
     moneda: z
       .string()
       .trim()

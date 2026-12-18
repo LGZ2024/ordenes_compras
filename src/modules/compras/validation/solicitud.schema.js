@@ -84,6 +84,13 @@ const repartoCentrosSchema = z
 
 const flujoDirectoRefine = (data, ctx) => {
   if (data.requiere_cotizacion !== false) return
+  if (data.condicion_pago_id == null) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['condicion_pago_id'],
+      message: 'condicion_pago_id es requerido en solicitud directa sin cotización'
+    })
+  }
   if (data.metodo_pago == null) {
     ctx.addIssue({
       code: 'custom',
@@ -117,6 +124,7 @@ export const createSolicitudSchema = z
     requiere_cotizacion: z.boolean().optional().default(true),
     proveedor_id: idSchema.nullable().optional(),
     metodo_pago: z.enum(['transferencia', 'deposito', 'contado']).nullable().optional(),
+    condicion_pago_id: idSchema.nullable().optional(),
     tipo: z.enum(['material', 'servicio']),
     descripcion: z.string().trim().min(1),
     justificacion: z.string().trim().max(2000).nullable().optional(),
@@ -135,6 +143,7 @@ export const updateSolicitudSchema = z
     requiere_cotizacion: z.boolean().optional(),
     proveedor_id: idSchema.nullable().optional(),
     metodo_pago: z.enum(['transferencia', 'deposito', 'contado']).nullable().optional(),
+    condicion_pago_id: idSchema.nullable().optional(),
     tipo: z.enum(['material', 'servicio']).optional(),
     descripcion: z.string().trim().min(1).optional(),
     justificacion: z.string().trim().max(2000).nullable().optional(),
@@ -146,6 +155,13 @@ export const updateSolicitudSchema = z
   .refine(requireAtLeastOneKey, { message: 'Debe enviar al menos un campo' })
   .superRefine((data, ctx) => {
     if (data.requiere_cotizacion !== false) return
+    if (data.condicion_pago_id === null) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['condicion_pago_id'],
+        message: 'condicion_pago_id es requerido en solicitud directa sin cotización'
+      })
+    }
     if (data.metodo_pago === null) {
       ctx.addIssue({
         code: 'custom',

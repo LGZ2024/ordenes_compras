@@ -363,6 +363,7 @@ describeDb('ordenes HTTP', () => {
         body: JSON.stringify({
           solicitud_id: solB.id,
           proveedor_id: proveedor.id,
+          condicion_pago_id: cond.id,
           fecha_cotizacion: '2026-12-10',
           conceptos: [
             {
@@ -700,6 +701,7 @@ describeDb('ordenes HTTP', () => {
           requiere_cotizacion: false,
           proveedor_id: proveedor.id,
           metodo_pago: 'contado',
+          condicion_pago_id: cond.id,
           tipo: 'material',
           temporada_id: temporada.id,
           descripcion: `Ord E2E Directa ${suffix}`,
@@ -739,6 +741,7 @@ describeDb('ordenes HTTP', () => {
       expect(opcionDirecta.es_directa).toBe(true)
       expect(opcionDirecta.temporada).toBe('2026-2027')
       expect(opcionDirecta.metodo_pago).toBe('contado')
+      expect(opcionDirecta.condicion_pago).toBeTruthy()
       expect(opcionDirecta.conceptos[0].impuestosDetalle).toHaveLength(1)
       const ordenDirectaRes = await fetch(`${base}/api/ordenes/desde-solicitud`, {
         method: 'POST',
@@ -749,6 +752,7 @@ describeDb('ordenes HTTP', () => {
       const ordenDirecta = (await ordenDirectaRes.json()).data
       expect(ordenDirecta.cotizacion_id).toBeTruthy()
       expect(Number(ordenDirecta.total)).toBe(232)
+      expect(ordenDirecta.condicion_pago_id).toBe(cond.id)
       const ordenDirecta2 = await fetch(`${base}/api/ordenes/desde-solicitud`, {
         method: 'POST',
         headers: S,

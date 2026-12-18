@@ -15,7 +15,11 @@ export const condicionesRouter = Router()
 condicionesRouter.use(authenticate, loadActiveUser)
 condicionesRouter.get(
   '/opciones',
-  requireAnyPermission(['proveedores:gestionar', 'cotizaciones:gestionar']),
+  requireAnyPermission([
+    'proveedores:gestionar',
+    'cotizaciones:gestionar',
+    'solicitudes:gestionar'
+  ]),
   condicionesController.opciones
 )
 condicionesRouter.get(

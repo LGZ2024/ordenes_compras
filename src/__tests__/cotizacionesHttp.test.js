@@ -572,7 +572,7 @@ describeDb('cotizaciones HTTP', () => {
           proveedor_id: (await nuevoProveedor()).id,
           fecha_vigencia: null,
           dias_entrega: null,
-          condicion_pago_id: null
+          condicion_pago_id: cond.id
         })
       })
       expect(cotRRes.status).toBe(201)

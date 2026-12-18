@@ -20,6 +20,7 @@ import { UnidadMedida } from '../models/unidades_medidas.js'
 import { Producto } from '../models/productos.js'
 import { Proveedor } from '../models/proveedores.js'
 import { Temporada } from '../models/temporadas.js'
+import { CondicionPago } from '../models/condiciones_pago.js'
 
 const describeDb = process.env.RUN_DB_TESTS === '1' ? describe : describe.skip
 
@@ -330,6 +331,10 @@ describeDb('solicitudes HTTP', () => {
         })
       })
       expect(sinJustificacion.status).toBe(201)
+      const [condicionSol] = await CondicionPago.findOrCreate({
+        where: { nombre: 'Contado' },
+        defaults: { nombre: 'Contado', dias_credito: 0, activo: true }
+      })
       const directaConImpuesto = await fetch(`${base}/api/solicitudes`, {
         method: 'POST',
         headers: userS.headers,
@@ -338,6 +343,7 @@ describeDb('solicitudes HTTP', () => {
           requiere_cotizacion: false,
           proveedor_id: proveedorSol.id,
           metodo_pago: 'transferencia',
+          condicion_pago_id: condicionSol.id,
           conceptos: [
             {
               descripcion: 'Directa con IVA',

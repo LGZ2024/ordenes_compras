@@ -118,6 +118,10 @@ export function setupAssociations() {
   SolicitudCompra.belongsTo(CentroCosto, { foreignKey: 'centro_costo_id', as: 'centroCosto' })
   SolicitudCompra.belongsTo(Proveedor, { foreignKey: 'proveedor_id', as: 'proveedor' })
   SolicitudCompra.belongsTo(Temporada, { foreignKey: 'temporada_id', as: 'temporada' })
+  SolicitudCompra.belongsTo(CondicionPago, {
+    foreignKey: 'condicion_pago_id',
+    as: 'condicionPago'
+  })
   SolicitudCompra.hasMany(ConceptoSolicitud, { foreignKey: 'solicitud_id', as: 'conceptos' })
   SolicitudCompra.hasMany(SolicitudAprobacion, { foreignKey: 'solicitud_id', as: 'aprobaciones' })
   ConceptoSolicitud.belongsTo(SolicitudCompra, { foreignKey: 'solicitud_id', as: 'solicitud' })

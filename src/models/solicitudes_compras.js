@@ -44,6 +44,10 @@ const solicitudesComprasConfig = {
     type: DataTypes.ENUM('transferencia', 'deposito', 'contado'),
     allowNull: true
   },
+  condicion_pago_id: {
+    type: DataTypes.INTEGER,
+    allowNull: true
+  },
   tipo: {
     type: DataTypes.ENUM('material', 'servicio'),
     allowNull: false
