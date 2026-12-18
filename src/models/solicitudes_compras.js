@@ -48,6 +48,14 @@ const solicitudesComprasConfig = {
     type: DataTypes.INTEGER,
     allowNull: true
   },
+  moneda: {
+    type: DataTypes.CHAR(3),
+    allowNull: true
+  },
+  tipo_cambio_mxn: {
+    type: DataTypes.DECIMAL(12, 4),
+    allowNull: true
+  },
   tipo: {
     type: DataTypes.ENUM('material', 'servicio'),
     allowNull: false

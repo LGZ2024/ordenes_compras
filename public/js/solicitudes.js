@@ -438,6 +438,33 @@
     }
     const condicionSelect = document.getElementById('solicitud-condicion')
     if (condicionSelect) condicionSelect.required = directa
+    const monedaField = document.getElementById('solicitud-moneda-field')
+    if (monedaField) {
+      monedaField.style.display = directa ? '' : 'none'
+      monedaField.classList.toggle('req', directa)
+      monedaField.classList.toggle('opt', !directa)
+    }
+    const monedaSelectEl = document.getElementById('solicitud-moneda')
+    if (monedaSelectEl) monedaSelectEl.required = directa
+    const tcField = document.getElementById('solicitud-tc-field')
+    if (tcField) {
+      tcField.style.display = directa ? '' : 'none'
+      tcField.classList.toggle('req', directa)
+      tcField.classList.toggle('opt', !directa)
+    }
+    syncTipoCambioSolicitud()
+  }
+
+  const syncTipoCambioSolicitud = () => {
+    const select = document.getElementById('solicitud-moneda')
+    const tcInput = document.getElementById('solicitud-tc')
+    if (!select || !tcInput) return
+    if (select.value === 'MXN') {
+      tcInput.value = '1.0000'
+      return
+    }
+    const tasa = select.selectedOptions[0]?.dataset?.tipoCambio
+    tcInput.value = tasa ? Number(tasa).toFixed(4) : ''
   }
 
   const fillTemporadas = async (selectedId) => {
@@ -459,6 +486,20 @@
       '<option value="">Seleccionar condición...</option>' +
       opciones.data.map((c) => `<option value="${c.id}">${escapeHtml(c.nombre)}</option>`).join('')
     if (selectedId) select.value = String(selectedId)
+    return select.value
+  }
+
+  const fillMonedas = async (selectedCodigo) => {
+    const opciones = await readJson(await window.apiFetch('/api/monedas/opciones'))
+    const select = document.getElementById('solicitud-moneda')
+    select.innerHTML = opciones.data
+      .map(
+        (m) =>
+          `<option value="${escapeHtml(m.codigo)}" data-tipo-cambio="${m.tipo_cambio_mxn ?? ''}">${escapeHtml(m.codigo)} — ${escapeHtml(m.nombre)}</option>`
+      )
+      .join('')
+    if (selectedCodigo) select.value = selectedCodigo
+    syncTipoCambioSolicitud()
     return select.value
   }
 
@@ -484,6 +525,7 @@
     const empresaId = await fillEmpresas()
     await fillTemporadas()
     await fillCondiciones()
+    await fillMonedas('MXN')
     await fillProveedores()
     syncFlujoSolicitud()
     await loadCentrosDistribucion(empresaId)
@@ -512,6 +554,7 @@
     const empresaId = await fillEmpresas(datos.empresa_id)
     await fillTemporadas(datos.temporada_id || undefined)
     await fillCondiciones(datos.condicion_pago_id || undefined)
+    await fillMonedas(datos.moneda || undefined)
     document.getElementById('solicitud-metodo').value = datos.metodo_pago || ''
     await fillProveedores(datos.proveedor_id || undefined)
     await loadCentrosDistribucion(empresaId)
@@ -556,6 +599,12 @@
         esDirecta && document.getElementById('solicitud-condicion').value
           ? Number(document.getElementById('solicitud-condicion').value)
           : null,
+      moneda: esDirecta ? document.getElementById('solicitud-moneda').value || null : null,
+      tipo_cambio_mxn: esDirecta
+        ? document.getElementById('solicitud-tc').value
+          ? Number(document.getElementById('solicitud-tc').value)
+          : null
+        : null,
       tipo: document.getElementById('solicitud-tipo').value,
       fecha_solicitud: document.getElementById('solicitud-fecha').value,
       fecha_requerida: document.getElementById('solicitud-requerida').value || null,
@@ -989,6 +1038,7 @@
   })
 
   document.getElementById('solicitud-flujo')?.addEventListener('change', syncFlujoSolicitud)
+  document.getElementById('solicitud-moneda')?.addEventListener('change', syncTipoCambioSolicitud)
 
   tbody.addEventListener('click', (event) => {
     const ver = event.target.closest('[data-ver]')

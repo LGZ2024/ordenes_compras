@@ -190,8 +190,8 @@
               <label class="req">Moneda
                 <select id="cotizacion-moneda" required></select>
               </label>
-              <label class="full opt" id="cotizacion-tc-field">Tipo de cambio a MXN
-                <input type="number" id="cotizacion-tc" min="0" step="0.0001" placeholder="Requerido si la moneda no es MXN">
+              <label class="full" id="cotizacion-tc-field"><span>Tipo de cambio a MXN <span class="help-tip" tabindex="0" aria-label="Ayuda tipo de cambio" data-tip="Se toma del catálogo de Monedas (4 decimales). Configúralo en Monedas.">?</span></span>
+                <input type="number" id="cotizacion-tc" min="0" step="0.0001" readonly placeholder="Se configura en Monedas">
               </label>
               <label class="req"><span>Fecha de vigencia <span class="help-tip" tabindex="0" aria-label="Ayuda Fecha de vigencia" data-tip="Requerido para recibir la cotización.">?</span></span>
                 <input type="date" id="cotizacion-vigencia" required>

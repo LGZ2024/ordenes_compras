@@ -29,7 +29,23 @@ export async function getMoneda(codigo) {
   return moneda
 }
 
+export async function resolverMonedaYTipoCambio(codigo) {
+  const cod = String(codigo || 'MXN')
+    .trim()
+    .toUpperCase()
+  const moneda = await Moneda.findByPk(cod)
+  if (!moneda) throw new NotFoundError('Moneda no encontrada', { codigo: cod })
+  if (!moneda.activo) throw new ValidationError('La moneda está inactiva')
+  if (cod === 'MXN') return { moneda: moneda.toJSON(), tipo_cambio_mxn: 1 }
+  const tipoCambio = Number(moneda.tipo_cambio_mxn)
+  if (!(tipoCambio > 0)) {
+    throw new ValidationError(`Configura el tipo de cambio de ${cod} en el catálogo de Monedas`)
+  }
+  return { moneda: moneda.toJSON(), tipo_cambio_mxn: Number(tipoCambio.toFixed(4)) }
+}
+
 export async function createMoneda(data) {
+  if (data.codigo === 'MXN') data.tipo_cambio_mxn = 1
   try {
     return await Moneda.create(data)
   } catch (error) {
@@ -43,6 +59,7 @@ export async function updateMoneda(codigo, data) {
     throw new ValidationError('El código de la moneda no se puede cambiar')
   }
   delete data.codigo
+  if (moneda.codigo === 'MXN') data.tipo_cambio_mxn = 1
   Object.assign(moneda, data)
   try {
     await moneda.save()
@@ -63,6 +80,6 @@ export async function monedasOpciones() {
   return Moneda.findAll({
     where: { activo: true },
     order: [['codigo', 'ASC']],
-    attributes: ['codigo', 'nombre', 'simbolo']
+    attributes: ['codigo', 'nombre', 'simbolo', 'tipo_cambio_mxn']
   })
 }

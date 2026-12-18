@@ -27,7 +27,8 @@
               <th>Código</th>
               <th>Nombre</th>
               <th>Símbolo</th>
-              <th>Decimales</th>
+              <th>Tipo de cambio</th>
+            <th>Decimales</th>
               <th>Activo</th>
               <th>Acciones</th>
             </tr>
@@ -53,6 +54,9 @@
           </label>
           <label class="opt">Símbolo
             <input type="text" id="moneda-simbolo" maxlength="8">
+          </label>
+          <label>Tipo de cambio a MXN (4 decimales) <span class="help-tip" tabindex="0" aria-label="Ayuda: tipo de cambio" data-tip="Tasa configurada aquí; cotizaciones y solicitudes directas la toman automáticamente (MXN = 1).">?</span>
+            <input type="number" id="moneda-tipo-cambio" min="0" step="0.0001" placeholder="17.2500">
           </label>
           <label class="opt">Decimales (0-4)
             <input type="number" id="moneda-decimales" min="0" max="4" value="2">

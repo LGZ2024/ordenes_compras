@@ -21,6 +21,7 @@ import { Producto } from '../models/productos.js'
 import { Proveedor } from '../models/proveedores.js'
 import { Temporada } from '../models/temporadas.js'
 import { CondicionPago } from '../models/condiciones_pago.js'
+import { Moneda } from '../models/monedas.js'
 
 const describeDb = process.env.RUN_DB_TESTS === '1' ? describe : describe.skip
 
@@ -302,6 +303,7 @@ describeDb('solicitudes HTTP', () => {
         body: buildCreate({
           requiere_cotizacion: false,
           proveedor_id: proveedorSol.id,
+          moneda: 'MXN',
           conceptos: [
             {
               descripcion: 'Directa sin precio',
@@ -335,6 +337,19 @@ describeDb('solicitudes HTTP', () => {
         where: { nombre: 'Contado' },
         defaults: { nombre: 'Contado', dias_credito: 0, activo: true }
       })
+      const [monedaUsd] = await Moneda.findOrCreate({
+        where: { codigo: 'TSL' },
+        defaults: {
+          codigo: 'TSL',
+          nombre: 'Moneda prueba solicitudes',
+          tipo_cambio_mxn: 17.1234,
+          activo: true
+        }
+      })
+      if (Number(monedaUsd.tipo_cambio_mxn) !== 17.1234) {
+        monedaUsd.tipo_cambio_mxn = 17.1234
+        await monedaUsd.save()
+      }
       const directaConImpuesto = await fetch(`${base}/api/solicitudes`, {
         method: 'POST',
         headers: userS.headers,
@@ -343,6 +358,7 @@ describeDb('solicitudes HTTP', () => {
           requiere_cotizacion: false,
           proveedor_id: proveedorSol.id,
           metodo_pago: 'transferencia',
+          moneda: 'TSL',
           condicion_pago_id: condicionSol.id,
           conceptos: [
             {
@@ -367,6 +383,8 @@ describeDb('solicitudes HTTP', () => {
       const directaImpBody = (await directaConImpuesto.json()).data
       expect(directaImpBody.conceptos[0].impuestosDetalle).toHaveLength(1)
       expect(Number(directaImpBody.conceptos[0].impuestosDetalle[0].importe)).toBe(32)
+      expect(directaImpBody.moneda).toBe('TSL')
+      expect(Number(directaImpBody.tipo_cambio_mxn)).toBe(17.1234)
       const centroFlujo = await CentroCosto.create({
         empresa_id: empresaA.id,
         clave: `CAF${suffix % 10000}`,

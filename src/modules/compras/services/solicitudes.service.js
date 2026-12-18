@@ -15,6 +15,7 @@ import { ConceptoSolicitudImpuesto } from '../../../models/conceptos_solicitud_i
 import { Temporada } from '../../../models/temporadas.js'
 import { CondicionPago } from '../../../models/condiciones_pago.js'
 import { assertTemporadaActiva } from '../../catalogs/services/temporadas.service.js'
+import { resolverMonedaYTipoCambio } from '../../catalogs/services/monedas.service.js'
 import { Proveedor } from '../../../models/proveedores.js'
 import { PresupuestoCentroCosto } from '../../../models/presupuestos_centro_costo.js'
 import { registrarMovimiento } from './presupuestos.service.js'
@@ -106,6 +107,13 @@ const assertMetodoPagoDirecta = (metodoPago) => {
   if (metodoPago == null) {
     throw new ValidationError('metodo_pago es requerido en solicitud directa sin cotización')
   }
+}
+
+const assertMonedaDirecta = async (moneda) => {
+  if (moneda == null || String(moneda).trim() === '') {
+    throw new ValidationError('moneda es requerido en solicitud directa sin cotización')
+  }
+  return resolverMonedaYTipoCambio(moneda)
 }
 
 const assertPreciosDirecta = (conceptos) => {
@@ -296,11 +304,16 @@ export async function createSolicitud(data, userId) {
   const metodoPago = requiereCotizacion ? null : (data.metodo_pago ?? null)
   const condicionPagoId = requiereCotizacion ? null : (data.condicion_pago_id ?? null)
   await assertTemporadaActiva(data.temporada_id)
+  let monedaDirecta = null
+  let tipoCambioDirecta = null
   if (!requiereCotizacion) {
     await assertProveedorDirecta(proveedorId)
     assertMetodoPagoDirecta(metodoPago)
     await assertCondicionPagoActiva(condicionPagoId)
     assertPreciosDirecta(data.conceptos)
+    const resuelta = await assertMonedaDirecta(data.moneda)
+    monedaDirecta = resuelta.moneda.codigo
+    tipoCambioDirecta = resuelta.tipo_cambio_mxn
   }
 
   for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -319,6 +332,8 @@ export async function createSolicitud(data, userId) {
             proveedor_id: proveedorId,
             metodo_pago: metodoPago,
             condicion_pago_id: condicionPagoId,
+            moneda: monedaDirecta,
+            tipo_cambio_mxn: tipoCambioDirecta,
             temporada_id: data.temporada_id,
             tipo: data.tipo,
             descripcion: data.descripcion,
@@ -399,9 +414,14 @@ export async function updateSolicitud(id, data, userId) {
   const condicionPagoId = requiereCotizacion
     ? null
     : (data.condicion_pago_id ?? solicitud.condicion_pago_id ?? null)
+  let monedaDirecta = null
+  let tipoCambioDirecta = null
   if (!requiereCotizacion) {
     assertMetodoPagoDirecta(metodoPago)
     await assertCondicionPagoActiva(condicionPagoId)
+    const resuelta = await assertMonedaDirecta(data.moneda ?? solicitud.moneda ?? null)
+    monedaDirecta = resuelta.moneda.codigo
+    tipoCambioDirecta = resuelta.tipo_cambio_mxn
   }
 
   return sequelize.transaction(async (transaction) => {
@@ -424,6 +444,8 @@ export async function updateSolicitud(id, data, userId) {
     actual.proveedor_id = proveedorId
     actual.metodo_pago = metodoPago
     actual.condicion_pago_id = condicionPagoId
+    actual.moneda = monedaDirecta
+    actual.tipo_cambio_mxn = tipoCambioDirecta
     actual.temporada_id = temporadaId
     if (actual.justificacion == null) actual.justificacion = ''
     actual.updated_at = new Date()

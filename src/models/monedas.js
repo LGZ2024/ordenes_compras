@@ -15,6 +15,10 @@ const monedasConfig = {
     type: DataTypes.STRING(8),
     allowNull: true
   },
+  tipo_cambio_mxn: {
+    type: DataTypes.DECIMAL(12, 4),
+    allowNull: true
+  },
   decimales: {
     type: DataTypes.TINYINT,
     allowNull: false,

@@ -8,6 +8,7 @@ export const createMonedaSchema = z.object({
     .regex(/^[A-Z]{3}$/, 'Debe ser de3 letras mayúsculas'),
   nombre: z.string().trim().min(1).max(80),
   simbolo: z.string().trim().max(8).nullable().optional(),
+  tipo_cambio_mxn: z.number().gt(0).nullable().optional(),
   decimales: z.number().int().min(0).max(4).optional(),
   activo: z.boolean().optional()
 })

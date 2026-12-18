@@ -703,6 +703,7 @@ describeDb('ordenes HTTP', () => {
           requiere_cotizacion: false,
           proveedor_id: proveedor.id,
           metodo_pago: 'contado',
+          moneda: 'MXN',
           condicion_pago_id: cond.id,
           tipo: 'material',
           temporada_id: temporada.id,

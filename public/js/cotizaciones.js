@@ -411,16 +411,22 @@
   }
 
   const syncTipoCambio = () => {
-    const moneda = document.getElementById('cotizacion-moneda').value
+    const monedaSelect = document.getElementById('cotizacion-moneda')
+    const moneda = monedaSelect.value
     const tcField = document.getElementById('cotizacion-tc-field')
     const tcInput = document.getElementById('cotizacion-tc')
     const esMxn = moneda === 'MXN'
     tcField.hidden = esMxn
     tcField.classList.toggle('req', !esMxn)
     tcField.classList.toggle('opt', esMxn)
-    tcInput.required = !esMxn
-    tcInput.disabled = esMxn
-    if (esMxn) tcInput.value = ''
+    tcInput.required = false
+    tcInput.readOnly = true
+    if (esMxn) {
+      tcInput.value = '1.0000'
+    } else {
+      const tasa = monedaSelect.selectedOptions[0]?.dataset?.tipoCambio
+      tcInput.value = tasa ? Number(tasa).toFixed(4) : ''
+    }
   }
 
   const validateAppliedReferenceCurrency = () => {
@@ -532,7 +538,7 @@
     monedaSelect.innerHTML = monedas.data
       .map(
         (m) =>
-          `<option value="${escapeHtml(m.codigo)}">${escapeHtml(m.codigo)} — ${escapeHtml(m.nombre)}</option>`
+          `<option value="${escapeHtml(m.codigo)}" data-tipo-cambio="${m.tipo_cambio_mxn ?? ''}">${escapeHtml(m.codigo)} — ${escapeHtml(m.nombre)}</option>`
       )
       .join('')
     monedaSelect.value = editando ? cot.moneda || 'MXN' : 'MXN'

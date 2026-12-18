@@ -13,6 +13,7 @@ import { UnidadMedida } from '../../../models/unidades_medidas.js'
 import { parseListQuery } from '../../../shared/utils/listQuery.js'
 import { assertEmpresaAsignada, empresaScope } from '../../../shared/utils/empresaAccess.js'
 import { toConflict } from '../../../shared/utils/toConflict.js'
+import { resolverMonedaYTipoCambio } from '../../catalogs/services/monedas.service.js'
 import { ConflictError, NotFoundError, ValidationError } from '../../../shared/utils/CustomError.js'
 
 const round4 = (value) => Number(value.toFixed(4))
@@ -202,11 +203,10 @@ export async function createCotizacion(data, userId) {
   if (!proveedor) throw new NotFoundError('Proveedor no encontrado', { id: data.proveedor_id })
   if (!proveedor.activo) throw new ValidationError('El proveedor está inactivo')
 
-  const moneda = data.moneda || 'MXN'
-  const tipoCambio = moneda === 'MXN' ? 1 : data.tipo_cambio_mxn
-  if (!tipoCambio) {
-    throw new ValidationError('tipo_cambio_mxn es requerido para monedas distintas de MXN')
-  }
+  const { tipo_cambio_mxn: tipoCambio } = await resolverMonedaYTipoCambio(data.moneda || 'MXN')
+  const moneda = String(data.moneda || 'MXN')
+    .trim()
+    .toUpperCase()
 
   const built = buildConceptos(data.conceptos)
   const subtotal = round4(built.reduce((acc, c) => acc + c.base, 0))
@@ -439,17 +439,10 @@ export async function updateCotizacion(id, data, userId) {
       await assertCitasValidas(cotizacion.solicitud_id, data.conceptos)
     }
 
-    const moneda = data.moneda ?? cotizacion.moneda
-    let tipoCambio
-    if (moneda === 'MXN') {
-      tipoCambio = 1
-    } else if (data.tipo_cambio_mxn !== undefined && data.tipo_cambio_mxn !== null) {
-      tipoCambio = data.tipo_cambio_mxn
-    } else if (cotizacion.moneda !== 'MXN' && Number(cotizacion.tipo_cambio_mxn) > 0) {
-      tipoCambio = Number(cotizacion.tipo_cambio_mxn)
-    } else {
-      throw new ValidationError('tipo_cambio_mxn es requerido para monedas distintas de MXN')
-    }
+    const moneda = String(data.moneda ?? cotizacion.moneda)
+      .trim()
+      .toUpperCase()
+    const { tipo_cambio_mxn: tipoCambio } = await resolverMonedaYTipoCambio(moneda)
 
     const built = data.conceptos ? buildConceptos(data.conceptos) : null
     const subtotal = built

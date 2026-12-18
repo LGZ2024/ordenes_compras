@@ -44,6 +44,7 @@
         <td>${escapeHtml(row.codigo)}</td>
         <td>${escapeHtml(row.nombre)}</td>
         <td>${escapeHtml(row.simbolo || '')}</td>
+        <td>${row.tipo_cambio_mxn != null ? Number(row.tipo_cambio_mxn).toFixed(4) : '—'}</td>
         <td>${row.decimales}</td>
         <td>${row.activo ? 'Sí' : 'No'}</td>
         <td>
@@ -70,6 +71,8 @@
     document.getElementById('moneda-nombre').value = moneda.data.nombre
     document.getElementById('moneda-simbolo').value = moneda.data.simbolo || ''
     document.getElementById('moneda-decimales').value = moneda.data.decimales
+    document.getElementById('moneda-tipo-cambio').value =
+      moneda.data.tipo_cambio_mxn != null ? Number(moneda.data.tipo_cambio_mxn).toFixed(4) : ''
     document.getElementById('moneda-activo').checked = moneda.data.activo
     dialog.showModal()
   }
@@ -81,6 +84,10 @@
       codigo: document.getElementById('moneda-codigo').value.toUpperCase(),
       nombre: document.getElementById('moneda-nombre').value,
       simbolo: document.getElementById('moneda-simbolo').value || null,
+      tipo_cambio_mxn: (() => {
+        const v = document.getElementById('moneda-tipo-cambio').value
+        return v === '' ? null : Number(Number(v).toFixed(4))
+      })(),
       decimales: Number(document.getElementById('moneda-decimales').value),
       activo: document.getElementById('moneda-activo').checked
     }

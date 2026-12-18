@@ -98,6 +98,13 @@ const flujoDirectoRefine = (data, ctx) => {
       message: 'metodo_pago es requerido en solicitud directa sin cotización'
     })
   }
+  if (data.moneda == null || data.moneda === '') {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['moneda'],
+      message: 'moneda es requerido en solicitud directa sin cotización'
+    })
+  }
   if (data.proveedor_id == null) {
     ctx.addIssue({
       code: 'custom',
@@ -125,6 +132,13 @@ export const createSolicitudSchema = z
     proveedor_id: idSchema.nullable().optional(),
     metodo_pago: z.enum(['transferencia', 'deposito', 'contado']).nullable().optional(),
     condicion_pago_id: idSchema.nullable().optional(),
+    moneda: z
+      .string()
+      .trim()
+      .regex(/^[A-Z]{3}$/)
+      .nullable()
+      .optional(),
+    tipo_cambio_mxn: z.number().gt(0).nullable().optional(),
     tipo: z.enum(['material', 'servicio']),
     descripcion: z.string().trim().min(1),
     justificacion: z.string().trim().max(2000).nullable().optional(),
@@ -144,6 +158,13 @@ export const updateSolicitudSchema = z
     proveedor_id: idSchema.nullable().optional(),
     metodo_pago: z.enum(['transferencia', 'deposito', 'contado']).nullable().optional(),
     condicion_pago_id: idSchema.nullable().optional(),
+    moneda: z
+      .string()
+      .trim()
+      .regex(/^[A-Z]{3}$/)
+      .nullable()
+      .optional(),
+    tipo_cambio_mxn: z.number().gt(0).nullable().optional(),
     tipo: z.enum(['material', 'servicio']).optional(),
     descripcion: z.string().trim().min(1).optional(),
     justificacion: z.string().trim().max(2000).nullable().optional(),
@@ -167,6 +188,13 @@ export const updateSolicitudSchema = z
         code: 'custom',
         path: ['metodo_pago'],
         message: 'metodo_pago es requerido en solicitud directa sin cotización'
+      })
+    }
+    if (data.moneda === null || data.moneda === '') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['moneda'],
+        message: 'moneda es requerido en solicitud directa sin cotización'
       })
     }
     if (data.proveedor_id === null) {

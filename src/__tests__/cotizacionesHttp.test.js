@@ -26,6 +26,7 @@ import { SolicitudCompra } from '../models/solicitudes_compras.js'
 import { Cotizacion } from '../models/cotizaciones.js'
 import { ProveedorProducto } from '../models/proveedor_productos.js'
 import { CondicionPago } from '../models/condiciones_pago.js'
+import { Moneda } from '../models/monedas.js'
 
 const describeDb = process.env.RUN_DB_TESTS === '1' ? describe : describe.skip
 
@@ -556,13 +557,23 @@ describeDb('cotizaciones HTTP', () => {
       expect(sinCita.status).toBe(400)
       expect((await sinCita.json()).message).toContain('citar un renglón')
 
-      // 2f) update MXN→extranjera sin tipo_cambio →400 (I17)
+      // 2f) update MXN→extranjera sin tasa en Monedas →400 (I17)
+      const monedaUsd = await Moneda.findByPk('USD')
+      const tasaPrevia = monedaUsd?.tipo_cambio_mxn ?? null
+      if (monedaUsd) {
+        monedaUsd.tipo_cambio_mxn = null
+        await monedaUsd.save()
+      }
       const usdTc = await fetch(`${base}/api/cotizaciones/${cot.id}`, {
         method: 'PATCH',
         headers: cotS.headers,
         body: JSON.stringify({ moneda: 'USD' })
       })
       expect(usdTc.status).toBe(400)
+      if (monedaUsd) {
+        monedaUsd.tipo_cambio_mxn = tasaPrevia
+        await monedaUsd.save()
+      }
 
       // M10c: recibir (borrador->recibida) con guards
       const cotRRes = await fetch(`${base}/api/cotizaciones`, {

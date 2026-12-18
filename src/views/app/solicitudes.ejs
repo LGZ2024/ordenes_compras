@@ -185,6 +185,12 @@
               <label class="opt" id="solicitud-condicion-field" style="display: none">Condición de pago
                 <select id="solicitud-condicion"></select>
               </label>
+              <label class="opt" id="solicitud-moneda-field" style="display: none">Moneda
+                <select id="solicitud-moneda"></select>
+              </label>
+              <label class="opt" id="solicitud-tc-field" style="display: none"><span>Tipo de cambio a MXN <span class="help-tip" tabindex="0" aria-label="Ayuda tipo de cambio" data-tip="Se toma del catálogo de Monedas (4 decimales).">?</span></span>
+                <input type="number" id="solicitud-tc" min="0" step="0.0001" readonly placeholder="Se configura en Monedas">
+              </label>
             </div>
             <label style="display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; font-weight: 500; color: #495057; margin-top: 12px;" class="req">Descripción
               <textarea id="solicitud-descripcion" required maxlength="2000" rows="2" style="padding: 8px 10px; border: 1px solid #ced4da; border-radius: 6px; font-size: 0.9rem; width: 100%; box-sizing: border-box; resize: vertical; min-height: 60px;"></textarea>
