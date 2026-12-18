@@ -3,6 +3,7 @@ import {
   cancelarOrden,
   completarOrden,
   createOrden,
+  createOrdenDesdeSolicitudDirecta,
   decidirAprobacion,
   deleteOrden,
   enviarAprobacion,
@@ -32,6 +33,14 @@ export const ordenesController = {
     return created(
       res,
       await createOrden(req.body, req.currentUser.id),
+      'Orden creada exitosamente'
+    )
+  },
+
+  async createDesdeSolicitud(req, res) {
+    return created(
+      res,
+      await createOrdenDesdeSolicitudDirecta(req.body, req.currentUser.id),
       'Orden creada exitosamente'
     )
   },

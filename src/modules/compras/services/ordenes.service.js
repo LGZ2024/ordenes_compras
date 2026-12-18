@@ -9,6 +9,7 @@ import { Cotizacion } from '../../../models/cotizaciones.js'
 import { ConceptoCotizacion } from '../../../models/conceptos_cotizacion.js'
 import { ConceptoCotizacionImpuesto } from '../../../models/conceptos_cotizacion_impuestos.js'
 import { SolicitudCompra } from '../../../models/solicitudes_compras.js'
+import { ConceptoSolicitud } from '../../../models/conceptos_solicituds.js'
 import { DistribucionCentroCosto } from '../../../models/distribuciones_centro_costo.js'
 import { PresupuestoCentroCosto } from '../../../models/presupuestos_centro_costo.js'
 import { HistorialEstado } from '../../../models/historial_estados.js'
@@ -327,6 +328,134 @@ export async function createOrden(data, userId) {
     }
   }
   throw new ConflictError('No se pudo generar el folio, intente de nuevo')
+}
+
+export async function createOrdenDesdeSolicitudDirecta(data, userId) {
+  const cotizacionInterna = await sequelize.transaction(async (transaction) => {
+    const solicitud = await SolicitudCompra.findByPk(data.solicitud_id, {
+      include: [{ model: ConceptoSolicitud, as: 'conceptos' }],
+      transaction,
+      lock: transaction.LOCK.UPDATE
+    })
+    if (!solicitud) throw new NotFoundError('Solicitud no encontrada', { id: data.solicitud_id })
+    await assertEmpresaAsignada(solicitud.empresa_id, userId)
+    if (solicitud.requiere_cotizacion) {
+      throw new ValidationError('La solicitud requiere cotización; no aplica orden directa')
+    }
+    if (!['aprobada', 'proveedor_seleccionado'].includes(solicitud.estado)) {
+      throw new ConflictError('La solicitud debe estar aprobada para generar orden directa')
+    }
+    if (solicitud.proveedor_id == null) {
+      throw new ValidationError('proveedor_id es requerido en solicitud directa')
+    }
+    const ordenActiva = await OrdenCompra.findOne({
+      where: {
+        solicitud_id: solicitud.id,
+        estado: { [Op.notIn]: ['cancelada', 'rechazada'] }
+      },
+      transaction
+    })
+    if (ordenActiva) {
+      throw new ConflictError('La solicitud ya tiene una orden de compra activa')
+    }
+    const conceptos = solicitud.conceptos || []
+    if (!conceptos.length) {
+      throw new ValidationError('La solicitud debe contener al menos un concepto')
+    }
+    if (conceptos.some((c) => c.precio_estimado == null || Number(c.precio_estimado) <= 0)) {
+      throw new ValidationError('Todos los conceptos directos requieren precio mayor a 0')
+    }
+    const numeroCotizacion = `DIRECTA-${solicitud.folio}`
+    let cotizacion = await Cotizacion.findOne({
+      where: { solicitud_id: solicitud.id, numero_cotizacion: numeroCotizacion },
+      transaction
+    })
+    if (!cotizacion) {
+      const subtotal = round4(
+        conceptos.reduce((acc, c) => acc + Number(c.cantidad) * Number(c.precio_estimado), 0)
+      )
+      cotizacion = await Cotizacion.create(
+        {
+          solicitud_id: solicitud.id,
+          proveedor_id: solicitud.proveedor_id,
+          numero_cotizacion: numeroCotizacion,
+          fecha_cotizacion: data.fecha_orden,
+          fecha_vigencia: null,
+          dias_entrega: null,
+          condicion_pago_id: null,
+          moneda: conceptos[0].moneda_estimacion || 'MXN',
+          tipo_cambio_mxn: conceptos[0].tipo_cambio_mxn_estimado || 1,
+          subtotal,
+          impuestos: 0,
+          retenciones: 0,
+          total: subtotal,
+          estado: 'seleccionada'
+        },
+        { transaction }
+      )
+      await ConceptoCotizacion.bulkCreate(
+        conceptos.map((c) => ({
+          cotizacion_id: cotizacion.id,
+          concepto_solicitud_id: c.id,
+          tipo_concepto: c.tipo_concepto,
+          producto_id: c.producto_id ?? null,
+          servicio_id: c.servicio_id ?? null,
+          unidad_medida_id: c.unidad_medida_id ?? null,
+          descripcion: c.descripcion,
+          cantidad: c.cantidad,
+          precio_unitario: c.precio_estimado,
+          impuestos: 0,
+          retenciones: 0,
+          total: round4(Number(c.cantidad) * Number(c.precio_estimado))
+        })),
+        { transaction }
+      )
+      await writeHistorialOrden(
+        'cotizacion',
+        cotizacion.id,
+        null,
+        'seleccionada',
+        userId,
+        'Cotización interna de solicitud directa',
+        transaction
+      )
+    }
+    if (solicitud.estado === 'aprobada') {
+      const anterior = solicitud.estado
+      solicitud.estado = 'proveedor_seleccionado'
+      await solicitud.save({ transaction })
+      await writeHistorialOrden(
+        'solicitud',
+        solicitud.id,
+        anterior,
+        'proveedor_seleccionado',
+        userId,
+        'Solicitud directa lista para orden',
+        transaction
+      )
+    }
+    return cotizacion
+  })
+
+  const conceptosCotizacion = await ConceptoCotizacion.findAll({
+    where: { cotizacion_id: cotizacionInterna.id },
+    attributes: ['id', 'concepto_solicitud_id', 'cantidad']
+  })
+  const cantidadPorSolicitud = new Map(
+    (data.conceptos || []).map((c) => [Number(c.concepto_solicitud_id), Number(c.cantidad)])
+  )
+  return createOrden(
+    {
+      cotizacion_id: cotizacionInterna.id,
+      fecha_orden: data.fecha_orden,
+      fecha_entrega: data.fecha_entrega ?? null,
+      conceptos: conceptosCotizacion.map((c) => ({
+        concepto_cotizacion_id: c.id,
+        cantidad: cantidadPorSolicitud.get(Number(c.concepto_solicitud_id)) ?? Number(c.cantidad)
+      }))
+    },
+    userId
+  )
 }
 
 export async function listOrdenes(query, userId) {
@@ -1064,8 +1193,11 @@ export async function ordenesOpcionesSolicitudes(userId) {
   if (scope.vacio) return []
 
   const solicitudes = await SolicitudCompra.findAll({
-    where: { empresa_id: scope.ids, estado: 'proveedor_seleccionado' },
-    attributes: ['id', 'folio', 'empresa_id'],
+    where: {
+      empresa_id: scope.ids,
+      estado: { [Op.in]: ['proveedor_seleccionado', 'aprobada'] }
+    },
+    attributes: ['id', 'folio', 'empresa_id', 'requiere_cotizacion', 'proveedor_id'],
     order: [['id', 'DESC']]
   })
   if (!solicitudes.length) return []
@@ -1098,8 +1230,6 @@ export async function ordenesOpcionesSolicitudes(userId) {
       }
     ]
   })
-  if (!quotes.length) return []
-
   // Excluir solicitudes con orden activa (evita entradas que harían409)
   const conOrden = await OrdenCompra.findAll({
     where: {
@@ -1110,7 +1240,6 @@ export async function ordenesOpcionesSolicitudes(userId) {
   })
   const bloqueadas = new Set(conOrden.map((o) => o.solicitud_id))
   const quotesValidas = quotes.filter((q) => !bloqueadas.has(q.solicitud_id))
-  if (!quotesValidas.length) return []
   const quoteIds = quotesValidas.map((q) => q.id)
 
   const conceptos = await ConceptoCotizacion.findAll({
@@ -1137,7 +1266,7 @@ export async function ordenesOpcionesSolicitudes(userId) {
     conceptosPorQuote.get(key).push(concepto.toJSON())
   }
 
-  return quotesValidas.map((quote) => {
+  const resultado = quotesValidas.map((quote) => {
     const solicitud = solicitudesPorId.get(quote.solicitud_id)
     return {
       solicitud_id: quote.solicitud_id,
@@ -1155,6 +1284,62 @@ export async function ordenesOpcionesSolicitudes(userId) {
       conceptos: conceptosPorQuote.get(quote.id) || []
     }
   })
+
+  const directas = solicitudes.filter(
+    (s) =>
+      !s.requiere_cotizacion &&
+      s.proveedor_id != null &&
+      !bloqueadas.has(s.id) &&
+      !quotesValidas.some((q) => q.solicitud_id === s.id)
+  )
+  if (directas.length) {
+    const conceptosSol = await ConceptoSolicitud.findAll({
+      where: { solicitud_id: directas.map((s) => s.id) },
+      attributes: [
+        'id',
+        'solicitud_id',
+        'descripcion',
+        'cantidad',
+        'tipo_concepto',
+        'producto_id',
+        'servicio_id',
+        'precio_estimado',
+        'unidad_medida_id'
+      ]
+    })
+    const proveedores = await Proveedor.findAll({
+      where: { id: [...new Set(directas.map((s) => s.proveedor_id))] },
+      attributes: ['id', 'razon_social']
+    })
+    const proveedorPorId = new Map(proveedores.map((p) => [p.id, p]))
+    const conceptosPorSolicitud = new Map()
+    for (const c of conceptosSol) {
+      const key = c.solicitud_id
+      if (!conceptosPorSolicitud.has(key)) conceptosPorSolicitud.set(key, [])
+      conceptosPorSolicitud.get(key).push({
+        id: c.id,
+        descripcion: c.descripcion,
+        cantidad: Number(c.cantidad),
+        tipo_concepto: c.tipo_concepto,
+        producto_id: c.producto_id,
+        servicio_id: c.servicio_id,
+        precio_unitario: Number(c.precio_estimado || 0),
+        unidad_medida_id: c.unidad_medida_id
+      })
+    }
+    resultado.push(
+      ...directas.map((s) => ({
+        solicitud_id: s.id,
+        folio: s.folio,
+        empresa_id: s.empresa_id,
+        proveedor: proveedorPorId.get(s.proveedor_id) || null,
+        cotizacion: null,
+        es_directa: true,
+        conceptos: conceptosPorSolicitud.get(s.id) || []
+      }))
+    )
+  }
+  return resultado
 }
 
 export async function ordenesAprobadoresOpciones(empresaId, userId) {

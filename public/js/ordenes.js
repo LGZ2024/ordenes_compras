@@ -97,7 +97,7 @@
       opciones.data
         .map(
           (o) =>
-            `<option value="${o.solicitud_id}">${escapeHtml(o.folio)} — ${escapeHtml(o.proveedor.razon_social)}</option>`
+            `<option value="${o.solicitud_id}">${escapeHtml(o.folio)} — ${escapeHtml(o.proveedor?.razon_social || '')}${o.es_directa ? ' (directa)' : ''}</option>`
         )
         .join('')
     dialog.showModal()
@@ -112,11 +112,13 @@
       cont.innerHTML = ''
       return
     }
-    info.innerHTML = `<p><strong>Cotización:</strong> ${escapeHtml(
-      opcion.cotizacion.numero_cotizacion || `#${opcion.cotizacion.id}`
-    )} — ${escapeHtml(opcion.cotizacion.moneda)} · vigencia ${escapeHtml(
-      opcion.cotizacion.fecha_vigencia || 'sin límite'
-    )}</p>`
+    info.innerHTML = opcion.es_directa
+      ? `<p><strong>Solicitud directa sin cotización</strong> — ${escapeHtml(opcion.proveedor?.razon_social || '')}</p>`
+      : `<p><strong>Cotización:</strong> ${escapeHtml(
+          opcion.cotizacion.numero_cotizacion || `#${opcion.cotizacion.id}`
+        )} — ${escapeHtml(opcion.cotizacion.moneda)} · vigencia ${escapeHtml(
+          opcion.cotizacion.fecha_vigencia || 'sin límite'
+        )}</p>`
     cont.innerHTML = opcion.conceptos
       .map(
         (c) => `
@@ -137,22 +139,34 @@
       toast('Selecciona una solicitud', false)
       return
     }
-    const conceptos = [...document.querySelectorAll('#orden-conceptos .accion-fila')].map(
-      (row) => ({
-        concepto_cotizacion_id: Number(row.dataset.cc),
-        cantidad: Number(row.querySelector('[data-cc-cantidad]').value)
-      })
+    const conceptos = [...document.querySelectorAll('#orden-conceptos .accion-fila')].map((row) =>
+      opcion.es_directa
+        ? {
+            concepto_solicitud_id: Number(row.dataset.cc),
+            cantidad: Number(row.querySelector('[data-cc-cantidad]').value)
+          }
+        : {
+            concepto_cotizacion_id: Number(row.dataset.cc),
+            cantidad: Number(row.querySelector('[data-cc-cantidad]').value)
+          }
     )
     try {
       await readJson(
-        await window.apiFetch('/api/ordenes', {
+        await window.apiFetch(opcion.es_directa ? '/api/ordenes/desde-solicitud' : '/api/ordenes', {
           method: 'POST',
-          body: {
-            cotizacion_id: opcion.cotizacion.id,
-            fecha_orden: document.getElementById('orden-fecha').value,
-            fecha_entrega: document.getElementById('orden-entrega').value || null,
-            conceptos
-          }
+          body: opcion.es_directa
+            ? {
+                solicitud_id: Number(opcion.solicitud_id),
+                fecha_orden: document.getElementById('orden-fecha').value,
+                fecha_entrega: document.getElementById('orden-entrega').value || null,
+                conceptos
+              }
+            : {
+                cotizacion_id: opcion.cotizacion.id,
+                fecha_orden: document.getElementById('orden-fecha').value,
+                fecha_entrega: document.getElementById('orden-entrega').value || null,
+                conceptos
+              }
         })
       )
       toast('Orden creada')

@@ -92,7 +92,7 @@ const assertPreciosDirecta = (conceptos) => {
   }
 }
 
-const sinDistribuciones = ({ distribuciones, ...resto }) => resto
+const sinDistribuciones = ({ distribuciones: _distribuciones, ...resto }) => resto
 
 const assertRepartoValido = async (reparto, empresaId) => {
   const total = reparto.reduce((suma, fila) => suma + Number(fila.porcentaje), 0)

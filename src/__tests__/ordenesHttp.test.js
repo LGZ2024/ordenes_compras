@@ -681,6 +681,59 @@ describeDb('ordenes HTTP', () => {
       // quote con fecha_vigencia vencida NO se ofrece (evita entradas muertas)
       expect(ops.some((o) => o.solicitud_id === cotVig.solicitud_id)).toBe(false)
 
+      // ============ F2) orden directa sin cotizacion ============
+      const solDirectaRes = await fetch(`${base}/api/solicitudes`, {
+        method: 'POST',
+        headers: S,
+        body: JSON.stringify({
+          empresa_id: empresa.id,
+          centro_costo_id: centro.id,
+          requiere_cotizacion: false,
+          proveedor_id: proveedor.id,
+          tipo: 'material',
+          descripcion: `Ord E2E Directa ${suffix}`,
+          justificacion: 'Compra directa',
+          fecha_solicitud: '2026-12-12',
+          conceptos: [
+            {
+              descripcion: 'Directo',
+              tipo_concepto: 'producto',
+              producto_id: producto.id,
+              cantidad: 2,
+              precio_estimado: 100
+            }
+          ]
+        })
+      })
+      expect(solDirectaRes.status).toBe(201)
+      const solDirectaId = (await solDirectaRes.json()).data.id
+      const aprobarDirecta = await fetch(`${base}/api/solicitudes/${solDirectaId}/aprobar`, {
+        method: 'POST',
+        headers: S
+      })
+      expect(aprobarDirecta.status).toBe(200)
+      const opsDirecta = (
+        await (await fetch(`${base}/api/ordenes/opciones-solicitudes`, { headers: S })).json()
+      ).data
+      const opcionDirecta = opsDirecta.find((o) => o.solicitud_id === solDirectaId)
+      expect(opcionDirecta).toBeTruthy()
+      expect(opcionDirecta.es_directa).toBe(true)
+      const ordenDirectaRes = await fetch(`${base}/api/ordenes/desde-solicitud`, {
+        method: 'POST',
+        headers: S,
+        body: JSON.stringify({ solicitud_id: solDirectaId, fecha_orden: '2026-12-12' })
+      })
+      expect(ordenDirectaRes.status).toBe(201)
+      const ordenDirecta = (await ordenDirectaRes.json()).data
+      expect(ordenDirecta.cotizacion_id).toBeTruthy()
+      expect(Number(ordenDirecta.total)).toBe(200)
+      const ordenDirecta2 = await fetch(`${base}/api/ordenes/desde-solicitud`, {
+        method: 'POST',
+        headers: S,
+        body: JSON.stringify({ solicitud_id: solDirectaId, fecha_orden: '2026-12-12' })
+      })
+      expect(ordenDirecta2.status).toBe(409)
+
       // search por folio
       const searchRes = await (
         await fetch(`${base}/api/ordenes?search=${encodeURIComponent(edgeData.folio)}`, {

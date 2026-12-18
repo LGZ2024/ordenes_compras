@@ -19,6 +19,21 @@ export const createOrdenSchema = z.object({
     .min(1)
 })
 
+export const createOrdenDirectaSchema = z.object({
+  solicitud_id: idSchema,
+  fecha_orden: fecha,
+  fecha_entrega: fecha.nullable().optional(),
+  conceptos: z
+    .array(
+      z.object({
+        concepto_solicitud_id: idSchema,
+        cantidad: z.number().positive().multipleOf(0.01)
+      })
+    )
+    .min(1)
+    .optional()
+})
+
 export const updateOrdenSchema = z
   .object({
     fecha_orden: fecha.optional(),

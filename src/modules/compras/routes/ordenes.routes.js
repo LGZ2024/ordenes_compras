@@ -8,6 +8,7 @@ import { requireAnyPermission } from '../../../shared/middleware/requireAnyPermi
 import { validateSchema } from '../../../shared/middleware/validateSchema.js'
 import {
   createOrdenSchema,
+  createOrdenDirectaSchema,
   updateOrdenSchema,
   asignarAprobacionesSchema,
   decidirAprobacionSchema
@@ -39,6 +40,12 @@ ordenesRouter.post(
   requirePermission('ordenes:gestionar'),
   validateSchema(createOrdenSchema),
   ordenesController.create
+)
+ordenesRouter.post(
+  '/desde-solicitud',
+  requirePermission('ordenes:gestionar'),
+  validateSchema(createOrdenDirectaSchema),
+  ordenesController.createDesdeSolicitud
 )
 ordenesRouter.get(
   '/:id',
