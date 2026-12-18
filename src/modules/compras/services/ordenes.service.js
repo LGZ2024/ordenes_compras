@@ -318,6 +318,11 @@ export async function createOrden(data, userId) {
           'Orden creada',
           transaction
         )
+        // Sin asignación manual: quien crea la orden es su aprobador (nivel 1)
+        await OrdenAprobacion.create(
+          { orden_compra_id: orden.id, aprobador_id: userId, nivel: 1, estado: 'pendiente' },
+          { transaction }
+        )
 
         return getOrden(orden.id, userId, transaction)
       })
@@ -808,11 +813,28 @@ export async function enviarAprobacion(ordenId, userId) {
       throw new ValidationError('La orden requiere al menos un concepto para solicitar aprobacion')
     }
 
-    const aprobaciones = await OrdenAprobacion.findAll({
+    let aprobaciones = await OrdenAprobacion.findAll({
       where: { orden_compra_id: orden.id },
       order: [['nivel', 'ASC']],
       transaction
     })
+    if (!aprobaciones.length) {
+      // Órdenes viejas sin niveles: el creador/el que envía queda como aprobador
+      await OrdenAprobacion.create(
+        {
+          orden_compra_id: orden.id,
+          aprobador_id: orden.elaborado_por || userId,
+          nivel: 1,
+          estado: 'pendiente'
+        },
+        { transaction }
+      )
+      aprobaciones = await OrdenAprobacion.findAll({
+        where: { orden_compra_id: orden.id },
+        order: [['nivel', 'ASC']],
+        transaction
+      })
+    }
     const nivelesOk =
       aprobaciones.length > 0 &&
       aprobaciones.every((a, i) => a.estado === 'pendiente' && a.nivel === i + 1)
@@ -1259,6 +1281,11 @@ export async function ordenesOpcionesSolicitudes(userId) {
         model: Proveedor,
         as: 'proveedor',
         attributes: ['id', 'razon_social']
+      },
+      {
+        model: CondicionPago,
+        as: 'condicionPago',
+        attributes: ['id', 'nombre']
       }
     ]
   })
@@ -1311,6 +1338,7 @@ export async function ordenesOpcionesSolicitudes(userId) {
         moneda: quote.moneda,
         tipo_cambio_mxn: quote.tipo_cambio_mxn,
         condicion_pago_id: quote.condicion_pago_id,
+        condicion_pago: quote.condicionPago?.nombre || null,
         fecha_vigencia: quote.fecha_vigencia
       },
       conceptos: conceptosPorQuote.get(quote.id) || []

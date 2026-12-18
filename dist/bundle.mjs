@@ -11489,6 +11489,15 @@ async function createOrden(data, userId) {
           transaction
         });
         await writeHistorialOrden('orden_compra', orden.id, null, 'borrador', userId, 'Orden creada', transaction);
+        // Sin asignación manual: quien crea la orden es su aprobador (nivel 1)
+        await _models_orden_aprobaciones_js__WEBPACK_IMPORTED_MODULE_3__/* .OrdenAprobacion */ .p.create({
+          orden_compra_id: orden.id,
+          aprobador_id: userId,
+          nivel: 1,
+          estado: 'pendiente'
+        }, {
+          transaction
+        });
         return getOrden(orden.id, userId, transaction);
       });
     } catch (error) {
@@ -12002,13 +12011,31 @@ async function enviarAprobacion(ordenId, userId) {
     if (!conceptos) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ValidationError */ .yI('La orden requiere al menos un concepto para solicitar aprobacion');
     }
-    const aprobaciones = await _models_orden_aprobaciones_js__WEBPACK_IMPORTED_MODULE_3__/* .OrdenAprobacion */ .p.findAll({
+    let aprobaciones = await _models_orden_aprobaciones_js__WEBPACK_IMPORTED_MODULE_3__/* .OrdenAprobacion */ .p.findAll({
       where: {
         orden_compra_id: orden.id
       },
       order: [['nivel', 'ASC']],
       transaction
     });
+    if (!aprobaciones.length) {
+      // Órdenes viejas sin niveles: el creador/el que envía queda como aprobador
+      await _models_orden_aprobaciones_js__WEBPACK_IMPORTED_MODULE_3__/* .OrdenAprobacion */ .p.create({
+        orden_compra_id: orden.id,
+        aprobador_id: orden.elaborado_por || userId,
+        nivel: 1,
+        estado: 'pendiente'
+      }, {
+        transaction
+      });
+      aprobaciones = await _models_orden_aprobaciones_js__WEBPACK_IMPORTED_MODULE_3__/* .OrdenAprobacion */ .p.findAll({
+        where: {
+          orden_compra_id: orden.id
+        },
+        order: [['nivel', 'ASC']],
+        transaction
+      });
+    }
     const nivelesOk = aprobaciones.length > 0 && aprobaciones.every((a, i) => a.estado === 'pendiente' && a.nivel === i + 1);
     if (!nivelesOk) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ValidationError */ .yI('La orden requiere niveles de aprobacion consecutivos y pendientes');
@@ -12375,6 +12402,10 @@ async function ordenesOpcionesSolicitudes(userId) {
       model: _models_proveedores_js__WEBPACK_IMPORTED_MODULE_16__/* .Proveedor */ .z,
       as: 'proveedor',
       attributes: ['id', 'razon_social']
+    }, {
+      model: _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_29__/* .CondicionPago */ .y,
+      as: 'condicionPago',
+      attributes: ['id', 'nombre']
     }]
   });
   // Excluir solicitudes con orden activa (evita entradas que harían409)
@@ -12416,6 +12447,7 @@ async function ordenesOpcionesSolicitudes(userId) {
         moneda: quote.moneda,
         tipo_cambio_mxn: quote.tipo_cambio_mxn,
         condicion_pago_id: quote.condicion_pago_id,
+        condicion_pago: quote.condicionPago?.nombre || null,
         fecha_vigencia: quote.fecha_vigencia
       },
       conceptos: conceptosPorQuote.get(quote.id) || []

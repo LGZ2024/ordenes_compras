@@ -113,12 +113,12 @@
       return
     }
     info.innerHTML = opcion.es_directa
-      ? `<p><strong>Solicitud directa sin cotización</strong> — ${escapeHtml(opcion.proveedor?.razon_social || '')}</p>`
+      ? `<p><strong>Solicitud directa sin cotización</strong> — ${escapeHtml(opcion.proveedor?.razon_social || '')}</p><p>El precio viene de la solicitud; quien crea la orden será su aprobador.</p>`
       : `<p><strong>Cotización:</strong> ${escapeHtml(
           opcion.cotizacion.numero_cotizacion || `#${opcion.cotizacion.id}`
-        )} — ${escapeHtml(opcion.cotizacion.moneda)} · vigencia ${escapeHtml(
+        )} — ${escapeHtml(opcion.cotizacion.moneda)} · Tipo de cambio ${escapeHtml(String(opcion.cotizacion.tipo_cambio_mxn ?? '—'))} · vigencia ${escapeHtml(
           opcion.cotizacion.fecha_vigencia || 'sin límite'
-        )}</p>`
+        )} · Condición de pago: ${escapeHtml(opcion.cotizacion.condicion_pago || '—')}</p><p><strong>Proveedor:</strong> ${escapeHtml(opcion.proveedor?.razon_social || '')}</p>`
     cont.innerHTML = opcion.conceptos
       .map(
         (c) => `
@@ -250,16 +250,6 @@
           }</li>`
       )
       .join('')
-    document.getElementById('aprobador-editor').style.display =
-      canManage && o.estado === 'borrador' ? '' : 'none'
-    if (canManage && o.estado === 'borrador') {
-      const candidatos = await readJson(
-        await window.apiFetch(
-          `/api/ordenes/aprobadores-opciones?empresa_id=${o.solicitud.empresa_id}`
-        )
-      )
-      state.candidatos = candidatos.data
-    }
 
     document.getElementById('detalle-ord-historial').innerHTML = (o.historial || [])
       .map(
@@ -298,7 +288,7 @@
 
     // Botones por estado (los de aprobación ya vienen gateados por permiso en EJS)
     document.getElementById('ord-enviar-aprobacion').style.display =
-      canManage && o.estado === 'borrador' && aprobaciones.length ? '' : 'none'
+      canManage && o.estado === 'borrador' ? '' : 'none'
     document.getElementById('ord-enviar').style.display =
       canManage && o.estado === 'generada' ? '' : 'none'
     document.getElementById('ord-completar').style.display =
@@ -452,48 +442,6 @@
       decidir('rechazada').catch((e) => toast(e.message, false))
     })
   }
-
-  document.getElementById('aprobador-agregar').addEventListener('click', () => {
-    const cont = document.getElementById('aprobador-editor')
-    const fila = document.createElement('div')
-    fila.className = 'reparto-fila'
-    fila.innerHTML = `
-      <select data-aprob-select>${state.candidatos
-        .map((u) => `<option value="${u.id}">${escapeHtml(u.nombre_completo)}</option>`)
-        .join('')}</select>
-      <input type="number" data-aprob-nivel min="1" step="1" placeholder="Nivel">
-      <button type="button" data-aprob-quitar>Quitar</button>`
-    cont.appendChild(fila)
-  })
-  document.getElementById('aprobador-editor').addEventListener('click', (event) => {
-    if (event.target.matches('[data-aprob-quitar]')) {
-      event.target.closest('.reparto-fila')?.remove()
-    }
-  })
-  document.getElementById('aprobador-guardar').addEventListener('click', async () => {
-    const o = state.detalle
-    const filas = [...document.querySelectorAll('#aprobador-editor .reparto-fila')]
-    const aprobadores = filas.map((fila) => ({
-      aprobador_id: Number(fila.querySelector('[data-aprob-select]').value),
-      nivel: Number(fila.querySelector('[data-aprob-nivel]').value)
-    }))
-    if (!aprobadores.length) {
-      toast('Agrega al menos un aprobador', false)
-      return
-    }
-    try {
-      await readJson(
-        await window.apiFetch(`/api/ordenes/${o.id}/aprobadores`, {
-          method: 'PUT',
-          body: { aprobadores }
-        })
-      )
-      toast('Aprobadores guardados')
-      await pintarDetalle(o.id)
-    } catch (error) {
-      toast(error.message, false)
-    }
-  })
 
   document.getElementById('detalle-ord-cerrar').addEventListener('click', () => detalle.close())
 
