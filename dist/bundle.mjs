@@ -7343,7 +7343,7 @@ async function productosOpciones(userId, empresaId) {
       activo: true
     },
     order: [['nombre', 'ASC']],
-    attributes: ['id', 'sku', 'nombre', 'unidad_medida_id', 'controla_inventario'],
+    attributes: ['id', 'sku', 'nombre', 'descripcion', 'unidad_medida_id', 'controla_inventario'],
     include: empresaInclude
   });
 }
@@ -7356,7 +7356,7 @@ async function serviciosOpciones(userId, empresaId) {
       activo: true
     },
     order: [['nombre', 'ASC']],
-    attributes: ['id', 'codigo', 'nombre', 'unidad_medida_id'],
+    attributes: ['id', 'codigo', 'nombre', 'descripcion', 'unidad_medida_id'],
     include: empresaInclude
   });
 }

@@ -97,7 +97,7 @@
       opciones.data
         .map((item) => {
           const code = item.sku || item.codigo || ''
-          return `<option value="${item.id}">${escapeHtml(code ? `${code} — ${item.nombre}` : item.nombre)}</option>`
+          return `<option value="${item.id}" data-descripcion="${escapeHtml(item.descripcion || '')}" data-nombre="${escapeHtml(item.nombre || '')}">${escapeHtml(code ? `${code} — ${item.nombre}` : item.nombre)}</option>`
         })
         .join('')
     if (prev && [...select.options].some((o) => o.value === prev)) select.value = prev
@@ -204,6 +204,13 @@
 
     tipoSelect.addEventListener('change', () => {
       fillRefOptions(div, tipoSelect.value).catch((error) => toast(error.message, false))
+    })
+
+    div.querySelector('[data-con-ref]').addEventListener('change', (event) => {
+      const opt = event.target.selectedOptions[0]
+      if (!opt?.value) return
+      const desc = (opt.dataset.descripcion || '').trim() || (opt.dataset.nombre || '').trim()
+      if (desc) div.querySelector('[data-con-descripcion]').value = desc
     })
 
     Promise.all([

@@ -99,6 +99,7 @@ describe('view sources', () => {
     expect(html).toContain('id="solicitud-flujo"')
     expect(html).toContain('id="solicitud-proveedor"')
     expect(js).toContain('data-con-reparto')
+    expect(js).toContain('opt.dataset.descripcion')
     expect(js).toContain('getRepartoDeCard')
     expect(html).not.toContain('id="solicitud-justificacion" required')
     expect(js).toContain('data-con-impuestos')
