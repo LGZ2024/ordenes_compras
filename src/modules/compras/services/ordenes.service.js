@@ -78,7 +78,13 @@ const ordenInclude = [
   {
     model: Cotizacion,
     as: 'cotizacion',
-    attributes: ['id', 'numero_cotizacion', 'moneda', 'tipo_cambio_mxn', 'fecha_vigencia']
+    attributes: ['id', 'numero_cotizacion', 'moneda', 'tipo_cambio_mxn', 'fecha_vigencia'],
+    include: [{ model: CondicionPago, as: 'condicionPago', attributes: ['id', 'nombre'] }]
+  },
+  {
+    model: CondicionPago,
+    as: 'condicionPago',
+    attributes: ['id', 'nombre']
   },
   {
     model: ConceptoOrdenCompra,

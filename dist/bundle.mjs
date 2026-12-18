@@ -11292,7 +11292,16 @@ const ordenInclude = [{
 }, {
   model: _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_7__/* .Cotizacion */ .K,
   as: 'cotizacion',
-  attributes: ['id', 'numero_cotizacion', 'moneda', 'tipo_cambio_mxn', 'fecha_vigencia']
+  attributes: ['id', 'numero_cotizacion', 'moneda', 'tipo_cambio_mxn', 'fecha_vigencia'],
+  include: [{
+    model: _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_30__/* .CondicionPago */ .y,
+    as: 'condicionPago',
+    attributes: ['id', 'nombre']
+  }]
+}, {
+  model: _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_30__/* .CondicionPago */ .y,
+  as: 'condicionPago',
+  attributes: ['id', 'nombre']
 }, {
   model: _models_conceptos_orden_compra_js__WEBPACK_IMPORTED_MODULE_4__/* .ConceptoOrdenCompra */ .C,
   as: 'conceptos',

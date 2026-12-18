@@ -266,6 +266,16 @@
     document.getElementById('orden-detalle').dataset.ordenId = String(o.id)
     const campo = (etiqueta, valor) =>
       `<div class="detalle-campo"><span class="etiqueta">${etiqueta}</span><span class="valor">${valor}</span></div>`
+    const metodoPagoLabel = o.solicitud?.metodo_pago
+      ? { transferencia: 'Transferencia', deposito: 'Depósito', contado: 'Contado' }[
+          o.solicitud.metodo_pago
+        ] || o.solicitud.metodo_pago
+      : '—'
+    const condicionPagoLabel =
+      o.condicionPago?.nombre ||
+      o.solicitud?.condicionPago?.nombre ||
+      o.cotizacion?.condicionPago?.nombre ||
+      '—'
     document.getElementById('detalle-ord-info').innerHTML = `
       <div class="detalle-grid">
         ${campo('Solicitud', escapeHtml(o.solicitud ? o.solicitud.folio : '—'))}
@@ -273,6 +283,9 @@
         ${campo('Fecha', escapeHtml(o.fecha_orden || '—'))}
         ${campo('Entrega', escapeHtml(o.fecha_entrega || '—'))}
         ${campo('Moneda', escapeHtml(o.moneda))}
+        ${campo('Temporada', escapeHtml(o.solicitud?.temporada?.temporada || '—'))}
+        ${campo('Método de pago', escapeHtml(metodoPagoLabel))}
+        ${campo('Condición de pago', escapeHtml(condicionPagoLabel))}
       </div>`
     document.getElementById('detalle-ord-totales').innerHTML = `
       <div class="campo-total"><span>Subtotal</span><strong>${money(o.subtotal)}</strong></div>
