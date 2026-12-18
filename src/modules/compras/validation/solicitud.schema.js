@@ -11,6 +11,15 @@ const conceptoSchema = z
     cantidad: z.number().positive(),
     unidad_medida_id: idSchema.nullable().optional(),
     precio_estimado: z.number().min(0).nullable().optional(),
+    distribuciones: z
+      .array(
+        z.object({
+          centro_costo_id: idSchema,
+          porcentaje: z.number().gt(0).max(100)
+        })
+      )
+      .min(1)
+      .optional(),
     moneda_estimacion: z
       .string()
       .trim()
@@ -55,22 +64,48 @@ const repartoCentrosSchema = z
   )
   .min(1)
 
-export const createSolicitudSchema = z.object({
-  empresa_id: idSchema,
-  centro_costo_id: idSchema,
-  tipo: z.enum(['material', 'servicio']),
-  descripcion: z.string().trim().min(1),
-  justificacion: z.string().trim().min(1),
-  fecha_solicitud: fechaIsoSchema,
-  fecha_requerida: fechaIsoSchema.nullable().optional(),
-  conceptos: z.array(conceptoSchema).min(1),
-  distribuciones: repartoCentrosSchema.optional()
-})
+const flujoDirectoRefine = (data, ctx) => {
+  if (data.requiere_cotizacion !== false) return
+  if (data.proveedor_id == null) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['proveedor_id'],
+      message: 'proveedor_id es requerido en solicitud directa sin cotización'
+    })
+  }
+  ;(data.conceptos || []).forEach((concepto, index) => {
+    if (concepto.precio_estimado == null || Number(concepto.precio_estimado) <= 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['conceptos', index, 'precio_estimado'],
+        message: 'precio_estimado debe ser mayor a 0 en solicitud directa sin cotización'
+      })
+    }
+  })
+}
+
+export const createSolicitudSchema = z
+  .object({
+    empresa_id: idSchema,
+    centro_costo_id: idSchema,
+    requiere_cotizacion: z.boolean().optional().default(true),
+    proveedor_id: idSchema.nullable().optional(),
+    tipo: z.enum(['material', 'servicio']),
+    descripcion: z.string().trim().min(1),
+    justificacion: z.string().trim().min(1),
+    fecha_solicitud: fechaIsoSchema,
+    fecha_requerida: fechaIsoSchema.nullable().optional(),
+    conceptos: z.array(conceptoSchema).min(1),
+    distribuciones: repartoCentrosSchema.optional()
+  })
+  .superRefine(flujoDirectoRefine)
 
 export const updateSolicitudSchema = z
   .object({
     empresa_id: idSchema.optional(),
     centro_costo_id: idSchema.optional(),
+    requiere_cotizacion: z.boolean().optional(),
+    proveedor_id: idSchema.nullable().optional(),
     tipo: z.enum(['material', 'servicio']).optional(),
     descripcion: z.string().trim().min(1).optional(),
     justificacion: z.string().trim().min(1).optional(),
@@ -80,6 +115,25 @@ export const updateSolicitudSchema = z
     distribuciones: repartoCentrosSchema.optional()
   })
   .refine(requireAtLeastOneKey, { message: 'Debe enviar al menos un campo' })
+  .superRefine((data, ctx) => {
+    if (data.requiere_cotizacion !== false) return
+    if (data.proveedor_id === null) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['proveedor_id'],
+        message: 'proveedor_id es requerido en solicitud directa sin cotización'
+      })
+    }
+    ;(data.conceptos || []).forEach((concepto, index) => {
+      if (concepto.precio_estimado == null || Number(concepto.precio_estimado) <= 0) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['conceptos', index, 'precio_estimado'],
+          message: 'precio_estimado debe ser mayor a 0 en solicitud directa sin cotización'
+        })
+      }
+    })
+  })
 
 export const rechazarSchema = z.object({
   motivo_rechazo: z.string().trim().min(1)

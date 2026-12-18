@@ -114,6 +114,7 @@ export function setupAssociations() {
   SolicitudCompra.belongsTo(Usuario, { foreignKey: 'autorizado_por', as: 'autorizado' })
   SolicitudCompra.belongsTo(Empresa, { foreignKey: 'empresa_id', as: 'empresa' })
   SolicitudCompra.belongsTo(CentroCosto, { foreignKey: 'centro_costo_id', as: 'centroCosto' })
+  SolicitudCompra.belongsTo(Proveedor, { foreignKey: 'proveedor_id', as: 'proveedor' })
   SolicitudCompra.hasMany(ConceptoSolicitud, { foreignKey: 'solicitud_id', as: 'conceptos' })
   SolicitudCompra.hasMany(SolicitudAprobacion, { foreignKey: 'solicitud_id', as: 'aprobaciones' })
   ConceptoSolicitud.belongsTo(SolicitudCompra, { foreignKey: 'solicitud_id', as: 'solicitud' })

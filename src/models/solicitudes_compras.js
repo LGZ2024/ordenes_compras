@@ -27,6 +27,15 @@ const solicitudesComprasConfig = {
     type: DataTypes.INTEGER,
     allowNull: false
   },
+  requiere_cotizacion: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: true
+  },
+  proveedor_id: {
+    type: DataTypes.INTEGER,
+    allowNull: true
+  },
   tipo: {
     type: DataTypes.ENUM('material', 'servicio'),
     allowNull: false
