@@ -213,8 +213,11 @@ describe('view sources', () => {
     expect(html).toContain('id="detalle-cot-recibir"')
     expect(html).toContain('<th>Unidad</th>')
     expect(html).toContain('Código IVA16, Tipo Traslado, Factor Tasa y Tasa/Cuota 16')
+    expect(html).toContain('Requerido para recibir la cotización')
 
     const js = read('public/js/cotizaciones.js')
+    expect(js).toContain('req con-tipo')
+    expect(js).toContain(`imp.tipo_factor === 'exento' ? 'opt' : 'req'`)
     expect(js).toContain('/api/cotizaciones')
     expect(js).toContain('/api/solicitudes/opciones')
     expect(js).toContain('/api/proveedores/opciones')

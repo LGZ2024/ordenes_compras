@@ -184,8 +184,8 @@
           <option value="exento"${imp.tipo_factor === 'exento' ? ' selected' : ''}>Exento</option>
         </select>
       </label>
-      <label class="req"><span>Tasa/Cuota <span class="help-tip" tabindex="0" aria-label="Ayuda Tasa o cuota" data-tip="Tasa: porcentaje (16 = 16%). Cuota: monto fijo por unidad. Exento: déjalo vacío.">?</span></span>
-        <input type="number" data-imp-tasa placeholder="16" min="0" step="0.0001" value="${imp.tasa_cuota ?? ''}">
+      <label class="${imp.tipo_factor === 'exento' ? 'opt' : 'req'}"><span>Tasa/Cuota <span class="help-tip" tabindex="0" aria-label="Ayuda Tasa o cuota" data-tip="Tasa: porcentaje (16 = 16%). Cuota: monto fijo por unidad. Exento: déjalo vacío.">?</span></span>
+        <input type="number" data-imp-tasa placeholder="16" min="0" step="0.0001" value="${imp.tasa_cuota ?? ''}" ${imp.tipo_factor === 'exento' ? '' : 'required'}>
       </label>
       <label><span>Base <span class="help-tip" tabindex="0" aria-label="Ayuda Base" data-tip="Se calcula sola: cantidad × precio unitario. No se captura.">?</span></span>
         <input type="number" data-imp-base placeholder="Base" min="0" step="0.01" value="${imp.base ?? ''}" readonly>
@@ -199,7 +199,7 @@
     div.className = 'cotizacion-concepto concepto-card'
     div.innerHTML = `
       <div class="accion-fila">
-        <label class="con-tipo"><span>Tipo <span class="help-tip" tabindex="0" aria-label="Ayuda Tipo" data-tip="Viene de la solicitud: producto o servicio. No se cambia aquí.">?</span></span>
+        <label class="req con-tipo"><span>Tipo <span class="help-tip" tabindex="0" aria-label="Ayuda Tipo" data-tip="Viene de la solicitud: producto o servicio. No se cambia aquí.">?</span></span>
           <select data-con-tipo disabled>
             <option value="producto">Producto</option>
             <option value="servicio">Servicio</option>
@@ -844,6 +844,21 @@
     if (event.target.matches('[data-imp-quitar]')) {
       event.target.closest('.impuesto-fila')?.remove()
       recalcTotales()
+    }
+  })
+
+  document.getElementById('cotizacion-conceptos').addEventListener('change', (event) => {
+    const factorSelect = event.target.closest('[data-imp-factor]')
+    if (!factorSelect) return
+    const fila = factorSelect.closest('.impuesto-fila')
+    const tasaInput = fila?.querySelector('[data-imp-tasa]')
+    if (!tasaInput) return
+    const esExento = factorSelect.value === 'exento'
+    tasaInput.required = !esExento
+    const tasaLabel = tasaInput.closest('label')
+    if (tasaLabel) {
+      tasaLabel.classList.toggle('req', !esExento)
+      tasaLabel.classList.toggle('opt', esExento)
     }
   })
 
