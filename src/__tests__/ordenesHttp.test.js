@@ -258,6 +258,7 @@ describeDb('ordenes HTTP', () => {
       const orden = (await createRes.json()).data
       expect(orden.estado).toBe('borrador')
       expect(orden.condicionPago?.nombre).toBeTruthy()
+      expect(orden.factura_estatus).toBe('pendiente')
       expect(orden.aprobaciones).toHaveLength(1)
       expect(orden.aprobaciones[0].aprobador_id).toBe(admin.id)
       expect(orden.aprobaciones[0].nivel).toBe(1)

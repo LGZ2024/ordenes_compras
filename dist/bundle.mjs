@@ -11237,8 +11237,10 @@ __webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependen
 /* harmony import */ var _emails_ordenCompraPdf_js__WEBPACK_IMPORTED_MODULE_29__ = __webpack_require__(7499);
 /* harmony import */ var _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_30__ = __webpack_require__(5155);
 /* harmony import */ var _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_31__ = __webpack_require__(4746);
-var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_2__, _models_orden_aprobaciones_js__WEBPACK_IMPORTED_MODULE_3__, _models_conceptos_orden_compra_js__WEBPACK_IMPORTED_MODULE_4__, _models_conceptos_orden_impuestos_js__WEBPACK_IMPORTED_MODULE_5__, _models_orden_documentos_js__WEBPACK_IMPORTED_MODULE_6__, _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_7__, _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_8__, _models_conceptos_cotizacion_impuestos_js__WEBPACK_IMPORTED_MODULE_9__, _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_10__, _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_11__, _models_conceptos_solicitud_impuestos_js__WEBPACK_IMPORTED_MODULE_12__, _models_temporadas_js__WEBPACK_IMPORTED_MODULE_13__, _models_distribuciones_centro_costo_js__WEBPACK_IMPORTED_MODULE_14__, _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_15__, _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_16__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_17__, _models_empresas_js__WEBPACK_IMPORTED_MODULE_18__, _models_roles_js__WEBPACK_IMPORTED_MODULE_19__, _models_permisos_js__WEBPACK_IMPORTED_MODULE_20__, _models_usuarios_js__WEBPACK_IMPORTED_MODULE_21__, _presupuestos_service_js__WEBPACK_IMPORTED_MODULE_22__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_24__, _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_30__, _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_31__]);
-([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_2__, _models_orden_aprobaciones_js__WEBPACK_IMPORTED_MODULE_3__, _models_conceptos_orden_compra_js__WEBPACK_IMPORTED_MODULE_4__, _models_conceptos_orden_impuestos_js__WEBPACK_IMPORTED_MODULE_5__, _models_orden_documentos_js__WEBPACK_IMPORTED_MODULE_6__, _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_7__, _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_8__, _models_conceptos_cotizacion_impuestos_js__WEBPACK_IMPORTED_MODULE_9__, _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_10__, _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_11__, _models_conceptos_solicitud_impuestos_js__WEBPACK_IMPORTED_MODULE_12__, _models_temporadas_js__WEBPACK_IMPORTED_MODULE_13__, _models_distribuciones_centro_costo_js__WEBPACK_IMPORTED_MODULE_14__, _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_15__, _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_16__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_17__, _models_empresas_js__WEBPACK_IMPORTED_MODULE_18__, _models_roles_js__WEBPACK_IMPORTED_MODULE_19__, _models_permisos_js__WEBPACK_IMPORTED_MODULE_20__, _models_usuarios_js__WEBPACK_IMPORTED_MODULE_21__, _presupuestos_service_js__WEBPACK_IMPORTED_MODULE_22__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_24__, _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_30__, _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_31__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+/* harmony import */ var _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_32__ = __webpack_require__(5377);
+var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_2__, _models_orden_aprobaciones_js__WEBPACK_IMPORTED_MODULE_3__, _models_conceptos_orden_compra_js__WEBPACK_IMPORTED_MODULE_4__, _models_conceptos_orden_impuestos_js__WEBPACK_IMPORTED_MODULE_5__, _models_orden_documentos_js__WEBPACK_IMPORTED_MODULE_6__, _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_7__, _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_8__, _models_conceptos_cotizacion_impuestos_js__WEBPACK_IMPORTED_MODULE_9__, _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_10__, _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_11__, _models_conceptos_solicitud_impuestos_js__WEBPACK_IMPORTED_MODULE_12__, _models_temporadas_js__WEBPACK_IMPORTED_MODULE_13__, _models_distribuciones_centro_costo_js__WEBPACK_IMPORTED_MODULE_14__, _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_15__, _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_16__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_17__, _models_empresas_js__WEBPACK_IMPORTED_MODULE_18__, _models_roles_js__WEBPACK_IMPORTED_MODULE_19__, _models_permisos_js__WEBPACK_IMPORTED_MODULE_20__, _models_usuarios_js__WEBPACK_IMPORTED_MODULE_21__, _presupuestos_service_js__WEBPACK_IMPORTED_MODULE_22__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_24__, _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_30__, _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_31__, _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_32__]);
+([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_2__, _models_orden_aprobaciones_js__WEBPACK_IMPORTED_MODULE_3__, _models_conceptos_orden_compra_js__WEBPACK_IMPORTED_MODULE_4__, _models_conceptos_orden_impuestos_js__WEBPACK_IMPORTED_MODULE_5__, _models_orden_documentos_js__WEBPACK_IMPORTED_MODULE_6__, _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_7__, _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_8__, _models_conceptos_cotizacion_impuestos_js__WEBPACK_IMPORTED_MODULE_9__, _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_10__, _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_11__, _models_conceptos_solicitud_impuestos_js__WEBPACK_IMPORTED_MODULE_12__, _models_temporadas_js__WEBPACK_IMPORTED_MODULE_13__, _models_distribuciones_centro_costo_js__WEBPACK_IMPORTED_MODULE_14__, _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_15__, _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_16__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_17__, _models_empresas_js__WEBPACK_IMPORTED_MODULE_18__, _models_roles_js__WEBPACK_IMPORTED_MODULE_19__, _models_permisos_js__WEBPACK_IMPORTED_MODULE_20__, _models_usuarios_js__WEBPACK_IMPORTED_MODULE_21__, _presupuestos_service_js__WEBPACK_IMPORTED_MODULE_22__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_24__, _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_30__, _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_31__, _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_32__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+
 
 
 
@@ -11323,6 +11325,33 @@ const ordenInclude = [{
     attributes: ['id', 'nombre_completo']
   }]
 }];
+const estatusFacturaDeOrden = facturas => {
+  if (!facturas?.length) return 'pendiente';
+  if (facturas.some(f => f.estado === 'aprobada')) return 'facturada';
+  if (facturas.some(f => f.estado === 'pendiente_revision')) return 'en_revision';
+  if (facturas.some(f => ['borrador', 'rechazada'].includes(f.estado))) return 'registrada';
+  return 'pendiente';
+};
+const adjuntarEstatusFactura = async ordenesJson => {
+  const ids = (ordenesJson || []).map(o => o.id);
+  if (!ids.length) return ordenesJson;
+  const facturas = await _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_32__/* .FacturaProveedor */ .R.findAll({
+    where: {
+      orden_compra_id: {
+        [sequelize__WEBPACK_IMPORTED_MODULE_0__.Op.in]: ids
+      }
+    },
+    attributes: ['orden_compra_id', 'estado']
+  });
+  const porOrden = new Map();
+  for (const f of facturas) {
+    porOrden.set(f.orden_compra_id, [...(porOrden.get(f.orden_compra_id) || []), f]);
+  }
+  return ordenesJson.map(o => ({
+    ...o,
+    factura_estatus: estatusFacturaDeOrden(porOrden.get(o.id))
+  }));
+};
 const nextFolioOrden = async transaction => {
   const year = new Date().getFullYear();
   // SQL crudo a propósito: incluye filas soft-deleted para no reusar folios
@@ -11376,8 +11405,9 @@ async function getOrden(id, userId, transaction) {
     order: [['fecha', 'DESC'], ['id', 'DESC']],
     transaction
   });
+  const [conEstatus] = await adjuntarEstatusFactura([orden.toJSON()]);
   return {
-    ...orden.toJSON(),
+    ...conEstatus,
     historial
   };
 }
@@ -11801,7 +11831,7 @@ async function listOrdenes(query, userId) {
     include: ordenInclude
   });
   return {
-    rows,
+    rows: await adjuntarEstatusFactura((rows || []).map(r => r.toJSON())),
     count,
     page,
     limit

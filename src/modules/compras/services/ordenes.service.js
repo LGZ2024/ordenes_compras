@@ -36,6 +36,7 @@ import { enviarCorreo } from '../../../emails/index.js'
 import { generarOrdenPdf } from '../../../emails/ordenCompraPdf.js'
 import { CondicionPago } from '../../../models/condiciones_pago.js'
 import { UnidadMedida } from '../../../models/unidades_medidas.js'
+import { FacturaProveedor } from '../../../models/facturas_proveedor.js'
 
 const round4 = (value) => Number(value.toFixed(4))
 
@@ -102,6 +103,31 @@ const ordenInclude = [
   }
 ]
 
+const estatusFacturaDeOrden = (facturas) => {
+  if (!facturas?.length) return 'pendiente'
+  if (facturas.some((f) => f.estado === 'aprobada')) return 'facturada'
+  if (facturas.some((f) => f.estado === 'pendiente_revision')) return 'en_revision'
+  if (facturas.some((f) => ['borrador', 'rechazada'].includes(f.estado))) return 'registrada'
+  return 'pendiente'
+}
+
+const adjuntarEstatusFactura = async (ordenesJson) => {
+  const ids = (ordenesJson || []).map((o) => o.id)
+  if (!ids.length) return ordenesJson
+  const facturas = await FacturaProveedor.findAll({
+    where: { orden_compra_id: { [Op.in]: ids } },
+    attributes: ['orden_compra_id', 'estado']
+  })
+  const porOrden = new Map()
+  for (const f of facturas) {
+    porOrden.set(f.orden_compra_id, [...(porOrden.get(f.orden_compra_id) || []), f])
+  }
+  return ordenesJson.map((o) => ({
+    ...o,
+    factura_estatus: estatusFacturaDeOrden(porOrden.get(o.id))
+  }))
+}
+
 const nextFolioOrden = async (transaction) => {
   const year = new Date().getFullYear()
   // SQL crudo a propósito: incluye filas soft-deleted para no reusar folios
@@ -158,7 +184,8 @@ export async function getOrden(id, userId, transaction) {
     ],
     transaction
   })
-  return { ...orden.toJSON(), historial }
+  const [conEstatus] = await adjuntarEstatusFactura([orden.toJSON()])
+  return { ...conEstatus, historial }
 }
 
 // Copia una linea de cotizacion a orden: catalogo/precio inmutables del servidor,
@@ -565,7 +592,12 @@ export async function listOrdenes(query, userId) {
     offset,
     include: ordenInclude
   })
-  return { rows, count, page, limit }
+  return {
+    rows: await adjuntarEstatusFactura((rows || []).map((r) => r.toJSON())),
+    count,
+    page,
+    limit
+  }
 }
 
 export async function updateOrden(id, data, userId) {

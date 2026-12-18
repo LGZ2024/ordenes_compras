@@ -27,6 +27,13 @@
     cancelada: 'Cancelada'
   }
 
+  const ESTADOS_FACTURA = {
+    pendiente: 'Pendiente de factura',
+    registrada: 'Factura registrada',
+    en_revision: 'En revisión',
+    facturada: 'Facturada'
+  }
+
   const ESTADOS_RECEPCION = {
     parcial: 'Parcial',
     completa: 'Completa',
@@ -77,6 +84,7 @@
         <td>${escapeHtml(row.proveedor ? row.proveedor.razon_social : '')}</td>
         <td>${money(row.total)}</td>
         <td>${escapeHtml(ESTADOS[row.estado] || row.estado)}</td>
+        <td>${escapeHtml(ESTADOS_FACTURA[row.factura_estatus] || 'Pendiente de factura')}</td>
         <td><button type="button" data-ver="${row.id}">Ver</button></td>
       </tr>`
       )
@@ -286,6 +294,7 @@
         ${campo('Temporada', escapeHtml(o.solicitud?.temporada?.temporada || '—'))}
         ${campo('Método de pago', escapeHtml(metodoPagoLabel))}
         ${campo('Condición de pago', escapeHtml(condicionPagoLabel))}
+        ${campo('Factura', escapeHtml(ESTADOS_FACTURA[o.factura_estatus] || 'Pendiente de factura'))}
       </div>`
     document.getElementById('detalle-ord-totales').innerHTML = `
       <div class="campo-total"><span>Subtotal</span><strong>${money(o.subtotal)}</strong></div>
