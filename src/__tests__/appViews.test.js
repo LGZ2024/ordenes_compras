@@ -469,7 +469,7 @@ describe('view sources', () => {
   it('service worker ships bumped cache and version for recepciones', () => {
     const sw = read('public/service-worker.js')
     expect(sw).toMatch(/CACHE_NAME = 'ordenes-compra-v\d+'/)
-    expect(sw).toMatch(/VERSION = '1\.0\.\d+'/)
+    expect(sw).toMatch(/VERSION = '1\.\d+\.\d+'/)
   })
 
   it('topbar shows brand, user and logout without secrets', () => {

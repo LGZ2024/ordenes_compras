@@ -36,7 +36,7 @@ const conceptosSolicitudConfig = {
     allowNull: true
   },
   precio_estimado: {
-    type: DataTypes.DECIMAL(12, 2),
+    type: DataTypes.DECIMAL(14, 4),
     allowNull: true
   },
   moneda_estimacion: {

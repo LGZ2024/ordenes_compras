@@ -48,7 +48,7 @@
       .replaceAll('"', '&quot;')
 
   const money = (value) =>
-    `$${Number(value ?? 0).toLocaleString('es-MX', { minimumFractionDigits: 2 })}`
+    `$${Number(value ?? 0).toLocaleString('es-MX', { minimumFractionDigits: 4, maximumFractionDigits: 4 })}`
 
   const toast = (text, ok = true) => {
     if (typeof Toastify !== 'function') return

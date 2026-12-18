@@ -36,7 +36,7 @@ const modelConfig = {
     allowNull: false
   },
   monto: {
-    type: DataTypes.DECIMAL(14, 2),
+    type: DataTypes.DECIMAL(14, 4),
     allowNull: false
   },
   usuario_id: {

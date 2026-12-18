@@ -18,7 +18,12 @@
       .replaceAll('"', '&quot;')
 
   const moneyMx = (value) =>
-    Number(value || 0).toLocaleString('es-MX', { style: 'currency', currency: 'MXN' })
+    Number(value || 0).toLocaleString('es-MX', {
+      style: 'currency',
+      currency: 'MXN',
+      minimumFractionDigits: 4,
+      maximumFractionDigits: 4
+    })
 
   const toast = (text, ok = true) => {
     if (typeof Toastify !== 'function') return

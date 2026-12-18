@@ -158,7 +158,7 @@
         <select data-con-ref required></select>
         <input type="text" data-con-descripcion placeholder="Descripción" value="${escapeHtml(fila.descripcion || '')}" required>
         <input type="number" data-con-cantidad placeholder="Cant." min="0.01" step="0.01" value="${fila.cantidad ?? ''}" required>
-        <input type="number" data-con-precio placeholder="${esDirecta ? 'Precio *' : 'Precio est.'}" min="0" step="0.01" value="${fila.precio_estimado || 0}" ${esDirecta ? 'required' : ''}>
+        <input type="number" data-con-precio placeholder="${esDirecta ? 'Precio *' : 'Precio est.'}" min="0" step="0.0001" value="${fila.precio_estimado || 0}" ${esDirecta ? 'required' : ''}>
         <select data-con-unidad></select>
         <button type="button" data-con-quitar>Quitar</button>
       </div>

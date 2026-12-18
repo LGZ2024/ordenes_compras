@@ -52,7 +52,8 @@
     return new Intl.NumberFormat('es-MX', {
       style: 'currency',
       currency,
-      minimumFractionDigits: 2
+      minimumFractionDigits: 4,
+      maximumFractionDigits: 4
     }).format(Number(value ?? 0))
   }
 
@@ -188,7 +189,7 @@
         <input type="number" data-imp-tasa placeholder="16" min="0" step="0.0001" value="${imp.tasa_cuota ?? ''}" ${imp.tipo_factor === 'exento' ? '' : 'required'}>
       </label>
       <label><span>Base <span class="help-tip" tabindex="0" aria-label="Ayuda Base" data-tip="Se calcula sola: cantidad × precio unitario. No se captura.">?</span></span>
-        <input type="number" data-imp-base placeholder="Base" min="0" step="0.01" value="${imp.base ?? ''}" readonly>
+        <input type="number" data-imp-base placeholder="Base" min="0" step="0.0001" value="${imp.base ?? ''}" readonly>
       </label>
       <button type="button" data-imp-quitar>Quitar</button>
     </div>`
@@ -342,7 +343,7 @@
     if (reference.dias_entrega != null) details.push(`entrega ${reference.dias_entrega} días`)
     const info = document.createElement('span')
     info.textContent = `Referencia: ${Number(reference.precio_unitario).toLocaleString('es-MX', {
-      minimumFractionDigits: 2,
+      minimumFractionDigits: 4,
       maximumFractionDigits: 4
     })} ${currency}${details.length ? ` (${details.join(', ')})` : ''}`
     container.appendChild(info)

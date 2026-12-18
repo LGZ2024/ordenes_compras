@@ -2713,7 +2713,7 @@ const conceptosSolicitudConfig = {
     allowNull: true
   },
   precio_estimado: {
-    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.DECIMAL(12, 2),
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.DECIMAL(14, 4),
     allowNull: true
   },
   moneda_estimacion: {
@@ -3695,7 +3695,7 @@ const modelConfig = {
     allowNull: false
   },
   monto: {
-    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.DECIMAL(14, 2),
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.DECIMAL(14, 4),
     allowNull: false
   },
   usuario_id: {
@@ -4328,21 +4328,21 @@ const modelConfig = {
     defaultValue: 0
   },
   monto_asignado: {
-    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.DECIMAL(14, 2),
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.DECIMAL(14, 4),
     allowNull: false
   },
   monto_reservado: {
-    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.DECIMAL(14, 2),
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.DECIMAL(14, 4),
     allowNull: false,
     defaultValue: 0
   },
   monto_comprometido: {
-    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.DECIMAL(14, 2),
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.DECIMAL(14, 4),
     allowNull: false,
     defaultValue: 0
   },
   monto_real: {
-    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.DECIMAL(14, 2),
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.DECIMAL(14, 4),
     allowNull: false,
     defaultValue: 0
   },

@@ -44,7 +44,9 @@
   const money = (value, moneda) =>
     Number(value || 0).toLocaleString('es-MX', {
       style: 'currency',
-      currency: moneda || 'MXN'
+      currency: moneda || 'MXN',
+      minimumFractionDigits: 4,
+      maximumFractionDigits: 4
     })
 
   const load = async () => {

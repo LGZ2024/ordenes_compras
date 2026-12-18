@@ -26,21 +26,21 @@ const modelConfig = {
     defaultValue: 0
   },
   monto_asignado: {
-    type: DataTypes.DECIMAL(14, 2),
+    type: DataTypes.DECIMAL(14, 4),
     allowNull: false
   },
   monto_reservado: {
-    type: DataTypes.DECIMAL(14, 2),
+    type: DataTypes.DECIMAL(14, 4),
     allowNull: false,
     defaultValue: 0
   },
   monto_comprometido: {
-    type: DataTypes.DECIMAL(14, 2),
+    type: DataTypes.DECIMAL(14, 4),
     allowNull: false,
     defaultValue: 0
   },
   monto_real: {
-    type: DataTypes.DECIMAL(14, 2),
+    type: DataTypes.DECIMAL(14, 4),
     allowNull: false,
     defaultValue: 0
   },
