@@ -18,6 +18,7 @@ import { UsuarioEmpresa } from '../models/usuario_empresas.js'
 import { CentroCosto } from '../models/centros_costos.js'
 import { UnidadMedida } from '../models/unidades_medidas.js'
 import { Producto } from '../models/productos.js'
+import { Proveedor } from '../models/proveedores.js'
 
 const describeDb = process.env.RUN_DB_TESTS === '1' ? describe : describe.skip
 
@@ -266,6 +267,86 @@ describeDb('solicitudes HTTP', () => {
         body: buildCreate({ conceptos: [{ descripcion: 'Libre', cantidad: 1 }] })
       })
       expect(sinTipo.status).toBe(400)
+
+      // 4b) flujo directo vs con cotización + reparto por concepto
+      const proveedorSol = await Proveedor.create({
+        razon_social: `Sol Proveedor ${suffix}`
+      })
+      const directaSinProveedor = await fetch(`${base}/api/solicitudes`, {
+        method: 'POST',
+        headers: userS.headers,
+        body: buildCreate({
+          requiere_cotizacion: false,
+          conceptos: [
+            {
+              descripcion: 'Directa',
+              tipo_concepto: 'producto',
+              producto_id: producto.id,
+              cantidad: 1,
+              precio_estimado: 10
+            }
+          ]
+        })
+      })
+      expect(directaSinProveedor.status).toBe(400)
+      const directaSinPrecio = await fetch(`${base}/api/solicitudes`, {
+        method: 'POST',
+        headers: userS.headers,
+        body: buildCreate({
+          requiere_cotizacion: false,
+          proveedor_id: proveedorSol.id,
+          conceptos: [
+            {
+              descripcion: 'Directa sin precio',
+              tipo_concepto: 'producto',
+              producto_id: producto.id,
+              cantidad: 1
+            }
+          ]
+        })
+      })
+      expect(directaSinPrecio.status).toBe(400)
+      const centroFlujo = await CentroCosto.create({
+        empresa_id: empresaA.id,
+        clave: `CAF${suffix % 10000}`,
+        nombre: `Centro Flujo ${suffix}`
+      })
+      const conCotizacionSinPrecio = await fetch(`${base}/api/solicitudes`, {
+        method: 'POST',
+        headers: userS.headers,
+        body: buildCreate({
+          descripcion: `Sol E2E sin precio ${suffix}`,
+          conceptos: [
+            {
+              descripcion: 'Sin precio estimado',
+              tipo_concepto: 'producto',
+              producto_id: producto.id,
+              cantidad: 3,
+              distribuciones: [
+                { centro_costo_id: centroA.id, porcentaje: 60 },
+                { centro_costo_id: centroFlujo.id, porcentaje: 40 }
+              ]
+            },
+            {
+              descripcion: 'Segundo renglon',
+              tipo_concepto: 'producto',
+              producto_id: producto.id,
+              cantidad: 1,
+              precio_estimado: 50,
+              distribuciones: [{ centro_costo_id: centroFlujo.id, porcentaje: 100 }]
+            }
+          ]
+        })
+      })
+      expect(conCotizacionSinPrecio.status).toBe(201)
+      const sinPrecioBody = (await conCotizacionSinPrecio.json()).data
+      expect(sinPrecioBody.conceptos[0].distribuciones).toHaveLength(2)
+      expect(Number(sinPrecioBody.conceptos[0].distribuciones[0].porcentaje)).toBe(60)
+      const aprobarSinPrecio = await fetch(`${base}/api/solicitudes/${sinPrecioBody.id}/aprobar`, {
+        method: 'POST',
+        headers: aprS.headers
+      })
+      expect(aprobarSinPrecio.status).toBe(200)
 
       // opciones guards: solicitudes:gestionar is a consumer of productos/opciones
       expect(

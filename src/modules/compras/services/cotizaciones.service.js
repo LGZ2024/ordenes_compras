@@ -104,6 +104,9 @@ const assertSolicitudCotizable = async (solicitudId, userId) => {
   if (!['aprobada', 'en_cotizacion'].includes(solicitud.estado)) {
     throw new ValidationError('La solicitud debe estar aprobada o en cotización')
   }
+  if (solicitud.requiere_cotizacion === false) {
+    throw new ConflictError('La solicitud directa no requiere cotización')
+  }
   return solicitud
 }
 

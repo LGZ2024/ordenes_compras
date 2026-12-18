@@ -11,6 +11,7 @@ import { UnidadMedida } from '../../../models/unidades_medidas.js'
 import { Producto } from '../../../models/productos.js'
 import { Servicio } from '../../../models/servicios.js'
 import { DistribucionCentroCosto } from '../../../models/distribuciones_centro_costo.js'
+import { Proveedor } from '../../../models/proveedores.js'
 import { PresupuestoCentroCosto } from '../../../models/presupuestos_centro_costo.js'
 import { registrarMovimiento } from './presupuestos.service.js'
 import { parseListQuery } from '../../../shared/utils/listQuery.js'
@@ -21,7 +22,8 @@ import { ConflictError, NotFoundError, ValidationError } from '../../../shared/u
 const solicitudInclude = [
   { model: Usuario, as: 'solicitante', attributes: ['id', 'usuario', 'nombre_completo'] },
   { model: Empresa, as: 'empresa', attributes: ['id', 'nombre'] },
-  { model: CentroCosto, as: 'centroCosto', attributes: ['id', 'clave', 'nombre'] }
+  { model: CentroCosto, as: 'centroCosto', attributes: ['id', 'clave', 'nombre'] },
+  { model: Proveedor, as: 'proveedor', attributes: ['id', 'razon_social'] }
 ]
 
 const detailInclude = [
@@ -74,6 +76,23 @@ const assertCentroDeEmpresa = async (centroId, empresaId) => {
     throw new ValidationError('El centro de costo no pertenece a esa empresa')
   }
 }
+
+const assertProveedorDirecta = async (proveedorId) => {
+  if (proveedorId == null) {
+    throw new ValidationError('proveedor_id es requerido en solicitud directa sin cotización')
+  }
+  const proveedor = await Proveedor.findByPk(proveedorId)
+  if (!proveedor) throw new ValidationError('El proveedor no existe')
+  if (!proveedor.activo) throw new ValidationError('El proveedor está inactivo')
+}
+
+const assertPreciosDirecta = (conceptos) => {
+  if ((conceptos || []).some((c) => c.precio_estimado == null || Number(c.precio_estimado) <= 0)) {
+    throw new ValidationError('Todos los conceptos requieren precio mayor a 0 en solicitud directa')
+  }
+}
+
+const sinDistribuciones = ({ distribuciones, ...resto }) => resto
 
 const assertRepartoValido = async (reparto, empresaId) => {
   const total = reparto.reduce((suma, fila) => suma + Number(fila.porcentaje), 0)
@@ -217,6 +236,17 @@ export async function createSolicitud(data, userId) {
   if (data.distribuciones) {
     await assertRepartoValido(data.distribuciones, data.empresa_id)
   }
+  for (const concepto of data.conceptos) {
+    if (concepto.distribuciones?.length) {
+      await assertRepartoValido(concepto.distribuciones, data.empresa_id)
+    }
+  }
+  const requiereCotizacion = data.requiere_cotizacion !== false
+  const proveedorId = requiereCotizacion ? null : (data.proveedor_id ?? null)
+  if (!requiereCotizacion) {
+    await assertProveedorDirecta(proveedorId)
+    assertPreciosDirecta(data.conceptos)
+  }
 
   for (let attempt = 0; attempt < 5; attempt += 1) {
     try {
@@ -230,6 +260,8 @@ export async function createSolicitud(data, userId) {
             solicitante_id: userId,
             empresa_id: data.empresa_id,
             centro_costo_id: data.centro_costo_id,
+            requiere_cotizacion: requiereCotizacion,
+            proveedor_id: proveedorId,
             tipo: data.tipo,
             descripcion: data.descripcion,
             justificacion: data.justificacion,
@@ -238,12 +270,15 @@ export async function createSolicitud(data, userId) {
           { transaction }
         )
         const conceptosCreados = await ConceptoSolicitud.bulkCreate(
-          data.conceptos.map((concepto) => ({ ...concepto, solicitud_id: solicitud.id })),
+          data.conceptos.map((concepto) => ({
+            ...sinDistribuciones(concepto),
+            solicitud_id: solicitud.id
+          })),
           { transaction }
         )
         await DistribucionCentroCosto.bulkCreate(
-          conceptosCreados.flatMap((concepto) =>
-            reparto.map((fila) => ({
+          conceptosCreados.flatMap((concepto, idx) =>
+            (data.conceptos[idx].distribuciones ?? reparto).map((fila) => ({
               concepto_solicitud_id: concepto.id,
               centro_costo_id: fila.centro_costo_id,
               porcentaje: fila.porcentaje,
@@ -284,6 +319,19 @@ export async function updateSolicitud(id, data, userId) {
   if (data.distribuciones) {
     await assertRepartoValido(data.distribuciones, empresaId)
   }
+  for (const concepto of data.conceptos || []) {
+    if (concepto.distribuciones?.length) {
+      await assertRepartoValido(concepto.distribuciones, empresaId)
+    }
+  }
+  const requiereCotizacion = (data.requiere_cotizacion ?? solicitud.requiere_cotizacion) !== false
+  const proveedorId = requiereCotizacion
+    ? null
+    : (data.proveedor_id ?? solicitud.proveedor_id ?? null)
+  if (!requiereCotizacion) {
+    await assertProveedorDirecta(proveedorId)
+    if (data.conceptos) assertPreciosDirecta(data.conceptos)
+  }
 
   return sequelize.transaction(async (transaction) => {
     // Re-valida estado con lock: una aprobación concurrente gana y esto hace409 (I14)
@@ -301,6 +349,8 @@ export async function updateSolicitud(id, data, userId) {
     delete fields.conceptos
     delete fields.distribuciones
     Object.assign(actual, fields)
+    actual.requiere_cotizacion = requiereCotizacion
+    actual.proveedor_id = proveedorId
     actual.updated_at = new Date()
     await actual.save({ transaction })
 
@@ -317,12 +367,15 @@ export async function updateSolicitud(id, data, userId) {
         transaction
       })
       const conceptosCreados = await ConceptoSolicitud.bulkCreate(
-        data.conceptos.map((concepto) => ({ ...concepto, solicitud_id: actual.id })),
+        data.conceptos.map((concepto) => ({
+          ...sinDistribuciones(concepto),
+          solicitud_id: actual.id
+        })),
         { transaction }
       )
       await DistribucionCentroCosto.bulkCreate(
-        conceptosCreados.flatMap((concepto) =>
-          reparto.map((fila) => ({
+        conceptosCreados.flatMap((concepto, idx) =>
+          (data.conceptos[idx].distribuciones ?? reparto).map((fila) => ({
             concepto_solicitud_id: concepto.id,
             centro_costo_id: fila.centro_costo_id,
             porcentaje: fila.porcentaje,
@@ -454,7 +507,8 @@ async function reservarPresupuestoSolicitud(solicitud, userId, transaction) {
   if (!conceptos.length) {
     throw new ValidationError('La solicitud debe contener al menos un concepto')
   }
-  if (conceptos.some((concepto) => concepto.precio_estimado == null)) {
+  const conceptosConPrecio = conceptos.filter((concepto) => concepto.precio_estimado != null)
+  if (solicitud.requiere_cotizacion === false && conceptosConPrecio.length !== conceptos.length) {
     throw new ValidationError(
       'Todos los conceptos requieren precio estimado para validar presupuesto'
     )
@@ -497,7 +551,7 @@ async function reservarPresupuestoSolicitud(solicitud, userId, transaction) {
   }
 
   const totales = new Map()
-  for (const concepto of conceptos) {
+  for (const concepto of conceptosConPrecio) {
     const dists = distsPorConcepto.get(concepto.id) || []
     const suma = dists.reduce((acc, d) => acc + Number(d.porcentaje), 0)
     if (Math.abs(suma - 100) > 0.001) {
