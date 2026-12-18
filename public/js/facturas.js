@@ -65,9 +65,7 @@
     document
       .querySelectorAll('#factura-conceptos [data-cantidad], #factura-conceptos [data-precio]')
       .forEach((input) => {
-        const linea = input.closest('.factura-linea')
-        input.disabled =
-          !editable || linea?.dataset.sinPendiente === '1' || linea?.dataset.soloLectura === '1'
+        input.disabled = !editable
       })
     document
       .querySelectorAll(

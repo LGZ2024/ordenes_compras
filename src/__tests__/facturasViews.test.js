@@ -98,6 +98,7 @@ describe('facturas views', () => {
     expect(src).toContain("getElementById('factura-editar')")
     expect(src).toContain("getElementById('factura-reparto-tabla')")
     expect(src).toContain('cantidad_recibida')
+    expect(src).not.toContain("linea?.dataset.soloLectura === '1'")
     expect(src).toContain('Se recibió menos de lo ordenado')
     expect(src).toContain(
       `<div class="factura-impuestos"\${existente ? ' style="display:none"' : ''}>`
