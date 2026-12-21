@@ -749,23 +749,45 @@ describeDb('ordenes HTTP', () => {
       const ordenDirectaRes = await fetch(`${base}/api/ordenes/desde-solicitud`, {
         method: 'POST',
         headers: S,
-        body: JSON.stringify({ solicitud_id: solDirectaId, fecha_orden: '2026-12-12' })
+        body: JSON.stringify({
+          solicitud_id: solDirectaId,
+          fecha_orden: '2026-12-12',
+          metodo_pago: 'contado',
+          condicion_pago_id: cond.id,
+          moneda: 'MXN'
+        })
       })
       expect(ordenDirectaRes.status).toBe(201)
       const ordenDirecta = (await ordenDirectaRes.json()).data
       expect(ordenDirecta.cotizacion_id).toBeTruthy()
       expect(Number(ordenDirecta.total)).toBe(232)
       expect(ordenDirecta.condicion_pago_id).toBe(cond.id)
+      expect(ordenDirecta.metodo_pago).toBe('contado')
       const aprobarOrdenDirecta = await fetch(
         `${base}/api/ordenes/${ordenDirecta.id}/aprobaciones/1/decidir`,
         { method: 'POST', headers: S, body: JSON.stringify({ estado: 'aprobada' }) }
       )
       expect(aprobarOrdenDirecta.status).toBe(200)
+      // Gate pre-envío: sin método de pago la orden directa no puede enviarse al proveedor
+      await OrdenCompra.update({ metodo_pago: null }, { where: { id: ordenDirecta.id } })
+      const gateEnvio = await fetch(`${base}/api/ordenes/${ordenDirecta.id}/enviar-proveedor`, {
+        method: 'POST',
+        headers: S
+      })
+      expect(gateEnvio.status).toBe(400)
+      expect((await gateEnvio.json()).message).toContain('método de pago')
+      await OrdenCompra.update({ metodo_pago: 'contado' }, { where: { id: ordenDirecta.id } })
       expect((await aprobarOrdenDirecta.json()).data.estado).toBe('generada')
       const ordenDirecta2 = await fetch(`${base}/api/ordenes/desde-solicitud`, {
         method: 'POST',
         headers: S,
-        body: JSON.stringify({ solicitud_id: solDirectaId, fecha_orden: '2026-12-12' })
+        body: JSON.stringify({
+          solicitud_id: solDirectaId,
+          fecha_orden: '2026-12-12',
+          metodo_pago: 'contado',
+          condicion_pago_id: cond.id,
+          moneda: 'MXN'
+        })
       })
       expect(ordenDirecta2.status).toBe(409)
 

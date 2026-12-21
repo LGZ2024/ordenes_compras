@@ -129,22 +129,6 @@
       <button type="button" data-simp-quitar>Quitar</button>
     </div>`
 
-  const leerImpuestosSolicitud = (card) => {
-    if (!card) return []
-    return [...card.querySelectorAll('.concepto-impuesto-fila')]
-      .map((row) => {
-        const factor = row.querySelector('[data-simp-factor]').value
-        return {
-          codigo_impuesto: row.querySelector('[data-simp-codigo]').value.trim() || 'IVA16',
-          tipo_impuesto: row.querySelector('[data-simp-tipo]').value,
-          tipo_factor: factor,
-          tasa_cuota:
-            factor === 'exento' ? null : Number(row.querySelector('[data-simp-tasa]').value || 0)
-        }
-      })
-      .filter((imp) => imp.codigo_impuesto)
-  }
-
   const addConceptoRow = (fila = {}) => {
     const cont = document.getElementById('solicitud-conceptos')
     const div = document.createElement('div')
@@ -162,7 +146,7 @@
         <select data-con-unidad></select>
         <button type="button" data-con-quitar>Quitar</button>
       </div>
-      <div class="concepto-impuestos" data-con-impuestos${esDirecta ? '' : ' style="display:none"'}>
+        <div class="concepto-impuestos" data-con-impuestos style="display:none">
         <div data-simp-rows></div>
         <button type="button" data-con-add-impuesto>+ Impuesto</button>
       </div>
@@ -420,36 +404,26 @@
       input.min = directa ? '0.0001' : '0'
       input.placeholder = directa ? 'Precio *' : 'Precio est.'
     })
+    // Flujo directo simplificado: método/condición/moneda/impuestos se capturan en la orden de compra
     document.querySelectorAll('[data-con-impuestos]').forEach((box) => {
-      box.style.display = directa ? '' : 'none'
+      box.style.display = 'none'
     })
-    const metodoField = document.getElementById('solicitud-metodo-field')
-    if (metodoField) {
-      metodoField.style.display = directa ? '' : 'none'
-      metodoField.classList.toggle('req', directa)
-      metodoField.classList.toggle('opt', !directa)
+    for (const fieldId of [
+      'solicitud-metodo-field',
+      'solicitud-condicion-field',
+      'solicitud-moneda-field',
+      'solicitud-tc-field'
+    ]) {
+      const field = document.getElementById(fieldId)
+      if (field) field.style.display = 'none'
     }
-    const metodoSelect = document.getElementById('solicitud-metodo')
-    if (metodoSelect) metodoSelect.required = directa
-    const condicionField = document.getElementById('solicitud-condicion-field')
-    if (condicionField) {
-      condicionField.style.display = directa ? '' : 'none'
-      condicionField.classList.toggle('req', directa)
-      condicionField.classList.toggle('opt', !directa)
+    for (const selectId of ['solicitud-metodo', 'solicitud-condicion', 'solicitud-moneda']) {
+      const select = document.getElementById(selectId)
+      if (select) select.required = false
     }
-    const condicionSelect = document.getElementById('solicitud-condicion')
-    if (condicionSelect) condicionSelect.required = directa
-    const monedaField = document.getElementById('solicitud-moneda-field')
-    if (monedaField) {
-      monedaField.style.display = directa ? '' : 'none'
-      monedaField.classList.toggle('req', directa)
-      monedaField.classList.toggle('opt', !directa)
-    }
-    const monedaSelectEl = document.getElementById('solicitud-moneda')
-    if (monedaSelectEl) monedaSelectEl.required = directa
     const tcField = document.getElementById('solicitud-tc-field')
     if (tcField) {
-      tcField.style.display = directa ? '' : 'none'
+      tcField.style.display = 'none'
       tcField.classList.toggle('req', directa)
       tcField.classList.toggle('opt', !directa)
     }
@@ -566,7 +540,6 @@
   form.addEventListener('submit', async (event) => {
     event.preventDefault()
     const id = document.getElementById('solicitud-id').value
-    const esDirectaSubmit = document.getElementById('solicitud-flujo').value === 'directa'
     const conceptos = [...document.querySelectorAll('#solicitud-conceptos .accion-fila')].map(
       (row) => {
         const tipo = row.querySelector('[data-con-tipo]').value
@@ -581,7 +554,7 @@
           cantidad: Number(row.querySelector('[data-con-cantidad]').value),
           unidad_medida_id: unidad ? Number(unidad) : null,
           precio_estimado: precio === '' ? null : Number(precio),
-          impuestos: esDirectaSubmit ? leerImpuestosSolicitud(row.closest('.concepto-card')) : [],
+          impuestos: [],
           distribuciones: getRepartoDeCard(row.closest('.concepto-card'))
         }
       }
@@ -594,17 +567,10 @@
       centro_costo_id: conceptos[0]?.distribuciones?.[0]?.centro_costo_id ?? null,
       requiere_cotizacion: !esDirecta,
       proveedor_id: esDirecta && proveedorValor ? Number(proveedorValor) : null,
-      metodo_pago: esDirecta ? document.getElementById('solicitud-metodo').value || null : null,
-      condicion_pago_id:
-        esDirecta && document.getElementById('solicitud-condicion').value
-          ? Number(document.getElementById('solicitud-condicion').value)
-          : null,
-      moneda: esDirecta ? document.getElementById('solicitud-moneda').value || null : null,
-      tipo_cambio_mxn: esDirecta
-        ? document.getElementById('solicitud-tc').value
-          ? Number(document.getElementById('solicitud-tc').value)
-          : null
-        : null,
+      metodo_pago: null,
+      condicion_pago_id: null,
+      moneda: null,
+      tipo_cambio_mxn: null,
       tipo: document.getElementById('solicitud-tipo').value,
       fecha_solicitud: document.getElementById('solicitud-fecha').value,
       fecha_requerida: document.getElementById('solicitud-requerida').value || null,

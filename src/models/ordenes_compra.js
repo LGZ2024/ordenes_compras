@@ -65,6 +65,10 @@ const modelConfig = {
     type: DataTypes.INTEGER,
     allowNull: true
   },
+  metodo_pago: {
+    type: DataTypes.ENUM('transferencia', 'deposito', 'contado'),
+    allowNull: true
+  },
   fecha_entrega: {
     type: DataTypes.DATEONLY,
     allowNull: true

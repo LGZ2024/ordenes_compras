@@ -106,12 +106,6 @@ const assertCondicionPagoActiva = async (condicionPagoId) => {
   if (!condicion.activo) throw new ValidationError('La condición de pago está inactiva')
 }
 
-const assertMetodoPagoDirecta = (metodoPago) => {
-  if (metodoPago == null) {
-    throw new ValidationError('metodo_pago es requerido en solicitud directa sin cotización')
-  }
-}
-
 const assertMonedaDirecta = async (moneda) => {
   if (moneda == null || String(moneda).trim() === '') {
     throw new ValidationError('moneda es requerido en solicitud directa sin cotización')
@@ -311,14 +305,16 @@ export async function createSolicitud(data, userId) {
   let tipoCambioDirecta = null
   let decimalesDirecta = null
   if (!requiereCotizacion) {
+    // Flujo directo: solo proveedor + precio estándar. Método/condición/moneda se capturan en la orden.
     await assertProveedorDirecta(proveedorId)
-    assertMetodoPagoDirecta(metodoPago)
-    await assertCondicionPagoActiva(condicionPagoId)
     assertPreciosDirecta(data.conceptos)
-    const resuelta = await assertMonedaDirecta(data.moneda)
-    monedaDirecta = resuelta.moneda.codigo
-    tipoCambioDirecta = resuelta.tipo_cambio_mxn
-    decimalesDirecta = resuelta.decimales
+    if (condicionPagoId != null) await assertCondicionPagoActiva(condicionPagoId)
+    if (data.moneda) {
+      const resuelta = await assertMonedaDirecta(data.moneda)
+      monedaDirecta = resuelta.moneda.codigo
+      tipoCambioDirecta = resuelta.tipo_cambio_mxn
+      decimalesDirecta = resuelta.decimales
+    }
   }
 
   for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -350,7 +346,7 @@ export async function createSolicitud(data, userId) {
         const conceptosCreados = await ConceptoSolicitud.bulkCreate(
           data.conceptos.map((concepto) => ({
             ...sinDistribuciones(concepto),
-            ...(requiereCotizacion
+            ...(requiereCotizacion || !monedaDirecta
               ? {}
               : {
                   moneda_estimacion: monedaDirecta,
@@ -451,12 +447,21 @@ export async function updateSolicitud(id, data, userId) {
   let tipoCambioDirecta = null
   let decimalesDirecta = null
   if (!requiereCotizacion) {
-    assertMetodoPagoDirecta(metodoPago)
-    await assertCondicionPagoActiva(condicionPagoId)
-    const resuelta = await assertMonedaDirecta(data.moneda ?? solicitud.moneda ?? null)
-    monedaDirecta = resuelta.moneda.codigo
-    tipoCambioDirecta = resuelta.tipo_cambio_mxn
-    decimalesDirecta = resuelta.decimales
+    // Método/condición/moneda ya no se exigen en la solicitud (se capturan en la orden);
+    // si vienen informados se validan como antes.
+    if (
+      condicionPagoId != null &&
+      Number(condicionPagoId) !== Number(solicitud.condicion_pago_id ?? 0)
+    ) {
+      await assertCondicionPagoActiva(condicionPagoId)
+    }
+    const monedaEfectiva = data.moneda ?? solicitud.moneda ?? null
+    if (monedaEfectiva) {
+      const resuelta = await assertMonedaDirecta(monedaEfectiva)
+      monedaDirecta = resuelta.moneda.codigo
+      tipoCambioDirecta = resuelta.tipo_cambio_mxn
+      decimalesDirecta = resuelta.decimales
+    }
   }
 
   return sequelize.transaction(async (transaction) => {
@@ -495,7 +500,7 @@ export async function updateSolicitud(id, data, userId) {
     actual.temporada_id = temporadaId
     actual.updated_at = new Date()
     await actual.save({ transaction })
-    if (!requiereCotizacion && !data.conceptos) {
+    if (!requiereCotizacion && !data.conceptos && monedaDirecta) {
       await ConceptoSolicitud.update(
         {
           moneda_estimacion: monedaDirecta,
@@ -532,7 +537,7 @@ export async function updateSolicitud(id, data, userId) {
       const conceptosCreados = await ConceptoSolicitud.bulkCreate(
         data.conceptos.map((concepto) => ({
           ...sinDistribuciones(concepto),
-          ...(requiereCotizacion
+          ...(requiereCotizacion || !monedaDirecta
             ? {}
             : {
                 moneda_estimacion: monedaDirecta,

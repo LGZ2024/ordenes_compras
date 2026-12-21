@@ -82,29 +82,10 @@ const repartoCentrosSchema = z
   )
   .min(1)
 
+// Flujo directo: en la solicitud solo se exige proveedor + precio estándar > 0.
+// Método de pago, condición, moneda e impuestos se capturan en la orden de compra.
 const flujoDirectoRefine = (data, ctx) => {
   if (data.requiere_cotizacion !== false) return
-  if (data.condicion_pago_id == null) {
-    ctx.addIssue({
-      code: 'custom',
-      path: ['condicion_pago_id'],
-      message: 'condicion_pago_id es requerido en solicitud directa sin cotización'
-    })
-  }
-  if (data.metodo_pago == null) {
-    ctx.addIssue({
-      code: 'custom',
-      path: ['metodo_pago'],
-      message: 'metodo_pago es requerido en solicitud directa sin cotización'
-    })
-  }
-  if (data.moneda == null || data.moneda === '') {
-    ctx.addIssue({
-      code: 'custom',
-      path: ['moneda'],
-      message: 'moneda es requerido en solicitud directa sin cotización'
-    })
-  }
   if (data.proveedor_id == null) {
     ctx.addIssue({
       code: 'custom',
@@ -174,27 +155,6 @@ export const updateSolicitudSchema = z
   .refine(requireAtLeastOneKey, { message: 'Debe enviar al menos un campo' })
   .superRefine((data, ctx) => {
     if (data.requiere_cotizacion !== false) return
-    if (data.condicion_pago_id === null) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['condicion_pago_id'],
-        message: 'condicion_pago_id es requerido en solicitud directa sin cotización'
-      })
-    }
-    if (data.metodo_pago === null) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['metodo_pago'],
-        message: 'metodo_pago es requerido en solicitud directa sin cotización'
-      })
-    }
-    if (data.moneda === null || data.moneda === '') {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['moneda'],
-        message: 'moneda es requerido en solicitud directa sin cotización'
-      })
-    }
     if (data.proveedor_id === null) {
       ctx.addIssue({
         code: 'custom',

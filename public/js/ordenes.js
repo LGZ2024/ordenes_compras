@@ -56,6 +56,75 @@
     })}`
   }
 
+  const filaImpuestoOrdenHtml = () => `
+    <div class="concepto-impuesto-fila" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px">
+      <input type="text" data-ord-codigo placeholder="IVA16" value="IVA16" style="width:90px">
+      <select data-ord-tipo>
+        <option value="traslado">Traslado</option>
+        <option value="retencion">Retención</option>
+      </select>
+      <select data-ord-factor>
+        <option value="tasa">Tasa</option>
+        <option value="cuota">Cuota</option>
+        <option value="exento">Exento</option>
+      </select>
+      <input type="number" data-ord-tasa placeholder="Tasa/Cuota" min="0" step="0.0001" value="16" style="width:90px">
+      <button type="button" data-ord-quitar-imp>Quitar</button>
+    </div>`
+
+  const syncTcDirecta = () => {
+    const select = document.getElementById('orden-directa-moneda')
+    const tcInput = document.getElementById('orden-directa-tc')
+    if (!select || !tcInput) return
+    if (select.value === 'MXN') {
+      tcInput.value = '1.0000'
+      return
+    }
+    const tasa = select.selectedOptions[0]?.dataset?.tipoCambio
+    tcInput.value = tasa ? Number(tasa).toFixed(4) : ''
+  }
+
+  const fillDirectaCampos = async () => {
+    const conds = await readJson(await window.apiFetch('/api/condiciones-pago/opciones'))
+    const mons = await readJson(await window.apiFetch('/api/monedas/opciones'))
+    const condSelect = document.getElementById('orden-directa-condicion')
+    if (condSelect) {
+      condSelect.innerHTML =
+        '<option value="">Seleccionar condición...</option>' +
+        conds.data.map((c) => `<option value="${c.id}">${escapeHtml(c.nombre)}</option>`).join('')
+    }
+    const monSelect = document.getElementById('orden-directa-moneda')
+    if (monSelect) {
+      monSelect.innerHTML = mons.data
+        .map(
+          (m) =>
+            `<option value="${m.codigo}" data-tipo-cambio="${m.tipo_cambio_mxn ?? ''}">${escapeHtml(m.codigo)} — ${escapeHtml(m.nombre)}</option>`
+        )
+        .join('')
+      if ([...monSelect.options].some((o) => o.value === 'MXN')) monSelect.value = 'MXN'
+      monSelect.onchange = syncTcDirecta
+      syncTcDirecta()
+    }
+    decimalesPorMoneda = new Map((mons.data || []).map((m) => [m.codigo, m.decimales ?? 4]))
+  }
+
+  const leerImpuestosOrden = (conceptoSolicitudId) => {
+    const bloque = document.querySelector(`[data-imp-concepto="${conceptoSolicitudId}"]`)
+    if (!bloque) return []
+    return [...bloque.querySelectorAll('.concepto-impuesto-fila')]
+      .map((row) => {
+        const factor = row.querySelector('[data-ord-factor]').value
+        return {
+          codigo_impuesto: row.querySelector('[data-ord-codigo]').value.trim() || 'IVA16',
+          tipo_impuesto: row.querySelector('[data-ord-tipo]').value,
+          tipo_factor: factor,
+          tasa_cuota:
+            factor === 'exento' ? null : Number(row.querySelector('[data-ord-tasa]').value || 0)
+        }
+      })
+      .filter((imp) => imp.codigo_impuesto)
+  }
+
   const toast = (text, ok = true) => {
     if (typeof Toastify !== 'function') return
     Toastify({ text, duration: 2500, backgroundColor: ok ? '#28a745' : '#dc3545' }).showToast()
@@ -190,6 +259,30 @@
         <div><span>Retenciones</span><strong>${money(totRet, monedaPreview, decPreview)}</strong></div>
         <div><span>Total</span><strong class="tot-neto">${money(totSub + totImp - totRet, monedaPreview, decPreview)}</strong></div>
       </div>
+      ${
+        opcion.es_directa
+          ? `
+      <div class="form-grid" style="margin-top:10px">
+        <label class="req">Método de pago
+          <select id="orden-directa-metodo" required>
+            <option value="">Seleccionar método...</option>
+            <option value="transferencia">Transferencia</option>
+            <option value="deposito">Depósito</option>
+            <option value="contado">Contado</option>
+          </select>
+        </label>
+        <label class="req">Condición de pago
+          <select id="orden-directa-condicion" required></select>
+        </label>
+        <label class="req">Moneda
+          <select id="orden-directa-moneda" required></select>
+        </label>
+        <label class="opt">Tipo de cambio (MXN)
+          <input type="number" id="orden-directa-tc" min="0.0001" step="0.0001" readonly placeholder="Se configura en Monedas">
+        </label>
+      </div>`
+          : ''
+      }
       <p class="adjuntos-ayuda">${detalleCotizacion}</p>`
     cont.innerHTML = `<table class="data-table"><thead><tr><th>Descripción</th><th>Cantidad</th><th>Precio</th><th>Impuestos</th><th>Total</th></tr></thead><tbody>${lineasPreview
       .map(
@@ -204,6 +297,34 @@
       )
       .join('')}</tbody></table>
       <p class="adjuntos-ayuda">Conceptos de solo lectura: se toman tal cual de la ${opcion.es_directa ? 'solicitud directa' : 'cotización seleccionada'}.</p>`
+    if (opcion.es_directa) {
+      cont.innerHTML += `<div>${lineasPreview
+        .map(
+          (l) => `
+        <div class="concepto-impuestos" data-imp-concepto="${l.c.id}" style="margin-top:6px">
+          <strong>Impuestos — ${escapeHtml(l.c.descripcion)}</strong>
+          <div data-imp-rows>${filaImpuestoOrdenHtml()}</div>
+          <button type="button" data-ord-add-imp="${l.c.id}">+ Impuesto</button>
+        </div>`
+        )
+        .join('')}</div>`
+      fillDirectaCampos().catch((error) => toast(error.message, false))
+    }
+  })
+
+  document.getElementById('orden-conceptos')?.addEventListener('click', (event) => {
+    const quitar = event.target.closest('[data-ord-quitar-imp]')
+    if (quitar) {
+      quitar.closest('.concepto-impuesto-fila')?.remove()
+      return
+    }
+    const agregar = event.target.closest('[data-ord-add-imp]')
+    if (agregar) {
+      const bloque = agregar.closest('[data-imp-concepto]')
+      bloque
+        ?.querySelector('[data-imp-rows]')
+        ?.insertAdjacentHTML('beforeend', filaImpuestoOrdenHtml())
+    }
   })
 
   document.getElementById('orden-fecha')?.addEventListener('change', (event) => {
@@ -225,9 +346,28 @@
     }
     const conceptos = opcion.conceptos.map((c) =>
       opcion.es_directa
-        ? { concepto_solicitud_id: Number(c.id), cantidad: Number(c.cantidad) }
+        ? {
+            concepto_solicitud_id: Number(c.id),
+            cantidad: Number(c.cantidad),
+            impuestos: leerImpuestosOrden(c.id)
+          }
         : { concepto_cotizacion_id: Number(c.id), cantidad: Number(c.cantidad) }
     )
+    let camposDirecta = {}
+    if (opcion.es_directa) {
+      const metodo = document.getElementById('orden-directa-metodo')?.value || ''
+      const condicion = document.getElementById('orden-directa-condicion')?.value || ''
+      const moneda = document.getElementById('orden-directa-moneda')?.value || ''
+      if (!metodo || !condicion || !moneda) {
+        toast('Completa método de pago, condición de pago y moneda de la orden directa', false)
+        return
+      }
+      camposDirecta = {
+        metodo_pago: metodo,
+        condicion_pago_id: Number(condicion),
+        moneda
+      }
+    }
     try {
       await readJson(
         await window.apiFetch(opcion.es_directa ? '/api/ordenes/desde-solicitud' : '/api/ordenes', {
@@ -237,6 +377,7 @@
                 solicitud_id: Number(opcion.solicitud_id),
                 fecha_orden: document.getElementById('orden-fecha').value,
                 fecha_entrega: document.getElementById('orden-entrega').value || null,
+                ...camposDirecta,
                 conceptos
               }
             : {
@@ -291,11 +432,14 @@
     document.getElementById('orden-detalle').dataset.ordenId = String(o.id)
     const campo = (etiqueta, valor) =>
       `<div class="detalle-campo"><span class="etiqueta">${etiqueta}</span><span class="valor">${valor}</span></div>`
-    const metodoPagoLabel = o.solicitud?.metodo_pago
-      ? { transferencia: 'Transferencia', deposito: 'Depósito', contado: 'Contado' }[
+    const metodoPagoLabel =
+      o.metodo_pago || o.solicitud?.metodo_pago
+        ? { transferencia: 'Transferencia', deposito: 'Depósito', contado: 'Contado' }[
+            o.metodo_pago || o.solicitud.metodo_pago
+          ] ||
+          o.metodo_pago ||
           o.solicitud.metodo_pago
-        ] || o.solicitud.metodo_pago
-      : '—'
+        : '—'
     const condicionPagoLabel =
       o.condicionPago?.nombre ||
       o.solicitud?.condicionPago?.nombre ||

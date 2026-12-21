@@ -19,15 +19,40 @@ export const createOrdenSchema = z.object({
     .min(1)
 })
 
+const impuestoDirectoSchema = z
+  .object({
+    codigo_impuesto: z.string().trim().min(1).max(50),
+    tipo_impuesto: z.enum(['traslado', 'retencion']),
+    tipo_factor: z.enum(['tasa', 'cuota', 'exento']),
+    tasa_cuota: z.number().min(0).nullable().optional()
+  })
+  .superRefine((impuesto, ctx) => {
+    if (impuesto.tipo_factor === 'exento') {
+      if (impuesto.tasa_cuota != null) {
+        ctx.addIssue({ code: 'custom', message: 'exento no lleva tasa_cuota' })
+      }
+    } else if (impuesto.tasa_cuota == null) {
+      ctx.addIssue({ code: 'custom', message: 'tasa y cuota requieren tasa_cuota' })
+    }
+  })
+
 export const createOrdenDirectaSchema = z.object({
   solicitud_id: idSchema,
   fecha_orden: fecha,
   fecha_entrega: fecha.nullable().optional(),
+  metodo_pago: z.enum(['transferencia', 'deposito', 'contado']),
+  condicion_pago_id: idSchema,
+  moneda: z
+    .string()
+    .trim()
+    .transform((v) => v.toUpperCase())
+    .pipe(z.string().regex(/^[A-Z]{3}$/, 'La moneda debe ser de 3 letras')),
   conceptos: z
     .array(
       z.object({
         concepto_solicitud_id: idSchema,
-        cantidad: z.number().positive().multipleOf(0.01)
+        cantidad: z.number().positive().multipleOf(0.01),
+        impuestos: z.array(impuestoDirectoSchema).optional()
       })
     )
     .min(1)

@@ -423,6 +423,30 @@ describeDb('solicitudes HTTP', () => {
       expect(linksTrasDirecta2).toHaveLength(1)
       expect(Number(linksTrasDirecta2[0].precio_unitario)).toBe(130)
       expect(linksTrasDirecta2[0].moneda).toBe('MXN')
+      // Flujo directo simplificado: sin método/condición/moneda en la solicitud -> 201
+      const directaMinima = await fetch(`${base}/api/solicitudes`, {
+        method: 'POST',
+        headers: userS.headers,
+        body: buildCreate({
+          descripcion: `Sol E2E directa minima ${suffix}`,
+          requiere_cotizacion: false,
+          proveedor_id: proveedorSol.id,
+          conceptos: [
+            {
+              descripcion: 'Directa minima',
+              tipo_concepto: 'producto',
+              producto_id: producto.id,
+              cantidad: 1,
+              precio_estimado: 10
+            }
+          ]
+        })
+      })
+      expect(directaMinima.status).toBe(201)
+      const directaMinimaData = (await directaMinima.json()).data
+      expect(directaMinimaData.metodo_pago).toBeNull()
+      expect(directaMinimaData.condicion_pago_id).toBeNull()
+      expect(directaMinimaData.moneda).toBeNull()
       const centroFlujo = await CentroCosto.create({
         empresa_id: empresaA.id,
         clave: `CAF${suffix % 10000}`,

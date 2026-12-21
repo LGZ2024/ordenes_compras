@@ -36,6 +36,7 @@ import { generarOrdenPdf } from '../../../emails/ordenCompraPdf.js'
 import { CondicionPago } from '../../../models/condiciones_pago.js'
 import { RegimenFiscal } from '../../../models/regimenes_fiscales.js'
 import { asegurarPrecioReferenciaProveedor } from '../../catalogs/services/proveedores.service.js'
+import { resolverMonedaYTipoCambio } from '../../catalogs/services/monedas.service.js'
 import { UnidadMedida } from '../../../models/unidades_medidas.js'
 import { FacturaProveedor } from '../../../models/facturas_proveedor.js'
 
@@ -54,7 +55,8 @@ const ordenInclude = [
       'fecha_solicitud',
       'temporada_id',
       'metodo_pago',
-      'condicion_pago_id'
+      'condicion_pago_id',
+      'requiere_cotizacion'
     ],
     include: [
       { model: Temporada, as: 'temporada', attributes: ['id', 'temporada'] },
@@ -441,6 +443,12 @@ export async function createOrdenDesdeSolicitudDirecta(data, userId) {
     if (conceptos.some((c) => c.precio_estimado == null || Number(c.precio_estimado) <= 0)) {
       throw new ValidationError('Todos los conceptos directos requieren precio mayor a 0')
     }
+    // Método/condición/moneda se capturan en la orden (no en la solicitud) y deben ser válidos
+    const condicionDirecta = await CondicionPago.findByPk(data.condicion_pago_id, { transaction })
+    if (!condicionDirecta?.activo) {
+      throw new ValidationError('La condición de pago no existe o está inactiva')
+    }
+    const resueltaMoneda = await resolverMonedaYTipoCambio(data.moneda)
     const numeroCotizacion = `DIRECTA-${solicitud.folio}`
     let cotizacion = await Cotizacion.findOne({
       where: { solicitud_id: solicitud.id, numero_cotizacion: numeroCotizacion },
@@ -458,10 +466,10 @@ export async function createOrdenDesdeSolicitudDirecta(data, userId) {
           fecha_cotizacion: data.fecha_orden,
           fecha_vigencia: null,
           dias_entrega: null,
-          condicion_pago_id: solicitud.condicion_pago_id ?? null,
-          moneda: solicitud.moneda || conceptos[0].moneda_estimacion || 'MXN',
-          decimales_moneda: solicitud.decimales_moneda ?? null,
-          tipo_cambio_mxn: solicitud.tipo_cambio_mxn || conceptos[0].tipo_cambio_mxn_estimado || 1,
+          condicion_pago_id: data.condicion_pago_id,
+          moneda: resueltaMoneda.moneda.codigo,
+          decimales_moneda: resueltaMoneda.decimales,
+          tipo_cambio_mxn: resueltaMoneda.tipo_cambio_mxn,
           subtotal,
           impuestos: 0,
           retenciones: 0,
@@ -494,21 +502,41 @@ export async function createOrdenDesdeSolicitudDirecta(data, userId) {
             tipoConcepto: c.tipo_concepto,
             referenciaId: c.producto_id || c.servicio_id,
             precioUnitario: c.precio_estimado,
-            moneda: solicitud.moneda || c.moneda_estimacion || 'MXN'
+            moneda: resueltaMoneda.moneda.codigo
           },
           transaction
         )
       }
-      const impuestosSolicitud = await ConceptoSolicitudImpuesto.findAll({
-        where: { concepto_solicitud_id: conceptos.map((c) => c.id) },
-        transaction
-      })
-      if (impuestosSolicitud.length) {
+      // Impuestos: primero el payload de la orden; si no viene ninguno, los capturados en la solicitud (legacy)
+      const payloadPorConcepto = new Map(
+        (data.conceptos || [])
+          .filter((c) => c.impuestos !== undefined)
+          .map((c) => [Number(c.concepto_solicitud_id), c.impuestos || []])
+      )
+      let impuestosFuente = []
+      if (payloadPorConcepto.size) {
+        impuestosFuente = [...payloadPorConcepto.entries()].flatMap(([sid, imps]) =>
+          imps.map((imp) => ({ ...imp, concepto_solicitud_id: sid }))
+        )
+      } else {
+        const dbImps = await ConceptoSolicitudImpuesto.findAll({
+          where: { concepto_solicitud_id: conceptos.map((c) => c.id) },
+          transaction
+        })
+        impuestosFuente = dbImps.map((imp) => ({
+          concepto_solicitud_id: imp.concepto_solicitud_id,
+          codigo_impuesto: imp.codigo_impuesto,
+          tipo_impuesto: imp.tipo_impuesto,
+          tipo_factor: imp.tipo_factor,
+          tasa_cuota: imp.tasa_cuota
+        }))
+      }
+      if (impuestosFuente.length) {
         const cotPorSolicitud = new Map(
           conceptosCotizacionCreados.map((cc) => [cc.concepto_solicitud_id, cc])
         )
         const creadosImp = await ConceptoCotizacionImpuesto.bulkCreate(
-          impuestosSolicitud.map((imp) => {
+          impuestosFuente.map((imp) => {
             const cc = cotPorSolicitud.get(imp.concepto_solicitud_id)
             const base = round4(Number(cc.cantidad) * Number(cc.precio_unitario))
             let importe = 0
@@ -601,7 +629,7 @@ export async function createOrdenDesdeSolicitudDirecta(data, userId) {
       throw new ValidationError('Un concepto indicado no pertenece a la solicitud')
     }
   }
-  return createOrden(
+  const ordenCreada = await createOrden(
     {
       cotizacion_id: cotizacionInterna.id,
       fecha_orden: data.fecha_orden,
@@ -613,6 +641,8 @@ export async function createOrdenDesdeSolicitudDirecta(data, userId) {
     },
     userId
   )
+  await OrdenCompra.update({ metodo_pago: data.metodo_pago }, { where: { id: ordenCreada.id } })
+  return { ...ordenCreada, metodo_pago: data.metodo_pago }
 }
 
 export async function listOrdenes(query, userId) {
@@ -1173,6 +1203,14 @@ export async function enviarOrdenProveedor(ordenId, userId) {
   const orden = await getOrden(ordenId, userId)
   if (!['generada', 'enviada'].includes(orden.estado)) {
     throw new ConflictError('Solo se puede enviar la orden en estado generada o enviada')
+  }
+  if (
+    orden.solicitud?.requiere_cotizacion === false &&
+    (!orden.metodo_pago || !orden.condicion_pago_id || !orden.moneda)
+  ) {
+    throw new ValidationError(
+      'La orden directa requiere método de pago, condición de pago y moneda antes de enviarse al proveedor'
+    )
   }
   if (!orden.proveedor?.correo) {
     throw new ValidationError('El proveedor no tiene correo registrado')
