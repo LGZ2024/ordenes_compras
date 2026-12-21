@@ -14511,6 +14511,34 @@ const assertAlmacenDeOrden = async (almacenId, orden, transaction) => {
 };
 const round4 = n => Math.round(Number(n) * 10000) / 10000;
 
+// Validación temprana: si alguna línea recibida es de producto inventariable (cantidad > 0),
+// el almacén destino es obligatorio. Servicios y productos no inventariables no lo requieren.
+const assertAlmacenSiInventariables = async ({
+  conceptosOrden,
+  lineas,
+  almacenId,
+  transaction
+}) => {
+  const ids = new Set();
+  for (const linea of lineas) {
+    const co = conceptosOrden.find(c => c.id === linea.concepto_orden_id);
+    if (co?.tipo_concepto === 'producto' && co.producto_id && Number(linea.cantidad_recibida) > 0) {
+      ids.add(co.producto_id);
+    }
+  }
+  if (!ids.size) return;
+  const inventariables = await _models_productos_js__WEBPACK_IMPORTED_MODULE_9__/* .Producto */ .z.count({
+    where: {
+      id: [...ids],
+      controla_inventario: true
+    },
+    transaction
+  });
+  if (inventariables > 0 && almacenId == null) {
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_16__/* .ValidationError */ .yI('El almacén es requerido para productos inventariables');
+  }
+};
+
 // Entrada de inventario por linea recibida de producto con control (misma tx que la recepcion):
 // servicio o producto sin control no genera movimiento; cantidad 0 tampoco.
 const registrarEntradasInventario = async ({
@@ -14640,6 +14668,12 @@ async function createRecepcion(data, userId) {
         const orden = await cargarOrdenEnviada(data.orden_compra_id, userId, transaction);
         await assertAlmacenDeOrden(data.almacen_id, orden, transaction);
         const conceptosOrden = await validarLineas(orden, data.conceptos, null, transaction);
+        await assertAlmacenSiInventariables({
+          conceptosOrden,
+          lineas: data.conceptos,
+          almacenId: data.almacen_id ?? null,
+          transaction
+        });
         const folio = await nextFolioRecepcion(transaction);
         const recepcion = await _models_recepciones_js__WEBPACK_IMPORTED_MODULE_2__/* .Recepcion */ .f.create({
           orden_compra_id: orden.id,
@@ -14710,6 +14744,12 @@ async function updateRecepcion(id, data, userId) {
     }
     if (data.conceptos) {
       const conceptosOrden = await validarLineas(orden, data.conceptos, recepcion.id, transaction);
+      await assertAlmacenSiInventariables({
+        conceptosOrden,
+        lineas: data.conceptos,
+        almacenId: data.almacen_id !== undefined ? data.almacen_id : recepcion.almacen_id,
+        transaction
+      });
       await _models_conceptos_recepcion_js__WEBPACK_IMPORTED_MODULE_3__/* .ConceptoRecepcion */ .E.destroy({
         where: {
           recepcion_id: recepcion.id
@@ -14911,7 +14951,7 @@ async function recepcionesOpcionesOrdenes(query, userId) {
     }, {
       model: _models_conceptos_orden_compra_js__WEBPACK_IMPORTED_MODULE_5__/* .ConceptoOrdenCompra */ .C,
       as: 'conceptos',
-      attributes: ['id', 'descripcion', 'cantidad']
+      attributes: ['id', 'descripcion', 'cantidad', 'tipo_concepto', 'producto_id']
     }]
   });
   if (!ordenes.length) return [];
@@ -14928,12 +14968,24 @@ async function recepcionesOpcionesOrdenes(query, userId) {
     }
   });
   const recibidoPorConcepto = new Map(recibidos.map(row => [Number(row.concepto_orden_id), Number(row.recibido)]));
+  const productoIds = [...new Set(ordenes.flatMap(o => (o.conceptos || []).filter(c => c.tipo_concepto === 'producto' && c.producto_id).map(c => c.producto_id)))];
+  const controlPorProducto = new Map();
+  if (productoIds.length) {
+    const prods = await _models_productos_js__WEBPACK_IMPORTED_MODULE_9__/* .Producto */ .z.findAll({
+      where: {
+        id: productoIds
+      },
+      attributes: ['id', 'controla_inventario']
+    });
+    for (const p of prods) controlPorProducto.set(p.id, p.controla_inventario === true);
+  }
   return ordenes.map(orden => {
     const conceptos = (orden.conceptos || []).map(concepto => {
       const pendienteC = Math.round(Number(concepto.cantidad) * 100) - Math.round((recibidoPorConcepto.get(concepto.id) || 0) * 100);
       return {
         ...concepto.toJSON(),
-        pendiente: Math.max(0, pendienteC) / 100
+        pendiente: Math.max(0, pendienteC) / 100,
+        controla_inventario: concepto.tipo_concepto === 'producto' ? controlPorProducto.get(concepto.producto_id) === true : false
       };
     }).filter(concepto => concepto.pendiente > 0);
     return {

@@ -95,6 +95,25 @@
     if (predeterminado) select.value = String(predeterminado.id)
   }
 
+  const syncAlmacenRequerido = () => {
+    const select = document.getElementById('recepcion-almacen')
+    const wrap = document.getElementById('recepcion-almacen-wrap')
+    const req = document.getElementById('recepcion-almacen-req')
+    const llevaInventariable = [
+      ...document.querySelectorAll('#recepcion-conceptos .accion-fila')
+    ].some(
+      (fila) =>
+        fila.dataset.inventariable === '1' &&
+        Number(fila.querySelector('[data-rc-cantidad]')?.value || 0) > 0
+    )
+    select.required = llevaInventariable
+    wrap?.classList.toggle('req', llevaInventariable)
+    if (req)
+      req.textContent = llevaInventariable
+        ? '* (hay productos inventariables)'
+        : '(solo servicios / no inventariables)'
+  }
+
   const renderConceptos = (opcion) => {
     state.opcionOrden = opcion || null
     state.ordenId = opcion ? Number(opcion.id) : null
@@ -106,7 +125,7 @@
     document.getElementById('recepcion-conceptos').innerHTML = (opcion?.conceptos || [])
       .map(
         (c) => `
-      <div class="accion-fila" data-rc="${c.id}" data-pendiente="${c.pendiente}">
+      <div class="accion-fila" data-rc="${c.id}" data-pendiente="${c.pendiente}" data-inventariable="${c.controla_inventario ? '1' : '0'}">
         <input type="text" value="${escapeHtml(c.descripcion)}" disabled>
         <input type="text" value="${c.cantidad}" disabled>
         <input type="text" value="${c.pendiente}" disabled title="Pendiente">
@@ -115,7 +134,12 @@
       </div>`
       )
       .join('')
+    syncAlmacenRequerido()
   }
+
+  document
+    .getElementById('recepcion-conceptos')
+    ?.addEventListener('input', () => syncAlmacenRequerido())
 
   const openCreate = async (ordenId = null) => {
     form.reset()
