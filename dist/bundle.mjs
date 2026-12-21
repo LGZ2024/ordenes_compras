@@ -11569,6 +11569,17 @@ async function cerrarFacturacionOrden(ordenId, userId) {
 }
 async function sendFactura(id, userId) {
   await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
+    const inicial = await _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_2__/* .FacturaProveedor */ .R.findByPk(id, {
+      attributes: ['id', 'orden_compra_id'],
+      transaction
+    });
+    if (!inicial) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .NotFoundError */ .m_('Factura no encontrada', {
+      id
+    });
+    if (!inicial.orden_compra_id) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ValidationError */ .yI('La factura no tiene orden de compra');
+    // Lock de la orden primero (mismo orden que approveFactura): serializa envíos concurrentes
+    const orden = await cargarOrdenConSolicitud(inicial.orden_compra_id, transaction, true);
+    await getUserEmpresa(orden.solicitud.empresa_id, userId);
     const factura = await _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_2__/* .FacturaProveedor */ .R.findByPk(id, {
       transaction,
       lock: transaction.LOCK.UPDATE
@@ -11576,7 +11587,9 @@ async function sendFactura(id, userId) {
     if (!factura) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .NotFoundError */ .m_('Factura no encontrada', {
       id
     });
-    await getUserEmpresa(factura.empresa_id, userId);
+    if (Number(factura.orden_compra_id) !== Number(orden.id)) {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ValidationError */ .yI('La factura no pertenece a la orden indicada');
+    }
     if (factura.estado !== 'borrador') {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ConflictError */ .fK('Solo se pueden enviar facturas en borrador');
     }
@@ -11592,7 +11605,6 @@ async function sendFactura(id, userId) {
     if (conceptos.length === 0) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ValidationError */ .yI('La factura debe tener al menos un concepto');
     }
-    const orden = await cargarOrdenConSolicitud(factura.orden_compra_id, transaction, false);
     if (orden.facturacion_cerrada_en) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ConflictError */ .fK('La facturacion de la orden ya fue cerrada');
     }
@@ -12882,66 +12894,78 @@ async function enviarOrdenProveedor(ordenId, userId) {
   }
   const data = await construirDatosOrden(orden);
   const pdf = await (0,_emails_ordenCompraPdf_js__WEBPACK_IMPORTED_MODULE_29__/* .generarOrdenPdf */ .f)(data);
-  let resultado;
-  try {
-    resultado = await (0,_emails_index_js__WEBPACK_IMPORTED_MODULE_28__/* .enviarCorreo */ .k)({
-      type: 'ordenCompra',
-      email: orden.proveedor.correo,
-      folio: orden.folio,
-      nombre: orden.proveedor.razon_social,
-      data,
-      attachments: [{
-        filename: `OrdenCompra-${orden.folio}.pdf`,
-        content: pdf
-      }]
+  // Lock de la orden durante el envío: dos clics concurrentes se serializan (sin correos duplicados)
+  return await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
+    const ordenBloqueada = await _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_2__/* .OrdenCompra */ .r.findByPk(orden.id, {
+      transaction,
+      lock: transaction.LOCK.UPDATE
     });
-  } catch (error) {
-    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_26__/* .InternalServerError */ .PO(`No se pudo enviar el correo al proveedor: ${error.message}`);
-  }
-  try {
-    await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
-      // Correo enviado desde `generada` ⇒ la orden queda `enviada` automáticamente
-      // (mismo efecto que Marcar enviada manual, que sigue para envíos fuera del sistema).
-      if (orden.estado === 'generada') {
-        const ordenLock = await _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_2__/* .OrdenCompra */ .r.findByPk(orden.id, {
-          transaction,
-          lock: transaction.LOCK.UPDATE
-        });
-        if (ordenLock && ordenLock.estado === 'generada') {
-          ordenLock.estado = 'enviada';
-          ordenLock.updated_at = new Date();
-          await ordenLock.save({
-            transaction
-          });
-          await writeHistorialOrden('orden_compra', orden.id, 'generada', 'enviada', userId, 'Correo enviado al proveedor', transaction);
-          const solicitud = await _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_10__/* .SolicitudCompra */ .P.findByPk(ordenLock.solicitud_id, {
+    if (!ordenBloqueada || !['generada', 'enviada'].includes(ordenBloqueada.estado)) {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_26__/* .ConflictError */ .fK('Solo se puede enviar la orden en estado generada o enviada');
+    }
+    let resultado;
+    try {
+      resultado = await (0,_emails_index_js__WEBPACK_IMPORTED_MODULE_28__/* .enviarCorreo */ .k)({
+        type: 'ordenCompra',
+        email: orden.proveedor.correo,
+        folio: orden.folio,
+        nombre: orden.proveedor.razon_social,
+        data,
+        attachments: [{
+          filename: `OrdenCompra-${orden.folio}.pdf`,
+          content: pdf
+        }]
+      });
+    } catch (error) {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_26__/* .InternalServerError */ .PO(`No se pudo enviar el correo al proveedor: ${error.message}`);
+    }
+    try {
+      await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction({
+        transaction
+      }, async transaction => {
+        // Correo enviado desde `generada` ⇒ la orden queda `enviada` automáticamente
+        // (mismo efecto que Marcar enviada manual, que sigue para envíos fuera del sistema).
+        if (orden.estado === 'generada') {
+          const ordenLock = await _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_2__/* .OrdenCompra */ .r.findByPk(orden.id, {
             transaction,
             lock: transaction.LOCK.UPDATE
           });
-          if (solicitud && solicitud.estado === 'orden_generada') {
-            solicitud.estado = 'enviada_proveedor';
-            solicitud.updated_at = new Date();
-            await solicitud.save({
+          if (ordenLock && ordenLock.estado === 'generada') {
+            ordenLock.estado = 'enviada';
+            ordenLock.updated_at = new Date();
+            await ordenLock.save({
               transaction
             });
-            await writeHistorialOrden('solicitud', solicitud.id, 'orden_generada', 'enviada_proveedor', userId, 'Orden enviada al proveedor', transaction);
+            await writeHistorialOrden('orden_compra', orden.id, 'generada', 'enviada', userId, 'Correo enviado al proveedor', transaction);
+            const solicitud = await _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_10__/* .SolicitudCompra */ .P.findByPk(ordenLock.solicitud_id, {
+              transaction,
+              lock: transaction.LOCK.UPDATE
+            });
+            if (solicitud && solicitud.estado === 'orden_generada') {
+              solicitud.estado = 'enviada_proveedor';
+              solicitud.updated_at = new Date();
+              await solicitud.save({
+                transaction
+              });
+              await writeHistorialOrden('solicitud', solicitud.id, 'orden_generada', 'enviada_proveedor', userId, 'Orden enviada al proveedor', transaction);
+            }
+            return;
           }
-          return;
         }
-      }
-      await writeHistorialOrden('orden_compra', orden.id, orden.estado, orden.estado, userId, 'Correo enviado al proveedor', transaction);
-    });
-  } catch (error) {
-    // el correo ya salió: no fallar la petición ni provocar reenvíos
-    _shared_utils_logger_js__WEBPACK_IMPORTED_MODULE_27__/* ["default"] */ .A.error('Historial de correo al proveedor no registrado', {
-      ordenId: orden.id,
-      error: error.message
-    });
-  }
-  return {
-    success: true,
-    messageId: resultado.messageId
-  };
+        await writeHistorialOrden('orden_compra', orden.id, orden.estado, orden.estado, userId, 'Correo enviado al proveedor', transaction);
+      });
+    } catch (error) {
+      // el correo ya salió: no fallar la petición ni provocar reenvíos
+      _shared_utils_logger_js__WEBPACK_IMPORTED_MODULE_27__/* ["default"] */ .A.error('Historial de correo al proveedor no registrado', {
+        ordenId: orden.id,
+        error: error.message
+      });
+    }
+    return {
+      success: true,
+      messageId: resultado.messageId
+    };
+  });
 }
 async function cancelarOrden(id, userId) {
   return _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {

@@ -991,12 +991,23 @@ export async function cerrarFacturacionOrden(ordenId, userId) {
 
 export async function sendFactura(id, userId) {
   await sequelize.transaction(async (transaction) => {
+    const inicial = await FacturaProveedor.findByPk(id, {
+      attributes: ['id', 'orden_compra_id'],
+      transaction
+    })
+    if (!inicial) throw new NotFoundError('Factura no encontrada', { id })
+    if (!inicial.orden_compra_id) throw new ValidationError('La factura no tiene orden de compra')
+    // Lock de la orden primero (mismo orden que approveFactura): serializa envíos concurrentes
+    const orden = await cargarOrdenConSolicitud(inicial.orden_compra_id, transaction, true)
+    await getUserEmpresa(orden.solicitud.empresa_id, userId)
     const factura = await FacturaProveedor.findByPk(id, {
       transaction,
       lock: transaction.LOCK.UPDATE
     })
     if (!factura) throw new NotFoundError('Factura no encontrada', { id })
-    await getUserEmpresa(factura.empresa_id, userId)
+    if (Number(factura.orden_compra_id) !== Number(orden.id)) {
+      throw new ValidationError('La factura no pertenece a la orden indicada')
+    }
     if (factura.estado !== 'borrador') {
       throw new ConflictError('Solo se pueden enviar facturas en borrador')
     }
@@ -1012,7 +1023,6 @@ export async function sendFactura(id, userId) {
       throw new ValidationError('La factura debe tener al menos un concepto')
     }
 
-    const orden = await cargarOrdenConSolicitud(factura.orden_compra_id, transaction, false)
     if (orden.facturacion_cerrada_en) {
       throw new ConflictError('La facturacion de la orden ya fue cerrada')
     }

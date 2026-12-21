@@ -1167,81 +1167,91 @@ export async function enviarOrdenProveedor(ordenId, userId) {
   const data = await construirDatosOrden(orden)
 
   const pdf = await generarOrdenPdf(data)
-  let resultado
-  try {
-    resultado = await enviarCorreo({
-      type: 'ordenCompra',
-      email: orden.proveedor.correo,
-      folio: orden.folio,
-      nombre: orden.proveedor.razon_social,
-      data,
-      attachments: [{ filename: `OrdenCompra-${orden.folio}.pdf`, content: pdf }]
+  // Lock de la orden durante el envío: dos clics concurrentes se serializan (sin correos duplicados)
+  return await sequelize.transaction(async (transaction) => {
+    const ordenBloqueada = await OrdenCompra.findByPk(orden.id, {
+      transaction,
+      lock: transaction.LOCK.UPDATE
     })
-  } catch (error) {
-    throw new InternalServerError(`No se pudo enviar el correo al proveedor: ${error.message}`)
-  }
+    if (!ordenBloqueada || !['generada', 'enviada'].includes(ordenBloqueada.estado)) {
+      throw new ConflictError('Solo se puede enviar la orden en estado generada o enviada')
+    }
+    let resultado
+    try {
+      resultado = await enviarCorreo({
+        type: 'ordenCompra',
+        email: orden.proveedor.correo,
+        folio: orden.folio,
+        nombre: orden.proveedor.razon_social,
+        data,
+        attachments: [{ filename: `OrdenCompra-${orden.folio}.pdf`, content: pdf }]
+      })
+    } catch (error) {
+      throw new InternalServerError(`No se pudo enviar el correo al proveedor: ${error.message}`)
+    }
 
-  try {
-    await sequelize.transaction(async (transaction) => {
-      // Correo enviado desde `generada` ⇒ la orden queda `enviada` automáticamente
-      // (mismo efecto que Marcar enviada manual, que sigue para envíos fuera del sistema).
-      if (orden.estado === 'generada') {
-        const ordenLock = await OrdenCompra.findByPk(orden.id, {
-          transaction,
-          lock: transaction.LOCK.UPDATE
-        })
-        if (ordenLock && ordenLock.estado === 'generada') {
-          ordenLock.estado = 'enviada'
-          ordenLock.updated_at = new Date()
-          await ordenLock.save({ transaction })
-          await writeHistorialOrden(
-            'orden_compra',
-            orden.id,
-            'generada',
-            'enviada',
-            userId,
-            'Correo enviado al proveedor',
-            transaction
-          )
-          const solicitud = await SolicitudCompra.findByPk(ordenLock.solicitud_id, {
+    try {
+      await sequelize.transaction({ transaction }, async (transaction) => {
+        // Correo enviado desde `generada` ⇒ la orden queda `enviada` automáticamente
+        // (mismo efecto que Marcar enviada manual, que sigue para envíos fuera del sistema).
+        if (orden.estado === 'generada') {
+          const ordenLock = await OrdenCompra.findByPk(orden.id, {
             transaction,
             lock: transaction.LOCK.UPDATE
           })
-          if (solicitud && solicitud.estado === 'orden_generada') {
-            solicitud.estado = 'enviada_proveedor'
-            solicitud.updated_at = new Date()
-            await solicitud.save({ transaction })
+          if (ordenLock && ordenLock.estado === 'generada') {
+            ordenLock.estado = 'enviada'
+            ordenLock.updated_at = new Date()
+            await ordenLock.save({ transaction })
             await writeHistorialOrden(
-              'solicitud',
-              solicitud.id,
-              'orden_generada',
-              'enviada_proveedor',
+              'orden_compra',
+              orden.id,
+              'generada',
+              'enviada',
               userId,
-              'Orden enviada al proveedor',
+              'Correo enviado al proveedor',
               transaction
             )
+            const solicitud = await SolicitudCompra.findByPk(ordenLock.solicitud_id, {
+              transaction,
+              lock: transaction.LOCK.UPDATE
+            })
+            if (solicitud && solicitud.estado === 'orden_generada') {
+              solicitud.estado = 'enviada_proveedor'
+              solicitud.updated_at = new Date()
+              await solicitud.save({ transaction })
+              await writeHistorialOrden(
+                'solicitud',
+                solicitud.id,
+                'orden_generada',
+                'enviada_proveedor',
+                userId,
+                'Orden enviada al proveedor',
+                transaction
+              )
+            }
+            return
           }
-          return
         }
-      }
-      await writeHistorialOrden(
-        'orden_compra',
-        orden.id,
-        orden.estado,
-        orden.estado,
-        userId,
-        'Correo enviado al proveedor',
-        transaction
-      )
-    })
-  } catch (error) {
-    // el correo ya salió: no fallar la petición ni provocar reenvíos
-    logger.error('Historial de correo al proveedor no registrado', {
-      ordenId: orden.id,
-      error: error.message
-    })
-  }
-  return { success: true, messageId: resultado.messageId }
+        await writeHistorialOrden(
+          'orden_compra',
+          orden.id,
+          orden.estado,
+          orden.estado,
+          userId,
+          'Correo enviado al proveedor',
+          transaction
+        )
+      })
+    } catch (error) {
+      // el correo ya salió: no fallar la petición ni provocar reenvíos
+      logger.error('Historial de correo al proveedor no registrado', {
+        ordenId: orden.id,
+        error: error.message
+      })
+    }
+    return { success: true, messageId: resultado.messageId }
+  })
 }
 
 export async function cancelarOrden(id, userId) {
