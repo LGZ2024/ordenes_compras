@@ -20,6 +20,9 @@
         <% if ((locals.viewPermisos || []).includes('permisos:gestionar')) { %>
           <li><a href="/app/permisos">Gestionar permisos</a></li>
         <% } %>
+        <% if ((locals.viewPermisos || []).includes('empresas:gestionar')) { %>
+          <li><a href="/app/empresas">Empresas</a></li>
+        <% } %>
         <% if ((locals.viewPermisos || []).includes('proveedores:gestionar')) { %>
           <li><a href="/app/proveedores">Proveedores</a></li>
         <% } %>

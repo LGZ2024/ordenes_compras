@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <%- include('../partials/head') %>
+</head>
+<body>
+  <%- include('../partials/topbar') %>
+  <div class="app-shell">
+    <%- include('../partials/sidebar') %>
+    <main class="app-content" data-view="empresas-view">
+      <h1>Empresas</h1>
+
+      <div class="view-toolbar">
+        <input type="search" id="empresas-search" placeholder="Buscar empresa..." autocomplete="off">
+        <select id="empresas-activo">
+          <option value="">Todas</option>
+          <option value="true">Activas</option>
+          <option value="false">Inactivas</option>
+        </select>
+        <button type="button" id="empresas-nueva">Nueva empresa</button>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table" id="empresas-table">
+          <thead>
+            <tr>
+              <th>Nombre</th>
+              <th>Razón social</th>
+              <th>RFC</th>
+              <th>Régimen fiscal</th>
+              <th>Activo</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <div class="empty-state" aria-hidden="true">Sin registros</div>
+      </div>
+
+      <div class="pagination">
+        <button type="button" id="empresas-prev">Anterior</button>
+        <span id="empresas-page">1</span>
+        <button type="button" id="empresas-next">Siguiente</button>
+      </div>
+
+      <dialog id="empresa-dialog" class="dlg"><form id="empresa-form" method="dialog"><div class="dlg-header"><h3>Empresa</h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
+          <p class="leyenda-campos">* Campo obligatorio</p>
+          <input type="hidden" id="empresa-id">
+          <label class="req">Nombre
+            <input type="text" id="empresa-nombre" required maxlength="150">
+          </label>
+          <label class="opt">Razón social
+            <input type="text" id="empresa-razon" maxlength="200">
+          </label>
+          <label class="opt">RFC
+            <input type="text" id="empresa-rfc" maxlength="20">
+          </label>
+          <label class="opt">Régimen fiscal
+            <select id="empresa-regimen"><option value="">Sin régimen</option></select>
+          </label>
+          <label class="checkbox opt"><input type="checkbox" id="empresa-activo" checked> Activa</label>
+
+        </div><div class="dlg-footer">
+            <button type="button" id="empresa-cancelar">Cancelar</button>
+            <button type="submit">Guardar</button>
+          </div></form>
+      </dialog>
+    </main>
+  </div>
+  <%- include('../partials/bottom-scripts') %>
+  <script src="/js/empresas.js"></script>
+</body>
+</html>

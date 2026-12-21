@@ -15,7 +15,7 @@ export const regimenesFiscalesRouter = Router()
 regimenesFiscalesRouter.use(authenticate, loadActiveUser)
 regimenesFiscalesRouter.get(
   '/opciones',
-  requireAnyPermission(['regimenes:gestionar', 'proveedores:gestionar']),
+  requireAnyPermission(['regimenes:gestionar', 'proveedores:gestionar', 'empresas:gestionar']),
   regimenesFiscalesController.opciones
 )
 regimenesFiscalesRouter.get(

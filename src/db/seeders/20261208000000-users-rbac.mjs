@@ -18,7 +18,8 @@ const roles = [
 const modulos = [
   ['usuarios', 'Administración de usuarios'],
   ['roles', 'Administración de roles'],
-  ['permisos', 'Administración de permisos']
+  ['permisos', 'Administración de permisos'],
+  ['empresas', 'Administración de empresas']
 ]
 
 const acciones = ['leer', 'crear', 'actualizar', 'eliminar', 'gestionar', 'aprobar', 'seleccionar']
@@ -26,7 +27,8 @@ const acciones = ['leer', 'crear', 'actualizar', 'eliminar', 'gestionar', 'aprob
 const permisos = [
   ['usuarios:gestionar', 'Gestionar usuarios', 'usuarios'],
   ['roles:gestionar', 'Gestionar roles', 'roles'],
-  ['permisos:gestionar', 'Gestionar permisos', 'permisos']
+  ['permisos:gestionar', 'Gestionar permisos', 'permisos'],
+  ['empresas:gestionar', 'Gestionar empresas', 'empresas']
 ]
 
 export async function up() {

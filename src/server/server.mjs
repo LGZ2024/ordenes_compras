@@ -236,8 +236,8 @@ export const startServer = async (options) => {
   )
 
   app.use('/api/usuarios', usuariosModuleRouter)
-  app.use('/api/empresas', empresasRouter)
   app.use('/api/empresas', empresasOpcionesRouter)
+  app.use('/api/empresas', empresasRouter)
   app.use('/api/roles', rolesRouter)
   app.use('/api/permisos', permisosRouter)
   app.use('/api/monedas', monedasRouter)
