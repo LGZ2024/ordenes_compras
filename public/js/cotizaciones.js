@@ -56,9 +56,9 @@
     } catch {}
   })()
 
-  const money = (value, moneda = 'MXN') => {
+  const money = (value, moneda = 'MXN', decimalesSnapshot) => {
     const currency = typeof moneda === 'string' && moneda.length === 3 ? moneda : 'MXN'
-    const dec = decDe(currency)
+    const dec = decimalesSnapshot ?? decDe(currency)
     return new Intl.NumberFormat('es-MX', {
       style: 'currency',
       currency,
@@ -87,7 +87,7 @@
         <td>${escapeHtml(row.numero_cotizacion || `#${row.id}`)}</td>
         <td>${escapeHtml(row.solicitud ? row.solicitud.folio : '')}</td>
         <td>${escapeHtml(row.proveedor ? row.proveedor.razon_social : '')}</td>
-        <td>${money(row.total, row.moneda)}</td>
+        <td>${money(row.total, row.moneda, row.decimales_moneda)}</td>
         <td>${escapeHtml(ESTADOS[row.estado] || row.estado)}</td>
         <td>
           <button type="button" data-ver="${row.id}">Ver</button>
@@ -718,10 +718,10 @@
         ${campo('Tipo de cambio', cot.moneda === 'MXN' ? '—' : escapeHtml(String(cot.tipo_cambio_mxn ?? '—')))}
       </div>`
     document.getElementById('detalle-cot-totales').innerHTML = `
-      <div class="campo-total"><span>Subtotal</span><strong>${money(cot.subtotal, cot.moneda)}</strong></div>
-      <div class="campo-total"><span>Impuestos</span><strong>${money(cot.impuestos, cot.moneda)}</strong></div>
-      <div class="campo-total"><span>Retenciones</span><strong>${money(cot.retenciones, cot.moneda)}</strong></div>
-      <div class="campo-total destacado"><span>Total</span><strong>${money(cot.total, cot.moneda)}</strong></div>`
+      <div class="campo-total"><span>Subtotal</span><strong>${money(cot.subtotal, cot.moneda, cot.decimales_moneda)}</strong></div>
+      <div class="campo-total"><span>Impuestos</span><strong>${money(cot.impuestos, cot.moneda, cot.decimales_moneda)}</strong></div>
+      <div class="campo-total"><span>Retenciones</span><strong>${money(cot.retenciones, cot.moneda, cot.decimales_moneda)}</strong></div>
+      <div class="campo-total destacado"><span>Total</span><strong>${money(cot.total, cot.moneda, cot.decimales_moneda)}</strong></div>`
 
     document.querySelector('#detalle-cot-conceptos tbody').innerHTML = (cot.conceptos || [])
       .map((c) => {
@@ -729,7 +729,7 @@
         const imps = (c.impuestosDetalle || [])
           .map(
             (i) =>
-              `${escapeHtml(i.codigo_impuesto)} (${escapeHtml(i.tipo_factor)} ${i.tasa_cuota ?? ''}): ${money(i.importe, cot.moneda)}`
+              `${escapeHtml(i.codigo_impuesto)} (${escapeHtml(i.tipo_factor)} ${i.tasa_cuota ?? ''}): ${money(i.importe, cot.moneda, cot.decimales_moneda)}`
           )
           .join('<br>')
         return `
@@ -737,9 +737,9 @@
         <td>${escapeHtml(c.descripcion)}</td>
         <td>${c.cantidad}</td>
         <td>${escapeHtml(unidad)}</td>
-        <td>${money(c.precio_unitario, cot.moneda)}</td>
+        <td>${money(c.precio_unitario, cot.moneda, cot.decimales_moneda)}</td>
         <td>${imps || '—'}</td>
-        <td>${money(c.total, cot.moneda)}</td>
+        <td>${money(c.total, cot.moneda, cot.decimales_moneda)}</td>
       </tr>`
       })
       .join('')

@@ -213,7 +213,8 @@ export async function createCotizacion(data, userId) {
   if (!proveedor.activo) throw new ValidationError('El proveedor está inactivo')
   await assertCondicionActivaSiExiste(data.condicion_pago_id)
 
-  const { tipo_cambio_mxn: tipoCambio } = await resolverMonedaYTipoCambio(data.moneda || 'MXN')
+  const { tipo_cambio_mxn: tipoCambio, decimales: decimalesMoneda } =
+    await resolverMonedaYTipoCambio(data.moneda || 'MXN')
   const moneda = String(data.moneda || 'MXN')
     .trim()
     .toUpperCase()
@@ -253,6 +254,7 @@ export async function createCotizacion(data, userId) {
           dias_entrega: data.dias_entrega ?? null,
           condicion_pago_id: data.condicion_pago_id ?? null,
           moneda,
+          decimales_moneda: decimalesMoneda,
           tipo_cambio_mxn: tipoCambio,
           subtotal,
           impuestos,
@@ -391,7 +393,8 @@ export async function nuevaVersionCotizacion(id, userId) {
       if (!proveedorPrevia || !proveedorPrevia.activo) {
         throw new ValidationError('El proveedor está inactivo; no se puede crear una nueva versión')
       }
-      const { tipo_cambio_mxn: tipoCambioNueva } = await resolverMonedaYTipoCambio(anterior.moneda)
+      const { tipo_cambio_mxn: tipoCambioNueva, decimales: decimalesNueva } =
+        await resolverMonedaYTipoCambio(anterior.moneda)
       await assertCitasValidas(anterior.solicitud_id, conceptosInput)
       const built = buildConceptos(conceptosInput)
       const subtotal = round4(built.reduce((acc, c) => acc + c.base, 0))
@@ -414,6 +417,7 @@ export async function nuevaVersionCotizacion(id, userId) {
           dias_entrega: anterior.dias_entrega,
           condicion_pago_id: anterior.condicion_pago_id,
           moneda: anterior.moneda,
+          decimales_moneda: decimalesNueva,
           tipo_cambio_mxn: tipoCambioNueva,
           subtotal,
           impuestos,
@@ -486,7 +490,8 @@ export async function updateCotizacion(id, data, userId) {
     const moneda = String(data.moneda ?? cotizacion.moneda)
       .trim()
       .toUpperCase()
-    const { tipo_cambio_mxn: tipoCambio } = await resolverMonedaYTipoCambio(moneda)
+    const { tipo_cambio_mxn: tipoCambio, decimales: decimalesMoneda } =
+      await resolverMonedaYTipoCambio(moneda)
 
     const built = data.conceptos ? buildConceptos(data.conceptos) : null
     const subtotal = built
@@ -504,6 +509,7 @@ export async function updateCotizacion(id, data, userId) {
     delete fields.conceptos
     Object.assign(cotizacion, fields, {
       moneda,
+      decimales_moneda: decimalesMoneda,
       tipo_cambio_mxn: tipoCambio,
       subtotal,
       impuestos,

@@ -53,6 +53,10 @@ const modelConfig = {
     allowNull: false,
     defaultValue: 'MXN'
   },
+  decimales_moneda: {
+    type: DataTypes.TINYINT,
+    allowNull: true
+  },
   tipo_cambio_mxn: {
     type: DataTypes.DECIMAL(18, 8),
     allowNull: false

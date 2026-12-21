@@ -16,6 +16,7 @@ import { Empresa } from '../models/empresas.js'
 import { UsuarioEmpresa } from '../models/usuario_empresas.js'
 import { Proveedor } from '../models/proveedores.js'
 import { Moneda } from '../models/monedas.js'
+import { Pago } from '../models/pagos.js'
 import { FacturaProveedor } from '../models/facturas_proveedor.js'
 
 const describeDb = process.env.RUN_DB_TESTS === '1' ? describe : describe.skip
@@ -173,7 +174,21 @@ describeDb('pagos HTTP', () => {
         bodyPago({ moneda: 'USD', tipo_cambio_mxn: 999, monto: 50 })
       )
       expect(usd.status).toBe(201)
-      expect(Number((await usd.json()).data.tipo_cambio_mxn)).toBe(17.5)
+      const usdData = (await usd.json()).data
+      expect(Number(usdData.tipo_cambio_mxn)).toBe(17.5)
+      // Inmutabilidad: cambiar TC/decimales del catálogo no afecta el pago ya creado
+      const usdRow = await Moneda.findByPk('USD')
+      const decUsdAntes = usdRow.decimales
+      expect(usdData.decimales_moneda).toBe(decUsdAntes)
+      usdRow.tipo_cambio_mxn = 20
+      usdRow.decimales = 3
+      await usdRow.save()
+      const pagoUsdTras = await Pago.findByPk(usdData.id)
+      expect(Number(pagoUsdTras.tipo_cambio_mxn)).toBe(17.5)
+      expect(pagoUsdTras.decimales_moneda).toBe(decUsdAntes)
+      usdRow.tipo_cambio_mxn = 17.5
+      usdRow.decimales = decUsdAntes
+      await usdRow.save()
 
       const facturaA = await crearFactura({ total: 80 })
       const facturaB = await crearFactura({ total: 20 })

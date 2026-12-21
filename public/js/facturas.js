@@ -37,8 +37,8 @@
       .replaceAll('<', '&lt;')
       .replaceAll('>', '&gt;')
       .replaceAll('"', '&quot;')
-  const money = (value, moneda = 'MXN') => {
-    const dec = decDe(moneda)
+  const money = (value, moneda = 'MXN', decimalesSnapshot) => {
+    const dec = decimalesSnapshot ?? decDe(moneda)
     return `$${Number(value ?? 0).toLocaleString('es-MX', {
       minimumFractionDigits: dec,
       maximumFractionDigits: dec
@@ -125,9 +125,9 @@
         <td><code>${escapeHtml(`${f.serie || ''}-${f.folio || ''}`)}</code></td>
         <td>${escapeHtml(f.proveedor?.razon_social || '—')}</td>
         <td>${escapeHtml(f.ordenCompra?.folio || '—')}</td>
-        <td>${money(f.total, f.moneda)}</td>
-        <td>${money(f.aplicado, f.moneda)}</td>
-        <td>${money(f.saldo, f.moneda)}</td>
+        <td>${money(f.total, f.moneda, f.decimales_moneda)}</td>
+        <td>${money(f.aplicado, f.moneda, f.decimales_moneda)}</td>
+        <td>${money(f.saldo, f.moneda, f.decimales_moneda)}</td>
         <td>${escapeHtml(ESTADOS[f.estado] || f.estado)}</td>
         <td><button type="button" data-ver="${escapeHtml(f.id)}">Ver</button></td>
       </tr>`
@@ -205,6 +205,7 @@
 
   const recalcularTotales = () => {
     const monedaForm = state.opcion?.moneda || state.detalle?.moneda || 'MXN'
+    const decForm = state.opcion?.decimales_moneda ?? state.detalle?.decimales_moneda
     let subtotal = 0
     let iva = 0
     let retenciones = 0
@@ -214,9 +215,13 @@
       const cantidad = Number(fila.querySelector('[data-cantidad]').value) || 0
       const precio = Number(fila.querySelector('[data-precio]').value) || 0
       const calc = calcularLineaCliente(cantidad, precio, leerImpuestosLinea(fila))
-      fila.querySelector('[data-linea-importe]').textContent = money(calc.base, monedaForm)
-      fila.querySelector('[data-linea-iva]').textContent = money(calc.traslado, monedaForm)
-      fila.querySelector('[data-linea-total]').textContent = money(calc.totalLinea, monedaForm)
+      fila.querySelector('[data-linea-importe]').textContent = money(calc.base, monedaForm, decForm)
+      fila.querySelector('[data-linea-iva]').textContent = money(calc.traslado, monedaForm, decForm)
+      fila.querySelector('[data-linea-total]').textContent = money(
+        calc.totalLinea,
+        monedaForm,
+        decForm
+      )
       const opcionConcepto = (state.opcion?.conceptos || []).find(
         (x) => Number(x.id) === Number(fila.dataset.concepto)
       )
@@ -238,7 +243,7 @@
         ? `<table class="data-table"><thead><tr><th>Concepto</th><th>Centro de costo</th><th>%</th><th>Monto</th></tr></thead><tbody>${filasReparto
             .map(
               (r) =>
-                `<tr><td>${escapeHtml(r.descripcion)}</td><td>${escapeHtml(r.clave || '')} — ${escapeHtml(r.nombre || '')}</td><td>${r.porcentaje}%</td><td>${money(r.monto, monedaForm)}</td></tr>`
+                `<tr><td>${escapeHtml(r.descripcion)}</td><td>${escapeHtml(r.clave || '')} — ${escapeHtml(r.nombre || '')}</td><td>${r.porcentaje}%</td><td>${money(r.monto, monedaForm, decForm)}</td></tr>`
             )
             .join('')}</tbody></table>`
         : '<p class="adjuntos-ayuda">Sin reparto por centro de costo</p>'
@@ -247,18 +252,23 @@
     if (repartoTotal) {
       repartoTotal.innerHTML = porCentro.size
         ? `Reparto por centro de costo: ${[...porCentro.values()]
-            .map((c) => `${escapeHtml(c.clave)} ${money(c.monto, monedaForm)}`)
+            .map((c) => `${escapeHtml(c.clave)} ${money(c.monto, monedaForm, decForm)}`)
             .join(' · ')}`
         : ''
     }
-    document.getElementById('factura-subtotal').textContent = money(subtotal, monedaForm)
-    document.getElementById('factura-iva').textContent = money(iva, monedaForm)
-    document.getElementById('factura-retenciones').textContent = money(retenciones, monedaForm)
+    document.getElementById('factura-subtotal').textContent = money(subtotal, monedaForm, decForm)
+    document.getElementById('factura-iva').textContent = money(iva, monedaForm, decForm)
+    document.getElementById('factura-retenciones').textContent = money(
+      retenciones,
+      monedaForm,
+      decForm
+    )
     document.getElementById('factura-retenciones-wrap').style.display =
       retenciones > 0 ? '' : 'none'
     document.getElementById('factura-total-neto').textContent = money(
       round4(subtotal + iva - retenciones),
-      monedaForm
+      monedaForm,
+      decForm
     )
   }
 
@@ -481,9 +491,9 @@
     document.getElementById('factura-editar').hidden = !puedeEditar
     document.getElementById('factura-guardar').hidden = true
     document.getElementById('factura-detalle').textContent =
-      `Detalle: ${r.serie || ''}-${r.folio || ''} · ${ESTADOS[r.estado] || r.estado} · ${money(r.total, r.moneda)}` +
+      `Detalle: ${r.serie || ''}-${r.folio || ''} · ${ESTADOS[r.estado] || r.estado} · ${money(r.total, r.moneda, r.decimales_moneda)}` +
       (r.estado === 'aprobada'
-        ? ` · Pagado ${money(r.aplicado, r.moneda)} · Saldo ${money(r.saldo, r.moneda)}`
+        ? ` · Pagado ${money(r.aplicado, r.moneda, r.decimales_moneda)} · Saldo ${money(r.saldo, r.moneda, r.decimales_moneda)}`
         : '')
 
     const acciones = []

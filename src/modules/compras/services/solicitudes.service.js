@@ -310,6 +310,7 @@ export async function createSolicitud(data, userId) {
   await assertTemporadaActiva(data.temporada_id)
   let monedaDirecta = null
   let tipoCambioDirecta = null
+  let decimalesDirecta = null
   if (!requiereCotizacion) {
     await assertProveedorDirecta(proveedorId)
     assertMetodoPagoDirecta(metodoPago)
@@ -318,6 +319,7 @@ export async function createSolicitud(data, userId) {
     const resuelta = await assertMonedaDirecta(data.moneda)
     monedaDirecta = resuelta.moneda.codigo
     tipoCambioDirecta = resuelta.tipo_cambio_mxn
+    decimalesDirecta = resuelta.decimales
   }
 
   for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -337,6 +339,7 @@ export async function createSolicitud(data, userId) {
             metodo_pago: metodoPago,
             condicion_pago_id: condicionPagoId,
             moneda: monedaDirecta,
+            decimales_moneda: decimalesDirecta,
             tipo_cambio_mxn: tipoCambioDirecta,
             temporada_id: data.temporada_id,
             tipo: data.tipo,
@@ -447,12 +450,14 @@ export async function updateSolicitud(id, data, userId) {
     : (data.condicion_pago_id ?? solicitud.condicion_pago_id ?? null)
   let monedaDirecta = null
   let tipoCambioDirecta = null
+  let decimalesDirecta = null
   if (!requiereCotizacion) {
     assertMetodoPagoDirecta(metodoPago)
     await assertCondicionPagoActiva(condicionPagoId)
     const resuelta = await assertMonedaDirecta(data.moneda ?? solicitud.moneda ?? null)
     monedaDirecta = resuelta.moneda.codigo
     tipoCambioDirecta = resuelta.tipo_cambio_mxn
+    decimalesDirecta = resuelta.decimales
   }
 
   return sequelize.transaction(async (transaction) => {
@@ -486,6 +491,7 @@ export async function updateSolicitud(id, data, userId) {
     actual.metodo_pago = metodoPago
     actual.condicion_pago_id = condicionPagoId
     actual.moneda = monedaDirecta
+    actual.decimales_moneda = decimalesDirecta
     actual.tipo_cambio_mxn = tipoCambioDirecta
     actual.temporada_id = temporadaId
     actual.updated_at = new Date()

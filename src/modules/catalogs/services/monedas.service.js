@@ -36,12 +36,18 @@ export async function resolverMonedaYTipoCambio(codigo) {
   const moneda = await Moneda.findByPk(cod)
   if (!moneda) throw new NotFoundError('Moneda no encontrada', { codigo: cod })
   if (!moneda.activo) throw new ValidationError('La moneda está inactiva')
-  if (cod === 'MXN') return { moneda: moneda.toJSON(), tipo_cambio_mxn: 1 }
+  if (cod === 'MXN') {
+    return { moneda: moneda.toJSON(), tipo_cambio_mxn: 1, decimales: moneda.decimales ?? 2 }
+  }
   const tipoCambio = Number(moneda.tipo_cambio_mxn)
   if (!(tipoCambio > 0)) {
     throw new ValidationError(`Configura el tipo de cambio de ${cod} en el catálogo de Monedas`)
   }
-  return { moneda: moneda.toJSON(), tipo_cambio_mxn: Number(tipoCambio.toFixed(4)) }
+  return {
+    moneda: moneda.toJSON(),
+    tipo_cambio_mxn: Number(tipoCambio.toFixed(4)),
+    decimales: moneda.decimales ?? 2
+  }
 }
 
 export async function createMoneda(data) {

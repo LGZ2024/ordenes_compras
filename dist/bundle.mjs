@@ -2927,6 +2927,10 @@ const cotizacionesConfig = {
     allowNull: false,
     defaultValue: 'MXN'
   },
+  decimales_moneda: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.TINYINT,
+    allowNull: true
+  },
   tipo_cambio_mxn: {
     type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.DECIMAL(18, 8),
     allowNull: false
@@ -3287,6 +3291,10 @@ const modelConfig = {
   },
   moneda: {
     type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.STRING(3),
+    allowNull: true
+  },
+  decimales_moneda: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.TINYINT,
     allowNull: true
   },
   tipo_cambio_mxn: {
@@ -3987,6 +3995,10 @@ const modelConfig = {
     allowNull: false,
     defaultValue: 'MXN'
   },
+  decimales_moneda: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.TINYINT,
+    allowNull: true
+  },
   tipo_cambio_mxn: {
     type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.DECIMAL(18, 8),
     allowNull: false
@@ -4189,6 +4201,10 @@ const modelConfig = {
   moneda: {
     type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.CHAR(3),
     allowNull: false
+  },
+  decimales_moneda: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.TINYINT,
+    allowNull: true
   },
   tipo_cambio_mxn: {
     type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.DECIMAL(18, 8),
@@ -5246,6 +5262,10 @@ const solicitudesComprasConfig = {
   },
   moneda: {
     type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.CHAR(3),
+    allowNull: true
+  },
+  decimales_moneda: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.TINYINT,
     allowNull: true
   },
   tipo_cambio_mxn: {
@@ -7269,17 +7289,21 @@ async function resolverMonedaYTipoCambio(codigo) {
     codigo: cod
   });
   if (!moneda.activo) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_4__/* .ValidationError */ .yI('La moneda está inactiva');
-  if (cod === 'MXN') return {
-    moneda: moneda.toJSON(),
-    tipo_cambio_mxn: 1
-  };
+  if (cod === 'MXN') {
+    return {
+      moneda: moneda.toJSON(),
+      tipo_cambio_mxn: 1,
+      decimales: moneda.decimales ?? 2
+    };
+  }
   const tipoCambio = Number(moneda.tipo_cambio_mxn);
   if (!(tipoCambio > 0)) {
     throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_4__/* .ValidationError */ .yI(`Configura el tipo de cambio de ${cod} en el catálogo de Monedas`);
   }
   return {
     moneda: moneda.toJSON(),
-    tipo_cambio_mxn: Number(tipoCambio.toFixed(4))
+    tipo_cambio_mxn: Number(tipoCambio.toFixed(4)),
+    decimales: moneda.decimales ?? 2
   };
 }
 async function createMoneda(data) {
@@ -10056,7 +10080,8 @@ async function createCotizacion(data, userId) {
   if (!proveedor.activo) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ValidationError */ .yI('El proveedor está inactivo');
   await assertCondicionActivaSiExiste(data.condicion_pago_id);
   const {
-    tipo_cambio_mxn: tipoCambio
+    tipo_cambio_mxn: tipoCambio,
+    decimales: decimalesMoneda
   } = await (0,_catalogs_services_monedas_service_js__WEBPACK_IMPORTED_MODULE_15__/* .resolverMonedaYTipoCambio */ .LD)(data.moneda || 'MXN');
   const moneda = String(data.moneda || 'MXN').trim().toUpperCase();
   const built = buildConceptos(data.conceptos);
@@ -10093,6 +10118,7 @@ async function createCotizacion(data, userId) {
       dias_entrega: data.dias_entrega ?? null,
       condicion_pago_id: data.condicion_pago_id ?? null,
       moneda,
+      decimales_moneda: decimalesMoneda,
       tipo_cambio_mxn: tipoCambio,
       subtotal,
       impuestos,
@@ -10220,7 +10246,8 @@ async function nuevaVersionCotizacion(id, userId) {
         throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ValidationError */ .yI('El proveedor está inactivo; no se puede crear una nueva versión');
       }
       const {
-        tipo_cambio_mxn: tipoCambioNueva
+        tipo_cambio_mxn: tipoCambioNueva,
+        decimales: decimalesNueva
       } = await (0,_catalogs_services_monedas_service_js__WEBPACK_IMPORTED_MODULE_15__/* .resolverMonedaYTipoCambio */ .LD)(anterior.moneda);
       await assertCitasValidas(anterior.solicitud_id, conceptosInput);
       const built = buildConceptos(conceptosInput);
@@ -10238,6 +10265,7 @@ async function nuevaVersionCotizacion(id, userId) {
         dias_entrega: anterior.dias_entrega,
         condicion_pago_id: anterior.condicion_pago_id,
         moneda: anterior.moneda,
+        decimales_moneda: decimalesNueva,
         tipo_cambio_mxn: tipoCambioNueva,
         subtotal,
         impuestos,
@@ -10302,7 +10330,8 @@ async function updateCotizacion(id, data, userId) {
     }
     const moneda = String(data.moneda ?? cotizacion.moneda).trim().toUpperCase();
     const {
-      tipo_cambio_mxn: tipoCambio
+      tipo_cambio_mxn: tipoCambio,
+      decimales: decimalesMoneda
     } = await (0,_catalogs_services_monedas_service_js__WEBPACK_IMPORTED_MODULE_15__/* .resolverMonedaYTipoCambio */ .LD)(moneda);
     const built = data.conceptos ? buildConceptos(data.conceptos) : null;
     const subtotal = built ? round4(built.reduce((acc, c) => acc + c.base, 0)) : Number(cotizacion.subtotal);
@@ -10315,6 +10344,7 @@ async function updateCotizacion(id, data, userId) {
     delete fields.conceptos;
     Object.assign(cotizacion, fields, {
       moneda,
+      decimales_moneda: decimalesMoneda,
       tipo_cambio_mxn: tipoCambio,
       subtotal,
       impuestos,
@@ -11357,6 +11387,7 @@ async function createFactura(data, userId) {
         fecha_emision: data.fecha_emision,
         fecha_vencimiento: data.fecha_vencimiento,
         moneda: orden.moneda,
+        decimales_moneda: orden.decimales_moneda ?? null,
         tipo_cambio_mxn: orden.tipo_cambio_mxn,
         subtotal: totales.subtotal,
         impuestos: totales.impuestos,
@@ -12379,6 +12410,7 @@ async function createOrden(data, userId) {
           retenciones: 0,
           total: 0,
           moneda: cotizacion.moneda,
+          decimales_moneda: cotizacion.decimales_moneda ?? null,
           tipo_cambio_mxn: cotizacion.tipo_cambio_mxn,
           condicion_pago_id: cotizacion.condicion_pago_id,
           fecha_entrega: data.fecha_entrega ?? null,
@@ -12475,6 +12507,7 @@ async function createOrdenDesdeSolicitudDirecta(data, userId) {
         dias_entrega: null,
         condicion_pago_id: solicitud.condicion_pago_id ?? null,
         moneda: solicitud.moneda || conceptos[0].moneda_estimacion || 'MXN',
+        decimales_moneda: solicitud.decimales_moneda ?? null,
         tipo_cambio_mxn: solicitud.tipo_cambio_mxn || conceptos[0].tipo_cambio_mxn_estimado || 1,
         subtotal,
         impuestos: 0,
@@ -13291,7 +13324,7 @@ async function ordenesOpcionesSolicitudes(userId) {
         }
       }]
     },
-    attributes: ['id', 'solicitud_id', 'proveedor_id', 'numero_cotizacion', 'moneda', 'tipo_cambio_mxn', 'condicion_pago_id', 'fecha_cotizacion', 'fecha_vigencia'],
+    attributes: ['id', 'solicitud_id', 'proveedor_id', 'numero_cotizacion', 'moneda', 'decimales_moneda', 'tipo_cambio_mxn', 'condicion_pago_id', 'fecha_cotizacion', 'fecha_vigencia'],
     include: [{
       model: _models_proveedores_js__WEBPACK_IMPORTED_MODULE_16__/* .Proveedor */ .z,
       as: 'proveedor',
@@ -13347,6 +13380,7 @@ async function ordenesOpcionesSolicitudes(userId) {
         id: quote.id,
         numero_cotizacion: quote.numero_cotizacion,
         moneda: quote.moneda,
+        decimales_moneda: quote.decimales_moneda,
         tipo_cambio_mxn: quote.tipo_cambio_mxn,
         condicion_pago_id: quote.condicion_pago_id,
         condicion_pago: quote.condicionPago?.nombre || null,
@@ -13718,7 +13752,8 @@ async function createPago(data, userId) {
     id: data.proveedor_id
   });
   const {
-    tipo_cambio_mxn: tipoCambio
+    tipo_cambio_mxn: tipoCambio,
+    decimales: decimalesMoneda
   } = await (0,_catalogs_services_monedas_service_js__WEBPACK_IMPORTED_MODULE_14__/* .resolverMonedaYTipoCambio */ .LD)(data.moneda || 'MXN');
   const moneda = String(data.moneda || 'MXN').trim().toUpperCase();
   for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -13732,6 +13767,7 @@ async function createPago(data, userId) {
           fecha_pago: data.fecha_pago,
           monto: data.monto,
           moneda,
+          decimales_moneda: decimalesMoneda,
           tipo_cambio_mxn: tipoCambio,
           metodo: data.metodo,
           referencia_bancaria: data.referencia_bancaria ?? null,
@@ -15408,6 +15444,7 @@ async function createSolicitud(data, userId) {
   await (0,_catalogs_services_temporadas_service_js__WEBPACK_IMPORTED_MODULE_16__/* .assertTemporadaActiva */ .qB)(data.temporada_id);
   let monedaDirecta = null;
   let tipoCambioDirecta = null;
+  let decimalesDirecta = null;
   if (!requiereCotizacion) {
     await assertProveedorDirecta(proveedorId);
     assertMetodoPagoDirecta(metodoPago);
@@ -15416,6 +15453,7 @@ async function createSolicitud(data, userId) {
     const resuelta = await assertMonedaDirecta(data.moneda);
     monedaDirecta = resuelta.moneda.codigo;
     tipoCambioDirecta = resuelta.tipo_cambio_mxn;
+    decimalesDirecta = resuelta.decimales;
   }
   for (let attempt = 0; attempt < 5; attempt += 1) {
     try {
@@ -15433,6 +15471,7 @@ async function createSolicitud(data, userId) {
           metodo_pago: metodoPago,
           condicion_pago_id: condicionPagoId,
           moneda: monedaDirecta,
+          decimales_moneda: decimalesDirecta,
           tipo_cambio_mxn: tipoCambioDirecta,
           temporada_id: data.temporada_id,
           tipo: data.tipo,
@@ -15524,12 +15563,14 @@ async function updateSolicitud(id, data, userId) {
   const condicionPagoId = requiereCotizacion ? null : data.condicion_pago_id ?? solicitud.condicion_pago_id ?? null;
   let monedaDirecta = null;
   let tipoCambioDirecta = null;
+  let decimalesDirecta = null;
   if (!requiereCotizacion) {
     assertMetodoPagoDirecta(metodoPago);
     await assertCondicionPagoActiva(condicionPagoId);
     const resuelta = await assertMonedaDirecta(data.moneda ?? solicitud.moneda ?? null);
     monedaDirecta = resuelta.moneda.codigo;
     tipoCambioDirecta = resuelta.tipo_cambio_mxn;
+    decimalesDirecta = resuelta.decimales;
   }
   return _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
     // Re-valida estado con lock: una aprobación concurrente gana y esto hace409 (I14)
@@ -15557,6 +15598,7 @@ async function updateSolicitud(id, data, userId) {
     actual.metodo_pago = metodoPago;
     actual.condicion_pago_id = condicionPagoId;
     actual.moneda = monedaDirecta;
+    actual.decimales_moneda = decimalesDirecta;
     actual.tipo_cambio_mxn = tipoCambioDirecta;
     actual.temporada_id = temporadaId;
     actual.updated_at = new Date();

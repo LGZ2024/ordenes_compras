@@ -56,6 +56,10 @@ const modelConfig = {
     type: DataTypes.STRING(3),
     allowNull: true
   },
+  decimales_moneda: {
+    type: DataTypes.TINYINT,
+    allowNull: true
+  },
   tipo_cambio_mxn: {
     type: DataTypes.DECIMAL(18, 8),
     allowNull: true

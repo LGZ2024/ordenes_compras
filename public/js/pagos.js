@@ -50,8 +50,8 @@
     } catch {}
   })()
 
-  const money = (value, moneda) => {
-    const dec = decDe(moneda)
+  const money = (value, moneda, decimalesSnapshot) => {
+    const dec = decimalesSnapshot ?? decDe(moneda)
     return Number(value || 0).toLocaleString('es-MX', {
       style: 'currency',
       currency: moneda || 'MXN',
@@ -90,7 +90,7 @@
         <td>${escapeHtml(row.folio)}</td>
         <td>${escapeHtml(row.proveedor ? row.proveedor.razon_social : '')}</td>
         <td>${escapeHtml(row.fecha_pago ? new Date(row.fecha_pago).toLocaleDateString('es-MX') : '')}</td>
-        <td>${money(row.monto, row.moneda)}</td>
+        <td>${money(row.monto, row.moneda, row.decimales_moneda)}</td>
         <td>${escapeHtml(ESTADOS[row.estado] || row.estado)}</td>
         <td><button type="button" data-ver="${row.id}">Ver</button></td>
       </tr>`
@@ -189,10 +189,10 @@
     document.getElementById('pago-detalle-info').innerHTML =
       campo('Proveedor', r.proveedor ? r.proveedor.razon_social : '—') +
       campo('Fecha', r.fecha_pago ? new Date(r.fecha_pago).toLocaleDateString('es-MX') : '—') +
-      campo('Monto', money(r.monto, r.moneda)) +
+      campo('Monto', money(r.monto, r.moneda, r.decimales_moneda)) +
       campo('Método', r.metodo) +
       campo('Referencia', r.referencia_bancaria || '—') +
-      campo('Saldo por aplicar', money(r.saldo_por_aplicar, r.moneda)) +
+      campo('Saldo por aplicar', money(r.saldo_por_aplicar, r.moneda, r.decimales_moneda)) +
       campo('Creado por', r.creadoPor ? r.creadoPor.nombre_completo : '—') +
       (r.procesadoPor ? campo('Procesado por', r.procesadoPor.nombre_completo) : '') +
       (r.motivo_cancelacion ? campo('Motivo cancelación', r.motivo_cancelacion) : '')
@@ -203,8 +203,8 @@
         (a) => `
       <tr>
         <td>${escapeHtml(a.factura ? `${a.factura.serie}-${a.factura.folio}` : '—')}</td>
-        <td>${a.factura ? money(a.factura.total, a.factura.moneda) : '—'}</td>
-        <td>${money(a.monto_aplicado, r.moneda)}</td>
+        <td>${a.factura ? money(a.factura.total, a.factura.moneda, a.factura.decimales_moneda) : '—'}</td>
+        <td>${money(a.monto_aplicado, r.moneda, r.decimales_moneda)}</td>
         <td>${esBorrador ? `<button type="button" data-quitar="${a.id}">Quitar</button>` : ''}</td>
       </tr>`
       )

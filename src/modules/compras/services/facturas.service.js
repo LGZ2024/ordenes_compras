@@ -560,6 +560,7 @@ export async function createFactura(data, userId) {
           fecha_emision: data.fecha_emision,
           fecha_vencimiento: data.fecha_vencimiento,
           moneda: orden.moneda,
+          decimales_moneda: orden.decimales_moneda ?? null,
           tipo_cambio_mxn: orden.tipo_cambio_mxn,
           subtotal: totales.subtotal,
           impuestos: totales.impuestos,

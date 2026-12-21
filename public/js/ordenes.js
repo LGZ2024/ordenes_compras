@@ -48,8 +48,8 @@
       .replaceAll('>', '&gt;')
       .replaceAll('"', '&quot;')
 
-  const money = (value, moneda = 'MXN') => {
-    const dec = decDe(moneda)
+  const money = (value, moneda = 'MXN', decimalesSnapshot) => {
+    const dec = decimalesSnapshot ?? decDe(moneda)
     return `$${Number(value ?? 0).toLocaleString('es-MX', {
       minimumFractionDigits: dec,
       maximumFractionDigits: dec
@@ -98,7 +98,7 @@
         <td>${escapeHtml(row.folio)}</td>
         <td>${escapeHtml(row.solicitud ? row.solicitud.folio : '')}</td>
         <td>${escapeHtml(row.proveedor ? row.proveedor.razon_social : '')}</td>
-        <td>${money(row.total, row.moneda)}</td>
+        <td>${money(row.total, row.moneda, row.decimales_moneda)}</td>
         <td>${escapeHtml(ESTADOS[row.estado] || row.estado)}</td>
         <td>${escapeHtml(ESTADOS_FACTURA[row.factura_estatus] || 'Pendiente de factura')}</td>
         <td><button type="button" data-ver="${row.id}">Ver</button></td>
@@ -155,6 +155,7 @@
     const totImp = lineasPreview.reduce((acc, l) => acc + l.traslado, 0)
     const totRet = lineasPreview.reduce((acc, l) => acc + l.retencion, 0)
     const monedaPreview = opcion.cotizacion?.moneda || opcion.moneda || 'MXN'
+    const decPreview = opcion.cotizacion?.decimales_moneda ?? opcion.decimales_moneda
     const detalleCotizacion = opcion.es_directa
       ? 'Solicitud directa sin cotización — el precio viene de la solicitud.'
       : `Cotización ${escapeHtml(opcion.cotizacion.numero_cotizacion || `#${opcion.cotizacion.id}`)} · Tipo de cambio ${escapeHtml(String(opcion.cotizacion.tipo_cambio_mxn ?? '—'))} · vigencia ${escapeHtml(opcion.cotizacion.fecha_vigencia || 'sin límite')} · Condición de pago: ${escapeHtml(opcion.cotizacion.condicion_pago || '—')}`
@@ -184,10 +185,10 @@
         )}</strong></div>
       </div>
       <div class="orden-totales-bar">
-        <div><span>Subtotal</span><strong>${money(totSub, monedaPreview)}</strong></div>
-        <div><span>Impuestos</span><strong>${money(totImp, monedaPreview)}</strong></div>
-        <div><span>Retenciones</span><strong>${money(totRet, monedaPreview)}</strong></div>
-        <div><span>Total</span><strong class="tot-neto">${money(totSub + totImp - totRet, monedaPreview)}</strong></div>
+        <div><span>Subtotal</span><strong>${money(totSub, monedaPreview, decPreview)}</strong></div>
+        <div><span>Impuestos</span><strong>${money(totImp, monedaPreview, decPreview)}</strong></div>
+        <div><span>Retenciones</span><strong>${money(totRet, monedaPreview, decPreview)}</strong></div>
+        <div><span>Total</span><strong class="tot-neto">${money(totSub + totImp - totRet, monedaPreview, decPreview)}</strong></div>
       </div>
       <p class="adjuntos-ayuda">${detalleCotizacion}</p>`
     cont.innerHTML = `<table class="data-table"><thead><tr><th>Descripción</th><th>Cantidad</th><th>Precio</th><th>Impuestos</th><th>Total</th></tr></thead><tbody>${lineasPreview
@@ -196,9 +197,9 @@
       <tr>
         <td>${escapeHtml(l.c.descripcion)}</td>
         <td>${l.c.cantidad}</td>
-        <td>${money(l.c.precio_unitario, monedaPreview)}</td>
-        <td>${money(l.traslado, monedaPreview)}</td>
-        <td>${money(l.total, monedaPreview)}</td>
+        <td>${money(l.c.precio_unitario, monedaPreview, decPreview)}</td>
+        <td>${money(l.traslado, monedaPreview, decPreview)}</td>
+        <td>${money(l.total, monedaPreview, decPreview)}</td>
       </tr>`
       )
       .join('')}</tbody></table>
@@ -313,19 +314,19 @@
         ${campo('Factura', escapeHtml(ESTADOS_FACTURA[o.factura_estatus] || 'Pendiente de factura'))}
       </div>`
     document.getElementById('detalle-ord-totales').innerHTML = `
-      <div class="campo-total"><span>Subtotal</span><strong>${money(o.subtotal, o.moneda)}</strong></div>
-      <div class="campo-total"><span>Impuestos</span><strong>${money(o.impuestos, o.moneda)}</strong></div>
-      <div class="campo-total"><span>Retenciones</span><strong>${money(o.retenciones, o.moneda)}</strong></div>
-      <div class="campo-total destacado"><span>Total</span><strong>${money(o.total, o.moneda)}</strong></div>`
+      <div class="campo-total"><span>Subtotal</span><strong>${money(o.subtotal, o.moneda, o.decimales_moneda)}</strong></div>
+      <div class="campo-total"><span>Impuestos</span><strong>${money(o.impuestos, o.moneda, o.decimales_moneda)}</strong></div>
+      <div class="campo-total"><span>Retenciones</span><strong>${money(o.retenciones, o.moneda, o.decimales_moneda)}</strong></div>
+      <div class="campo-total destacado"><span>Total</span><strong>${money(o.total, o.moneda, o.decimales_moneda)}</strong></div>`
     document.querySelector('#detalle-ord-conceptos tbody').innerHTML = (o.conceptos || [])
       .map(
         (c) => `
       <tr>
         <td>${escapeHtml(c.descripcion)}</td>
         <td>${c.cantidad}</td>
-      <td>${money(c.precio_unitario, o.moneda)}</td>
-      <td>${money(Number(c.impuestos) - Number(c.retenciones), o.moneda)}</td>
-        <td>${money(c.total, o.moneda)}</td>
+      <td>${money(c.precio_unitario, o.moneda, o.decimales_moneda)}</td>
+      <td>${money(Number(c.impuestos) - Number(c.retenciones), o.moneda, o.decimales_moneda)}</td>
+        <td>${money(c.total, o.moneda, o.decimales_moneda)}</td>
       </tr>`
       )
       .join('')

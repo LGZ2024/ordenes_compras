@@ -317,6 +317,18 @@ describeDb('cotizaciones HTTP', () => {
       expect(linkCot).toBeTruthy()
       expect(Number(linkCot.precio_unitario)).toBe(5.5)
       expect(linkCot.moneda).toBe(cot.moneda)
+      // Inmutabilidad: cambiar decimales del catálogo no afecta la cotización ya creada
+      const monedaMxn = await Moneda.findByPk('MXN')
+      const decAntes = monedaMxn.decimales
+      expect(cot.decimales_moneda).toBe(decAntes)
+      monedaMxn.decimales = decAntes === 3 ? 4 : 3
+      await monedaMxn.save()
+      const cotTrasCambio = (
+        await (await fetch(`${base}/api/cotizaciones/${cot.id}`, { headers: cotS.headers })).json()
+      ).data
+      expect(cotTrasCambio.decimales_moneda).toBe(decAntes)
+      monedaMxn.decimales = decAntes
+      await monedaMxn.save()
       expect(cot.conceptos[0].unidadMedida.id).toBe(unidad.id)
       expect(Number(cot.conceptos[0].impuestosDetalle[0].importe)).toBe(8.8)
 

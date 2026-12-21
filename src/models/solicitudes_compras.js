@@ -52,6 +52,10 @@ const solicitudesComprasConfig = {
     type: DataTypes.CHAR(3),
     allowNull: true
   },
+  decimales_moneda: {
+    type: DataTypes.TINYINT,
+    allowNull: true
+  },
   tipo_cambio_mxn: {
     type: DataTypes.DECIMAL(12, 4),
     allowNull: true

@@ -166,7 +166,8 @@ export async function createPago(data, userId) {
   const proveedor = await Proveedor.findByPk(data.proveedor_id)
   if (!proveedor) throw new NotFoundError('Proveedor no encontrado', { id: data.proveedor_id })
 
-  const { tipo_cambio_mxn: tipoCambio } = await resolverMonedaYTipoCambio(data.moneda || 'MXN')
+  const { tipo_cambio_mxn: tipoCambio, decimales: decimalesMoneda } =
+    await resolverMonedaYTipoCambio(data.moneda || 'MXN')
   const moneda = String(data.moneda || 'MXN')
     .trim()
     .toUpperCase()
@@ -183,6 +184,7 @@ export async function createPago(data, userId) {
             fecha_pago: data.fecha_pago,
             monto: data.monto,
             moneda,
+            decimales_moneda: decimalesMoneda,
             tipo_cambio_mxn: tipoCambio,
             metodo: data.metodo,
             referencia_bancaria: data.referencia_bancaria ?? null,
