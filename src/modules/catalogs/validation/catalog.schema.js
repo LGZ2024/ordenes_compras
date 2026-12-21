@@ -124,6 +124,7 @@ export const createProveedorSchema = z.object({
   estado: z.string().trim().max(100).nullable().optional(),
   condicion_pago_id: idSchema.nullable().optional(),
   cuenta_bancaria: z.string().trim().max(50).nullable().optional(),
+  regimen_fiscal: z.string().trim().max(150).nullable().optional(),
   activo: z.boolean().optional()
 })
 

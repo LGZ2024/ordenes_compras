@@ -38,3 +38,18 @@ proveedoresRouter.delete(
   requirePermission('proveedores:gestionar'),
   proveedoresController.remove
 )
+proveedoresRouter.post(
+  '/:id/anexo',
+  requirePermission('proveedores:gestionar'),
+  proveedoresController.subirAnexo
+)
+proveedoresRouter.get(
+  '/:id/anexo/descargar',
+  requirePermission('proveedores:gestionar'),
+  proveedoresController.descargarAnexo
+)
+proveedoresRouter.delete(
+  '/:id/anexo',
+  requirePermission('proveedores:gestionar'),
+  proveedoresController.eliminarAnexo
+)

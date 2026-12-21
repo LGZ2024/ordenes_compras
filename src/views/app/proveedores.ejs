@@ -30,6 +30,8 @@
               <th>Contacto</th>
               <th>Teléfono</th>
               <th>Ciudad</th>
+              <th>Régimen fiscal</th>
+              <th>Anexo</th>
               <th>Activo</th>
               <th>Acciones</th>
             </tr>
@@ -80,6 +82,10 @@
           <label class="opt">Cuenta bancaria
             <input type="text" id="proveedor-cuenta" maxlength="50">
           </label>
+          <label class="opt">Régimen fiscal
+            <input type="text" id="proveedor-regimen" maxlength="150" placeholder="Ej. 601 General de Ley Personas Morales">
+          </label>
+          <input type="file" id="proveedor-anexo-file" accept=".pdf,.png,.jpg,.jpeg,.xml" hidden>
           <label class="checkbox opt"><input type="checkbox" id="proveedor-activo" checked> Activo</label>
           
         </div><div class="dlg-footer">

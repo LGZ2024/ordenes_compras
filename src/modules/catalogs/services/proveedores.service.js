@@ -3,7 +3,16 @@ import { Proveedor } from '../../../models/proveedores.js'
 import { CondicionPago } from '../../../models/condiciones_pago.js'
 import { parseListQuery } from '../../../shared/utils/listQuery.js'
 import { toConflict } from '../../../shared/utils/toConflict.js'
-import { NotFoundError } from '../../../shared/utils/CustomError.js'
+import { readFile } from 'node:fs/promises'
+import { NotFoundError, ValidationError } from '../../../shared/utils/CustomError.js'
+import {
+  MAX_BYTES_DOCUMENTO,
+  borrarArchivo,
+  detectarDocumento,
+  guardarArchivo,
+  nombreSeguro,
+  rutaAbsolutaDe
+} from '../../../shared/utils/documentosArchivo.js'
 
 const proveedorInclude = [
   {
@@ -77,6 +86,60 @@ export async function deactivateProveedor(id, userId) {
   if (userId !== undefined) proveedor.deleted_by = userId
   await proveedor.save()
   return proveedor
+}
+
+export async function subirAnexoProveedor(id, archivo, userId) {
+  let buffer = archivo?.data?.length ? archivo.data : null
+  if (!buffer && archivo?.tempFilePath) {
+    try {
+      buffer = await readFile(archivo.tempFilePath)
+    } catch {
+      buffer = null
+    } finally {
+      await borrarArchivo(archivo.tempFilePath)
+    }
+  }
+  if (!buffer?.length) throw new ValidationError('Debe enviar un archivo')
+  if (buffer.length > MAX_BYTES_DOCUMENTO) {
+    throw new ValidationError('El archivo excede el máximo de 10 MB')
+  }
+  const detectado = await detectarDocumento(buffer)
+  if (!detectado) throw new ValidationError('Solo se aceptan archivos PDF, XML o imagen')
+
+  const proveedor = await getProveedor(id)
+  const rutaAnterior = proveedor.anexo_ruta ? rutaAbsolutaDe(proveedor.anexo_ruta) : null
+  const guardado = await guardarArchivo('proveedores', proveedor.id, detectado.tipo, buffer)
+  proveedor.anexo_nombre = nombreSeguro(archivo.name)
+  proveedor.anexo_ruta = guardado.rutaRelativa
+  proveedor.anexo_mime = detectado.mime
+  proveedor.updated_at = new Date()
+  if (userId !== undefined) proveedor.updated_by = userId
+  await proveedor.save()
+  if (rutaAnterior && rutaAnterior !== guardado.rutaAbsoluta) await borrarArchivo(rutaAnterior)
+  return getProveedor(id)
+}
+
+export async function obtenerAnexoProveedor(id) {
+  const proveedor = await getProveedor(id)
+  if (!proveedor.anexo_ruta) throw new NotFoundError('El proveedor no tiene anexo', { id })
+  return {
+    rutaAbsoluta: rutaAbsolutaDe(proveedor.anexo_ruta),
+    nombreDescarga: nombreSeguro(proveedor.anexo_nombre || 'anexo'),
+    mime: proveedor.anexo_mime || 'application/octet-stream'
+  }
+}
+
+export async function eliminarAnexoProveedor(id, userId) {
+  const proveedor = await getProveedor(id)
+  const ruta = proveedor.anexo_ruta ? rutaAbsolutaDe(proveedor.anexo_ruta) : null
+  proveedor.anexo_nombre = null
+  proveedor.anexo_ruta = null
+  proveedor.anexo_mime = null
+  proveedor.updated_at = new Date()
+  if (userId !== undefined) proveedor.updated_by = userId
+  await proveedor.save()
+  if (ruta) await borrarArchivo(ruta)
+  return getProveedor(id)
 }
 
 export async function proveedoresOpciones() {

@@ -51,6 +51,22 @@ const proveedoresConfig = {
     type: DataTypes.STRING(50),
     allowNull: true
   },
+  regimen_fiscal: {
+    type: DataTypes.STRING(150),
+    allowNull: true
+  },
+  anexo_nombre: {
+    type: DataTypes.STRING(255),
+    allowNull: true
+  },
+  anexo_ruta: {
+    type: DataTypes.STRING(255),
+    allowNull: true
+  },
+  anexo_mime: {
+    type: DataTypes.STRING(100),
+    allowNull: true
+  },
   activo: {
     type: DataTypes.BOOLEAN,
     allowNull: true,

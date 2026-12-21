@@ -47,6 +47,12 @@
         <td>${escapeHtml(row.contacto || '')}</td>
         <td>${escapeHtml(row.telefono || '')}</td>
         <td>${escapeHtml(row.ciudad || '')}</td>
+        <td>${escapeHtml(row.regimen_fiscal || '')}</td>
+        <td>${
+          row.anexo_nombre
+            ? `<button type="button" data-anexo-ver="${row.id}" title="Ver/descargar anexo">${escapeHtml(row.anexo_nombre)}</button> <button type="button" data-anexo-subir="${row.id}">Cambiar</button> <button type="button" data-anexo-quitar="${row.id}">Quitar</button>`
+            : `<button type="button" data-anexo-subir="${row.id}">Subir anexo</button>`
+        }</td>
         <td>${row.activo ? 'Sí' : 'No'}</td>
         <td>
           <button type="button" data-precios="${row.id}" data-nombre="${escapeHtml(row.razon_social)}">Precios</button>
@@ -88,6 +94,7 @@
     document.getElementById('proveedor-ciudad').value = data.ciudad || ''
     document.getElementById('proveedor-estado').value = data.estado || ''
     document.getElementById('proveedor-cuenta').value = data.cuenta_bancaria || ''
+    document.getElementById('proveedor-regimen').value = data.regimen_fiscal || ''
     document.getElementById('proveedor-activo').checked = data.activo
     document.getElementById('proveedor-condicion').value = data.condicion_pago_id ?? ''
     dialog.showModal()
@@ -109,6 +116,7 @@
       estado: document.getElementById('proveedor-estado').value || null,
       condicion_pago_id: condicion ? Number(condicion) : null,
       cuenta_bancaria: document.getElementById('proveedor-cuenta').value || null,
+      regimen_fiscal: document.getElementById('proveedor-regimen').value || null,
       activo: document.getElementById('proveedor-activo').checked
     }
 
@@ -134,7 +142,51 @@
   })
   document.getElementById('proveedor-cancelar').addEventListener('click', () => dialog.close())
 
+  let anexoProveedorId = null
+  const anexoFileInput = document.getElementById('proveedor-anexo-file')
+  anexoFileInput?.addEventListener('change', async () => {
+    const archivo = anexoFileInput.files?.[0]
+    const proveedorId = anexoProveedorId
+    anexoFileInput.value = ''
+    if (!archivo || !proveedorId) return
+    const formData = new FormData()
+    formData.append('archivo', archivo)
+    try {
+      await readJson(
+        await window.apiFetch(`/api/proveedores/${proveedorId}/anexo`, {
+          method: 'POST',
+          body: formData
+        })
+      )
+      toast('Anexo cargado')
+      await load()
+    } catch (error) {
+      toast(error.message, false)
+    }
+  })
+
   tbody.addEventListener('click', (event) => {
+    const anexoVer = event.target.closest('[data-anexo-ver]')
+    const anexoSubir = event.target.closest('[data-anexo-subir]')
+    const anexoQuitar = event.target.closest('[data-anexo-quitar]')
+    if (anexoVer) {
+      window.open(`/api/proveedores/${anexoVer.dataset.anexoVer}/anexo/descargar`)
+    }
+    if (anexoSubir) {
+      anexoProveedorId = Number(anexoSubir.dataset.anexoSubir)
+      anexoFileInput?.click()
+    }
+    if (anexoQuitar) {
+      if (!confirm('¿Quitar el anexo de este proveedor?')) return
+      window
+        .apiFetch(`/api/proveedores/${anexoQuitar.dataset.anexoQuitar}/anexo`, { method: 'DELETE' })
+        .then(readJson)
+        .then(() => {
+          toast('Anexo eliminado')
+          return load()
+        })
+        .catch((error) => toast(error.message, false))
+    }
     const edit = event.target.closest('[data-edit]')
     const deactivate = event.target.closest('[data-deactivate]')
     const precios = event.target.closest('[data-precios]')

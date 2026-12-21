@@ -1,6 +1,9 @@
 import { afterAll, describe, expect, it } from '@jest/globals'
 import express from 'express'
 import cookieParser from 'cookie-parser'
+import fileUpload from 'express-fileupload'
+import { join } from 'node:path'
+import { paths } from '../config/paths.js'
 import { setupAssociations } from '../config/modelAssociations.js'
 import { cleanupFixtures } from '../modules/users/tests/helpers/cleanup.js'
 import { csrfProtection } from '../shared/middleware/csrf.js'
@@ -100,8 +103,8 @@ describeDb('global catalogs HTTP', () => {
     const app = express()
     app.use(cookieParser())
     app.use(express.json())
+    app.use(fileUpload({ useTempFiles: true, tempFileDir: join(paths.root, 'tmp') }))
     app.use(csrfProtection)
-    app.get('/', (_req, res) => res.send('ok'))
     app.use('/api/usuarios', usuariosModuleRouter)
     app.use('/api/monedas', monedasRouter)
     app.use('/api/unidades-medida', unidadesRouter)
@@ -217,6 +220,41 @@ describeDb('global catalogs HTTP', () => {
       expect(provPatch.status).toBe(200)
       const provRow2 = await Proveedor.findByPk(provRow.id)
       expect(Number(provRow2.updated_by)).toBe(admin.id)
+      const provRegimen = await fetch(`${base}/api/proveedores/${provRow.id}`, {
+        method: 'PATCH',
+        headers: adminS.headers,
+        body: JSON.stringify({ regimen_fiscal: '601 General de Ley Personas Morales' })
+      })
+      expect(provRegimen.status).toBe(200)
+      expect((await Proveedor.findByPk(provRow.id)).regimen_fiscal).toBe(
+        '601 General de Ley Personas Morales'
+      )
+      const formAnexo = new FormData()
+      formAnexo.append(
+        'archivo',
+        new Blob([Buffer.from('%PDF-1.4 carta-regimen')], { type: 'application/pdf' }),
+        'carta-regimen.pdf'
+      )
+      const anexoHeaders = { ...adminS.headers }
+      delete anexoHeaders['Content-Type']
+      const provAnexo = await fetch(`${base}/api/proveedores/${provRow.id}/anexo`, {
+        method: 'POST',
+        headers: anexoHeaders,
+        body: formAnexo
+      })
+      expect(provAnexo.status).toBe(200)
+      expect((await provAnexo.json()).data.anexo_nombre).toBe('carta-regimen.pdf')
+      const provAnexoGet = await fetch(`${base}/api/proveedores/${provRow.id}/anexo/descargar`, {
+        headers: adminS.headers
+      })
+      expect(provAnexoGet.status).toBe(200)
+      expect(provAnexoGet.headers.get('content-type')).toContain('application/pdf')
+      const provAnexoDel = await fetch(`${base}/api/proveedores/${provRow.id}/anexo`, {
+        method: 'DELETE',
+        headers: adminS.headers
+      })
+      expect(provAnexoDel.status).toBe(200)
+      expect((await provAnexoDel.json()).data.anexo_nombre).toBeNull()
       const provDup = await fetch(`${base}/api/proveedores`, {
         method: 'POST',
         headers: adminS.headers,

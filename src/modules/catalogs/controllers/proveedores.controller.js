@@ -4,9 +4,14 @@ import {
   getProveedor,
   listProveedores,
   proveedoresOpciones,
-  updateProveedor
+  updateProveedor,
+  subirAnexoProveedor,
+  obtenerAnexoProveedor,
+  eliminarAnexoProveedor
 } from '../services/proveedores.service.js'
 import { created, paginated, removed, success, updated } from '../../../shared/utils/response.js'
+import { enviarDescarga } from '../../compras/services/adjuntos.service.js'
+import { ValidationError } from '../../../shared/utils/CustomError.js'
 
 export const proveedoresController = {
   async opciones(_req, res) {
@@ -35,6 +40,29 @@ export const proveedoresController = {
       res,
       await updateProveedor(req.params.id, req.body, req.currentUser.id),
       'Proveedor actualizado correctamente'
+    )
+  },
+
+  async subirAnexo(req, res) {
+    const crudo = req.files?.archivo
+    const archivo = Array.isArray(crudo) ? crudo[0] : crudo
+    if (!archivo) throw new ValidationError('Debe enviar un archivo')
+    return updated(
+      res,
+      await subirAnexoProveedor(req.params.id, archivo, req.currentUser.id),
+      'Anexo registrado'
+    )
+  },
+
+  async descargarAnexo(req, res) {
+    return enviarDescarga(res, await obtenerAnexoProveedor(req.params.id))
+  },
+
+  async eliminarAnexo(req, res) {
+    return updated(
+      res,
+      await eliminarAnexoProveedor(req.params.id, req.currentUser.id),
+      'Anexo eliminado'
     )
   },
 
