@@ -82,11 +82,7 @@ export default ({ mode }) => {
         importType: 'module'
       })
     ],
-    // Mejorar manejo de variables de entorno
-    plugins: [
-      new webpack.DefinePlugin({
-        'process.env.NODE_ENV': JSON.stringify(mode)
-      })
-    ]
+    // NODE_ENV lo define webpack según mode (sin incrustar secretos del entorno)
+    plugins: []
   }
 }

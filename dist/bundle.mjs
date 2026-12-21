@@ -264,7 +264,7 @@ _server_server_mjs__WEBPACK_IMPORTED_MODULE_0__ = __webpack_async_dependencies_r
 
 
 
-const env =  false || 'development';
+const env = "production" || 0;
 const config = {
   ..._deploy_config_mjs__WEBPACK_IMPORTED_MODULE_3__/* ["default"] */ .A.common,
   ..._deploy_config_mjs__WEBPACK_IMPORTED_MODULE_3__/* ["default"] */ .A[env]
@@ -353,7 +353,7 @@ const versionAtLeast = (current, minimum) => {
 const envPath = external_path_["default"].resolve(process.cwd(), '.env');
 const validateNodeVersion = () => {
   const currentVersion = process.version;
-  const isDevelopment = undefined === 'development';
+  const isDevelopment = "production" === 'development';
   if (isDevelopment && !versionAtLeast(currentVersion, '21.6.2')) {
     console.warn('⚠️  Advertencia: Desarrollo requiere Node.js v21.6.2, pero se está usando', currentVersion);
     // throw new Error('Desarrollo requiere Node.js v21.6.2')
@@ -366,7 +366,7 @@ const validateNodeVersion = () => {
 
 // Configuración según el entorno
 const getEnvironmentConfig = () => {
-  const isDevelopment = undefined === 'development';
+  const isDevelopment = "production" === 'development';
   return {
     nodeVersion: isDevelopment ? '21.6.2' : '24.0.1',
     pool: {
@@ -399,7 +399,7 @@ loadEnvVars();
 // este es un objeto que guarda nuestas variables de entorno para utilizarlas en nuestro proyecto
 const envs = {
   PORT: parseInt(process.env.PORT),
-  MODE:  false || 'development',
+  MODE: "production" || 0,
   CORS_ORIGINS: (process.env.CORS_ORIGINS ?? ( false ? 0 : '')).split(',').map(origin => origin.trim()).filter(Boolean),
   DB_CONFIG: {
     host: process.env.DB_HOST,
@@ -19555,7 +19555,7 @@ function csrfProtection(req, res, next) {
     res.cookie(CSRF_COOKIE, token, {
       httpOnly: false,
       sameSite: 'strict',
-      secure: undefined === 'production',
+      secure: "production" === 'production',
       maxAge: 8 * 60 * 60 * 1000
     });
     return next();
@@ -19798,7 +19798,7 @@ const apiLimiter = __WEBPACK_EXTERNAL_MODULE_express_rate_limit_c965cf1c_default
 const loginLimiter = __WEBPACK_EXTERNAL_MODULE_express_rate_limit_c965cf1c_default__({
   windowMs: 15 * 60 * 1000,
   max:  false ? 0 : 5,
-  skip: () => undefined === 'test',
+  skip: () => "production" === 'test',
   message: {
     error: 'Demasiados intentos de inicio de sesión, intente más tarde',
     message: 'Demasiados intentos de inicio de sesión, intente más tarde'
@@ -19818,7 +19818,7 @@ const loginLimiter = __WEBPACK_EXTERNAL_MODULE_express_rate_limit_c965cf1c_defau
 const createLimiter = __WEBPACK_EXTERNAL_MODULE_express_rate_limit_c965cf1c_default__({
   windowMs: 15 * 60 * 1000,
   max:  false ? 0 : 10,
-  skip: () => undefined === 'test',
+  skip: () => "production" === 'test',
   message: {
     error: 'Demasiados intentos de inicio de sesión, intente más tarde',
     message: 'Demasiados intentos de inicio de sesión, intente más tarde'

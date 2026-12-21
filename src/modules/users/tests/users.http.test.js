@@ -192,7 +192,8 @@ describeDb('users module HTTP', () => {
         headers: { ...limitedSession, 'Content-Type': 'application/json', 'x-csrf-token': csrf },
         body: JSON.stringify({ password: 'OtraClave123' })
       })
-      expect(resetDenegado.status).toBe(403)
+      // El reset previo incrementó token_version: el token viejo del limitado ya no es válido (401)
+      expect(resetDenegado.status).toBe(401)
       const resetInexistente = await fetch(`${base}/api/usuarios/999999999/password`, {
         method: 'PUT',
         headers: { ...sessionHeaders, 'Content-Type': 'application/json', 'x-csrf-token': csrf },
