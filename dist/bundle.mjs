@@ -7776,8 +7776,8 @@ async function deactivateProveedor(id, userId) {
   return proveedor;
 }
 
-// Liga producto/servicio al proveedor con el precio capturado SOLO si no existe.
-// Si ya hay precio de referencia, se respeta (no se sobrescribe).
+// Liga producto/servicio al proveedor con el último precio capturado (solicitud directa o cotización).
+// Si ya existe el link, se actualiza precio/moneda al último; si no existe, se crea.
 async function asegurarPrecioReferenciaProveedor({
   proveedorId,
   tipoConcepto,
@@ -7790,7 +7790,7 @@ async function asegurarPrecioReferenciaProveedor({
   const esServicio = tipoConcepto === 'servicio';
   const Modelo = esServicio ? _models_proveedor_servicios_js__WEBPACK_IMPORTED_MODULE_5__/* .ProveedorServicio */ .b : _models_proveedor_productos_js__WEBPACK_IMPORTED_MODULE_4__/* .ProveedorProducto */ .j;
   const campoRef = esServicio ? 'servicio_id' : 'producto_id';
-  const [fila] = await Modelo.findOrCreate({
+  const [fila, creado] = await Modelo.findOrCreate({
     where: {
       proveedor_id: proveedorId,
       [campoRef]: referenciaId
@@ -7803,6 +7803,16 @@ async function asegurarPrecioReferenciaProveedor({
     },
     transaction
   });
+  if (!creado) {
+    fila.precio_unitario = Number(precioUnitario);
+    fila.moneda = moneda || fila.moneda || 'MXN';
+    if (diasEntrega != null) fila.dias_entrega = diasEntrega;
+    fila.activo = true;
+    fila.updated_at = new Date();
+    await fila.save({
+      transaction
+    });
+  }
   return fila;
 }
 async function subirAnexoProveedor(id, archivo, userId) {

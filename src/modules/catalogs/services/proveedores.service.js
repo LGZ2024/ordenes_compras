@@ -99,8 +99,8 @@ export async function deactivateProveedor(id, userId) {
   return proveedor
 }
 
-// Liga producto/servicio al proveedor con el precio capturado SOLO si no existe.
-// Si ya hay precio de referencia, se respeta (no se sobrescribe).
+// Liga producto/servicio al proveedor con el último precio capturado (solicitud directa o cotización).
+// Si ya existe el link, se actualiza precio/moneda al último; si no existe, se crea.
 export async function asegurarPrecioReferenciaProveedor(
   { proveedorId, tipoConcepto, referenciaId, precioUnitario, moneda, diasEntrega },
   transaction
@@ -109,7 +109,7 @@ export async function asegurarPrecioReferenciaProveedor(
   const esServicio = tipoConcepto === 'servicio'
   const Modelo = esServicio ? ProveedorServicio : ProveedorProducto
   const campoRef = esServicio ? 'servicio_id' : 'producto_id'
-  const [fila] = await Modelo.findOrCreate({
+  const [fila, creado] = await Modelo.findOrCreate({
     where: { proveedor_id: proveedorId, [campoRef]: referenciaId },
     defaults: {
       precio_unitario: Number(precioUnitario),
@@ -119,6 +119,14 @@ export async function asegurarPrecioReferenciaProveedor(
     },
     transaction
   })
+  if (!creado) {
+    fila.precio_unitario = Number(precioUnitario)
+    fila.moneda = moneda || fila.moneda || 'MXN'
+    if (diasEntrega != null) fila.dias_entrega = diasEntrega
+    fila.activo = true
+    fila.updated_at = new Date()
+    await fila.save({ transaction })
+  }
   return fila
 }
 

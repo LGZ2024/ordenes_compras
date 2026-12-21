@@ -392,6 +392,35 @@ describeDb('solicitudes HTTP', () => {
       expect(linkDirecta).toBeTruthy()
       expect(Number(linkDirecta.precio_unitario)).toBe(100)
       expect(linkDirecta.moneda).toBe('TSL')
+      // Segunda directa mismo proveedor+producto: el precio de referencia se actualiza al último
+      const directa2 = await fetch(`${base}/api/solicitudes`, {
+        method: 'POST',
+        headers: userS.headers,
+        body: buildCreate({
+          descripcion: `Sol E2E directa actualiza precio ${suffix}`,
+          requiere_cotizacion: false,
+          proveedor_id: proveedorSol.id,
+          metodo_pago: 'contado',
+          moneda: 'MXN',
+          condicion_pago_id: condicionSol.id,
+          conceptos: [
+            {
+              descripcion: 'Directa precio nuevo',
+              tipo_concepto: 'producto',
+              producto_id: producto.id,
+              cantidad: 1,
+              precio_estimado: 130
+            }
+          ]
+        })
+      })
+      expect(directa2.status).toBe(201)
+      const linksTrasDirecta2 = await ProveedorProducto.findAll({
+        where: { proveedor_id: proveedorSol.id, producto_id: producto.id }
+      })
+      expect(linksTrasDirecta2).toHaveLength(1)
+      expect(Number(linksTrasDirecta2[0].precio_unitario)).toBe(130)
+      expect(linksTrasDirecta2[0].moneda).toBe('MXN')
       const centroFlujo = await CentroCosto.create({
         empresa_id: empresaA.id,
         clave: `CAF${suffix % 10000}`,
