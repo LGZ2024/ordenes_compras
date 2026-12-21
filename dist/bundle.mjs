@@ -8648,7 +8648,7 @@ const updateCentroCostoSchema = createCentroCostoSchema.omit({
 const createProveedorSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   razon_social: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().min(1).max(200),
   nombre_comercial: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(200).nullable().optional(),
-  rfc: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().regex(/^[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}$/, 'El RFC no tiene formato válido').nullable().optional(),
+  rfc: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().transform(v => v.toUpperCase()).pipe(zod__WEBPACK_IMPORTED_MODULE_0__.z.string().regex(/^[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}$/, 'El RFC no tiene formato válido')).nullable().optional(),
   contacto: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(150).nullable().optional(),
   telefono: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(30).nullable().optional(),
   correo: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().email().max(150).nullable().optional(),
@@ -19307,7 +19307,7 @@ function requireAtLeastOneKey(data) {
 const createEmpresaSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   nombre: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().min(1).max(150),
   razon_social: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(200).nullable().optional(),
-  rfc: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().regex(/^[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}$/, 'El RFC no tiene formato válido').nullable().optional(),
+  rfc: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().transform(v => v.toUpperCase()).pipe(zod__WEBPACK_IMPORTED_MODULE_0__.z.string().regex(/^[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}$/, 'El RFC no tiene formato válido')).nullable().optional(),
   regimen_fiscal_id: _common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY.nullable().optional(),
   activo: zod__WEBPACK_IMPORTED_MODULE_0__.z.boolean().optional()
 });

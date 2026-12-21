@@ -148,7 +148,8 @@ export const createProveedorSchema = z.object({
   rfc: z
     .string()
     .trim()
-    .regex(/^[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}$/, 'El RFC no tiene formato válido')
+    .transform((v) => v.toUpperCase())
+    .pipe(z.string().regex(/^[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}$/, 'El RFC no tiene formato válido'))
     .nullable()
     .optional(),
   contacto: z.string().trim().max(150).nullable().optional(),

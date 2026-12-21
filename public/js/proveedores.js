@@ -20,7 +20,12 @@
   const readJson = async (res) => {
     const data = await res.json().catch(() => ({}))
     if (!res.ok) {
-      throw new Error(data.message || data.error || 'Error de solicitud')
+      const detalle = Array.isArray(data.details) ? data.details[0] : null
+      throw new Error(
+        detalle
+          ? `${detalle.field || 'Campo'}: ${detalle.message}`
+          : data.message || data.error || 'Error de solicitud'
+      )
     }
     return data
   }
