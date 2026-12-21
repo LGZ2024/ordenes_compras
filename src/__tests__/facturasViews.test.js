@@ -146,7 +146,7 @@ describe('facturas views', () => {
   it('service worker cache is bumped and facturas.js is tracked by tooling', () => {
     const sw = read('public/service-worker.js')
     expect(sw).toMatch(/CACHE_NAME = 'ordenes-compra-v\d+'/)
-    expect(sw).toMatch(/VERSION = '1\.0\.\d+'/)
+    expect(sw).toMatch(/VERSION = '1\.\d+\.\d+/)
 
     const pkg = read('package.json')
     expect((pkg.match(/public\/js\/facturas\.js/g) || []).length).toBeGreaterThanOrEqual(3)

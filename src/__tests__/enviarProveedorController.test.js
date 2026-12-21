@@ -6,6 +6,7 @@ jest.unstable_mockModule('../modules/compras/services/ordenes.service.js', () =>
   cancelarOrden: jest.fn(),
   completarOrden: jest.fn(),
   createOrden: jest.fn(),
+  createOrdenDesdeSolicitudDirecta: jest.fn(),
   decidirAprobacion: jest.fn(),
   deleteOrden: jest.fn(),
   enviarAprobacion: jest.fn(),
