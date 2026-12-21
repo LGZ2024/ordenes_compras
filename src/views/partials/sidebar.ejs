@@ -6,7 +6,7 @@
     <% const currentPath = locals.current || '' %>
     <% const permisos = locals.viewPermisos || [] %>
     <% const seccionSistema = ['usuarios:gestionar', 'roles:gestionar', 'permisos:gestionar'] %>
-    <% const seccionCatalogos = ['proveedores:gestionar', 'productos:gestionar', 'servicios:gestionar', 'unidades_medida:gestionar', 'almacenes:gestionar', 'centros_costos:gestionar', 'condiciones_pago:gestionar', 'monedas:gestionar', 'temporadas:gestionar'] %>
+    <% const seccionCatalogos = ['proveedores:gestionar', 'productos:gestionar', 'servicios:gestionar', 'unidades_medida:gestionar', 'almacenes:gestionar', 'centros_costos:gestionar', 'condiciones_pago:gestionar', 'monedas:gestionar', 'temporadas:gestionar', 'regimenes:gestionar'] %>
     <% if (seccionSistema.some((p) => permisos.includes(p))) { %>
       <li class="nav-section">Sistema</li>
     <% } %>
@@ -45,6 +45,9 @@
     <% } %>
     <% if (permisos.includes('monedas:gestionar')) { %>
       <li<%- currentPath === '/app/monedas' ? ' class="active"' : '' %>><a href="/app/monedas" title="Monedas" aria-label="Monedas"><i class="fa fa-money" aria-hidden="true"></i><span class="nav-label">Monedas</span></a></li>
+    <% } %>
+    <% if (permisos.includes('regimenes:gestionar')) { %>
+      <li<%- currentPath === '/app/regimenes-fiscales' ? ' class="active"' : '' %>><a href="/app/regimenes-fiscales" title="Regímenes fiscales" aria-label="Regímenes fiscales"><i class="fa fa-landmark" aria-hidden="true"></i><span class="nav-label">Regímenes fiscales</span></a></li>
     <% } %>
     <% if (permisos.includes('temporadas:gestionar')) { %>
       <li<%- currentPath === '/app/temporadas' ? ' class="active"' : '' %>><a href="/app/temporadas" title="Temporadas" aria-label="Temporadas"><i class="fa fa-calendar" aria-hidden="true"></i><span class="nav-label">Temporadas</span></a></li>

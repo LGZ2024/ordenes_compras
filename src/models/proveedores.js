@@ -51,8 +51,8 @@ const proveedoresConfig = {
     type: DataTypes.STRING(50),
     allowNull: true
   },
-  regimen_fiscal: {
-    type: DataTypes.STRING(150),
+  regimen_fiscal_id: {
+    type: DataTypes.INTEGER,
     allowNull: true
   },
   anexo_nombre: {

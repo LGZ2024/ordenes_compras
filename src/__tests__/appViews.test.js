@@ -506,7 +506,7 @@ describe('view sources', () => {
     expect(sidebar).toContain('title="Permisos"')
   })
 
-  it('sidebar has catalog sections and all eight catalog routes', () => {
+  it('sidebar has catalog sections and all catalog routes', () => {
     const sidebar = read('src/views/partials/sidebar.ejs')
     expect(sidebar).toContain('Sistema')
     expect(sidebar).toContain('Catálogos')
@@ -519,13 +519,14 @@ describe('view sources', () => {
       '/app/centros-costos',
       '/app/condiciones-pago',
       '/app/monedas',
-      '/app/temporadas'
+      '/app/temporadas',
+      '/app/regimenes-fiscales'
     ]
     for (const href of hrefs) {
       expect(sidebar).toContain(`href="${href}"`)
       expect(read('src/server/viewRoutes.js')).toContain(`'${href}'`)
     }
-    expect(read('src/server/viewRoutes.js').match(/viewRoute\(/g)).toHaveLength(21)
+    expect(read('src/server/viewRoutes.js').match(/viewRoute\(/g)).toHaveLength(22)
     // FA4.7 build lacks fa-box/fa-ruler — use glyphs that exist in the vendored CSS
     expect(sidebar).toContain('fa-cube')
     expect(sidebar).toContain('fa-arrows-h')

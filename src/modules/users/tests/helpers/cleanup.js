@@ -13,6 +13,7 @@ import { Servicio } from '../../../../models/servicios.js'
 import { Almacen } from '../../../../models/almacenes.js'
 import { CentroCosto } from '../../../../models/centros_costos.js'
 import { Proveedor } from '../../../../models/proveedores.js'
+import { RegimenFiscal } from '../../../../models/regimenes_fiscales.js'
 import { Moneda } from '../../../../models/monedas.js'
 import { UnidadMedida } from '../../../../models/unidades_medidas.js'
 import { ProveedorProducto } from '../../../../models/proveedor_productos.js'
@@ -237,6 +238,7 @@ export async function cleanupFixtures(prefixes) {
     await ProveedorProducto.destroy({ where: { proveedor_id: proveedorIds } })
     await ProveedorServicio.destroy({ where: { proveedor_id: proveedorIds } })
   }
+  await RegimenFiscal.destroy({ where: likeAny('nombre', prefixes), force: true })
 
   // Pagos independientes de ordenes (fixtures directos) + facturas sembradas PAGX
   if (empresaIds.length) {

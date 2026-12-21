@@ -20,6 +20,7 @@ import { SolicitudCompra } from '../models/solicitudes_compras.js'
 import { ConceptoSolicitud } from '../models/conceptos_solicituds.js'
 import { ConceptoSolicitudImpuesto } from '../models/conceptos_solicitud_impuestos.js'
 import { Temporada } from '../models/temporadas.js'
+import { RegimenFiscal } from '../models/regimenes_fiscales.js'
 import { SolicitudAprobacion } from '../models/solicitud_aprobaciones.js'
 import { Cotizacion } from '../models/cotizaciones.js'
 import { ConceptoCotizacion } from '../models/conceptos_cotizacion.js'
@@ -93,6 +94,8 @@ export function setupAssociations() {
   // Catálogos
   Proveedor.belongsTo(CondicionPago, { foreignKey: 'condicion_pago_id', as: 'condicionPago' })
   CondicionPago.hasMany(Proveedor, { foreignKey: 'condicion_pago_id', as: 'proveedores' })
+  Proveedor.belongsTo(RegimenFiscal, { foreignKey: 'regimen_fiscal_id', as: 'regimenFiscal' })
+  RegimenFiscal.hasMany(Proveedor, { foreignKey: 'regimen_fiscal_id', as: 'proveedores' })
 
   Producto.belongsTo(Empresa, { foreignKey: 'empresa_id', as: 'empresa' })
   Producto.belongsTo(UnidadMedida, { foreignKey: 'unidad_medida_id', as: 'unidadMedida' })

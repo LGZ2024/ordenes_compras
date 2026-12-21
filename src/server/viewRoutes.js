@@ -40,6 +40,7 @@ export function registerViewRoutes(app) {
   viewRoute('/app/condiciones-pago', 'condiciones_pago:gestionar', 'app/condiciones-pago')
   viewRoute('/app/monedas', 'monedas:gestionar', 'app/monedas')
   viewRoute('/app/temporadas', 'temporadas:gestionar', 'app/temporadas')
+  viewRoute('/app/regimenes-fiscales', 'regimenes:gestionar', 'app/regimenes-fiscales')
   viewRoute('/app/solicitudes', ['solicitudes:gestionar', 'solicitudes:aprobar'], 'app/solicitudes')
   viewRoute(
     '/app/cotizaciones',

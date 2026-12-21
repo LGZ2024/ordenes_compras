@@ -12,6 +12,7 @@ import { monedasRouter } from '../modules/catalogs/routes/monedas.routes.js'
 import { unidadesRouter } from '../modules/catalogs/routes/unidades.routes.js'
 import { condicionesRouter } from '../modules/catalogs/routes/condiciones.routes.js'
 import { proveedoresRouter } from '../modules/catalogs/routes/proveedores.routes.js'
+import { regimenesFiscalesRouter } from '../modules/catalogs/routes/regimenesFiscales.routes.js'
 import { productosRouter } from '../modules/catalogs/routes/productos.routes.js'
 import { serviciosRouter } from '../modules/catalogs/routes/servicios.routes.js'
 import { almacenesRouter } from '../modules/catalogs/routes/almacenes.routes.js'
@@ -44,7 +45,8 @@ const ALL_PERMS = [
   'almacenes:gestionar',
   'centros_costos:gestionar',
   'condiciones_pago:gestionar',
-  'monedas:gestionar'
+  'monedas:gestionar',
+  'regimenes:gestionar'
 ]
 
 const cookiePair = (setCookie, name) => {
@@ -110,6 +112,7 @@ describeDb('global catalogs HTTP', () => {
     app.use('/api/unidades-medida', unidadesRouter)
     app.use('/api/condiciones-pago', condicionesRouter)
     app.use('/api/proveedores', proveedoresRouter)
+    app.use('/api/regimenes-fiscales', regimenesFiscalesRouter)
     app.use('/api/empresas', empresasOpcionesRouter)
     app.use('/api/productos', productosRouter)
     app.use('/api/servicios', serviciosRouter)
@@ -220,15 +223,40 @@ describeDb('global catalogs HTTP', () => {
       expect(provPatch.status).toBe(200)
       const provRow2 = await Proveedor.findByPk(provRow.id)
       expect(Number(provRow2.updated_by)).toBe(admin.id)
+      const regimenesOps = await (
+        await fetch(`${base}/api/regimenes-fiscales/opciones`, { headers: adminS.headers })
+      ).json()
+      const regimen601 = regimenesOps.data.find(
+        (r) => r.codigo === '601' && r.tipo_persona === 'moral'
+      )
+      expect(regimen601).toBeTruthy()
       const provRegimen = await fetch(`${base}/api/proveedores/${provRow.id}`, {
         method: 'PATCH',
         headers: adminS.headers,
-        body: JSON.stringify({ regimen_fiscal: '601 General de Ley Personas Morales' })
+        body: JSON.stringify({ regimen_fiscal_id: regimen601.id })
       })
       expect(provRegimen.status).toBe(200)
-      expect((await Proveedor.findByPk(provRow.id)).regimen_fiscal).toBe(
-        '601 General de Ley Personas Morales'
-      )
+      expect(Number((await Proveedor.findByPk(provRow.id)).regimen_fiscal_id)).toBe(regimen601.id)
+      const regimenNuevo = await fetch(`${base}/api/regimenes-fiscales`, {
+        method: 'POST',
+        headers: adminS.headers,
+        body: JSON.stringify({
+          codigo: '998',
+          nombre: `cat-e2e-regimen-${suffix}`,
+          tipo_persona: 'fisica'
+        })
+      })
+      expect(regimenNuevo.status).toBe(201)
+      const regimenDup = await fetch(`${base}/api/regimenes-fiscales`, {
+        method: 'POST',
+        headers: adminS.headers,
+        body: JSON.stringify({
+          codigo: '998',
+          nombre: `cat-e2e-regimen-dup-${suffix}`,
+          tipo_persona: 'fisica'
+        })
+      })
+      expect(regimenDup.status).toBe(409)
       const formAnexo = new FormData()
       formAnexo.append(
         'archivo',

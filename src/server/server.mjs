@@ -35,6 +35,7 @@ import { monedasRouter } from '../modules/catalogs/routes/monedas.routes.js'
 import { unidadesRouter } from '../modules/catalogs/routes/unidades.routes.js'
 import { condicionesRouter } from '../modules/catalogs/routes/condiciones.routes.js'
 import { temporadasRouter } from '../modules/catalogs/routes/temporadas.routes.js'
+import { regimenesFiscalesRouter } from '../modules/catalogs/routes/regimenesFiscales.routes.js'
 import { productosRouter } from '../modules/catalogs/routes/productos.routes.js'
 import { serviciosRouter } from '../modules/catalogs/routes/servicios.routes.js'
 import { almacenesRouter } from '../modules/catalogs/routes/almacenes.routes.js'
@@ -245,6 +246,7 @@ export const startServer = async (options) => {
   app.use('/api/unidades-medida', unidadesRouter)
   app.use('/api/condiciones-pago', condicionesRouter)
   app.use('/api/temporadas', temporadasRouter)
+  app.use('/api/regimenes-fiscales', regimenesFiscalesRouter)
   app.use('/api/productos', productosRouter)
   app.use('/api/servicios', serviciosRouter)
   app.use('/api/almacenes', almacenesRouter)

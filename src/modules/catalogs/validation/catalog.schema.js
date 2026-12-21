@@ -17,6 +17,20 @@ export const updateMonedaSchema = createMonedaSchema
   .partial()
   .refine(requireAtLeastOneKey, { message: 'Debe enviar al menos un campo' })
 
+export const createRegimenFiscalSchema = z.object({
+  codigo: z
+    .string()
+    .trim()
+    .regex(/^\d{3}$/, 'Debe ser de 3 dígitos'),
+  nombre: z.string().trim().min(1).max(150),
+  tipo_persona: z.enum(['fisica', 'moral', 'extranjero']),
+  activo: z.boolean().optional()
+})
+
+export const updateRegimenFiscalSchema = createRegimenFiscalSchema
+  .partial()
+  .refine(requireAtLeastOneKey, { message: 'Debe enviar al menos un campo' })
+
 export const createUnidadMedidaSchema = z.object({
   codigo: z
     .string()
@@ -124,7 +138,7 @@ export const createProveedorSchema = z.object({
   estado: z.string().trim().max(100).nullable().optional(),
   condicion_pago_id: idSchema.nullable().optional(),
   cuenta_bancaria: z.string().trim().max(50).nullable().optional(),
-  regimen_fiscal: z.string().trim().max(150).nullable().optional(),
+  regimen_fiscal_id: idSchema.nullable().optional(),
   activo: z.boolean().optional()
 })
 

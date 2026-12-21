@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <%- include('../partials/head') %>
+</head>
+<body>
+  <%- include('../partials/topbar') %>
+  <div class="app-shell">
+    <%- include('../partials/sidebar') %>
+    <main class="app-content" data-view="regimenes-fiscales-view">
+      <h1>Regímenes fiscales</h1>
+
+      <div class="view-toolbar">
+        <input type="search" id="regimenes-search" placeholder="Buscar por código o nombre..." autocomplete="off">
+        <select id="regimenes-tipo">
+          <option value="">Todos los tipos</option>
+          <option value="fisica">Personas físicas</option>
+          <option value="moral">Personas morales</option>
+          <option value="extranjero">Extranjeros</option>
+        </select>
+        <select id="regimenes-activo">
+          <option value="">Todos</option>
+          <option value="true">Activos</option>
+          <option value="false">Inactivos</option>
+        </select>
+        <button type="button" id="regimenes-nuevo">Nuevo régimen</button>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table" id="regimenes-table">
+          <thead>
+            <tr>
+              <th>Código</th>
+              <th>Nombre</th>
+              <th>Tipo de persona</th>
+              <th>Activo</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <div class="empty-state" aria-hidden="true">Sin registros</div>
+      </div>
+
+      <div class="pagination">
+        <button type="button" id="regimenes-prev">Anterior</button>
+        <span id="regimenes-page">1</span>
+        <button type="button" id="regimenes-next">Siguiente</button>
+      </div>
+
+      <dialog id="regimen-dialog" class="dlg"><form id="regimen-form" method="dialog"><div class="dlg-header"><h3>Régimen fiscal</h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
+          <p class="leyenda-campos">* Campo obligatorio</p>
+          <input type="hidden" id="regimen-id">
+          <label class="req">Código
+            <input type="text" id="regimen-codigo" required maxlength="3" pattern="\d{3}" placeholder="601">
+          </label>
+          <label class="req">Nombre
+            <input type="text" id="regimen-nombre" required maxlength="150">
+          </label>
+          <label class="req">Tipo de persona
+            <select id="regimen-tipo" required>
+              <option value="fisica">Persona física</option>
+              <option value="moral">Persona moral</option>
+              <option value="extranjero">Extranjero</option>
+            </select>
+          </label>
+          <label class="checkbox opt"><input type="checkbox" id="regimen-activo" checked> Activo</label>
+
+        </div><div class="dlg-footer">
+            <button type="button" id="regimen-cancelar">Cancelar</button>
+            <button type="submit">Guardar</button>
+          </div></form>
+      </dialog>
+    </main>
+  </div>
+  <%- include('../partials/bottom-scripts') %>
+  <script src="/js/regimenes-fiscales.js"></script>
+</body>
+</html>

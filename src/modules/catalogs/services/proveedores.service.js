@@ -1,6 +1,8 @@
 import { Op } from 'sequelize'
 import { Proveedor } from '../../../models/proveedores.js'
 import { CondicionPago } from '../../../models/condiciones_pago.js'
+import { RegimenFiscal } from '../../../models/regimenes_fiscales.js'
+import { assertRegimenFiscalActivo } from './regimenesFiscales.service.js'
 import { parseListQuery } from '../../../shared/utils/listQuery.js'
 import { toConflict } from '../../../shared/utils/toConflict.js'
 import { readFile } from 'node:fs/promises'
@@ -19,6 +21,11 @@ const proveedorInclude = [
     model: CondicionPago,
     as: 'condicionPago',
     attributes: ['id', 'nombre', 'dias_credito']
+  },
+  {
+    model: RegimenFiscal,
+    as: 'regimenFiscal',
+    attributes: ['id', 'codigo', 'nombre', 'tipo_persona']
   }
 ]
 
@@ -58,6 +65,7 @@ export async function getProveedor(id) {
 }
 
 export async function createProveedor(data, userId) {
+  await assertRegimenFiscalActivo(data.regimen_fiscal_id)
   try {
     const proveedor = await Proveedor.create({ ...data, created_by: userId ?? null })
     return getProveedor(proveedor.id)
@@ -67,6 +75,7 @@ export async function createProveedor(data, userId) {
 }
 
 export async function updateProveedor(id, data, userId) {
+  await assertRegimenFiscalActivo(data.regimen_fiscal_id)
   const proveedor = await getProveedor(id)
   Object.assign(proveedor, data)
   proveedor.updated_at = new Date()

@@ -47,7 +47,9 @@
         <td>${escapeHtml(row.contacto || '')}</td>
         <td>${escapeHtml(row.telefono || '')}</td>
         <td>${escapeHtml(row.ciudad || '')}</td>
-        <td>${escapeHtml(row.regimen_fiscal || '')}</td>
+        <td>${escapeHtml(
+          row.regimenFiscal ? `${row.regimenFiscal.codigo} — ${row.regimenFiscal.nombre}` : ''
+        )}</td>
         <td>${
           row.anexo_nombre
             ? `<button type="button" data-anexo-ver="${row.id}" title="Ver/descargar anexo">${escapeHtml(row.anexo_nombre)}</button> <button type="button" data-anexo-subir="${row.id}">Cambiar</button> <button type="button" data-anexo-quitar="${row.id}">Quitar</button>`
@@ -76,6 +78,15 @@
     document.getElementById('proveedor-condicion').innerHTML =
       '<option value="">Sin condición</option>' +
       opciones.data.map((c) => `<option value="${c.id}">${escapeHtml(c.nombre)}</option>`).join('')
+    const regimenes = await readJson(await window.apiFetch('/api/regimenes-fiscales/opciones'))
+    document.getElementById('proveedor-regimen').innerHTML =
+      '<option value="">Sin régimen</option>' +
+      regimenes.data
+        .map(
+          (r) =>
+            `<option value="${r.id}">${escapeHtml(r.codigo)} — ${escapeHtml(r.nombre)} (${escapeHtml(r.tipo_persona)})</option>`
+        )
+        .join('')
     dialog.showModal()
   }
 
@@ -94,7 +105,7 @@
     document.getElementById('proveedor-ciudad').value = data.ciudad || ''
     document.getElementById('proveedor-estado').value = data.estado || ''
     document.getElementById('proveedor-cuenta').value = data.cuenta_bancaria || ''
-    document.getElementById('proveedor-regimen').value = data.regimen_fiscal || ''
+    document.getElementById('proveedor-regimen').value = data.regimen_fiscal_id ?? ''
     document.getElementById('proveedor-activo').checked = data.activo
     document.getElementById('proveedor-condicion').value = data.condicion_pago_id ?? ''
     dialog.showModal()
@@ -116,7 +127,9 @@
       estado: document.getElementById('proveedor-estado').value || null,
       condicion_pago_id: condicion ? Number(condicion) : null,
       cuenta_bancaria: document.getElementById('proveedor-cuenta').value || null,
-      regimen_fiscal: document.getElementById('proveedor-regimen').value || null,
+      regimen_fiscal_id: document.getElementById('proveedor-regimen').value
+        ? Number(document.getElementById('proveedor-regimen').value)
+        : null,
       activo: document.getElementById('proveedor-activo').checked
     }
 
