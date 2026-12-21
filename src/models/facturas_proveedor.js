@@ -16,6 +16,14 @@ const modelConfig = {
     type: DataTypes.INTEGER,
     allowNull: false
   },
+  regimen_fiscal_emisor_id: {
+    type: DataTypes.INTEGER,
+    allowNull: true
+  },
+  regimen_fiscal_receptor_id: {
+    type: DataTypes.INTEGER,
+    allowNull: true
+  },
   orden_compra_id: {
     type: DataTypes.INTEGER,
     allowNull: true

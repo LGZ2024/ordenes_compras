@@ -19,6 +19,10 @@ const empresaConfig = {
     type: DataTypes.STRING(20),
     allowNull: true
   },
+  regimen_fiscal_id: {
+    type: DataTypes.INTEGER,
+    allowNull: true
+  },
   activo: {
     type: DataTypes.BOOLEAN,
     allowNull: true,

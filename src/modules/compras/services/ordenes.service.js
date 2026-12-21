@@ -35,6 +35,7 @@ import logger from '../../../shared/utils/logger.js'
 import { enviarCorreo } from '../../../emails/index.js'
 import { generarOrdenPdf } from '../../../emails/ordenCompraPdf.js'
 import { CondicionPago } from '../../../models/condiciones_pago.js'
+import { RegimenFiscal } from '../../../models/regimenes_fiscales.js'
 import { UnidadMedida } from '../../../models/unidades_medidas.js'
 import { FacturaProveedor } from '../../../models/facturas_proveedor.js'
 
@@ -68,13 +69,15 @@ const ordenInclude = [
       'razon_social',
       'nombre_comercial',
       'rfc',
+      'regimen_fiscal_id',
       'contacto',
       'telefono',
       'correo',
       'direccion',
       'ciudad',
       'estado'
-    ]
+    ],
+    include: [{ model: RegimenFiscal, as: 'regimenFiscal', attributes: ['id', 'codigo', 'nombre'] }]
   },
   {
     model: Cotizacion,
@@ -1185,6 +1188,12 @@ const construirDatosOrden = async (orden) => {
   const empresa = orden.solicitud?.empresa_id
     ? await Empresa.findByPk(orden.solicitud.empresa_id)
     : null
+  const empresaRegimen =
+    empresa?.regimen_fiscal_id != null
+      ? await RegimenFiscal.findByPk(empresa.regimen_fiscal_id, {
+          attributes: ['id', 'codigo', 'nombre']
+        })
+      : null
   const elaborador = orden.elaborado_por
     ? await Usuario.findByPk(orden.elaborado_por, { attributes: ['id', 'nombre_completo'] })
     : null
@@ -1203,7 +1212,10 @@ const construirDatosOrden = async (orden) => {
     empresa: empresa
       ? {
           nombre: empresa.razon_social || empresa.nombre,
-          rfc: empresa.rfc || null
+          rfc: empresa.rfc || null,
+          regimenFiscal: empresaRegimen
+            ? `${empresaRegimen.codigo} — ${empresaRegimen.nombre}`
+            : null
         }
       : null,
     proveedor: orden.proveedor.razon_social,

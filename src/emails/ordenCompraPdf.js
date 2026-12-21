@@ -34,6 +34,7 @@ export const generarOrdenPdf = (orden) =>
       doc.text(
         `${orden.empresa.nombre || '—'}${orden.empresa.rfc ? ` · RFC ${orden.empresa.rfc}` : ''}`
       )
+      if (orden.empresa.regimenFiscal) doc.text(`Régimen fiscal: ${orden.empresa.regimenFiscal}`)
     }
     doc.moveDown(0.3)
     doc.font('Helvetica-Bold').text('Proveedor:')
@@ -42,6 +43,8 @@ export const generarOrdenPdf = (orden) =>
     doc.text(`${orden.proveedor || prov.razon_social || '—'}`)
     if (prov.nombre_comercial) doc.text(`Nombre comercial: ${prov.nombre_comercial}`)
     if (prov.rfc) doc.text(`RFC: ${prov.rfc}`)
+    if (prov.regimenFiscal)
+      doc.text(`Régimen fiscal: ${prov.regimenFiscal.codigo} — ${prov.regimenFiscal.nombre}`)
     if (prov.contacto || prov.correo || prov.telefono) {
       doc.text([prov.contacto, prov.correo, prov.telefono].filter(Boolean).join(' · '))
     }

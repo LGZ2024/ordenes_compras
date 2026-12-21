@@ -23,12 +23,24 @@ import { AplicacionPago } from '../../../models/aplicaciones_pago.js'
 import { FacturaDocumento } from '../../../models/factura_documentos.js'
 import { Pago } from '../../../models/pagos.js'
 import { CentroCosto } from '../../../models/centros_costos.js'
+import { Empresa } from '../../../models/empresas.js'
+import { RegimenFiscal } from '../../../models/regimenes_fiscales.js'
 
 const facturaInclude = [
   {
     model: Proveedor,
     as: 'proveedor',
     attributes: ['id', 'razon_social', 'rfc']
+  },
+  {
+    model: RegimenFiscal,
+    as: 'regimenFiscalEmisor',
+    attributes: ['id', 'codigo', 'nombre', 'tipo_persona']
+  },
+  {
+    model: RegimenFiscal,
+    as: 'regimenFiscalReceptor',
+    attributes: ['id', 'codigo', 'nombre', 'tipo_persona']
   },
   {
     model: OrdenCompra,
@@ -495,11 +507,23 @@ export async function createFactura(data, userId) {
 
       const lineas = await crearLineasCalculadas(orden, data.conceptos || [], transaction)
       const totales = calcularTotales(lineas)
+      const [proveedorFiscal, empresaFiscal] = await Promise.all([
+        Proveedor.findByPk(orden.proveedor_id, {
+          attributes: ['id', 'regimen_fiscal_id'],
+          transaction
+        }),
+        Empresa.findByPk(orden.solicitud.empresa_id, {
+          attributes: ['id', 'regimen_fiscal_id'],
+          transaction
+        })
+      ])
 
       const factura = await FacturaProveedor.create(
         {
           empresa_id: orden.solicitud.empresa_id,
           proveedor_id: orden.proveedor_id,
+          regimen_fiscal_emisor_id: proveedorFiscal?.regimen_fiscal_id ?? null,
+          regimen_fiscal_receptor_id: empresaFiscal?.regimen_fiscal_id ?? null,
           orden_compra_id: orden.id,
           condicion_pago_id: data.condicion_pago_id ?? null,
           serie: data.serie,

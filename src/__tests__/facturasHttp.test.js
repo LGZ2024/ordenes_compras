@@ -21,6 +21,7 @@ import { HistorialEstado } from '../models/historial_estados.js'
 import { PresupuestoCentroCosto } from '../models/presupuestos_centro_costo.js'
 import { MovimientoPresupuesto } from '../models/movimientos_presupuesto.js'
 import { OrdenCompra } from '../models/ordenes_compra.js'
+import { RegimenFiscal } from '../models/regimenes_fiscales.js'
 
 const describeDb = process.env.RUN_DB_TESTS === '1' ? describe : describe.skip
 
@@ -130,6 +131,18 @@ describeDb('facturas HTTP', () => {
     req('POST', '/api/facturas', headers, payloadBase(folio, extra))
 
   it('crea factura en borrador con conceptos, impuestos y totales calculados', async () => {
+    const regimenFisica = await RegimenFiscal.findOne({
+      where: { codigo: '612', tipo_persona: 'fisica' }
+    })
+    const regimenMoral = await RegimenFiscal.findOne({
+      where: { codigo: '601', tipo_persona: 'moral' }
+    })
+    expect(regimenFisica).toBeTruthy()
+    expect(regimenMoral).toBeTruthy()
+    fixture.proveedor.regimen_fiscal_id = regimenFisica.id
+    await fixture.proveedor.save()
+    fixture.empresa.regimen_fiscal_id = regimenMoral.id
+    await fixture.empresa.save()
     const headers = await login(fixture.usuarioGestion)
     const folio = `F${fixture.suffix.slice(-6)}`
     const res = await crear(headers, folio)
@@ -144,6 +157,8 @@ describeDb('facturas HTTP', () => {
     expect(Number(factura.retenciones)).toBe(0)
     expect(Number(factura.total)).toBe(290)
     expect(factura.conceptos).toHaveLength(2)
+    expect(factura.regimenFiscalEmisor?.codigo).toBe('612')
+    expect(factura.regimenFiscalReceptor?.codigo).toBe('601')
 
     const lineas = [
       calcularLinea(

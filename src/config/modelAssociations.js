@@ -96,6 +96,8 @@ export function setupAssociations() {
   CondicionPago.hasMany(Proveedor, { foreignKey: 'condicion_pago_id', as: 'proveedores' })
   Proveedor.belongsTo(RegimenFiscal, { foreignKey: 'regimen_fiscal_id', as: 'regimenFiscal' })
   RegimenFiscal.hasMany(Proveedor, { foreignKey: 'regimen_fiscal_id', as: 'proveedores' })
+  Empresa.belongsTo(RegimenFiscal, { foreignKey: 'regimen_fiscal_id', as: 'regimenFiscal' })
+  RegimenFiscal.hasMany(Empresa, { foreignKey: 'regimen_fiscal_id', as: 'empresas' })
 
   Producto.belongsTo(Empresa, { foreignKey: 'empresa_id', as: 'empresa' })
   Producto.belongsTo(UnidadMedida, { foreignKey: 'unidad_medida_id', as: 'unidadMedida' })
@@ -244,6 +246,14 @@ export function setupAssociations() {
   // Facturas de proveedor
   FacturaProveedor.belongsTo(Empresa, { foreignKey: 'empresa_id', as: 'empresa' })
   FacturaProveedor.belongsTo(Proveedor, { foreignKey: 'proveedor_id', as: 'proveedor' })
+  FacturaProveedor.belongsTo(RegimenFiscal, {
+    foreignKey: 'regimen_fiscal_emisor_id',
+    as: 'regimenFiscalEmisor'
+  })
+  FacturaProveedor.belongsTo(RegimenFiscal, {
+    foreignKey: 'regimen_fiscal_receptor_id',
+    as: 'regimenFiscalReceptor'
+  })
   FacturaProveedor.belongsTo(OrdenCompra, { foreignKey: 'orden_compra_id', as: 'ordenCompra' })
   FacturaProveedor.belongsTo(CondicionPago, {
     foreignKey: 'condicion_pago_id',

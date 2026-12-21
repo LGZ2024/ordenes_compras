@@ -424,6 +424,12 @@
       r.fecha_vencimiento || ''
     ).slice(0, 10)
     document.getElementById('factura-emision-tipo').value = r.emision_tipo || 'normal'
+    document.getElementById('factura-regimen-emisor').value = r.regimenFiscalEmisor
+      ? `${r.regimenFiscalEmisor.codigo} — ${r.regimenFiscalEmisor.nombre}`
+      : ''
+    document.getElementById('factura-regimen-receptor').value = r.regimenFiscalReceptor
+      ? `${r.regimenFiscalReceptor.codigo} — ${r.regimenFiscalReceptor.nombre}`
+      : ''
 
     const select = document.getElementById('factura-orden')
     select.disabled = true
