@@ -373,13 +373,13 @@ export async function updateRecepcion(id, data, userId) {
     }
 
     if (data.conceptos) {
-      await validarLineas(orden, data.conceptos, recepcion.id, transaction)
+      const conceptosOrden = await validarLineas(orden, data.conceptos, recepcion.id, transaction)
       await ConceptoRecepcion.destroy({
         where: { recepcion_id: recepcion.id },
         force: true,
         transaction
       })
-      await ConceptoRecepcion.bulkCreate(
+      const conceptosCreados = await ConceptoRecepcion.bulkCreate(
         data.conceptos.map((linea) => ({
           ...linea,
           recepcion_id: recepcion.id,
@@ -387,6 +387,15 @@ export async function updateRecepcion(id, data, userId) {
         })),
         { transaction }
       )
+      // Si la recepción no tenía movimientos de inventario (cantidad 0), la edición sí genera entradas
+      await registrarEntradasInventario({
+        conceptosCreados,
+        conceptosOrden,
+        orden,
+        almacenId: recepcion.almacen_id ?? null,
+        userId,
+        transaction
+      })
     }
 
     const anterior = recepcion.estado

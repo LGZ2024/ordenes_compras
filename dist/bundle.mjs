@@ -14415,7 +14415,7 @@ async function updateRecepcion(id, data, userId) {
       recepcion.almacen_id = data.almacen_id;
     }
     if (data.conceptos) {
-      await validarLineas(orden, data.conceptos, recepcion.id, transaction);
+      const conceptosOrden = await validarLineas(orden, data.conceptos, recepcion.id, transaction);
       await _models_conceptos_recepcion_js__WEBPACK_IMPORTED_MODULE_3__/* .ConceptoRecepcion */ .E.destroy({
         where: {
           recepcion_id: recepcion.id
@@ -14423,11 +14423,20 @@ async function updateRecepcion(id, data, userId) {
         force: true,
         transaction
       });
-      await _models_conceptos_recepcion_js__WEBPACK_IMPORTED_MODULE_3__/* .ConceptoRecepcion */ .E.bulkCreate(data.conceptos.map(linea => ({
+      const conceptosCreados = await _models_conceptos_recepcion_js__WEBPACK_IMPORTED_MODULE_3__/* .ConceptoRecepcion */ .E.bulkCreate(data.conceptos.map(linea => ({
         ...linea,
         recepcion_id: recepcion.id,
         orden_compra_id: orden.id
       })), {
+        transaction
+      });
+      // Si la recepción no tenía movimientos de inventario (cantidad 0), la edición sí genera entradas
+      await registrarEntradasInventario({
+        conceptosCreados,
+        conceptosOrden,
+        orden,
+        almacenId: recepcion.almacen_id ?? null,
+        userId,
         transaction
       });
     }

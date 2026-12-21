@@ -375,6 +375,22 @@ describeDb('inventario entradas desde recepcion', () => {
         where: { concepto_recepcion_id: recepCero.conceptos[0].id }
       })
       expect(movCero).toBe(0)
+      // (f2) editar la recepción en cero a cantidad positiva sí genera entrada de inventario
+      const updCero = await fetch(`${base}/api/recepciones/${recepCero.id}`, {
+        method: 'PATCH',
+        headers: S,
+        body: JSON.stringify({
+          almacen_id: almacen.id,
+          conceptos: [{ concepto_orden_id: ordenCero.conceptos[0].id, cantidad_recibida: 3 }]
+        })
+      })
+      expect(updCero.status).toBe(200)
+      const recepCeroEditada = (await updCero.json()).data
+      const movCeroEditado = await MovimientoInventario.findOne({
+        where: { concepto_recepcion_id: recepCeroEditada.conceptos[0].id }
+      })
+      expect(movCeroEditado).not.toBeNull()
+      expect(Number(movCeroEditado.cantidad)).toBe(3)
 
       // (d) producto sin control: sin almacen y sin movimiento
       const ordenLibre = await crearOCEnviada(S, { tipo: 'producto', id: productoNoControl.id }, 5)
@@ -408,7 +424,7 @@ describeDb('inventario entradas desde recepcion', () => {
       const exData = (await exRes.json()).data
       const filaControl = exData.find((f) => Number(f.producto_id) === productoControl.id)
       expect(filaControl).toBeTruthy()
-      expect(Number(filaControl.cantidad_existente)).toBe(7)
+      expect(Number(filaControl.cantidad_existente)).toBe(10)
       expect(exData.some((f) => Number(f.producto_id) === productoNoControl.id)).toBe(false)
 
       const exAjena = await fetch(`${base}/api/inventario/existencias?empresa_id=${empresaB.id}`, {
@@ -446,7 +462,7 @@ describeDb('inventario entradas desde recepcion', () => {
       let ex = await InventarioExistencia.findOne({
         where: { almacen_id: almacen.id, producto_id: productoControl.id }
       })
-      expect(Number(ex.cantidad_existente)).toBe(9)
+      expect(Number(ex.cantidad_existente)).toBe(12)
 
       // ajuste negativo mayor al saldo -> 409 sin tocar saldo
       const ajNegGrande = await postAjuste({
@@ -459,7 +475,7 @@ describeDb('inventario entradas desde recepcion', () => {
       ex = await InventarioExistencia.findOne({
         where: { almacen_id: almacen.id, producto_id: productoControl.id }
       })
-      expect(Number(ex.cantidad_existente)).toBe(9)
+      expect(Number(ex.cantidad_existente)).toBe(12)
 
       // ajuste negativo valido descuenta
       const ajNeg = await postAjuste({
@@ -472,7 +488,7 @@ describeDb('inventario entradas desde recepcion', () => {
       ex = await InventarioExistencia.findOne({
         where: { almacen_id: almacen.id, producto_id: productoControl.id }
       })
-      expect(Number(ex.cantidad_existente)).toBe(5)
+      expect(Number(ex.cantidad_existente)).toBe(8)
 
       // ajuste negativo sin fila previa -> 409, no crash ni negativo
       const ajSinFila = await postAjuste({
@@ -525,7 +541,7 @@ describeDb('inventario entradas desde recepcion', () => {
       )
       expect(salSinPermiso.status).toBe(403)
 
-      // salida valida descuenta y persiste centro (saldo era 5)
+      // salida valida descuenta y persiste centro (saldo era 8)
       const salOk = await postSalida({
         almacen_id: almacen.id,
         producto_id: productoControl.id,
@@ -540,7 +556,7 @@ describeDb('inventario entradas desde recepcion', () => {
       ex = await InventarioExistencia.findOne({
         where: { almacen_id: almacen.id, producto_id: productoControl.id }
       })
-      expect(Number(ex.cantidad_existente)).toBe(3)
+      expect(Number(ex.cantidad_existente)).toBe(6)
 
       // sin centro -> 400 por schema
       const salSinCentro = await postSalida({
@@ -570,7 +586,7 @@ describeDb('inventario entradas desde recepcion', () => {
       ex = await InventarioExistencia.findOne({
         where: { almacen_id: almacen.id, producto_id: productoControl.id }
       })
-      expect(Number(ex.cantidad_existente)).toBe(3)
+      expect(Number(ex.cantidad_existente)).toBe(6)
 
       // filtro de movimientos por centro
       const movCentro = await fetch(
@@ -593,7 +609,7 @@ describeDb('inventario entradas desde recepcion', () => {
       expect(ajConCentro.status).toBe(201)
       expect((await ajConCentro.json()).data.centro_costo_id).toBe(centro.id)
 
-      // Valuación: promedio ponderado al entrar con costo distinto (4 @5.5 + 2 @8.5 -> 6.5)
+      // Valuación: promedio ponderado al entrar con costo distinto (7 @5.5 + 2 @8.5 -> 6.1667)
       const ajConCosto = await postAjuste({
         almacen_id: almacen.id,
         producto_id: productoControl.id,
@@ -605,10 +621,10 @@ describeDb('inventario entradas desde recepcion', () => {
       ex = await InventarioExistencia.findOne({
         where: { almacen_id: almacen.id, producto_id: productoControl.id }
       })
-      expect(Number(ex.cantidad_existente)).toBe(6)
-      expect(Number(ex.costo_promedio_mxn)).toBeCloseTo(6.5, 4)
+      expect(Number(ex.cantidad_existente)).toBe(9)
+      expect(Number(ex.costo_promedio_mxn)).toBeCloseTo(6.1667, 4)
 
-      // Salida registra el promedio vigente como costo y no lo altera (6 - 1 = 5)
+      // Salida registra el promedio vigente como costo y no lo altera (9 - 1 = 8)
       const salValuada = await postSalida({
         almacen_id: almacen.id,
         producto_id: productoControl.id,
@@ -616,20 +632,20 @@ describeDb('inventario entradas desde recepcion', () => {
         cantidad: 1
       })
       expect(salValuada.status).toBe(201)
-      expect(Number((await salValuada.json()).data.costo_unitario_mxn)).toBeCloseTo(6.5, 4)
+      expect(Number((await salValuada.json()).data.costo_unitario_mxn)).toBeCloseTo(6.1667, 4)
       ex = await InventarioExistencia.findOne({
         where: { almacen_id: almacen.id, producto_id: productoControl.id }
       })
-      expect(Number(ex.cantidad_existente)).toBe(5)
-      expect(Number(ex.costo_promedio_mxn)).toBeCloseTo(6.5, 4)
+      expect(Number(ex.cantidad_existente)).toBe(8)
+      expect(Number(ex.costo_promedio_mxn)).toBeCloseTo(6.1667, 4)
 
-      // Listado expone costo promedio y valor total (5 x 6.5 = 32.5)
+      // Listado expone costo promedio y valor total (8 x 6.1667 ≈ 49.3333)
       const exList2 = await (
         await fetch(`${base}/api/inventario/existencias?almacen_id=${almacen.id}`, { headers: S })
       ).json()
       const filaVal = exList2.data.find((f) => Number(f.producto_id) === productoControl.id)
-      expect(Number(filaVal.costo_promedio_mxn)).toBeCloseTo(6.5, 4)
-      expect(Number(filaVal.valor_total)).toBe(32.5)
+      expect(Number(filaVal.costo_promedio_mxn)).toBeCloseTo(6.1667, 4)
+      expect(Number(filaVal.valor_total)).toBeCloseTo(49.33, 2)
     } finally {
       server.close()
     }
