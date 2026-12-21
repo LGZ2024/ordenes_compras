@@ -17,7 +17,7 @@ const modelConfig = {
     allowNull: false
   },
   tipo: {
-    type: DataTypes.ENUM('consumo_interno', 'traspaso'),
+    type: DataTypes.ENUM('consumo_interno', 'traspaso', 'ajuste', 'merma'),
     allowNull: false
   },
   almacen_origen_id: {

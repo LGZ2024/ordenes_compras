@@ -8,6 +8,7 @@ import { CentroCosto } from '../../../models/centros_costos.js'
 import { UnidadMedida } from '../../../models/unidades_medidas.js'
 import { Usuario } from '../../../models/usuarios.js'
 import { MovimientoInventario } from '../../../models/movimientos_inventario.js'
+import { InventarioExistencia } from '../../../models/inventario_existencias.js'
 import { HistorialEstado } from '../../../models/historial_estados.js'
 import { parseListQuery } from '../../../shared/utils/listQuery.js'
 import { toConflict } from '../../../shared/utils/toConflict.js'
@@ -105,6 +106,15 @@ const buscarAlmacenEmpresa = async (id, empresaId, etiqueta, transaction) => {
   return almacen
 }
 
+// Almacén activo de cualquier empresa (destino de traspaso inter-empresa)
+const buscarAlmacenActivo = async (id, etiqueta, transaction) => {
+  const almacen = await Almacen.findOne({ where: { id, activo: true }, transaction })
+  if (!almacen) {
+    throw new ValidationError(`El ${etiqueta} no existe o está inactivo`)
+  }
+  return almacen
+}
+
 const buscarCentroEmpresa = async (id, empresaId, transaction) => {
   const centro = await CentroCosto.findOne({
     where: { id, empresa_id: empresaId, activo: true },
@@ -166,20 +176,25 @@ export async function createSolicitudInventario(data, userId) {
       throw new ValidationError('El consumo interno requiere un centro de costo')
     }
     centroCosto = await buscarCentroEmpresa(data.centro_costo_id, data.empresa_id)
-  } else {
+  } else if (data.tipo === 'traspaso') {
     if (data.centro_costo_id != null) {
       throw new ValidationError('El traspaso no lleva centro de costo')
     }
     if (data.almacen_destino_id == null) {
       throw new ValidationError('El traspaso requiere un almacén destino')
     }
-    almacenDestino = await buscarAlmacenEmpresa(
-      data.almacen_destino_id,
-      data.empresa_id,
-      'almacén destino'
-    )
+    // El destino puede ser de cualquier empresa (traspaso inter-empresa)
+    almacenDestino = await buscarAlmacenActivo(data.almacen_destino_id, 'almacén destino')
     if (almacenDestino.id === almacenOrigen.id) {
       throw new ValidationError('El almacén destino debe ser distinto del origen')
+    }
+  } else {
+    const etiqueta = data.tipo === 'ajuste' ? 'El ajuste' : 'La merma'
+    if (data.almacen_destino_id != null) {
+      throw new ValidationError(`${etiqueta} no lleva almacén destino`)
+    }
+    if (data.centro_costo_id != null) {
+      throw new ValidationError(`${etiqueta} no lleva centro de costo`)
     }
   }
 
@@ -256,11 +271,41 @@ const cargarConLock = async (id, userId, transaction) => {
   return solicitud
 }
 
+const revalidarReferencias = async (solicitud, transaction) => {
+  const origen = await Almacen.findByPk(solicitud.almacen_origen_id, { transaction })
+  if (!origen?.activo) throw new ValidationError('El almacén origen está inactivo')
+  if (solicitud.tipo === 'traspaso') {
+    const destino = await Almacen.findByPk(solicitud.almacen_destino_id, { transaction })
+    if (!destino?.activo) throw new ValidationError('El almacén destino está inactivo')
+  }
+  if (solicitud.tipo === 'consumo_interno') {
+    const centro = await CentroCosto.findByPk(solicitud.centro_costo_id, { transaction })
+    if (!centro?.activo) throw new ValidationError('El centro de costo está inactivo')
+  }
+  const detalles = await SolicitudInventarioDetalle.findAll({
+    where: { solicitud_id: solicitud.id },
+    attributes: ['producto_id'],
+    transaction
+  })
+  const productos = await cargarProductos(detalles, transaction)
+  for (const detalle of detalles) {
+    const producto = productos.get(detalle.producto_id)
+    if (!producto?.activo || !producto.controla_inventario) {
+      throw new ValidationError(
+        'Un producto de la solicitud ya no es inventariable o está inactivo'
+      )
+    }
+  }
+}
+
 const decidir = (id, userId, nuevoEstado, motivo) =>
   sequelize.transaction(async (transaction) => {
     const solicitud = await cargarConLock(id, userId, transaction)
     if (solicitud.estado !== 'pendiente_aprobacion') {
       throw new ConflictError('La solicitud ya fue decidida')
+    }
+    if (nuevoEstado === 'aprobada') {
+      await revalidarReferencias(solicitud, transaction)
     }
     const anterior = solicitud.estado
     solicitud.estado = nuevoEstado
@@ -319,11 +364,10 @@ export async function despacharSolicitudInventario(id, body, userId) {
     }
     const detalles = await cargarDetalles(solicitud.id, transaction)
     const pedido = mapaCantidades(detalles, body)
+    // Detalle omitido en el despacho = 0 (no se surte lo no indicado)
     const lineas = detalles.map((detalle) => ({
       detalle,
-      cantidad: pedido.has(detalle.id)
-        ? pedido.get(detalle.id)
-        : Number(detalle.cantidad_solicitada)
+      cantidad: pedido.has(detalle.id) ? pedido.get(detalle.id) : 0
     }))
     for (const { detalle, cantidad } of lineas) {
       if (!(cantidad >= 0)) {
@@ -333,23 +377,69 @@ export async function despacharSolicitudInventario(id, body, userId) {
         throw new ValidationError('La cantidad despachada excede la cantidad solicitada')
       }
     }
-    if (!lineas.some((l) => l.cantidad > 0)) {
+    if (solicitud.tipo !== 'ajuste' && !lineas.some((l) => l.cantidad > 0)) {
       throw new ValidationError('Debe despachar al menos un detalle')
     }
 
+    await revalidarReferencias(solicitud, transaction)
     const almacenOrigen = await Almacen.findByPk(solicitud.almacen_origen_id, { transaction })
-    if (!almacenOrigen?.activo) {
-      throw new ValidationError('El almacén origen está inactivo')
-    }
     const productos = await cargarProductos(detalles, transaction)
 
     for (const { detalle, cantidad } of lineas) {
+      const producto = productos.get(detalle.producto_id)
+      if (solicitud.tipo === 'ajuste') {
+        // Conteo físico: cantidad indicada = existencia deseada; delta contra existencia actual
+        const existencia = await InventarioExistencia.findOne({
+          where: { almacen_id: almacenOrigen.id, producto_id: detalle.producto_id },
+          transaction,
+          lock: transaction.LOCK.UPDATE
+        })
+        const actual = existencia ? Number(existencia.cantidad_existente) : 0
+        const delta = Number((cantidad - actual).toFixed(4))
+        if (delta > 0) {
+          await MovimientoInventario.create(
+            {
+              almacen_id: almacenOrigen.id,
+              producto_id: detalle.producto_id,
+              tipo: 'ajuste_positivo',
+              cantidad: delta,
+              costo_unitario_mxn: existencia?.costo_promedio_mxn ?? null,
+              solicitud_inventario_detalle_id: detalle.id,
+              etapa_solicitud: 'surtido',
+              centro_costo_id: null,
+              usuario_id: userId,
+              comentario: null
+            },
+            { transaction }
+          )
+          await sumarExistencia(
+            almacenOrigen.id,
+            detalle.producto_id,
+            delta,
+            transaction,
+            existencia?.costo_promedio_mxn != null ? Number(existencia.costo_promedio_mxn) : null
+          )
+        } else if (delta < 0) {
+          await descontarExistenciaEnTx(transaction, {
+            almacen: almacenOrigen,
+            producto,
+            cantidad: -delta,
+            tipo: 'ajuste_negativo',
+            usuarioId: userId,
+            comentario: null,
+            centroCostoId: null,
+            detalleId: detalle.id,
+            etapa: 'surtido'
+          })
+        }
+        continue
+      }
       if (cantidad <= 0) continue
       await descontarExistenciaEnTx(transaction, {
         almacen: almacenOrigen,
-        producto: productos.get(detalle.producto_id),
+        producto,
         cantidad,
-        tipo: 'salida',
+        tipo: solicitud.tipo === 'merma' ? 'merma' : 'salida',
         usuarioId: userId,
         comentario: null,
         centroCostoId: solicitud.tipo === 'consumo_interno' ? solicitud.centro_costo_id : null,
@@ -407,7 +497,7 @@ export async function recibirSolicitudInventario(id, body, userId) {
         detalle,
         surtido,
         cantidadSurtida,
-        cantidad: pedido.has(detalle.id) ? pedido.get(detalle.id) : cantidadSurtida
+        cantidad: pedido.has(detalle.id) ? pedido.get(detalle.id) : 0
       }
     })
     for (const { cantidad, cantidadSurtida } of lineas) {

@@ -450,6 +450,105 @@ describeDb('solicitudes internas de inventario HTTP', () => {
           })
         ).status
       ).toBe(409)
+
+      // Ajuste por conteo: existencia origen era 3; conteo 8 -> suma delta 5
+      const ajusteRes = await post('/api/inventario/solicitudes', solS, {
+        empresa_id: empresa.id,
+        tipo: 'ajuste',
+        almacen_origen_id: almacenOrigen.id,
+        detalles: [{ producto_id: producto.id, cantidad_solicitada: 8 }]
+      })
+      expect(ajusteRes.status).toBe(201)
+      const solAjuste = (await ajusteRes.json()).data
+      expect((await post(`/api/inventario/solicitudes/${solAjuste.id}/aprobar`, gesS)).status).toBe(
+        200
+      )
+      const despAjuste = await post(`/api/inventario/solicitudes/${solAjuste.id}/despachar`, gesS, {
+        detalles: [{ detalle_id: solAjuste.detalles[0].id, cantidad: 8 }]
+      })
+      expect(despAjuste.status).toBe(200)
+      expect(await existencia(almacenOrigen.id, producto.id)).toBe(8)
+      const movAjuste = await MovimientoInventario.findOne({
+        where: {
+          solicitud_inventario_detalle_id: solAjuste.detalles[0].id,
+          tipo: 'ajuste_positivo'
+        }
+      })
+      expect(movAjuste).toBeTruthy()
+      expect(Number(movAjuste.cantidad)).toBe(5)
+
+      // Merma: descuenta sin centro de costo, movimiento tipo merma
+      const mermaRes = await post('/api/inventario/solicitudes', solS, {
+        empresa_id: empresa.id,
+        tipo: 'merma',
+        almacen_origen_id: almacenOrigen.id,
+        detalles: [{ producto_id: producto.id, cantidad_solicitada: 2 }]
+      })
+      expect(mermaRes.status).toBe(201)
+      const solMerma = (await mermaRes.json()).data
+      expect((await post(`/api/inventario/solicitudes/${solMerma.id}/aprobar`, gesS)).status).toBe(
+        200
+      )
+      const despMerma = await post(`/api/inventario/solicitudes/${solMerma.id}/despachar`, gesS, {
+        detalles: [{ detalle_id: solMerma.detalles[0].id, cantidad: 2 }]
+      })
+      expect(despMerma.status).toBe(200)
+      expect(await existencia(almacenOrigen.id, producto.id)).toBe(6)
+      const movMerma = await MovimientoInventario.findOne({
+        where: { solicitud_inventario_detalle_id: solMerma.detalles[0].id, tipo: 'merma' }
+      })
+      expect(movMerma).toBeTruthy()
+
+      // Despacho parcial: detalle omitido = 0 (no surte lo no indicado)
+      const parcialRes = await post('/api/inventario/solicitudes', solS, {
+        empresa_id: empresa.id,
+        tipo: 'merma',
+        almacen_origen_id: almacenOrigen.id,
+        detalles: [
+          { producto_id: producto.id, cantidad_solicitada: 1 },
+          { producto_id: producto2.id, cantidad_solicitada: 1 }
+        ]
+      })
+      expect(parcialRes.status).toBe(201)
+      const solParcial = (await parcialRes.json()).data
+      expect(
+        (await post(`/api/inventario/solicitudes/${solParcial.id}/aprobar`, gesS)).status
+      ).toBe(200)
+      const despParcialInv = await post(
+        `/api/inventario/solicitudes/${solParcial.id}/despachar`,
+        gesS,
+        {
+          detalles: [{ detalle_id: solParcial.detalles[0].id, cantidad: 1 }]
+        }
+      )
+      expect(despParcialInv.status).toBe(200)
+      expect((await despParcialInv.json()).data.estado).toBe('completada_parcial')
+      expect(await existencia(almacenOrigen.id, producto.id)).toBe(5)
+      expect(await existencia(almacenOrigen.id, producto2.id)).toBe(0)
+
+      // Traspaso entre empresas: destino de empresa B desde origen de empresa A
+      const crossRes = await post('/api/inventario/solicitudes', solS, {
+        empresa_id: empresa.id,
+        tipo: 'traspaso',
+        almacen_origen_id: almacenOrigen.id,
+        almacen_destino_id: almacenB.id,
+        detalles: [{ producto_id: producto.id, cantidad_solicitada: 1 }]
+      })
+      expect(crossRes.status).toBe(201)
+      const solCross = (await crossRes.json()).data
+      expect((await post(`/api/inventario/solicitudes/${solCross.id}/aprobar`, gesS)).status).toBe(
+        200
+      )
+      const despCross = await post(`/api/inventario/solicitudes/${solCross.id}/despachar`, gesS, {
+        detalles: [{ detalle_id: solCross.detalles[0].id, cantidad: 1 }]
+      })
+      expect(despCross.status).toBe(200)
+      expect((await despCross.json()).data.estado).toBe('en_transito')
+      const recCross = await post(`/api/inventario/solicitudes/${solCross.id}/recibir`, gesS, {
+        detalles: [{ detalle_id: solCross.detalles[0].id, cantidad: 1 }]
+      })
+      expect(recCross.status).toBe(200)
+      expect(await existencia(almacenB.id, producto.id)).toBe(1)
     } finally {
       server.close()
     }

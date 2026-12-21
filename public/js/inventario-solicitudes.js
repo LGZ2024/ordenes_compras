@@ -29,7 +29,12 @@
     completada_parcial: 'Completada parcial',
     cancelada: 'Cancelada'
   }
-  const TIPOS = { consumo_interno: 'Consumo interno', traspaso: 'Traspaso' }
+  const TIPOS = {
+    consumo_interno: 'Consumo interno',
+    traspaso: 'Traspaso',
+    ajuste: 'Ajuste',
+    merma: 'Merma'
+  }
 
   const escapeHtml = (value) =>
     String(value ?? '')
@@ -113,19 +118,29 @@
       .join('')
   }
 
+  let almacenDefaultId = null
   const loadAlmacenes = async () => {
     const origen = document.getElementById('solinv-origen')
     const destino = document.getElementById('solinv-destino')
     if (!state.empresaId) return
-    const data = await readJson(
+    const empresaData = await readJson(
       await window.apiFetch(`/api/almacenes/opciones?empresa_id=${state.empresaId}`)
     )
-    const opts = data.data
+    const todosData = await readJson(await window.apiFetch('/api/almacenes/opciones'))
+    const optsEmpresa = empresaData.data
       .map((a) => `<option value="${a.id}">${escapeHtml(`${a.codigo} — ${a.nombre}`)}</option>`)
       .join('')
-    origen.innerHTML = '<option value="">Seleccionar...</option>' + opts
-    destino.innerHTML = '<option value="">Seleccionar...</option>' + opts
-    const predeterminado = data.data.find((a) => a.es_default)
+    origen.innerHTML = '<option value="">Seleccionar...</option>' + optsEmpresa
+    // Destino de traspaso: almacenes de todas las empresas del usuario (con su empresa en la etiqueta)
+    const optsDestino = todosData.data
+      .map(
+        (a) =>
+          `<option value="${a.id}">${escapeHtml(`${a.codigo} — ${a.nombre}${a.empresa ? ` (${a.empresa.nombre})` : ''}`)}</option>`
+      )
+      .join('')
+    destino.innerHTML = '<option value="">Seleccionar...</option>' + optsDestino
+    const predeterminado = empresaData.data.find((a) => a.es_default)
+    almacenDefaultId = predeterminado ? predeterminado.id : null
     if (predeterminado) origen.value = String(predeterminado.id)
   }
 
@@ -181,18 +196,20 @@
   const aplicarTipoCrear = () => {
     const tipo = document.getElementById('solinv-tipo-crear').value
     const esConsumo = tipo === 'consumo_interno'
-    document.getElementById('solinv-destino-wrap').style.display = esConsumo ? 'none' : ''
+    const esTraspaso = tipo === 'traspaso'
+    document.getElementById('solinv-destino-wrap').style.display = esTraspaso ? '' : 'none'
     document.getElementById('solinv-centro-wrap').style.display = esConsumo ? '' : 'none'
-    document.getElementById('solinv-destino-wrap').classList.toggle('req', !esConsumo)
-    document.getElementById('solinv-destino-wrap').classList.toggle('opt', esConsumo)
+    document.getElementById('solinv-destino-wrap').classList.toggle('req', esTraspaso)
+    document.getElementById('solinv-destino-wrap').classList.toggle('opt', !esTraspaso)
     document.getElementById('solinv-centro-wrap').classList.toggle('req', esConsumo)
     document.getElementById('solinv-centro-wrap').classList.toggle('opt', !esConsumo)
-    document.getElementById('solinv-destino').required = !esConsumo
+    document.getElementById('solinv-destino').required = esTraspaso
     document.getElementById('solinv-centro').required = esConsumo
   }
 
   const openCreate = () => {
     form.reset()
+    if (almacenDefaultId) document.getElementById('solinv-origen').value = String(almacenDefaultId)
     document.getElementById('solinv-tipo-crear').value = 'consumo_interno'
     aplicarTipoCrear()
     const cont = document.getElementById('solinv-detalles')

@@ -22,7 +22,8 @@ const modelConfig = {
       'salida',
       'ajuste_positivo',
       'ajuste_negativo',
-      'devolucion_proveedor'
+      'devolucion_proveedor',
+      'merma'
     ),
     allowNull: false
   },

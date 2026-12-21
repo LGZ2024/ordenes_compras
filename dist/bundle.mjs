@@ -3640,7 +3640,7 @@ const modelConfig = {
     allowNull: false
   },
   tipo: {
-    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.ENUM('entrada', 'salida', 'ajuste_positivo', 'ajuste_negativo', 'devolucion_proveedor'),
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.ENUM('entrada', 'salida', 'ajuste_positivo', 'ajuste_negativo', 'devolucion_proveedor', 'merma'),
     allowNull: false
   },
   cantidad: {
@@ -5356,7 +5356,7 @@ const modelConfig = {
     allowNull: false
   },
   tipo: {
-    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.ENUM('consumo_interno', 'traspaso'),
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.ENUM('consumo_interno', 'traspaso', 'ajuste', 'merma'),
     allowNull: false
   },
   almacen_origen_id: {
@@ -6887,7 +6887,12 @@ async function almacenesOpciones(userId, empresaId) {
       activo: true
     },
     order: [['codigo', 'ASC']],
-    attributes: ['id', 'codigo', 'nombre', 'es_default']
+    attributes: ['id', 'codigo', 'nombre', 'es_default', 'empresa_id'],
+    include: [{
+      model: _models_empresas_js__WEBPACK_IMPORTED_MODULE_3__.Empresa,
+      as: 'empresa',
+      attributes: ['id', 'nombre']
+    }]
   });
 }
 async function deactivateAlmacen(id, userId) {
@@ -16965,15 +16970,17 @@ __webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependen
 /* harmony import */ var _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_7__ = __webpack_require__(4746);
 /* harmony import */ var _models_usuarios_js__WEBPACK_IMPORTED_MODULE_8__ = __webpack_require__(516);
 /* harmony import */ var _models_movimientos_inventario_js__WEBPACK_IMPORTED_MODULE_9__ = __webpack_require__(569);
-/* harmony import */ var _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_10__ = __webpack_require__(9808);
-/* harmony import */ var _shared_utils_listQuery_js__WEBPACK_IMPORTED_MODULE_11__ = __webpack_require__(3632);
-/* harmony import */ var _shared_utils_toConflict_js__WEBPACK_IMPORTED_MODULE_12__ = __webpack_require__(997);
-/* harmony import */ var _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_13__ = __webpack_require__(3657);
-/* harmony import */ var _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__ = __webpack_require__(4835);
-/* harmony import */ var _inventario_service_js__WEBPACK_IMPORTED_MODULE_15__ = __webpack_require__(9401);
-/* harmony import */ var _existencias_service_js__WEBPACK_IMPORTED_MODULE_16__ = __webpack_require__(986);
-var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _models_solicitudes_inventario_js__WEBPACK_IMPORTED_MODULE_2__, _models_solicitudes_inventario_detalle_js__WEBPACK_IMPORTED_MODULE_3__, _models_almacenes_js__WEBPACK_IMPORTED_MODULE_4__, _models_productos_js__WEBPACK_IMPORTED_MODULE_5__, _models_centros_costos_js__WEBPACK_IMPORTED_MODULE_6__, _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_7__, _models_usuarios_js__WEBPACK_IMPORTED_MODULE_8__, _models_movimientos_inventario_js__WEBPACK_IMPORTED_MODULE_9__, _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_10__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_13__, _inventario_service_js__WEBPACK_IMPORTED_MODULE_15__, _existencias_service_js__WEBPACK_IMPORTED_MODULE_16__]);
-([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _models_solicitudes_inventario_js__WEBPACK_IMPORTED_MODULE_2__, _models_solicitudes_inventario_detalle_js__WEBPACK_IMPORTED_MODULE_3__, _models_almacenes_js__WEBPACK_IMPORTED_MODULE_4__, _models_productos_js__WEBPACK_IMPORTED_MODULE_5__, _models_centros_costos_js__WEBPACK_IMPORTED_MODULE_6__, _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_7__, _models_usuarios_js__WEBPACK_IMPORTED_MODULE_8__, _models_movimientos_inventario_js__WEBPACK_IMPORTED_MODULE_9__, _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_10__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_13__, _inventario_service_js__WEBPACK_IMPORTED_MODULE_15__, _existencias_service_js__WEBPACK_IMPORTED_MODULE_16__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+/* harmony import */ var _models_inventario_existencias_js__WEBPACK_IMPORTED_MODULE_10__ = __webpack_require__(353);
+/* harmony import */ var _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_11__ = __webpack_require__(9808);
+/* harmony import */ var _shared_utils_listQuery_js__WEBPACK_IMPORTED_MODULE_12__ = __webpack_require__(3632);
+/* harmony import */ var _shared_utils_toConflict_js__WEBPACK_IMPORTED_MODULE_13__ = __webpack_require__(997);
+/* harmony import */ var _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_14__ = __webpack_require__(3657);
+/* harmony import */ var _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__ = __webpack_require__(4835);
+/* harmony import */ var _inventario_service_js__WEBPACK_IMPORTED_MODULE_16__ = __webpack_require__(9401);
+/* harmony import */ var _existencias_service_js__WEBPACK_IMPORTED_MODULE_17__ = __webpack_require__(986);
+var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _models_solicitudes_inventario_js__WEBPACK_IMPORTED_MODULE_2__, _models_solicitudes_inventario_detalle_js__WEBPACK_IMPORTED_MODULE_3__, _models_almacenes_js__WEBPACK_IMPORTED_MODULE_4__, _models_productos_js__WEBPACK_IMPORTED_MODULE_5__, _models_centros_costos_js__WEBPACK_IMPORTED_MODULE_6__, _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_7__, _models_usuarios_js__WEBPACK_IMPORTED_MODULE_8__, _models_movimientos_inventario_js__WEBPACK_IMPORTED_MODULE_9__, _models_inventario_existencias_js__WEBPACK_IMPORTED_MODULE_10__, _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_11__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_14__, _inventario_service_js__WEBPACK_IMPORTED_MODULE_16__, _existencias_service_js__WEBPACK_IMPORTED_MODULE_17__]);
+([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _models_solicitudes_inventario_js__WEBPACK_IMPORTED_MODULE_2__, _models_solicitudes_inventario_detalle_js__WEBPACK_IMPORTED_MODULE_3__, _models_almacenes_js__WEBPACK_IMPORTED_MODULE_4__, _models_productos_js__WEBPACK_IMPORTED_MODULE_5__, _models_centros_costos_js__WEBPACK_IMPORTED_MODULE_6__, _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_7__, _models_usuarios_js__WEBPACK_IMPORTED_MODULE_8__, _models_movimientos_inventario_js__WEBPACK_IMPORTED_MODULE_9__, _models_inventario_existencias_js__WEBPACK_IMPORTED_MODULE_10__, _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_11__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_14__, _inventario_service_js__WEBPACK_IMPORTED_MODULE_16__, _existencias_service_js__WEBPACK_IMPORTED_MODULE_17__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+
 
 
 
@@ -17039,7 +17046,7 @@ const detailInclude = [...headerInclude, {
     attributes: ['id', 'tipo', 'etapa_solicitud', 'cantidad', 'costo_unitario_mxn', 'centro_costo_id', 'created_at']
   }]
 }];
-const writeHistorial = (solicitudId, anterior, nuevo, userId, comentario, transaction) => _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_10__/* .HistorialEstado */ .c.create({
+const writeHistorial = (solicitudId, anterior, nuevo, userId, comentario, transaction) => _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_11__/* .HistorialEstado */ .c.create({
   entidad: 'solicitud_inventario',
   entidad_id: solicitudId,
   estado_anterior: anterior,
@@ -17049,7 +17056,7 @@ const writeHistorial = (solicitudId, anterior, nuevo, userId, comentario, transa
 }, {
   transaction
 });
-const loadHistorial = async (solicitudId, transaction) => _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_10__/* .HistorialEstado */ .c.findAll({
+const loadHistorial = async (solicitudId, transaction) => _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_11__/* .HistorialEstado */ .c.findAll({
   where: {
     entidad: 'solicitud_inventario',
     entidad_id: solicitudId
@@ -17082,7 +17089,22 @@ const buscarAlmacenEmpresa = async (id, empresaId, etiqueta, transaction) => {
     transaction
   });
   if (!almacen) {
-    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ValidationError */ .yI(`El ${etiqueta} no pertenece a la empresa o está inactivo`);
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI(`El ${etiqueta} no pertenece a la empresa o está inactivo`);
+  }
+  return almacen;
+};
+
+// Almacén activo de cualquier empresa (destino de traspaso inter-empresa)
+const buscarAlmacenActivo = async (id, etiqueta, transaction) => {
+  const almacen = await _models_almacenes_js__WEBPACK_IMPORTED_MODULE_4__/* .Almacen */ .C.findOne({
+    where: {
+      id,
+      activo: true
+    },
+    transaction
+  });
+  if (!almacen) {
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI(`El ${etiqueta} no existe o está inactivo`);
   }
   return almacen;
 };
@@ -17096,7 +17118,7 @@ const buscarCentroEmpresa = async (id, empresaId, transaction) => {
     transaction
   });
   if (!centro) {
-    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ValidationError */ .yI('El centro de costo no pertenece a la empresa o está inactivo');
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('El centro de costo no pertenece a la empresa o está inactivo');
   }
   return centro;
 };
@@ -17105,10 +17127,10 @@ async function getSolicitudInventario(id, userId, transaction) {
     include: detailInclude,
     transaction
   });
-  if (!solicitud) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .NotFoundError */ .m_('Solicitud de inventario no encontrada', {
+  if (!solicitud) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .NotFoundError */ .m_('Solicitud de inventario no encontrada', {
     id
   });
-  await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_13__/* .assertEmpresaAsignada */ .Ky)(solicitud.empresa_id, userId);
+  await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_14__/* .assertEmpresaAsignada */ .Ky)(solicitud.empresa_id, userId);
   const historial = await loadHistorial(id, transaction);
   return {
     ...solicitud.toJSON(),
@@ -17116,14 +17138,14 @@ async function getSolicitudInventario(id, userId, transaction) {
   };
 }
 async function listSolicitudesInventario(query, userId) {
-  const scope = await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_13__/* .empresaScope */ .cR)(userId, query.empresa_id);
+  const scope = await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_14__/* .empresaScope */ .cR)(userId, query.empresa_id);
   const {
     page,
     limit,
     offset,
     where,
     order
-  } = (0,_shared_utils_listQuery_js__WEBPACK_IMPORTED_MODULE_11__/* .parseListQuery */ .A)(query, {
+  } = (0,_shared_utils_listQuery_js__WEBPACK_IMPORTED_MODULE_12__/* .parseListQuery */ .A)(query, {
     allowedFilters: ['estado', 'tipo', 'almacen_origen_id', 'almacen_destino_id'],
     allowedSorts: ['id', 'created_at', 'folio'],
     defaultSort: [['id', 'DESC']]
@@ -17156,33 +17178,42 @@ async function listSolicitudesInventario(query, userId) {
   };
 }
 async function createSolicitudInventario(data, userId) {
-  await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_13__/* .assertEmpresaAsignada */ .Ky)(data.empresa_id, userId);
+  await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_14__/* .assertEmpresaAsignada */ .Ky)(data.empresa_id, userId);
   const almacenOrigen = await buscarAlmacenEmpresa(data.almacen_origen_id, data.empresa_id, 'almacén origen');
   let almacenDestino = null;
   let centroCosto = null;
   if (data.tipo === 'consumo_interno') {
     if (data.almacen_destino_id != null) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ValidationError */ .yI('El consumo interno no lleva almacén destino');
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('El consumo interno no lleva almacén destino');
     }
     if (data.centro_costo_id == null) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ValidationError */ .yI('El consumo interno requiere un centro de costo');
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('El consumo interno requiere un centro de costo');
     }
     centroCosto = await buscarCentroEmpresa(data.centro_costo_id, data.empresa_id);
-  } else {
+  } else if (data.tipo === 'traspaso') {
     if (data.centro_costo_id != null) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ValidationError */ .yI('El traspaso no lleva centro de costo');
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('El traspaso no lleva centro de costo');
     }
     if (data.almacen_destino_id == null) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ValidationError */ .yI('El traspaso requiere un almacén destino');
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('El traspaso requiere un almacén destino');
     }
-    almacenDestino = await buscarAlmacenEmpresa(data.almacen_destino_id, data.empresa_id, 'almacén destino');
+    // El destino puede ser de cualquier empresa (traspaso inter-empresa)
+    almacenDestino = await buscarAlmacenActivo(data.almacen_destino_id, 'almacén destino');
     if (almacenDestino.id === almacenOrigen.id) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ValidationError */ .yI('El almacén destino debe ser distinto del origen');
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('El almacén destino debe ser distinto del origen');
+    }
+  } else {
+    const etiqueta = data.tipo === 'ajuste' ? 'El ajuste' : 'La merma';
+    if (data.almacen_destino_id != null) {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI(`${etiqueta} no lleva almacén destino`);
+    }
+    if (data.centro_costo_id != null) {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI(`${etiqueta} no lleva centro de costo`);
     }
   }
   const productoIds = data.detalles.map(d => d.producto_id);
   if (new Set(productoIds).size !== productoIds.length) {
-    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ValidationError */ .yI('No se puede repetir un producto en la solicitud');
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('No se puede repetir un producto en la solicitud');
   }
   const productos = await _models_productos_js__WEBPACK_IMPORTED_MODULE_5__/* .Producto */ .z.findAll({
     where: {
@@ -17193,7 +17224,7 @@ async function createSolicitudInventario(data, userId) {
     attributes: ['id']
   });
   if (productos.length !== productoIds.length) {
-    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ValidationError */ .yI('Todo producto debe ser inventariable y activo');
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('Todo producto debe ser inventariable y activo');
   }
   for (let attempt = 0; attempt < 5; attempt += 1) {
     try {
@@ -17227,26 +17258,61 @@ async function createSolicitudInventario(data, userId) {
       });
     } catch (error) {
       if (error?.name === 'SequelizeUniqueConstraintError' && attempt < 4) continue;
-      throw (0,_shared_utils_toConflict_js__WEBPACK_IMPORTED_MODULE_12__/* .toConflict */ .w)(error, 'No se pudo generar el folio, intente de nuevo');
+      throw (0,_shared_utils_toConflict_js__WEBPACK_IMPORTED_MODULE_13__/* .toConflict */ .w)(error, 'No se pudo generar el folio, intente de nuevo');
     }
   }
-  throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ConflictError */ .fK('No se pudo generar el folio, intente de nuevo');
+  throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ConflictError */ .fK('No se pudo generar el folio, intente de nuevo');
 }
 const cargarConLock = async (id, userId, transaction) => {
   const solicitud = await _models_solicitudes_inventario_js__WEBPACK_IMPORTED_MODULE_2__/* .SolicitudInventario */ .G.findByPk(id, {
     transaction,
     lock: transaction.LOCK.UPDATE
   });
-  if (!solicitud) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .NotFoundError */ .m_('Solicitud de inventario no encontrada', {
+  if (!solicitud) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .NotFoundError */ .m_('Solicitud de inventario no encontrada', {
     id
   });
-  await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_13__/* .assertEmpresaAsignada */ .Ky)(solicitud.empresa_id, userId);
+  await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_14__/* .assertEmpresaAsignada */ .Ky)(solicitud.empresa_id, userId);
   return solicitud;
+};
+const revalidarReferencias = async (solicitud, transaction) => {
+  const origen = await _models_almacenes_js__WEBPACK_IMPORTED_MODULE_4__/* .Almacen */ .C.findByPk(solicitud.almacen_origen_id, {
+    transaction
+  });
+  if (!origen?.activo) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('El almacén origen está inactivo');
+  if (solicitud.tipo === 'traspaso') {
+    const destino = await _models_almacenes_js__WEBPACK_IMPORTED_MODULE_4__/* .Almacen */ .C.findByPk(solicitud.almacen_destino_id, {
+      transaction
+    });
+    if (!destino?.activo) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('El almacén destino está inactivo');
+  }
+  if (solicitud.tipo === 'consumo_interno') {
+    const centro = await _models_centros_costos_js__WEBPACK_IMPORTED_MODULE_6__/* .CentroCosto */ .K.findByPk(solicitud.centro_costo_id, {
+      transaction
+    });
+    if (!centro?.activo) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('El centro de costo está inactivo');
+  }
+  const detalles = await _models_solicitudes_inventario_detalle_js__WEBPACK_IMPORTED_MODULE_3__/* .SolicitudInventarioDetalle */ .p.findAll({
+    where: {
+      solicitud_id: solicitud.id
+    },
+    attributes: ['producto_id'],
+    transaction
+  });
+  const productos = await cargarProductos(detalles, transaction);
+  for (const detalle of detalles) {
+    const producto = productos.get(detalle.producto_id);
+    if (!producto?.activo || !producto.controla_inventario) {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('Un producto de la solicitud ya no es inventariable o está inactivo');
+    }
+  }
 };
 const decidir = (id, userId, nuevoEstado, motivo) => _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
   const solicitud = await cargarConLock(id, userId, transaction);
   if (solicitud.estado !== 'pendiente_aprobacion') {
-    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ConflictError */ .fK('La solicitud ya fue decidida');
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ConflictError */ .fK('La solicitud ya fue decidida');
+  }
+  if (nuevoEstado === 'aprobada') {
+    await revalidarReferencias(solicitud, transaction);
   }
   const anterior = solicitud.estado;
   solicitud.estado = nuevoEstado;
@@ -17267,14 +17333,14 @@ const mapaCantidades = (detalles, body) => {
   const pedido = new Map();
   for (const item of body) {
     if (pedido.has(item.detalle_id)) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ValidationError */ .yI('No se puede repetir un detalle');
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('No se puede repetir un detalle');
     }
     pedido.set(item.detalle_id, Number(item.cantidad));
   }
   const ids = new Set(detalles.map(d => d.id));
   for (const detalleId of pedido.keys()) {
     if (!ids.has(detalleId)) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ValidationError */ .yI('El detalle no pertenece a la solicitud');
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('El detalle no pertenece a la solicitud');
     }
   }
   return pedido;
@@ -17300,45 +17366,88 @@ async function despacharSolicitudInventario(id, body, userId) {
   return _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
     const solicitud = await cargarConLock(id, userId, transaction);
     if (solicitud.estado !== 'aprobada') {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ConflictError */ .fK('Solo se puede despachar una solicitud aprobada');
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ConflictError */ .fK('Solo se puede despachar una solicitud aprobada');
     }
     const detalles = await cargarDetalles(solicitud.id, transaction);
     const pedido = mapaCantidades(detalles, body);
+    // Detalle omitido en el despacho = 0 (no se surte lo no indicado)
     const lineas = detalles.map(detalle => ({
       detalle,
-      cantidad: pedido.has(detalle.id) ? pedido.get(detalle.id) : Number(detalle.cantidad_solicitada)
+      cantidad: pedido.has(detalle.id) ? pedido.get(detalle.id) : 0
     }));
     for (const {
       detalle,
       cantidad
     } of lineas) {
       if (!(cantidad >= 0)) {
-        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ValidationError */ .yI('La cantidad despachada no puede ser negativa');
+        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('La cantidad despachada no puede ser negativa');
       }
       if (cantidad > Number(detalle.cantidad_solicitada)) {
-        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ValidationError */ .yI('La cantidad despachada excede la cantidad solicitada');
+        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('La cantidad despachada excede la cantidad solicitada');
       }
     }
-    if (!lineas.some(l => l.cantidad > 0)) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ValidationError */ .yI('Debe despachar al menos un detalle');
+    if (solicitud.tipo !== 'ajuste' && !lineas.some(l => l.cantidad > 0)) {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('Debe despachar al menos un detalle');
     }
+    await revalidarReferencias(solicitud, transaction);
     const almacenOrigen = await _models_almacenes_js__WEBPACK_IMPORTED_MODULE_4__/* .Almacen */ .C.findByPk(solicitud.almacen_origen_id, {
       transaction
     });
-    if (!almacenOrigen?.activo) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ValidationError */ .yI('El almacén origen está inactivo');
-    }
     const productos = await cargarProductos(detalles, transaction);
     for (const {
       detalle,
       cantidad
     } of lineas) {
+      const producto = productos.get(detalle.producto_id);
+      if (solicitud.tipo === 'ajuste') {
+        // Conteo físico: cantidad indicada = existencia deseada; delta contra existencia actual
+        const existencia = await _models_inventario_existencias_js__WEBPACK_IMPORTED_MODULE_10__/* .InventarioExistencia */ .t.findOne({
+          where: {
+            almacen_id: almacenOrigen.id,
+            producto_id: detalle.producto_id
+          },
+          transaction,
+          lock: transaction.LOCK.UPDATE
+        });
+        const actual = existencia ? Number(existencia.cantidad_existente) : 0;
+        const delta = Number((cantidad - actual).toFixed(4));
+        if (delta > 0) {
+          await _models_movimientos_inventario_js__WEBPACK_IMPORTED_MODULE_9__/* .MovimientoInventario */ .T.create({
+            almacen_id: almacenOrigen.id,
+            producto_id: detalle.producto_id,
+            tipo: 'ajuste_positivo',
+            cantidad: delta,
+            costo_unitario_mxn: existencia?.costo_promedio_mxn ?? null,
+            solicitud_inventario_detalle_id: detalle.id,
+            etapa_solicitud: 'surtido',
+            centro_costo_id: null,
+            usuario_id: userId,
+            comentario: null
+          }, {
+            transaction
+          });
+          await (0,_existencias_service_js__WEBPACK_IMPORTED_MODULE_17__/* .sumarExistencia */ ._)(almacenOrigen.id, detalle.producto_id, delta, transaction, existencia?.costo_promedio_mxn != null ? Number(existencia.costo_promedio_mxn) : null);
+        } else if (delta < 0) {
+          await (0,_inventario_service_js__WEBPACK_IMPORTED_MODULE_16__/* .descontarExistenciaEnTx */ .Qp)(transaction, {
+            almacen: almacenOrigen,
+            producto,
+            cantidad: -delta,
+            tipo: 'ajuste_negativo',
+            usuarioId: userId,
+            comentario: null,
+            centroCostoId: null,
+            detalleId: detalle.id,
+            etapa: 'surtido'
+          });
+        }
+        continue;
+      }
       if (cantidad <= 0) continue;
-      await (0,_inventario_service_js__WEBPACK_IMPORTED_MODULE_15__/* .descontarExistenciaEnTx */ .Qp)(transaction, {
+      await (0,_inventario_service_js__WEBPACK_IMPORTED_MODULE_16__/* .descontarExistenciaEnTx */ .Qp)(transaction, {
         almacen: almacenOrigen,
-        producto: productos.get(detalle.producto_id),
+        producto,
         cantidad,
-        tipo: 'salida',
+        tipo: solicitud.tipo === 'merma' ? 'merma' : 'salida',
         usuarioId: userId,
         comentario: null,
         centroCostoId: solicitud.tipo === 'consumo_interno' ? solicitud.centro_costo_id : null,
@@ -17363,7 +17472,7 @@ async function recibirSolicitudInventario(id, body, userId) {
   return _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
     const solicitud = await cargarConLock(id, userId, transaction);
     if (solicitud.tipo !== 'traspaso' || solicitud.estado !== 'en_transito') {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ConflictError */ .fK('Solo se puede recibir un traspaso en tránsito');
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ConflictError */ .fK('Solo se puede recibir un traspaso en tránsito');
     }
     const detalles = await cargarDetalles(solicitud.id, transaction);
     const pedido = mapaCantidades(detalles, body);
@@ -17382,7 +17491,7 @@ async function recibirSolicitudInventario(id, body, userId) {
         detalle,
         surtido,
         cantidadSurtida,
-        cantidad: pedido.has(detalle.id) ? pedido.get(detalle.id) : cantidadSurtida
+        cantidad: pedido.has(detalle.id) ? pedido.get(detalle.id) : 0
       };
     });
     for (const {
@@ -17390,20 +17499,20 @@ async function recibirSolicitudInventario(id, body, userId) {
       cantidadSurtida
     } of lineas) {
       if (!(cantidad >= 0)) {
-        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ValidationError */ .yI('La cantidad recibida no puede ser negativa');
+        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('La cantidad recibida no puede ser negativa');
       }
       if (cantidad > cantidadSurtida) {
-        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ValidationError */ .yI('La cantidad recibida excede la despachada');
+        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('La cantidad recibida excede la despachada');
       }
     }
     if (!lineas.some(l => l.cantidad > 0)) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ValidationError */ .yI('Debe recibir al menos un detalle');
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('Debe recibir al menos un detalle');
     }
     const almacenDestino = await _models_almacenes_js__WEBPACK_IMPORTED_MODULE_4__/* .Almacen */ .C.findByPk(solicitud.almacen_destino_id, {
       transaction
     });
     if (!almacenDestino?.activo) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ValidationError */ .yI('El almacén destino está inactivo');
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('El almacén destino está inactivo');
     }
     for (const {
       detalle,
@@ -17425,7 +17534,7 @@ async function recibirSolicitudInventario(id, body, userId) {
       }, {
         transaction
       });
-      await (0,_existencias_service_js__WEBPACK_IMPORTED_MODULE_16__/* .sumarExistencia */ ._)(almacenDestino.id, detalle.producto_id, cantidad, transaction, surtido?.costo_unitario_mxn != null ? Number(surtido.costo_unitario_mxn) : null);
+      await (0,_existencias_service_js__WEBPACK_IMPORTED_MODULE_17__/* .sumarExistencia */ ._)(almacenDestino.id, detalle.producto_id, cantidad, transaction, surtido?.costo_unitario_mxn != null ? Number(surtido.costo_unitario_mxn) : null);
     }
     const anterior = solicitud.estado;
     solicitud.estado = lineas.every(l => l.cantidad === l.cantidadSurtida) ? 'completada' : 'completada_parcial';
@@ -17444,7 +17553,7 @@ async function cancelarSolicitudInventario(id, motivo, userId) {
   return _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
     const solicitud = await cargarConLock(id, userId, transaction);
     if (!['pendiente_aprobacion', 'aprobada'].includes(solicitud.estado)) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ConflictError */ .fK('Solo se puede cancelar una solicitud pendiente o aprobada');
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ConflictError */ .fK('Solo se puede cancelar una solicitud pendiente o aprobada');
     }
     const detalles = await _models_solicitudes_inventario_detalle_js__WEBPACK_IMPORTED_MODULE_3__/* .SolicitudInventarioDetalle */ .p.findAll({
       where: {
@@ -17460,7 +17569,7 @@ async function cancelarSolicitudInventario(id, motivo, userId) {
       transaction
     }) : 0;
     if (conMovimientos > 0) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_14__/* .ConflictError */ .fK('La solicitud ya tiene movimientos; no se puede cancelar');
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ConflictError */ .fK('La solicitud ya tiene movimientos; no se puede cancelar');
     }
     const anterior = solicitud.estado;
     solicitud.estado = 'cancelada';
@@ -17495,15 +17604,15 @@ const ajusteSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   producto_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
   tipo: zod__WEBPACK_IMPORTED_MODULE_0__.z.enum(['ajuste_positivo', 'ajuste_negativo']),
   centro_costo_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY.nullable().optional(),
-  costo_unitario_mxn: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().min(0).max(999999999999.9999).nullable().optional(),
-  cantidad: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().positive().max(999999999999.99),
+  costo_unitario_mxn: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().min(0).multipleOf(0.0001).max(999999999999.9999).nullable().optional(),
+  cantidad: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().positive().multipleOf(0.01).max(999999999999.99),
   comentario: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(500).nullable().optional()
 });
 const salidaSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   almacen_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
   producto_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
   centro_costo_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
-  cantidad: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().positive().max(999999999999.99),
+  cantidad: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().positive().multipleOf(0.01).max(999999999999.99),
   comentario: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(500).nullable().optional()
 });
 
@@ -17524,16 +17633,16 @@ const salidaSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
 
 const createSolicitudInventarioSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   empresa_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
-  tipo: zod__WEBPACK_IMPORTED_MODULE_0__.z.enum(['consumo_interno', 'traspaso']),
+  tipo: zod__WEBPACK_IMPORTED_MODULE_0__.z.enum(['consumo_interno', 'traspaso', 'ajuste', 'merma']),
   almacen_origen_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
   almacen_destino_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY.nullable().optional(),
   centro_costo_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY.nullable().optional(),
   comentario: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(1000).nullable().optional(),
   detalles: zod__WEBPACK_IMPORTED_MODULE_0__.z.array(zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
     producto_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
-    cantidad_solicitada: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().positive().max(999999999999.99),
+    cantidad_solicitada: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().positive().multipleOf(0.01).max(999999999999.99),
     descripcion: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(1000).nullable().optional()
-  })).min(1)
+  })).min(1).max(500)
 });
 const rechazarSolicitudInventarioSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   motivo_rechazo: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().min(1).max(500)
@@ -17544,8 +17653,8 @@ const cancelarSolicitudInventarioSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.obj
 const cantidadesDetalleSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   detalles: zod__WEBPACK_IMPORTED_MODULE_0__.z.array(zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
     detalle_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
-    cantidad: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().min(0).max(999999999999.99)
-  })).min(1)
+    cantidad: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().min(0).multipleOf(0.01).max(999999999999.99)
+  })).min(1).max(500)
 });
 
 /***/ },

@@ -300,7 +300,7 @@ describe('view sources', () => {
     expect(solinv).toMatch(/class="req">Almacén origen\s*<select id="solinv-origen" required/)
     expect(solinv).toContain('class="opt">Comentario')
     const solinvJs = read('public/js/inventario-solicitudes.js')
-    expect(solinvJs).toContain("classList.toggle('req', !esConsumo)")
+    expect(solinvJs).toContain("classList.toggle('req', esTraspaso)")
     expect(solinvJs).toContain("classList.toggle('req', esConsumo)")
 
     const usuarios = read('src/views/app/usuarios.ejs')

@@ -18,7 +18,11 @@ const MIGRACIONES = [
   '20261217100000-add-grupo-presupuestos.cjs',
   '20261217110000-fix-check-cuota-impuestos.cjs',
   '20261217120000-fks-facturas-resico-cascade.cjs',
-  '20261217130000-add-token-version-usuarios.cjs'
+  '20261217130000-add-token-version-usuarios.cjs',
+  '20261217140000-add-decimales-moneda-operaciones.cjs',
+  '20261217150000-globalizar-productos-servicios.cjs',
+  '20261217160000-add-permiso-empresas.cjs',
+  '20261217170000-tipos-ajuste-merma-solicitudes.cjs'
 ]
 
 describeDb('migraciones dic-2026 idempotentes', () => {

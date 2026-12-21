@@ -99,7 +99,8 @@ export async function almacenesOpciones(userId, empresaId) {
   return Almacen.findAll({
     where: { empresa_id: scope.ids, activo: true },
     order: [['codigo', 'ASC']],
-    attributes: ['id', 'codigo', 'nombre', 'es_default']
+    attributes: ['id', 'codigo', 'nombre', 'es_default', 'empresa_id'],
+    include: [{ model: Empresa, as: 'empresa', attributes: ['id', 'nombre'] }]
   })
 }
 
