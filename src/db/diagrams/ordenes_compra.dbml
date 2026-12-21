@@ -1,1273 +1,850 @@
-
-Enum "solicitudes_compra_tipo_enum" {
-  "material"
-  "servicio"
-}
-
-Enum "concepto_catalogo_tipo_enum" {
-  "producto"
-  "servicio"
-}
-
-Enum "productos_clasificacion_enum" {
-  "P"
-  "NP"
-}
-
-Enum "solicitudes_compra_estado_enum" {
-  "pendiente_revision"
-  "aprobada"
-  "rechazada"
-  "en_cotizacion"
-  "proveedor_seleccionado"
-  "orden_generada"
-  "enviada_proveedor"
-  "completada"
-}
-
-Enum "solicitud_aprobaciones_estado_enum" {
-  "pendiente"
-  "aprobada"
-  "rechazada"
-}
-
-Enum "cotizaciones_estado_enum" {
-  "borrador"
-  "recibida"
-  "seleccionada"
-  "rechazada"
-}
-
-Enum "impuestos_tipo_enum" {
-  "traslado"
-  "retencion"
-}
-
-Enum "impuestos_factor_enum" {
-  "tasa"
-  "cuota"
-  "exento"
-}
-
-Enum "documentos_tipo_enum" {
-  "pdf"
-  "imagen"
-  "excel"
-  "word"
-  "otro"
-}
-
-Enum "ordenes_compra_estado_enum" {
-  "borrador"
-  "pendiente_aprobacion"
-  "generada"
-  "enviada"
-  "completada"
-  "rechazada"
-  "cancelada"
-}
-
-Enum "recepciones_estado_enum" {
-  "parcial"
-  "completa"
-  "rechazada"
-}
-
-Enum "orden_aprobaciones_estado_enum" {
-  "pendiente"
-  "aprobada"
-  "rechazada"
-}
-
-Enum "movimientos_inventario_tipo_enum" {
-  "entrada"
-  "salida"
-  "ajuste_positivo"
-  "ajuste_negativo"
-  "devolucion_proveedor"
-}
-
-Enum "solicitudes_inventario_tipo_enum" {
-  "consumo_interno"
-  "traspaso"
-}
-
-Enum "solicitudes_inventario_estado_enum" {
-  "pendiente_aprobacion"
-  "aprobada"
-  "rechazada"
-  "en_transito"
-  "completada"
-  "completada_parcial"
-  "cancelada"
-}
-
-Enum "movimientos_inventario_solicitud_etapa_enum" {
-  "surtido"
-  "recepcion_traspaso"
-}
-
-Enum "facturas_proveedor_estado_enum" {
-  "borrador"
-  "pendiente_revision"
-  "aprobada"
-  "rechazada"
-  "cancelada"
-}
-
-Enum "factura_documentos_tipo_enum" {
-  "xml"
-  "pdf"
-  "otro"
-}
-
-Enum "pagos_metodo_enum" {
-  "transferencia"
-  "cheque"
-  "efectivo"
-  "tarjeta"
-  "otro"
-}
-
-Enum "pagos_estado_enum" {
-  "borrador"
-  "procesado"
-  "cancelado"
-}
-
-Enum "movimientos_presupuesto_tipo_enum" {
-  "reservado"
-  "liberacion_reserva"
-  "reserva_a_compromiso"
-  "comprometido"
-  "liberacion_compromiso"
-  "comprometido_a_real"
-}
-
-Table "monedas" {
-  "codigo" char(3) [pk]
-  "nombre" varchar(80) [not null]
-  "simbolo" varchar(8)
-  "decimales" tinyint [not null, default: 2]
-  "activo" boolean [not null, default: true]
-}
-
-Table "empresas" {
-  "id" int [pk, increment]
-  "nombre" varchar(150) [not null]
-  "razon_social" varchar(200)
-  "rfc" varchar(20)
-  "activo" boolean [default: true]
-  "created_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "updated_at" datetime [default: `CURRENT_TIMESTAMP`]
-
-  Indexes {
-    rfc [unique, name: "uq_empresas_rfc"]
-  }
-}
-
-Table "almacenes" {
-  "id" int [pk, increment]
-  "empresa_id" int [not null]
-  "codigo" varchar(30) [not null]
-  "nombre" varchar(150) [not null]
-  "activo" boolean [not null, default: true]
-  "created_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "updated_at" datetime [default: `CURRENT_TIMESTAMP`]
-
-  Indexes {
-    (empresa_id, codigo) [unique, name: "uq_almacen_empresa_codigo"]
-    (empresa_id, id) [unique, name: "uq_almacen_empresa_id"]
-  }
-}
-
-Table "unidades_medida" {
-  "id" int [pk, increment]
-  "codigo" varchar(20) [unique, not null]
-  "nombre" varchar(100) [not null]
-  "activo" boolean [default: true]
-  "created_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "updated_at" datetime [default: `CURRENT_TIMESTAMP`]
-}
-
-Table "roles" {
-  "id" int [pk, increment]
-  "nombre" varchar(100) [unique, not null]
-  "descripcion" text
-  "activo" boolean [default: true]
-  "created_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "updated_at" datetime [default: `CURRENT_TIMESTAMP`]
-}
-
-Table "usuarios" {
-  "id" int [pk, increment]
-  "nombre_completo" varchar(150) [not null]
-  "correo" varchar(150) [unique]
-  "departamento" varchar(100)
-  "rol_id" int [not null]
-  "activo" boolean [default: true]
-  "created_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "updated_at" datetime [default: `CURRENT_TIMESTAMP`]
-}
-
-Table "usuario_empresas" {
-  "usuario_id" int [not null]
-  "empresa_id" int [not null]
-
-  Indexes {
-    (usuario_id, empresa_id) [pk]
-  }
-}
-
-Table "modulos" {
-  "id" int [pk, increment]
-  "nombre" varchar(100) [unique, not null]
-  "descripcion" text
-  "activo" boolean [default: true]
-  "created_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "updated_at" datetime [default: `CURRENT_TIMESTAMP`]
-}
-
-Table "permisos" {
-  "id" int [pk, increment]
-  "nombre" varchar(100) [unique, not null]
-  "descripcion" text
-  "created_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "updated_at" datetime [default: `CURRENT_TIMESTAMP`]
-}
-
-Table "acciones" {
-  "id" int [pk, increment]
-  "nombre" varchar(30) [unique, not null]
-}
-
-Table "rol_permisos" {
-  "rol_id" int [not null]
-  "permiso_id" int [not null]
-
-  Indexes {
-    (rol_id, permiso_id) [pk]
-  }
-}
-
-Table "permiso_acciones" {
-  "permiso_id" int [not null]
-  "modulo_id" int [not null]
-  "accion_id" int [not null]
-
-  Indexes {
-    (permiso_id, modulo_id, accion_id) [pk]
-  }
-}
-
-Table "centros_costos" {
-  "id" int [pk, increment]
-  "empresa_id" int [not null]
-  "clave" varchar(30) [not null]
-  "nombre" varchar(150) [not null]
-  "activo" boolean [default: true]
-  "created_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "updated_at" datetime [default: `CURRENT_TIMESTAMP`]
-
-  Indexes {
-    (empresa_id, clave) [unique, name: "uq_centro_empresa_clave"]
-    (empresa_id, id) [unique, name: "uq_centro_empresa_id"]
-  }
-}
-
-Table "condiciones_pago" {
-  "id" int [pk, increment]
-  "nombre" varchar(100) [unique, not null]
-  "dias_credito" int
-  "activo" boolean [default: true]
-  "created_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "updated_at" datetime [default: `CURRENT_TIMESTAMP`]
-}
-
-Table "proveedores" {
-  "id" int [pk, increment]
-  "razon_social" varchar(200) [not null]
-  "nombre_comercial" varchar(200)
-  "rfc" varchar(20)
-  "contacto" varchar(150)
-  "telefono" varchar(30)
-  "correo" varchar(150)
-  "direccion" varchar(250)
-  "ciudad" varchar(100)
-  "estado" varchar(100)
-  "condicion_pago_id" int
-  "cuenta_bancaria" varchar(50)
-  "activo" boolean [default: true]
-  "created_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "updated_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "deleted_at" datetime
-  "created_by" int
-  "updated_by" int
-  "deleted_by" int
-
-  Indexes {
-    rfc [unique, name: "uq_proveedores_rfc"]
-  }
-}
-
-Table "productos" {
-  "id" int [pk, increment]
-  "empresa_id" int [not null]
-  "sku" varchar(50)
-  "nombre" varchar(150) [not null]
-  "descripcion" text
-  "unidad_medida_id" int [not null]
-  "precio_referencia" decimal(14,4)
-  "moneda" char(3) [not null, default: 'MXN']
-  "controla_inventario" boolean [not null, default: true]
-  "clasificacion" productos_clasificacion_enum [not null, note: 'P = permitido; NP = no permitido']
-  "activo" boolean [default: true]
-  "created_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "updated_at" datetime [default: `CURRENT_TIMESTAMP`]
-
-  Indexes {
-    (empresa_id, sku) [unique, name: "uq_producto_empresa_sku"]
-    (empresa_id, clasificacion) [name: "idx_productos_empresa_clasificacion"]
-  }
-}
-
-Table "proveedor_productos" {
-  "proveedor_id" int [not null]
-  "producto_id" int [not null]
-  "codigo_producto_proveedor" varchar(80)
-  "precio_unitario" decimal(14,4)
-  "moneda" char(3) [not null, default: 'MXN']
-  "dias_entrega" int
-  "cantidad_minima" decimal(12,2)
-  "activo" boolean [not null, default: true]
-  "created_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "updated_at" datetime [default: `CURRENT_TIMESTAMP`]
-
-  Indexes {
-    (proveedor_id, producto_id) [pk]
-  }
-}
-
-Table "servicios" {
-  "id" int [pk, increment]
-  "empresa_id" int [not null]
-  "codigo" varchar(50)
-  "nombre" varchar(150) [not null]
-  "descripcion" text
-  "unidad_medida_id" int
-  "precio_referencia" decimal(14,4)
-  "moneda" char(3) [not null, default: 'MXN']
-  "activo" boolean [default: true]
-  "created_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "updated_at" datetime [default: `CURRENT_TIMESTAMP`]
-
-  Indexes {
-    (empresa_id, codigo) [unique, name: "uq_servicio_empresa_codigo"]
-  }
-}
-
-Table "proveedor_servicios" {
-  "proveedor_id" int [not null]
-  "servicio_id" int [not null]
-  "codigo_servicio_proveedor" varchar(80)
-  "precio_unitario" decimal(14,4)
-  "moneda" char(3) [not null, default: 'MXN']
-  "dias_entrega" int
-  "activo" boolean [not null, default: true]
-  "created_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "updated_at" datetime [default: `CURRENT_TIMESTAMP`]
-
-  Indexes {
-    (proveedor_id, servicio_id) [pk]
-  }
-}
-
-Table "solicitudes_compra" {
-  "id" int [pk, increment]
-  "folio" varchar(30) [not null]
-  "fecha_solicitud" date [not null]
-  "solicitante_id" int [not null]
-  "empresa_id" int [not null]
-  "centro_costo_id" int [not null]
-  "tipo" solicitudes_compra_tipo_enum [not null]
-  "descripcion" text [not null]
-  "justificacion" text [not null]
-  "fecha_requerida" date
-  "estado" solicitudes_compra_estado_enum [not null, default: 'pendiente_revision']
-  "autorizado_por" int
-  "fecha_autorizacion" datetime
-  "motivo_rechazo" text
-  "created_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "updated_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "deleted_at" datetime
-  "created_by" int
-  "updated_by" int
-  "deleted_by" int
-
-  Indexes {
-    folio [unique, name: "uq_solicitudes_folio"]
-    (empresa_id, estado) [name: "idx_solicitudes_empresa_estado"]
-  }
-}
-
-Table "solicitud_aprobaciones" {
-  "id" int [pk, increment]
-  "solicitud_id" int [not null]
-  "nivel" smallint [not null]
-  "aprobador_id" int [not null]
-  "estado" solicitud_aprobaciones_estado_enum [not null, default: 'pendiente']
-  "fecha_decision" datetime
-  "comentario" text
-  "created_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "updated_at" datetime [default: `CURRENT_TIMESTAMP`]
-  Indexes {
-    (solicitud_id, nivel) [unique, name: "uq_solicitud_aprobacion_nivel"]
-  }
-}
-
-Table "conceptos_solicitud" {
-  "id" int [pk, increment]
-  "solicitud_id" int [not null]
-  "descripcion" text [not null]
-  "tipo_concepto" concepto_catalogo_tipo_enum
-  "producto_id" int
-  "servicio_id" int
-  "cantidad" decimal(12,2) [not null]
-  "unidad_medida_id" int
-  "precio_estimado" decimal(12,2)
-  "moneda_estimacion" char(3) [not null, default: 'MXN']
-  "tipo_cambio_mxn_estimado" decimal(18,8) [not null, default: 1]
-  "created_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "updated_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "deleted_at" datetime
-  "created_by" int
-  "updated_by" int
-  "deleted_by" int
-}
-
-Table "cotizaciones" {
-  "id" int [pk, increment]
-  "solicitud_id" int [not null]
-  "proveedor_id" int [not null]
-  "numero_version" smallint [not null, default: 1]
-  "cotizacion_anterior_id" int
-  "numero_cotizacion" varchar(50)
-  "fecha_cotizacion" date
-  "fecha_vigencia" date
-  "dias_entrega" int
-  "condicion_pago_id" int
-  "moneda" char(3) [not null, default: 'MXN']
-  "tipo_cambio_mxn" decimal(18,8) [not null]
-  "subtotal" decimal(14,4) [not null, default: 0]
-  "impuestos" decimal(14,4) [not null, default: 0]
-  "retenciones" decimal(14,4) [not null, default: 0]
-  "total" decimal(14,4) [not null, default: 0]
-  "estado" cotizaciones_estado_enum [not null, default: 'borrador']
-  "created_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "updated_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "deleted_at" datetime
-  "cotizacion_seleccionada_solicitud" int
-  "created_by" int
-  "updated_by" int
-  "deleted_by" int
-
-  Indexes {
-    solicitud_id [name: "idx_cotizaciones_solicitud"]
-    cotizacion_seleccionada_solicitud [unique, name: "uq_cotizacion_seleccionada_solicitud"]
-    (id, solicitud_id, proveedor_id) [unique, name: "uq_cotizacion_solicitud_proveedor"]
-    cotizacion_anterior_id [unique, name: "uq_cotizacion_version_hija"]
-    (cotizacion_anterior_id, solicitud_id, proveedor_id) [name: "idx_cotizacion_version_anterior"]
-  }
-}
-
-Table "conceptos_cotizacion" {
-  "id" int [pk, increment]
-  "cotizacion_id" int [not null]
-  "concepto_solicitud_id" int
-  "descripcion" text [not null]
-  "tipo_concepto" concepto_catalogo_tipo_enum
-  "producto_id" int
-  "servicio_id" int
-  "unidad_medida_id" int
-  "cantidad" decimal(12,2) [not null]
-  "precio_unitario" decimal(14,4) [not null]
-  "impuestos" decimal(14,4) [not null, default: 0]
-  "retenciones" decimal(14,4) [not null, default: 0]
-  "total" decimal(14,4) [not null]
-  "created_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "updated_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "deleted_at" datetime
-  "created_by" int
-  "updated_by" int
-  "deleted_by" int
-
-  Indexes {
-    (cotizacion_id, concepto_solicitud_id) [unique, name: "uq_cotizacion_concepto_solicitud"]
-    (id, cotizacion_id) [unique, name: "uq_concepto_cotizacion_id"]
-  }
-}
-
-Table "conceptos_cotizacion_impuestos" {
-  "id" int [pk, increment]
-  "concepto_cotizacion_id" int [not null]
-  "codigo_impuesto" varchar(10) [not null]
-  "tipo_impuesto" impuestos_tipo_enum [not null]
-  "tipo_factor" impuestos_factor_enum [not null]
-  "tasa_cuota" decimal(18,8)
-  "base" decimal(14,4) [not null]
-  "importe" decimal(14,4) [not null]
-  "created_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "updated_at" datetime [default: `CURRENT_TIMESTAMP`]
-
-  Indexes {
-    (concepto_cotizacion_id, codigo_impuesto, tipo_impuesto, tipo_factor) [unique, name: "uq_impuesto_cotizacion_concepto"]
-  }
-}
-
-Table "documentos" {
-  "id" int [pk, increment]
-  "nombre" varchar(100) [not null]
-  "descripcion" text
-  "ruta_archivo" varchar(500) [not null]
-  "tipo_mime" varchar(100) [not null]
-  "tamano_bytes" bigint
-  "tipo" documentos_tipo_enum [not null]
-  "created_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "updated_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "deleted_at" datetime
-  "created_by" int
-  "updated_by" int
-  "deleted_by" int
-}
-
-Table "solicitud_documentos" {
-  "solicitud_id" int [not null]
-  "documento_id" int [not null]
-
-  Indexes {
-    (solicitud_id, documento_id) [pk]
-  }
-}
-
-Table "cotizacion_documentos" {
-  "cotizacion_id" int [not null]
-  "documento_id" int [not null]
-
-  Indexes {
-    (cotizacion_id, documento_id) [pk]
-  }
-}
-
-Table "ordenes_compra" {
-  "id" int [pk, increment]
-  "folio" varchar(30) [not null]
-  "solicitud_id" int [not null]
-  "proveedor_id" int [not null]
-  "cotizacion_id" int [not null]
-  "fecha_orden" date [not null]
-  "subtotal" decimal(14,4) [not null, default: 0]
-  "impuestos" decimal(14,4) [not null, default: 0]
-  "retenciones" decimal(14,4) [not null, default: 0]
-  "total" decimal(14,4) [not null, default: 0]
-  "moneda" char(3) [not null, default: 'MXN']
-  "tipo_cambio_mxn" decimal(18,8) [not null]
-  "condicion_pago_id" int
-  "fecha_entrega" date
-  "facturacion_cerrada_en" datetime
-  "facturacion_cerrada_por" int
-  "estado" ordenes_compra_estado_enum [not null, default: 'borrador']
-  "elaborado_por" int [not null]
-  "created_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "updated_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "deleted_at" datetime
-  "cotizacion_orden_activa" int
-  "created_by" int
-  "updated_by" int
-  "deleted_by" int
-
-  Indexes {
-    folio [unique, name: "uq_ordenes_folio"]
-    cotizacion_orden_activa [unique, name: "uq_orden_cotizacion_activa"]
-    (id, cotizacion_id) [unique, name: "uq_orden_cotizacion"]
-    estado [name: "idx_ordenes_estado"]
-  }
-}
-
-Table "orden_aprobaciones" {
-  "id" int [pk, increment]
-  "orden_compra_id" int [not null]
-  "nivel" smallint [not null]
-  "aprobador_id" int [not null]
-  "estado" orden_aprobaciones_estado_enum [not null, default: 'pendiente']
-  "fecha_decision" datetime
-  "comentario" text
-  "created_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "updated_at" datetime [default: `CURRENT_TIMESTAMP`]
-
-  Indexes {
-    (orden_compra_id, nivel) [unique, name: "uq_orden_aprobacion_nivel"]
-  }
-}
-
-Table "orden_documentos" {
-  "orden_compra_id" int [not null]
-  "documento_id" int [not null]
-
-  Indexes {
-    (orden_compra_id, documento_id) [pk]
-  }
-}
-
-Table "conceptos_orden_compra" {
-  "id" int [pk, increment]
-  "orden_compra_id" int [not null]
-  "cotizacion_id" int [not null]
-  "concepto_cotizacion_id" int [not null]
-  "descripcion" text [not null]
-  "tipo_concepto" concepto_catalogo_tipo_enum
-  "producto_id" int
-  "servicio_id" int
-  "cantidad" decimal(12,2) [not null]
-  "unidad_medida_id" int
-  "precio_unitario" decimal(14,4) [not null]
-  "impuestos" decimal(14,4) [not null, default: 0]
-  "retenciones" decimal(14,4) [not null, default: 0]
-  "total" decimal(14,4) [not null]
-  "created_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "updated_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "deleted_at" datetime
-  "created_by" int
-  "updated_by" int
-  "deleted_by" int
-  Indexes {
-    (orden_compra_id, concepto_cotizacion_id) [unique, name: "uq_orden_concepto_cotizacion"]
-    (id, orden_compra_id) [unique, name: "uq_concepto_orden_id"]
-  }
-}
-
-Table "conceptos_orden_impuestos" {
-  "id" int [pk, increment]
-  "concepto_orden_id" int [not null]
-  "concepto_cotizacion_impuesto_id" int [not null]
-  "codigo_impuesto" varchar(10) [not null]
-  "tipo_impuesto" impuestos_tipo_enum [not null]
-  "tipo_factor" impuestos_factor_enum [not null]
-  "tasa_cuota" decimal(18,8)
-  "base" decimal(14,4) [not null]
-  "importe" decimal(14,4) [not null]
-  "created_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "updated_at" datetime [default: `CURRENT_TIMESTAMP`]
-
-  Indexes {
-    (concepto_orden_id, concepto_cotizacion_impuesto_id) [unique, name: "uq_impuesto_orden_concepto"]
-  }
-}
-
-Table "historial_estados" {
-  "id" int [pk, increment]
-  "entidad" varchar(40) [not null]
-  "entidad_id" int [not null]
-  "estado_anterior" varchar(50)
-  "estado_nuevo" varchar(50) [not null]
-  "usuario_id" int [not null]
-  "comentario" text
-  "fecha" datetime [default: `CURRENT_TIMESTAMP`]
-
-  Indexes {
-    (entidad, entidad_id) [name: "idx_historial_entidad"]
-  }
-}
-
-Table "recepciones" {
-  "id" int [pk, increment]
-  "orden_compra_id" int [not null]
-  "almacen_id" int
-  "folio" varchar(30) [not null]
-  "fecha_recepcion" datetime [not null]
-  "recibido_por" int [not null]
-  "observaciones" text
-  "estado" recepciones_estado_enum [not null, default: 'parcial']
-  "created_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "updated_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "deleted_at" datetime
-
-  Indexes {
-    folio [unique, name: "uq_recepciones_folio"]
-    (id, orden_compra_id) [unique, name: "uq_recepcion_orden_id"]
-    orden_compra_id [name: "idx_recepciones_orden"]
-  }
-}
-
-Table "conceptos_recepcion" {
-  "id" int [pk, increment]
-  "recepcion_id" int [not null]
-  "orden_compra_id" int [not null]
-  "concepto_orden_id" int [not null]
-  "cantidad_recibida" decimal(12,2) [not null]
-  "cantidad_rechazada" decimal(12,2) [not null, default: 0]
-  "observaciones" text
-
-  Indexes {
-    (recepcion_id, concepto_orden_id) [unique, name: "uq_recepcion_concepto_orden"]
-  }
-}
-
-Table "inventario_existencias" {
-  "almacen_id" int [not null]
-  "producto_id" int [not null]
-  "cantidad_existente" decimal(14,2) [not null, default: 0]
-  "updated_at" datetime [default: `CURRENT_TIMESTAMP`]
-
-  Indexes {
-    (almacen_id, producto_id) [pk]
-  }
-}
-
-Table "solicitudes_inventario" {
-  "id" int [pk, increment]
-  "folio" varchar(30) [not null]
-  "empresa_id" int [not null]
-  "tipo" solicitudes_inventario_tipo_enum [not null]
-  "almacen_origen_id" int [not null]
-  "almacen_destino_id" int
-  "centro_costo_id" int
-  "solicitante_id" int [not null]
-  "fecha_solicitud" datetime [not null, default: `CURRENT_TIMESTAMP`]
-  "estado" solicitudes_inventario_estado_enum [not null, default: 'pendiente_aprobacion']
-  "decidido_por" int
-  "fecha_decision" datetime
-  "motivo_rechazo" text
-  "despachado_por" int
-  "fecha_despacho" datetime
-  "recibido_por" int
-  "fecha_recepcion" datetime
-  "motivo_cancelacion" text
-  "comentario" text
-  "created_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "updated_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "created_by" int [not null]
-  "updated_by" int
-
-  Indexes {
-    (empresa_id, folio) [unique, name: "uq_solicitud_inventario_folio"]
-    (empresa_id, estado) [name: "idx_solicitud_inventario_estado"]
-  }
-}
-
-Table "solicitudes_inventario_detalle" {
-  "id" int [pk, increment]
-  "solicitud_id" int [not null]
-  "producto_id" int [not null]
-  "cantidad_solicitada" decimal(14,2) [not null]
-  "descripcion" text
-  "created_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "updated_at" datetime [default: `CURRENT_TIMESTAMP`]
-
-  Indexes {
-    solicitud_id [name: "idx_solicitud_inventario_detalle_solicitud"]
-  }
-}
-
-Table "movimientos_inventario" {
-  "id" int [pk, increment]
-  "almacen_id" int [not null]
-  "producto_id" int [not null]
-  "tipo" movimientos_inventario_tipo_enum [not null]
-  "cantidad" decimal(14,2) [not null]
-  "costo_unitario_mxn" decimal(14,4)
-  "concepto_recepcion_id" int
-  "solicitud_inventario_detalle_id" int
-  "etapa_solicitud" movimientos_inventario_solicitud_etapa_enum
-  "usuario_id" int [not null]
-  "comentario" text
-  "created_at" datetime [default: `CURRENT_TIMESTAMP`]
-
-  Indexes {
-    concepto_recepcion_id [unique, name: "uq_movimiento_inventario_recepcion"]
-    (solicitud_inventario_detalle_id, etapa_solicitud) [unique, name: "uq_movimiento_inventario_solicitud_etapa"]
-  }
-}
-
-Table "facturas_proveedor" {
-  "id" int [pk, increment]
-  "empresa_id" int [not null]
-  "proveedor_id" int [not null]
-  "orden_compra_id" int [not null]
-  "condicion_pago_id" int
-  "serie" varchar(30) [not null, default: '']
-  "folio" varchar(50) [not null]
-  "uuid_cfdi" char(36) [unique]
-  "fecha_emision" date [not null]
-  "fecha_vencimiento" date [not null]
-  "moneda" char(3) [not null]
-  "tipo_cambio_mxn" decimal(18,8) [not null]
-  "subtotal" decimal(14,4) [not null, default: 0]
-  "impuestos" decimal(14,4) [not null, default: 0]
-  "retenciones" decimal(14,4) [not null, default: 0]
-  "total" decimal(14,4) [not null, default: 0]
-  "estado" facturas_proveedor_estado_enum [not null, default: 'borrador']
-  "fecha_revision" datetime
-  "revisado_por" int
-  "motivo_rechazo" text
-  "created_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "updated_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "created_by" int [not null]
-  "updated_by" int
-
-  Indexes {
-    (empresa_id, proveedor_id, serie, folio) [unique, name: "uq_factura_proveedor_folio"]
-    orden_compra_id [name: "idx_factura_orden_estado"]
-  }
-}
-
-Table "conceptos_factura" {
-  "id" int [pk, increment]
-  "factura_id" int [not null]
-  "concepto_orden_id" int [not null]
-  "descripcion" text [not null]
-  "cantidad" decimal(12,2) [not null]
-  "precio_unitario" decimal(14,4) [not null]
-  "impuestos" decimal(14,4) [not null, default: 0]
-  "retenciones" decimal(14,4) [not null, default: 0]
-  "total" decimal(14,4) [not null]
-  "created_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "updated_at" datetime [default: `CURRENT_TIMESTAMP`]
-
-  Indexes {
-    concepto_orden_id [name: "idx_concepto_factura_orden"]
-  }
-}
-
-Table "conceptos_factura_impuestos" {
-  "id" int [pk, increment]
-  "concepto_factura_id" int [not null]
-  "concepto_orden_impuesto_id" int
-  "codigo_impuesto" varchar(10) [not null]
-  "tipo_impuesto" impuestos_tipo_enum [not null]
-  "tipo_factor" impuestos_factor_enum [not null]
-  "tasa_cuota" decimal(18,8)
-  "base" decimal(14,4) [not null]
-  "importe" decimal(14,4) [not null]
-  "created_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "updated_at" datetime [default: `CURRENT_TIMESTAMP`]
-
-  Indexes {
-    (concepto_factura_id, concepto_orden_impuesto_id) [unique, name: "uq_impuesto_factura_concepto"]
-    (concepto_factura_id, codigo_impuesto, tipo_impuesto, tipo_factor) [unique, name: "uq_impuesto_factura_codigo"]
-  }
-}
-
-Table "factura_documentos" {
-  "factura_id" int [not null]
-  "documento_id" int [not null]
-  "tipo" factura_documentos_tipo_enum [not null]
-
-  Indexes {
-    (factura_id, documento_id) [pk]
-  }
-}
-
-Table "pagos" {
-  "id" int [pk, increment]
-  "empresa_id" int [not null]
-  "proveedor_id" int [not null]
-  "folio" varchar(40) [not null]
-  "fecha_pago" datetime [not null]
-  "monto" decimal(14,4) [not null]
-  "moneda" char(3) [not null]
-  "tipo_cambio_mxn" decimal(18,8) [not null]
-  "metodo" pagos_metodo_enum [not null]
-  "referencia_bancaria" varchar(100)
-  "estado" pagos_estado_enum [not null, default: 'borrador']
-  "fecha_procesado" datetime
-  "procesado_por" int
-  "fecha_cancelado" datetime
-  "cancelado_por" int
-  "motivo_cancelacion" text
-  "created_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "updated_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "created_by" int [not null]
-
-  Indexes {
-    (empresa_id, folio) [unique, name: "uq_pago_empresa_folio"]
-  }
-}
-
-Table "aplicaciones_pago" {
-  "id" int [pk, increment]
-  "pago_id" int [not null]
-  "factura_id" int [not null]
-  "monto_aplicado" decimal(14,4) [not null]
-  "created_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "created_by" int
-
-  Indexes {
-    (pago_id, factura_id) [unique, name: "uq_aplicacion_pago_factura"]
-    factura_id [name: "idx_aplicacion_factura"]
-  }
-}
-
-Table "pago_documentos" {
-  "pago_id" int [not null]
-  "documento_id" int [not null]
-
-  Indexes {
-    (pago_id, documento_id) [pk]
-  }
-}
-
-Table "presupuestos_centro_costo" {
-  "id" int [pk, increment]
-  "empresa_id" int [not null]
-  "centro_costo_id" int [not null]
-  "anio" int [not null]
-  "mes" tinyint [not null, default: 0]
-  "monto_asignado" decimal(14,2) [not null]
-  "monto_reservado" decimal(14,2) [not null, default: 0]
-  "monto_comprometido" decimal(14,2) [not null, default: 0]
-  "monto_real" decimal(14,2) [not null, default: 0]
-  "activo" boolean [default: true]
-  "created_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "updated_at" datetime [default: `CURRENT_TIMESTAMP`]
-
-
-  Indexes {
-    (empresa_id, centro_costo_id, anio, mes) [unique, name: "uq_presupuesto_centro_periodo"]
-  }
-}
-
-Table "movimientos_presupuesto" {
-  "id" int [pk, increment]
-  "presupuesto_id" int [not null]
-  "orden_compra_id" int
-  "tipo" movimientos_presupuesto_tipo_enum [not null]
-  "entidad" varchar(40) [not null]
-  "entidad_id" int [not null]
-  "monto" decimal(14,2) [not null]
-  "usuario_id" int [not null]
-  "comentario" text
-  "created_at" datetime [default: `CURRENT_TIMESTAMP`]
-
-
-  Indexes {
-    (entidad, entidad_id) [name: "idx_movimiento_entidad"]
-    orden_compra_id [name: "idx_movimiento_presupuesto_orden"]
-  }
-}
-
-Table "distribuciones_centro_costo" {
-  "id" int [pk, increment]
-  "concepto_solicitud_id" int [not null]
-  "centro_costo_id" int [not null]
-  "porcentaje" decimal(5,2) [not null]
-  "created_at" datetime [default: `CURRENT_TIMESTAMP`]
-  "created_by" int
-
-  Indexes {
-    (concepto_solicitud_id, centro_costo_id) [unique, name: "uq_distribucion_concepto_centro"]
-  }
-}
-
-Ref:"roles"."id" <? "usuarios"."rol_id"
-
-Ref:"usuarios"."id" <? "usuario_empresas"."usuario_id" [delete: cascade]
-
-Ref:"empresas"."id" <? "usuario_empresas"."empresa_id" [delete: cascade]
-
-Ref:"roles"."id" <? "rol_permisos"."rol_id" [delete: cascade]
-
-Ref:"permisos"."id" <? "rol_permisos"."permiso_id" [delete: cascade]
-
-Ref:"permisos"."id" <? "permiso_acciones"."permiso_id" [delete: cascade]
-
-Ref:"modulos"."id" <? "permiso_acciones"."modulo_id" [delete: cascade]
-
-Ref:"acciones"."id" <? "permiso_acciones"."accion_id" [delete: cascade]
-
-Ref:"empresas"."id" <? "centros_costos"."empresa_id"
-
-Ref:"condiciones_pago"."id" ?<? "proveedores"."condicion_pago_id"
-
-Ref:"empresas"."id" <? "productos"."empresa_id"
-
-Ref:"unidades_medida"."id" <? "productos"."unidad_medida_id"
-
-Ref:"proveedores"."id" <? "proveedor_productos"."proveedor_id"
-
-Ref:"productos"."id" <? "proveedor_productos"."producto_id"
-
-Ref:"empresas"."id" <? "servicios"."empresa_id"
-
-Ref:"unidades_medida"."id" ?<? "servicios"."unidad_medida_id"
-
-Ref:"proveedores"."id" <? "proveedor_servicios"."proveedor_id"
-
-Ref:"servicios"."id" <? "proveedor_servicios"."servicio_id"
-
-Ref:"usuarios"."id" ?<? "proveedores"."created_by"
-
-Ref:"usuarios"."id" ?<? "proveedores"."updated_by"
-
-Ref:"usuarios"."id" ?<? "proveedores"."deleted_by"
-
-Ref:"usuarios"."id" <? "solicitudes_compra"."solicitante_id"
-
-Ref:"usuarios"."id" ?<? "solicitudes_compra"."autorizado_por"
-
-Ref:"empresas"."id" <? "solicitudes_compra"."empresa_id"
-
-Ref:"centros_costos"."id" <? "solicitudes_compra"."centro_costo_id"
-
-Ref:"usuario_empresas".("usuario_id", "empresa_id") <? "solicitudes_compra".("solicitante_id", "empresa_id")
-
-Ref:"centros_costos".("empresa_id", "id") <? "solicitudes_compra".("empresa_id", "centro_costo_id")
-
-Ref:"usuarios"."id" ?<? "solicitudes_compra"."created_by"
-
-Ref:"usuarios"."id" ?<? "solicitudes_compra"."updated_by"
-
-Ref:"usuarios"."id" ?<? "solicitudes_compra"."deleted_by"
-
-Ref:"solicitudes_compra"."id" <? "solicitud_aprobaciones"."solicitud_id" [delete: cascade]
-
-Ref:"usuarios"."id" <? "solicitud_aprobaciones"."aprobador_id"
-
-Ref:"solicitudes_compra"."id" <? "conceptos_solicitud"."solicitud_id" [delete: cascade]
-
-Ref:"unidades_medida"."id" ?<? "conceptos_solicitud"."unidad_medida_id"
-
-Ref:"productos"."id" ?<? "conceptos_solicitud"."producto_id"
-
-Ref:"servicios"."id" ?<? "conceptos_solicitud"."servicio_id"
-
-Ref:"usuarios"."id" ?<? "conceptos_solicitud"."created_by"
-
-Ref:"usuarios"."id" ?<? "conceptos_solicitud"."updated_by"
-
-Ref:"usuarios"."id" ?<? "conceptos_solicitud"."deleted_by"
-
-Ref:"solicitudes_compra"."id" <? "cotizaciones"."solicitud_id"
-
-Ref:"proveedores"."id" <? "cotizaciones"."proveedor_id"
-
-Ref:"condiciones_pago"."id" ?<? "cotizaciones"."condicion_pago_id"
-
-Ref:"usuarios"."id" ?<? "cotizaciones"."created_by"
-
-Ref:"usuarios"."id" ?<? "cotizaciones"."updated_by"
-
-Ref:"usuarios"."id" ?<? "cotizaciones"."deleted_by"
-
-Ref:"cotizaciones".("id", "solicitud_id", "proveedor_id") ?<? "cotizaciones".("cotizacion_anterior_id", "solicitud_id", "proveedor_id")
-
-Ref:"cotizaciones"."id" <? "conceptos_cotizacion"."cotizacion_id"
-
-Ref:"conceptos_solicitud"."id" ?<? "conceptos_cotizacion"."concepto_solicitud_id"
-Ref:"unidades_medida"."id" ?<? "conceptos_cotizacion"."unidad_medida_id"
-Ref:"conceptos_cotizacion"."id" <? "conceptos_cotizacion_impuestos"."concepto_cotizacion_id" [delete: cascade]
-Ref:"productos"."id" ?<? "conceptos_cotizacion"."producto_id"
-
-Ref:"servicios"."id" ?<? "conceptos_cotizacion"."servicio_id"
-
-Ref:"usuarios"."id" ?<? "conceptos_cotizacion"."created_by"
-
-Ref:"usuarios"."id" ?<? "conceptos_cotizacion"."updated_by"
-
-Ref:"usuarios"."id" ?<? "conceptos_cotizacion"."deleted_by"
-
-Ref:"usuarios"."id" ?<? "documentos"."created_by"
-
-Ref:"usuarios"."id" ?<? "documentos"."updated_by"
-
-Ref:"usuarios"."id" ?<? "documentos"."deleted_by"
-
-Ref:"solicitudes_compra"."id" <? "solicitud_documentos"."solicitud_id" [delete: cascade]
-
-Ref:"documentos"."id" <? "solicitud_documentos"."documento_id" [delete: cascade]
-
-Ref:"cotizaciones"."id" <? "cotizacion_documentos"."cotizacion_id"
-
-Ref:"documentos"."id" <? "cotizacion_documentos"."documento_id"
-
-Ref:"solicitudes_compra"."id" <? "ordenes_compra"."solicitud_id"
-
-Ref:"proveedores"."id" <? "ordenes_compra"."proveedor_id"
-
-Ref:"cotizaciones"."id" <? "ordenes_compra"."cotizacion_id"
-
-Ref:"condiciones_pago"."id" ?<? "ordenes_compra"."condicion_pago_id"
-
-Ref:"cotizaciones".("id", "solicitud_id", "proveedor_id") <? "ordenes_compra".("cotizacion_id", "solicitud_id", "proveedor_id")
-
-Ref:"usuarios"."id" <? "ordenes_compra"."elaborado_por"
-
-Ref:"usuarios"."id" ?<? "ordenes_compra"."created_by"
-
-Ref:"usuarios"."id" ?<? "ordenes_compra"."updated_by"
-
-Ref:"usuarios"."id" ?<? "ordenes_compra"."deleted_by"
-
-Ref:"ordenes_compra"."id" <? "orden_documentos"."orden_compra_id" [delete: cascade]
-
-Ref:"documentos"."id" <? "orden_documentos"."documento_id" [delete: cascade]
-
-Ref:"ordenes_compra"."id" <? "conceptos_orden_compra"."orden_compra_id" [delete: cascade]
-
-Ref:"conceptos_cotizacion"."id" <? "conceptos_orden_compra"."concepto_cotizacion_id"
-Ref:"cotizaciones"."id" <? "conceptos_orden_compra"."cotizacion_id"
-Ref:"unidades_medida"."id" ?<? "conceptos_orden_compra"."unidad_medida_id"
-Ref:"conceptos_orden_compra"."id" <? "conceptos_orden_impuestos"."concepto_orden_id" [delete: cascade]
-Ref:"conceptos_cotizacion_impuestos"."id" <? "conceptos_orden_impuestos"."concepto_cotizacion_impuesto_id"
-Ref:"productos"."id" ?<? "conceptos_orden_compra"."producto_id"
-
-Ref:"servicios"."id" ?<? "conceptos_orden_compra"."servicio_id"
-
-Ref:"ordenes_compra".("id", "cotizacion_id") <? "conceptos_orden_compra".("orden_compra_id", "cotizacion_id")
-
-Ref:"conceptos_cotizacion".("id", "cotizacion_id") <? "conceptos_orden_compra".("concepto_cotizacion_id", "cotizacion_id")
-
-Ref:"usuarios"."id" ?<? "conceptos_orden_compra"."created_by"
-
-Ref:"usuarios"."id" ?<? "conceptos_orden_compra"."updated_by"
-
-Ref:"usuarios"."id" ?<? "conceptos_orden_compra"."deleted_by"
-
-Ref:"usuarios"."id" <? "historial_estados"."usuario_id"
-
-Ref:"ordenes_compra"."id" <? "recepciones"."orden_compra_id"
-
-Ref:"usuarios"."id" <? "recepciones"."recibido_por"
-
-Ref:"recepciones"."id" <? "conceptos_recepcion"."recepcion_id" [delete: cascade]
-
-Ref:"conceptos_orden_compra"."id" <? "conceptos_recepcion"."concepto_orden_id"
-
-Ref:"recepciones".("id", "orden_compra_id") <? "conceptos_recepcion".("recepcion_id", "orden_compra_id")
-
-Ref:"conceptos_orden_compra".("id", "orden_compra_id") <? "conceptos_recepcion".("concepto_orden_id", "orden_compra_id")
-
-Ref:"empresas"."id" <? "presupuestos_centro_costo"."empresa_id"
-
-Ref:"centros_costos"."id" <? "presupuestos_centro_costo"."centro_costo_id"
-
-Ref:"centros_costos".("empresa_id", "id") <? "presupuestos_centro_costo".("empresa_id", "centro_costo_id")
-
-Ref:"presupuestos_centro_costo"."id" <? "movimientos_presupuesto"."presupuesto_id"
-
-Ref:"usuarios"."id" <? "movimientos_presupuesto"."usuario_id"
-
-Ref:"conceptos_solicitud"."id" <? "distribuciones_centro_costo"."concepto_solicitud_id" [delete: cascade]
-
-Ref:"centros_costos"."id" <? "distribuciones_centro_costo"."centro_costo_id"
-
-Ref:"usuarios"."id" ?<? "distribuciones_centro_costo"."created_by"
-
-Ref:"empresas"."id" <? "almacenes"."empresa_id"
-
-Ref:"monedas"."codigo" <? "productos"."moneda"
-
-Ref:"monedas"."codigo" <? "conceptos_solicitud"."moneda_estimacion"
-
-Ref:"monedas"."codigo" <? "proveedor_productos"."moneda"
-
-Ref:"monedas"."codigo" <? "servicios"."moneda"
-
-Ref:"monedas"."codigo" <? "proveedor_servicios"."moneda"
-
-Ref:"monedas"."codigo" <? "cotizaciones"."moneda"
-
-Ref:"monedas"."codigo" <? "ordenes_compra"."moneda"
-
-Ref:"ordenes_compra"."id" <? "orden_aprobaciones"."orden_compra_id" [delete: cascade]
-
-Ref:"usuarios"."id" <? "orden_aprobaciones"."aprobador_id"
-
-Ref:"almacenes"."id" ?<? "recepciones"."almacen_id"
-
-Ref:"almacenes"."id" <? "inventario_existencias"."almacen_id"
-
-Ref:"productos"."id" <? "inventario_existencias"."producto_id"
-
-Ref:"empresas"."id" <? "solicitudes_inventario"."empresa_id"
-
-Ref:"almacenes"."id" <? "solicitudes_inventario"."almacen_origen_id"
-
-Ref:"almacenes"."id" ?<? "solicitudes_inventario"."almacen_destino_id"
-
-Ref:"centros_costos"."id" ?<? "solicitudes_inventario"."centro_costo_id"
-
-Ref:"usuarios"."id" <? "solicitudes_inventario"."solicitante_id"
-
-Ref:"usuarios"."id" ?<? "solicitudes_inventario"."decidido_por"
-
-Ref:"usuarios"."id" ?<? "solicitudes_inventario"."despachado_por"
-
-Ref:"usuarios"."id" ?<? "solicitudes_inventario"."recibido_por"
-
-Ref:"usuarios"."id" <? "solicitudes_inventario"."created_by"
-
-Ref:"usuarios"."id" ?<? "solicitudes_inventario"."updated_by"
-
-Ref:"solicitudes_inventario"."id" <? "solicitudes_inventario_detalle"."solicitud_id" [delete: cascade]
-
-Ref:"productos"."id" <? "solicitudes_inventario_detalle"."producto_id"
-
-Ref:"almacenes"."id" <? "movimientos_inventario"."almacen_id"
-
-Ref:"productos"."id" <? "movimientos_inventario"."producto_id"
-
-Ref:"conceptos_recepcion"."id" ?<? "movimientos_inventario"."concepto_recepcion_id"
-
-Ref:"solicitudes_inventario_detalle"."id" ?<? "movimientos_inventario"."solicitud_inventario_detalle_id"
-
-Ref:"usuarios"."id" <? "movimientos_inventario"."usuario_id"
-
-Ref:"usuarios"."id" ?<? "ordenes_compra"."facturacion_cerrada_por"
-
-Ref:"ordenes_compra"."id" ?<? "movimientos_presupuesto"."orden_compra_id"
-
-Ref:"empresas"."id" <? "facturas_proveedor"."empresa_id"
-
-Ref:"proveedores"."id" <? "facturas_proveedor"."proveedor_id"
-
-Ref:"ordenes_compra"."id" <? "facturas_proveedor"."orden_compra_id"
-
-Ref:"condiciones_pago"."id" ?<? "facturas_proveedor"."condicion_pago_id"
-
-Ref:"monedas"."codigo" <? "facturas_proveedor"."moneda"
-
-Ref:"usuarios"."id" ?<? "facturas_proveedor"."revisado_por"
-
-Ref:"usuarios"."id" <? "facturas_proveedor"."created_by"
-
-Ref:"usuarios"."id" ?<? "facturas_proveedor"."updated_by"
-
-Ref:"facturas_proveedor"."id" <? "conceptos_factura"."factura_id" [delete: cascade]
-Ref:"conceptos_orden_compra"."id" <? "conceptos_factura"."concepto_orden_id"
-Ref:"conceptos_factura"."id" <? "conceptos_factura_impuestos"."concepto_factura_id" [delete: cascade]
-Ref:"conceptos_orden_impuestos"."id" ?<? "conceptos_factura_impuestos"."concepto_orden_impuesto_id"
-Ref:"facturas_proveedor"."id" <? "factura_documentos"."factura_id" [delete: cascade]
-
-Ref:"documentos"."id" <? "factura_documentos"."documento_id" [delete: cascade]
-
-Ref:"empresas"."id" <? "pagos"."empresa_id"
-
-Ref:"proveedores"."id" <? "pagos"."proveedor_id"
-
-Ref:"monedas"."codigo" <? "pagos"."moneda"
-
-Ref:"usuarios"."id" ?<? "pagos"."procesado_por"
-
-Ref:"usuarios"."id" ?<? "pagos"."cancelado_por"
-
-Ref:"usuarios"."id" <? "pagos"."created_by"
-
-Ref:"pagos"."id" <? "aplicaciones_pago"."pago_id" [delete: cascade]
-
-Ref:"facturas_proveedor"."id" <? "aplicaciones_pago"."factura_id"
-
-Ref:"usuarios"."id" ?<? "aplicaciones_pago"."created_by"
-
-Ref:"pagos"."id" <? "pago_documentos"."pago_id" [delete: cascade]
-
-Ref:"documentos"."id" <? "pago_documentos"."documento_id" [delete: cascade]
+// Generado automáticamente por scripts/generar-esquema.mjs (2026-12-21)
+// Fuente de verdad: migraciones en src/db/migrations. No editar a mano.
+
+Table acciones {
+  id integer [pk]
+  nombre varchar(30) [not null, unique]
+}
+
+Table almacenes {
+  id integer [pk]
+  empresa_id integer [not null]
+  codigo varchar(30) [not null]
+  nombre varchar(150) [not null]
+  activo boolean [not null]
+  created_at timestamp
+  updated_at timestamp
+  es_default boolean [not null]
+}
+
+Table aplicaciones_pago {
+  id integer [pk]
+  pago_id integer [not null]
+  factura_id char(36) [not null]
+  monto_aplicado decimal(14,4) [not null]
+  created_at timestamp
+  created_by integer
+}
+
+Table centros_costos {
+  id integer [pk]
+  empresa_id integer [not null]
+  clave varchar(30) [not null]
+  nombre varchar(150) [not null]
+  activo boolean [not null]
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table conceptos_cotizacion {
+  id integer [pk]
+  cotizacion_id integer [not null]
+  concepto_solicitud_id integer
+  descripcion text [not null]
+  unidad_medida_id integer
+  cantidad decimal(12,2) [not null]
+  precio_unitario decimal(14,4) [not null]
+  impuestos decimal(14,4) [not null]
+  retenciones decimal(14,4) [not null]
+  total decimal(14,4) [not null]
+  created_at timestamp
+  updated_at timestamp
+  deleted_at timestamp
+  created_by integer
+  updated_by integer
+  deleted_by integer
+  tipo_concepto varchar(255) [note: 'enum: producto,servicio']
+  producto_id integer
+  servicio_id integer
+}
+
+Table conceptos_cotizacion_impuestos {
+  id integer [pk]
+  concepto_cotizacion_id integer [not null]
+  codigo_impuesto varchar(10) [not null]
+  tipo_impuesto varchar(255) [not null, note: 'enum: traslado,retencion']
+  tipo_factor varchar(255) [not null, note: 'enum: tasa,cuota,exento']
+  tasa_cuota decimal(18,8)
+  base decimal(14,4) [not null]
+  importe decimal(14,4) [not null]
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table conceptos_factura {
+  id char(36) [pk]
+  factura_id char(36) [not null]
+  concepto_orden_id integer
+  cantidad decimal(14,4) [not null]
+  precio_unitario decimal(14,4) [not null]
+  impuestos decimal(14,4) [not null]
+  base decimal(14,4) [not null]
+  importe decimal(14,4) [not null]
+  traslado decimal(14,4) [not null]
+  retencion decimal(14,4) [not null]
+  impuesto_id char(36)
+  concepto_orden_impuesto_id integer
+  created_at timestamp [not null]
+  updated_at timestamp [not null]
+}
+
+Table conceptos_factura_impuestos {
+  id char(36) [pk]
+  concepto_factura_id char(36) [not null]
+  concepto_orden_impuesto_id integer
+  tipo_impuesto varchar(50) [not null]
+  tasa_o_cuota decimal(10,4) [not null]
+  importe decimal(14,4) [not null]
+  exento boolean [not null]
+  created_at timestamp [not null]
+  updated_at timestamp [not null]
+  naturaleza varchar(255) [not null, note: 'enum: traslado,retencion']
+}
+
+Table conceptos_orden_compra {
+  id integer [pk]
+  orden_compra_id integer [not null]
+  cotizacion_id integer [not null]
+  concepto_cotizacion_id integer [not null]
+  descripcion text [not null]
+  tipo_concepto varchar(255) [note: 'enum: producto,servicio']
+  producto_id integer
+  servicio_id integer
+  cantidad decimal(12,2) [not null]
+  unidad_medida_id integer
+  precio_unitario decimal(14,4) [not null]
+  impuestos decimal(14,4) [not null]
+  retenciones decimal(14,4) [not null]
+  total decimal(14,4) [not null]
+  created_at timestamp
+  updated_at timestamp
+  deleted_at timestamp
+  created_by integer
+  updated_by integer
+  deleted_by integer
+}
+
+Table conceptos_orden_impuestos {
+  id integer [pk]
+  concepto_orden_id integer [not null]
+  concepto_cotizacion_impuesto_id integer [not null]
+  codigo_impuesto varchar(10) [not null]
+  tipo_impuesto varchar(255) [not null, note: 'enum: traslado,retencion']
+  tipo_factor varchar(255) [not null, note: 'enum: tasa,cuota,exento']
+  tasa_cuota decimal(18,8)
+  base decimal(14,4) [not null]
+  importe decimal(14,4) [not null]
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table conceptos_recepcion {
+  id integer [pk]
+  recepcion_id integer [not null]
+  orden_compra_id integer [not null]
+  concepto_orden_id integer [not null]
+  cantidad_recibida decimal(12,2) [not null]
+  cantidad_rechazada decimal(12,2) [not null]
+  observaciones text
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table conceptos_solicitud {
+  id integer [pk]
+  solicitud_id integer [not null]
+  descripcion text [not null]
+  cantidad decimal(12,2) [not null]
+  unidad_medida_id integer
+  precio_estimado decimal(14,4)
+  created_at timestamp
+  updated_at timestamp
+  deleted_at timestamp
+  created_by integer
+  updated_by integer
+  deleted_by integer
+  tipo_concepto varchar(255) [note: 'enum: producto,servicio']
+  producto_id integer
+  servicio_id integer
+  moneda_estimacion char(3) [not null]
+  tipo_cambio_mxn_estimado decimal(18,8) [not null]
+}
+
+Table conceptos_solicitud_impuestos {
+  id integer [pk]
+  concepto_solicitud_id integer [not null]
+  codigo_impuesto varchar(10) [not null]
+  tipo_impuesto varchar(255) [not null, note: 'enum: traslado,retencion']
+  tipo_factor varchar(255) [not null, note: 'enum: tasa,cuota,exento']
+  tasa_cuota decimal(18,8)
+  base decimal(14,4) [not null]
+  importe decimal(14,4) [not null]
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table condiciones_pago {
+  id integer [pk]
+  nombre varchar(100) [not null, unique]
+  dias_credito integer
+  activo boolean
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table cotizaciones {
+  id integer [pk]
+  solicitud_id integer [not null]
+  proveedor_id integer [not null]
+  numero_version varchar(255) [not null]
+  cotizacion_anterior_id integer [unique]
+  numero_cotizacion varchar(50)
+  fecha_cotizacion date
+  fecha_vigencia date
+  dias_entrega integer
+  condicion_pago_id integer
+  moneda char(3) [not null]
+  decimales_moneda integer
+  tipo_cambio_mxn decimal(18,8) [not null]
+  subtotal decimal(14,4) [not null]
+  impuestos decimal(14,4) [not null]
+  retenciones decimal(14,4) [not null]
+  total decimal(14,4) [not null]
+  estado varchar(255) [not null, note: 'enum: borrador,recibida,seleccionada,rechazada']
+  created_at timestamp
+  updated_at timestamp
+  deleted_at timestamp
+  created_by integer
+  updated_by integer
+  deleted_by integer
+  cotizacion_seleccionada_solicitud integer [unique]
+}
+
+Table distribuciones_centro_costo {
+  id integer [pk]
+  concepto_solicitud_id integer [not null]
+  centro_costo_id integer [not null]
+  porcentaje decimal(5,2) [not null]
+  created_at timestamp
+  created_by integer
+}
+
+Table empresas {
+  id integer [pk]
+  nombre varchar(150) [not null]
+  razon_social varchar(200)
+  rfc varchar(20) [unique]
+  regimen_fiscal_id integer
+  activo boolean
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table factura_documentos {
+  id integer [pk]
+  factura_id char(36) [not null]
+  tipo varchar(255) [not null, note: 'enum: pdf,xml']
+  nombre_original varchar(255) [not null]
+  ruta_relativa varchar(500) [not null]
+  mime varchar(100) [not null]
+  tamano_bytes bigint [not null]
+  created_at timestamp
+  created_by integer [not null]
+}
+
+Table facturas_proveedor {
+  id char(36) [pk]
+  empresa_id integer [not null]
+  proveedor_id integer [not null]
+  regimen_fiscal_emisor_id integer
+  regimen_fiscal_receptor_id integer
+  serie varchar(20) [not null]
+  folio varchar(20) [not null]
+  uuid_cfdi varchar(36) [unique]
+  estado varchar(255) [not null, note: 'enum: borrador,pendiente_revision,aprobada,rechazada,cancelada']
+  fecha_emision date [not null]
+  fecha_vencimiento date [not null]
+  subtotal decimal(14,4) [not null]
+  impuestos decimal(14,4) [not null]
+  retenciones decimal(14,4) [not null]
+  total decimal(14,4) [not null]
+  condicion_pago_id integer
+  emision_tipo varchar(255) [not null, note: 'enum: normal,reimpresa,correccion']
+  orden_compra_id integer
+  created_at timestamp [not null]
+  updated_at timestamp [not null]
+  moneda char(3)
+  decimales_moneda integer
+  tipo_cambio_mxn decimal(18,8)
+  motivo_rechazo text
+  motivo_cancelacion text
+  revisado_por integer
+  fecha_revision timestamp
+}
+
+Table historial_estados {
+  id integer [pk]
+  entidad varchar(40) [not null]
+  entidad_id integer
+  estado_anterior varchar(50)
+  estado_nuevo varchar(50) [not null]
+  usuario_id integer [not null]
+  comentario text
+  fecha timestamp
+  entidad_uuid char(36)
+}
+
+Table inventario_existencias {
+  almacen_id integer [pk]
+  producto_id integer [pk]
+  cantidad_existente decimal(14,2) [not null]
+  updated_at timestamp
+  costo_promedio_mxn decimal(14,4) [not null]
+}
+
+Table modulos {
+  id integer [pk]
+  nombre varchar(100) [not null, unique]
+  descripcion text
+  activo boolean
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table monedas {
+  codigo char(3) [pk]
+  nombre varchar(80) [not null]
+  simbolo varchar(8)
+  tipo_cambio_mxn decimal(12,4)
+  decimales integer [not null]
+  activo boolean [not null]
+}
+
+Table movimientos_inventario {
+  id integer [pk]
+  almacen_id integer [not null]
+  producto_id integer [not null]
+  tipo varchar(255) [not null, note: 'enum: entrada,salida,ajuste_positivo,ajuste_negativo,devolucion_proveedor,merma']
+  cantidad decimal(14,2) [not null]
+  costo_unitario_mxn decimal(14,4)
+  concepto_recepcion_id integer [unique]
+  solicitud_inventario_detalle_id integer
+  etapa_solicitud varchar(255) [note: 'enum: surtido,recepcion_traspaso']
+  usuario_id integer [not null]
+  comentario text
+  created_at timestamp
+  centro_costo_id integer
+}
+
+Table movimientos_presupuesto {
+  id integer [pk]
+  presupuesto_id integer [not null]
+  orden_compra_id integer
+  tipo varchar(255) [not null, note: 'enum: reservado,liberacion_reserva,reserva_a_compromiso,comprometido,liberacion_compromiso,comprometido_a_real']
+  entidad varchar(40) [not null]
+  entidad_id integer [not null]
+  monto decimal(14,4) [not null]
+  usuario_id integer [not null]
+  comentario text
+  created_at timestamp
+}
+
+Table orden_aprobaciones {
+  id integer [pk]
+  orden_compra_id integer [not null]
+  nivel varchar(255) [not null]
+  aprobador_id integer [not null]
+  estado varchar(255) [not null, note: 'enum: pendiente,aprobada,rechazada']
+  fecha_decision timestamp
+  comentario text
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table orden_documentos {
+  id integer [pk]
+  orden_compra_id integer [not null]
+  tipo varchar(255) [not null, note: 'enum: pdf,xml,imagen']
+  nombre_original varchar(255) [not null]
+  ruta_relativa varchar(500) [not null]
+  mime varchar(100) [not null]
+  tamano_bytes bigint [not null]
+  created_at timestamp
+  created_by integer [not null]
+}
+
+Table ordenes_compra {
+  id integer [pk]
+  folio varchar(30) [not null, unique]
+  solicitud_id integer [not null]
+  proveedor_id integer [not null]
+  cotizacion_id integer [not null]
+  fecha_orden date [not null]
+  subtotal decimal(14,4) [not null]
+  impuestos decimal(14,4) [not null]
+  retenciones decimal(14,4) [not null]
+  total decimal(14,4) [not null]
+  moneda char(3) [not null]
+  decimales_moneda integer
+  tipo_cambio_mxn decimal(18,8) [not null]
+  condicion_pago_id integer
+  fecha_entrega date
+  facturacion_cerrada_en timestamp
+  facturacion_cerrada_por integer
+  estado varchar(255) [not null, note: 'enum: borrador,pendiente_aprobacion,generada,enviada,completada,rechazada,cancelada']
+  elaborado_por integer [not null]
+  created_at timestamp
+  updated_at timestamp
+  deleted_at timestamp
+  created_by integer
+  updated_by integer
+  deleted_by integer
+  cotizacion_orden_activa integer [unique]
+}
+
+Table pago_documentos {
+  id integer [pk]
+  pago_id integer [not null]
+  tipo varchar(255) [not null, note: 'enum: pdf,xml,imagen']
+  nombre_original varchar(255) [not null]
+  ruta_relativa varchar(500) [not null]
+  mime varchar(100) [not null]
+  tamano_bytes bigint [not null]
+  created_at timestamp
+  created_by integer [not null]
+}
+
+Table pagos {
+  id integer [pk]
+  empresa_id integer [not null]
+  proveedor_id integer [not null]
+  folio varchar(40) [not null]
+  fecha_pago timestamp [not null]
+  monto decimal(14,4) [not null]
+  moneda char(3) [not null]
+  decimales_moneda integer
+  tipo_cambio_mxn decimal(18,8) [not null]
+  metodo varchar(255) [not null, note: 'enum: transferencia,cheque,efectivo,tarjeta,otro']
+  referencia_bancaria varchar(100)
+  estado varchar(255) [not null, note: 'enum: borrador,procesado,cancelado']
+  fecha_procesado timestamp
+  procesado_por integer
+  fecha_cancelado timestamp
+  cancelado_por integer
+  motivo_cancelacion text
+  created_at timestamp
+  updated_at timestamp
+  created_by integer [not null]
+}
+
+Table permiso_acciones {
+  permiso_id integer [pk]
+  modulo_id integer [pk]
+  accion_id integer [pk]
+}
+
+Table permisos {
+  id integer [pk]
+  nombre varchar(100) [not null, unique]
+  descripcion text
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table presupuestos_centro_costo {
+  id integer [pk]
+  empresa_id integer [not null]
+  centro_costo_id integer [not null]
+  anio integer [not null]
+  mes integer [not null]
+  grupo varchar(50) [not null]
+  monto_asignado decimal(14,4) [not null]
+  monto_reservado decimal(14,4) [not null]
+  monto_comprometido decimal(14,4) [not null]
+  monto_real decimal(14,4) [not null]
+  activo boolean [not null]
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table productos {
+  id integer [pk]
+  sku varchar(50) [unique]
+  nombre varchar(150) [not null]
+  descripcion text
+  unidad_medida_id integer [not null]
+  moneda char(3) [not null]
+  controla_inventario boolean [not null]
+  clasificacion varchar(255) [not null, note: 'enum: P,NP']
+  activo boolean
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table proveedor_productos {
+  proveedor_id integer [pk]
+  producto_id integer [pk]
+  codigo_producto_proveedor varchar(80)
+  precio_unitario decimal(14,4)
+  moneda char(3) [not null]
+  dias_entrega integer
+  cantidad_minima decimal(12,2)
+  activo boolean [not null]
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table proveedor_servicios {
+  proveedor_id integer [pk]
+  servicio_id integer [pk]
+  codigo_servicio_proveedor varchar(80)
+  precio_unitario decimal(14,4)
+  moneda char(3) [not null]
+  dias_entrega integer
+  activo boolean [not null]
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table proveedores {
+  id integer [pk]
+  razon_social varchar(200) [not null]
+  nombre_comercial varchar(200)
+  rfc varchar(20) [unique]
+  contacto varchar(150)
+  telefono varchar(30)
+  correo varchar(150)
+  direccion varchar(250)
+  ciudad varchar(100)
+  estado varchar(100)
+  condicion_pago_id integer
+  cuenta_bancaria varchar(50)
+  anexo_nombre varchar(255)
+  anexo_ruta varchar(255)
+  anexo_mime varchar(100)
+  activo boolean
+  created_at timestamp
+  updated_at timestamp
+  deleted_at timestamp
+  created_by integer
+  updated_by integer
+  deleted_by integer
+  regimen_fiscal_id integer
+}
+
+Table recepciones {
+  id integer [pk]
+  orden_compra_id integer [not null]
+  almacen_id integer
+  folio varchar(30) [not null, unique]
+  fecha_recepcion timestamp [not null]
+  recibido_por integer [not null]
+  observaciones text
+  estado varchar(255) [not null, note: 'enum: parcial,completa,rechazada']
+  created_at timestamp
+  updated_at timestamp
+  deleted_at timestamp
+}
+
+Table regimenes_fiscales {
+  id integer [pk]
+  codigo char(3) [not null]
+  nombre varchar(150) [not null]
+  tipo_persona varchar(255) [not null, note: 'enum: fisica,moral,extranjero']
+  activo boolean
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table rol_permisos {
+  rol_id integer [pk]
+  permiso_id integer [pk]
+}
+
+Table roles {
+  id integer [pk]
+  nombre varchar(100) [not null, unique]
+  descripcion text
+  activo boolean
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table servicios {
+  id integer [pk]
+  codigo varchar(50) [unique]
+  nombre varchar(150) [not null]
+  descripcion text
+  unidad_medida_id integer
+  moneda char(3) [not null]
+  activo boolean
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table solicitud_aprobaciones {
+  id integer [pk]
+  solicitud_id integer [not null]
+  nivel varchar(255) [not null]
+  aprobador_id integer [not null]
+  estado varchar(255) [not null, note: 'enum: pendiente,aprobada,rechazada']
+  fecha_decision timestamp
+  comentario text
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table solicitudes_compra {
+  id integer [pk]
+  folio varchar(30) [not null, unique]
+  fecha_solicitud date [not null]
+  solicitante_id integer [not null]
+  empresa_id integer [not null]
+  centro_costo_id integer [not null]
+  tipo varchar(255) [not null, note: 'enum: material,servicio']
+  descripcion text [not null]
+  fecha_requerida date
+  estado varchar(255) [not null, note: 'enum: pendiente_revision,aprobada,rechazada,en_cotizacion,proveedor_seleccionado,orden_generada,enviada_proveedor,completada']
+  autorizado_por integer
+  fecha_autorizacion timestamp
+  motivo_rechazo text
+  created_at timestamp
+  updated_at timestamp
+  deleted_at timestamp
+  created_by integer
+  updated_by integer
+  deleted_by integer
+  requiere_cotizacion boolean [not null]
+  proveedor_id integer
+  temporada_id integer
+  metodo_pago varchar(255) [note: 'enum: transferencia,deposito,contado']
+  condicion_pago_id integer
+  moneda char(3)
+  decimales_moneda integer
+  tipo_cambio_mxn decimal(12,4)
+}
+
+Table solicitudes_inventario {
+  id integer [pk]
+  folio varchar(30) [not null]
+  empresa_id integer [not null]
+  tipo varchar(255) [not null, note: 'enum: consumo_interno,traspaso,ajuste,merma']
+  almacen_origen_id integer [not null]
+  almacen_destino_id integer
+  centro_costo_id integer
+  solicitante_id integer [not null]
+  fecha_solicitud timestamp [not null]
+  estado varchar(255) [not null, note: 'enum: pendiente_aprobacion,aprobada,rechazada,en_transito,completada,completada_parcial,cancelada']
+  decidido_por integer
+  fecha_decision timestamp
+  motivo_rechazo text
+  despachado_por integer
+  fecha_despacho timestamp
+  recibido_por integer
+  fecha_recepcion timestamp
+  motivo_cancelacion text
+  comentario text
+  created_at timestamp
+  updated_at timestamp
+  created_by integer [not null]
+  updated_by integer
+}
+
+Table solicitudes_inventario_detalle {
+  id integer [pk]
+  solicitud_id integer [not null]
+  producto_id integer [not null]
+  cantidad_solicitada decimal(14,2) [not null]
+  descripcion text
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table temporadas {
+  id integer [pk]
+  temporada varchar(20) [not null, unique]
+  activo boolean
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table unidades_medida {
+  id integer [pk]
+  codigo varchar(20) [not null, unique]
+  nombre varchar(100) [not null, unique]
+  activo boolean
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table usuario_empresas {
+  usuario_id integer [pk]
+  empresa_id integer [pk]
+}
+
+Table usuarios {
+  id integer [pk]
+  nombre_completo varchar(150) [not null]
+  correo varchar(150) [unique]
+  departamento varchar(100)
+  rol_id integer [not null]
+  usuario varchar(50) [not null, unique]
+  password varchar(255) [not null]
+  activo boolean
+  token_version integer [not null]
+  created_at timestamp
+  updated_at timestamp
+}
+
+Ref: almacenes.empresa_id > empresas.id [delete: restrict]
+Ref: aplicaciones_pago.pago_id > pagos.id [delete: cascade]
+Ref: aplicaciones_pago.factura_id > facturas_proveedor.id [delete: cascade]
+Ref: aplicaciones_pago.created_by > usuarios.id [delete: cascade]
+Ref: centros_costos.empresa_id > empresas.id [delete: restrict]
+Ref: conceptos_cotizacion.cotizacion_id > cotizaciones.id [delete: cascade]
+Ref: conceptos_cotizacion.concepto_solicitud_id > conceptos_solicitud.id [delete: cascade]
+Ref: conceptos_cotizacion.unidad_medida_id > unidades_medida.id [delete: cascade]
+Ref: conceptos_cotizacion.created_by > usuarios.id [delete: cascade]
+Ref: conceptos_cotizacion.updated_by > usuarios.id [delete: cascade]
+Ref: conceptos_cotizacion.deleted_by > usuarios.id [delete: cascade]
+Ref: conceptos_cotizacion.producto_id > productos.id [delete: cascade]
+Ref: conceptos_cotizacion.servicio_id > servicios.id [delete: cascade]
+Ref: conceptos_cotizacion_impuestos.concepto_cotizacion_id > conceptos_cotizacion.id [delete: cascade]
+Ref: conceptos_factura.concepto_orden_id > conceptos_orden_compra.id [delete: cascade]
+Ref: conceptos_factura.concepto_orden_impuesto_id > conceptos_orden_impuestos.id [delete: cascade]
+Ref: conceptos_factura.factura_id > facturas_proveedor.id [delete: cascade]
+Ref: conceptos_factura_impuestos.concepto_orden_impuesto_id > conceptos_orden_impuestos.id [delete: cascade]
+Ref: conceptos_factura_impuestos.concepto_factura_id > conceptos_factura.id [delete: cascade]
+Ref: conceptos_orden_compra.orden_compra_id > ordenes_compra.id [delete: cascade]
+Ref: conceptos_orden_compra.cotizacion_id > cotizaciones.id [delete: cascade]
+Ref: conceptos_orden_compra.concepto_cotizacion_id > conceptos_cotizacion.id [delete: cascade]
+Ref: conceptos_orden_compra.producto_id > productos.id [delete: cascade]
+Ref: conceptos_orden_compra.servicio_id > servicios.id [delete: cascade]
+Ref: conceptos_orden_compra.unidad_medida_id > unidades_medida.id [delete: cascade]
+Ref: conceptos_orden_compra.concepto_cotizacion_id, cotizacion_id > conceptos_cotizacion.id, cotizacion_id [delete: cascade]
+Ref: conceptos_orden_compra.orden_compra_id, cotizacion_id > ordenes_compra.id, cotizacion_id [delete: cascade]
+Ref: conceptos_orden_impuestos.concepto_orden_id > conceptos_orden_compra.id [delete: cascade]
+Ref: conceptos_orden_impuestos.concepto_cotizacion_impuesto_id > conceptos_cotizacion_impuestos.id [delete: cascade]
+Ref: conceptos_recepcion.recepcion_id > recepciones.id [delete: cascade]
+Ref: conceptos_recepcion.orden_compra_id > ordenes_compra.id [delete: cascade]
+Ref: conceptos_recepcion.concepto_orden_id > conceptos_orden_compra.id [delete: cascade]
+Ref: conceptos_recepcion.concepto_orden_id, orden_compra_id > conceptos_orden_compra.id, orden_compra_id [delete: cascade]
+Ref: conceptos_recepcion.recepcion_id, orden_compra_id > recepciones.id, orden_compra_id [delete: cascade]
+Ref: conceptos_solicitud.solicitud_id > solicitudes_compra.id [delete: cascade]
+Ref: conceptos_solicitud.unidad_medida_id > unidades_medida.id [delete: cascade]
+Ref: conceptos_solicitud.created_by > usuarios.id [delete: cascade]
+Ref: conceptos_solicitud.updated_by > usuarios.id [delete: cascade]
+Ref: conceptos_solicitud.deleted_by > usuarios.id [delete: cascade]
+Ref: conceptos_solicitud.moneda_estimacion > monedas.codigo [delete: cascade]
+Ref: conceptos_solicitud.producto_id > productos.id [delete: cascade]
+Ref: conceptos_solicitud.servicio_id > servicios.id [delete: cascade]
+Ref: conceptos_solicitud_impuestos.concepto_solicitud_id > conceptos_solicitud.id [delete: cascade]
+Ref: cotizaciones.solicitud_id > solicitudes_compra.id [delete: restrict]
+Ref: cotizaciones.proveedor_id > proveedores.id [delete: restrict]
+Ref: cotizaciones.condicion_pago_id > condiciones_pago.id [delete: restrict]
+Ref: cotizaciones.moneda > monedas.codigo [delete: restrict]
+Ref: cotizaciones.created_by > usuarios.id [delete: restrict]
+Ref: cotizaciones.updated_by > usuarios.id [delete: restrict]
+Ref: cotizaciones.deleted_by > usuarios.id [delete: restrict]
+Ref: cotizaciones.cotizacion_anterior_id, solicitud_id, proveedor_id > cotizaciones.id, solicitud_id, proveedor_id [delete: restrict]
+Ref: distribuciones_centro_costo.centro_costo_id > centros_costos.id [delete: cascade]
+Ref: distribuciones_centro_costo.concepto_solicitud_id > conceptos_solicitud.id [delete: cascade]
+Ref: distribuciones_centro_costo.created_by > usuarios.id [delete: cascade]
+Ref: empresas.regimen_fiscal_id > regimenes_fiscales.id [delete: restrict]
+Ref: facturas_proveedor.condicion_pago_id > condiciones_pago.id [delete: restrict]
+Ref: facturas_proveedor.empresa_id > empresas.id [delete: restrict]
+Ref: facturas_proveedor.orden_compra_id > ordenes_compra.id [delete: restrict]
+Ref: facturas_proveedor.proveedor_id > proveedores.id [delete: restrict]
+Ref: facturas_proveedor.moneda > monedas.codigo [delete: restrict]
+Ref: facturas_proveedor.regimen_fiscal_emisor_id > regimenes_fiscales.id [delete: restrict]
+Ref: facturas_proveedor.regimen_fiscal_receptor_id > regimenes_fiscales.id [delete: restrict]
+Ref: facturas_proveedor.revisado_por > usuarios.id [delete: restrict]
+Ref: factura_documentos.factura_id > facturas_proveedor.id [delete: cascade]
+Ref: factura_documentos.created_by > usuarios.id [delete: cascade]
+Ref: historial_estados.usuario_id > usuarios.id [delete: cascade]
+Ref: inventario_existencias.almacen_id > almacenes.id [delete: restrict]
+Ref: inventario_existencias.producto_id > productos.id [delete: restrict]
+Ref: movimientos_inventario.centro_costo_id > centros_costos.id [delete: cascade]
+Ref: movimientos_inventario.solicitud_inventario_detalle_id > solicitudes_inventario_detalle.id [delete: cascade]
+Ref: movimientos_inventario.almacen_id > almacenes.id [delete: cascade]
+Ref: movimientos_inventario.producto_id > productos.id [delete: cascade]
+Ref: movimientos_inventario.concepto_recepcion_id > conceptos_recepcion.id [delete: cascade]
+Ref: movimientos_inventario.usuario_id > usuarios.id [delete: cascade]
+Ref: movimientos_presupuesto.orden_compra_id > ordenes_compra.id [delete: cascade]
+Ref: movimientos_presupuesto.presupuesto_id > presupuestos_centro_costo.id [delete: cascade]
+Ref: movimientos_presupuesto.usuario_id > usuarios.id [delete: cascade]
+Ref: ordenes_compra.cotizacion_id, solicitud_id, proveedor_id > cotizaciones.id, solicitud_id, proveedor_id [delete: restrict]
+Ref: ordenes_compra.solicitud_id > solicitudes_compra.id [delete: restrict]
+Ref: ordenes_compra.proveedor_id > proveedores.id [delete: restrict]
+Ref: ordenes_compra.cotizacion_id > cotizaciones.id [delete: restrict]
+Ref: ordenes_compra.moneda > monedas.codigo [delete: restrict]
+Ref: ordenes_compra.condicion_pago_id > condiciones_pago.id [delete: restrict]
+Ref: ordenes_compra.elaborado_por > usuarios.id [delete: restrict]
+Ref: orden_aprobaciones.orden_compra_id > ordenes_compra.id [delete: cascade]
+Ref: orden_aprobaciones.aprobador_id > usuarios.id [delete: cascade]
+Ref: orden_documentos.orden_compra_id > ordenes_compra.id [delete: cascade]
+Ref: orden_documentos.created_by > usuarios.id [delete: cascade]
+Ref: pagos.empresa_id > empresas.id [delete: restrict]
+Ref: pagos.proveedor_id > proveedores.id [delete: restrict]
+Ref: pagos.moneda > monedas.codigo [delete: restrict]
+Ref: pagos.procesado_por > usuarios.id [delete: restrict]
+Ref: pagos.cancelado_por > usuarios.id [delete: restrict]
+Ref: pagos.created_by > usuarios.id [delete: restrict]
+Ref: pago_documentos.pago_id > pagos.id [delete: cascade]
+Ref: pago_documentos.created_by > usuarios.id [delete: cascade]
+Ref: permiso_acciones.permiso_id > permisos.id [delete: cascade]
+Ref: permiso_acciones.modulo_id > modulos.id [delete: cascade]
+Ref: permiso_acciones.accion_id > acciones.id [delete: cascade]
+Ref: presupuestos_centro_costo.empresa_id, centro_costo_id > centros_costos.empresa_id, id [delete: restrict]
+Ref: presupuestos_centro_costo.empresa_id > empresas.id [delete: restrict]
+Ref: presupuestos_centro_costo.centro_costo_id > centros_costos.id [delete: restrict]
+Ref: productos.unidad_medida_id > unidades_medida.id [delete: restrict]
+Ref: productos.moneda > monedas.codigo [delete: restrict]
+Ref: proveedores.regimen_fiscal_id > regimenes_fiscales.id [delete: restrict]
+Ref: proveedores.condicion_pago_id > condiciones_pago.id [delete: restrict]
+Ref: proveedores.created_by > usuarios.id [delete: restrict]
+Ref: proveedores.updated_by > usuarios.id [delete: restrict]
+Ref: proveedores.deleted_by > usuarios.id [delete: restrict]
+Ref: proveedor_productos.proveedor_id > proveedores.id [delete: restrict]
+Ref: proveedor_productos.producto_id > productos.id [delete: restrict]
+Ref: proveedor_productos.moneda > monedas.codigo [delete: restrict]
+Ref: proveedor_servicios.proveedor_id > proveedores.id [delete: restrict]
+Ref: proveedor_servicios.servicio_id > servicios.id [delete: restrict]
+Ref: proveedor_servicios.moneda > monedas.codigo [delete: restrict]
+Ref: recepciones.orden_compra_id > ordenes_compra.id [delete: restrict]
+Ref: recepciones.almacen_id > almacenes.id [delete: restrict]
+Ref: recepciones.recibido_por > usuarios.id [delete: restrict]
+Ref: rol_permisos.rol_id > roles.id [delete: cascade]
+Ref: rol_permisos.permiso_id > permisos.id [delete: cascade]
+Ref: servicios.unidad_medida_id > unidades_medida.id [delete: restrict]
+Ref: servicios.moneda > monedas.codigo [delete: restrict]
+Ref: solicitudes_compra.condicion_pago_id > condiciones_pago.id [delete: restrict]
+Ref: solicitudes_compra.empresa_id, centro_costo_id > centros_costos.empresa_id, id [delete: restrict]
+Ref: solicitudes_compra.moneda > monedas.codigo [delete: restrict]
+Ref: solicitudes_compra.proveedor_id > proveedores.id [delete: restrict]
+Ref: solicitudes_compra.temporada_id > temporadas.id [delete: restrict]
+Ref: solicitudes_compra.solicitante_id, empresa_id > usuario_empresas.usuario_id, empresa_id [delete: restrict]
+Ref: solicitudes_compra.solicitante_id > usuarios.id [delete: restrict]
+Ref: solicitudes_compra.empresa_id > empresas.id [delete: restrict]
+Ref: solicitudes_compra.centro_costo_id > centros_costos.id [delete: restrict]
+Ref: solicitudes_compra.autorizado_por > usuarios.id [delete: restrict]
+Ref: solicitudes_compra.created_by > usuarios.id [delete: restrict]
+Ref: solicitudes_compra.updated_by > usuarios.id [delete: restrict]
+Ref: solicitudes_compra.deleted_by > usuarios.id [delete: restrict]
+Ref: solicitudes_inventario.empresa_id > empresas.id [delete: restrict]
+Ref: solicitudes_inventario.updated_by > usuarios.id [delete: restrict]
+Ref: solicitudes_inventario.almacen_origen_id > almacenes.id [delete: restrict]
+Ref: solicitudes_inventario.almacen_destino_id > almacenes.id [delete: restrict]
+Ref: solicitudes_inventario.centro_costo_id > centros_costos.id [delete: restrict]
+Ref: solicitudes_inventario.solicitante_id > usuarios.id [delete: restrict]
+Ref: solicitudes_inventario.decidido_por > usuarios.id [delete: restrict]
+Ref: solicitudes_inventario.despachado_por > usuarios.id [delete: restrict]
+Ref: solicitudes_inventario.recibido_por > usuarios.id [delete: restrict]
+Ref: solicitudes_inventario.created_by > usuarios.id [delete: restrict]
+Ref: solicitudes_inventario_detalle.solicitud_id > solicitudes_inventario.id [delete: cascade]
+Ref: solicitudes_inventario_detalle.producto_id > productos.id [delete: cascade]
+Ref: solicitud_aprobaciones.solicitud_id > solicitudes_compra.id [delete: cascade]
+Ref: solicitud_aprobaciones.aprobador_id > usuarios.id [delete: cascade]
+Ref: usuarios.rol_id > roles.id [delete: restrict]
+Ref: usuario_empresas.usuario_id > usuarios.id [delete: cascade]
+Ref: usuario_empresas.empresa_id > empresas.id [delete: cascade]
