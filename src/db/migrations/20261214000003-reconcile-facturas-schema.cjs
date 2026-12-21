@@ -81,6 +81,8 @@ module.exports = {
     await addColumnIfMissing(FACTURA_TABLE, 'motivo_cancelacion', 'TEXT NULL')
     await addColumnIfMissing(FACTURA_TABLE, 'revisado_por', 'INT NULL')
     await addColumnIfMissing(FACTURA_TABLE, 'fecha_revision', 'DATETIME NULL')
+    // El createTable original omitió orden_compra_id (en dev existía por sync manual)
+    await addColumnIfMissing(FACTURA_TABLE, 'orden_compra_id', 'INT NULL')
 
     await sequelize.query(`UPDATE \`${FACTURA_TABLE}\` SET moneda = 'MXN' WHERE moneda IS NULL`)
     await sequelize.query(
