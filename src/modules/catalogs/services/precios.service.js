@@ -4,7 +4,6 @@ import { Proveedor } from '../../../models/proveedores.js'
 import { Producto } from '../../../models/productos.js'
 import { Servicio } from '../../../models/servicios.js'
 import { toConflict } from '../../../shared/utils/toConflict.js'
-import { assertEmpresaAsignada, empresaIdsDeUsuario } from '../../../shared/utils/empresaAccess.js'
 import { NotFoundError, ValidationError } from '../../../shared/utils/CustomError.js'
 
 const assertProveedorActivo = async (proveedorId) => {
@@ -13,11 +12,9 @@ const assertProveedorActivo = async (proveedorId) => {
   return proveedor
 }
 
-const productoInclude = [
-  { model: Producto, as: 'producto', attributes: ['id', 'sku', 'nombre', 'empresa_id'] }
-]
+const productoInclude = [{ model: Producto, as: 'producto', attributes: ['id', 'sku', 'nombre'] }]
 const servicioInclude = [
-  { model: Servicio, as: 'servicio', attributes: ['id', 'codigo', 'nombre', 'empresa_id'] }
+  { model: Servicio, as: 'servicio', attributes: ['id', 'codigo', 'nombre'] }
 ]
 
 const assertProveedor = async (proveedorId) => {
@@ -28,24 +25,20 @@ const assertProveedor = async (proveedorId) => {
 
 // ---- Productos ----
 
-export async function listPrecioProductos(proveedorId, userId) {
+export async function listPrecioProductos(proveedorId, _userId) {
   await assertProveedor(proveedorId)
-  const empresaIds = await empresaIdsDeUsuario(userId)
-  if (!empresaIds.length) return []
-  const rows = await ProveedorProducto.findAll({
+  return ProveedorProducto.findAll({
     where: { proveedor_id: proveedorId },
     include: productoInclude,
     order: [['producto_id', 'ASC']]
   })
-  return rows.filter((row) => empresaIds.includes(row.producto.empresa_id))
 }
 
-export async function addPrecioProducto(proveedorId, data, userId) {
+export async function addPrecioProducto(proveedorId, data, _userId) {
   await assertProveedorActivo(proveedorId)
   const producto = await Producto.findByPk(data.producto_id)
   if (!producto) throw new NotFoundError('Producto no encontrado', { id: data.producto_id })
   if (!producto.activo) throw new ValidationError('El producto está inactivo')
-  await assertEmpresaAsignada(producto.empresa_id, userId)
   try {
     return await ProveedorProducto.create({ ...data, proveedor_id: proveedorId })
   } catch (error) {
@@ -53,7 +46,7 @@ export async function addPrecioProducto(proveedorId, data, userId) {
   }
 }
 
-export async function updatePrecioProducto(proveedorId, productoId, data, userId) {
+export async function updatePrecioProducto(proveedorId, productoId, data, _userId) {
   await assertProveedor(proveedorId)
   const row = await ProveedorProducto.findOne({
     where: { proveedor_id: proveedorId, producto_id: productoId },
@@ -62,7 +55,6 @@ export async function updatePrecioProducto(proveedorId, productoId, data, userId
   if (!row || row.proveedor_id !== Number(proveedorId)) {
     throw new NotFoundError('Precio de producto no encontrado', { productoId })
   }
-  await assertEmpresaAsignada(row.producto.empresa_id, userId)
   const { producto_id: _producto_id, ...fields } = data
   Object.assign(row, fields)
   row.updated_at = new Date()
@@ -74,7 +66,7 @@ export async function updatePrecioProducto(proveedorId, productoId, data, userId
   }
 }
 
-export async function deactivatePrecioProducto(proveedorId, productoId, userId) {
+export async function deactivatePrecioProducto(proveedorId, productoId, _userId) {
   await assertProveedor(proveedorId)
   const row = await ProveedorProducto.findOne({
     where: { proveedor_id: proveedorId, producto_id: productoId },
@@ -83,7 +75,6 @@ export async function deactivatePrecioProducto(proveedorId, productoId, userId) 
   if (!row || row.proveedor_id !== Number(proveedorId)) {
     throw new NotFoundError('Precio de producto no encontrado', { productoId })
   }
-  await assertEmpresaAsignada(row.producto.empresa_id, userId)
   row.activo = false
   row.updated_at = new Date()
   await row.save()
@@ -92,24 +83,20 @@ export async function deactivatePrecioProducto(proveedorId, productoId, userId) 
 
 // ---- Servicios ----
 
-export async function listPrecioServicios(proveedorId, userId) {
+export async function listPrecioServicios(proveedorId, _userId) {
   await assertProveedor(proveedorId)
-  const empresaIds = await empresaIdsDeUsuario(userId)
-  if (!empresaIds.length) return []
-  const rows = await ProveedorServicio.findAll({
+  return ProveedorServicio.findAll({
     where: { proveedor_id: proveedorId },
     include: servicioInclude,
     order: [['servicio_id', 'ASC']]
   })
-  return rows.filter((row) => empresaIds.includes(row.servicio.empresa_id))
 }
 
-export async function addPrecioServicio(proveedorId, data, userId) {
+export async function addPrecioServicio(proveedorId, data, _userId) {
   await assertProveedorActivo(proveedorId)
   const servicio = await Servicio.findByPk(data.servicio_id)
   if (!servicio) throw new NotFoundError('Servicio no encontrado', { id: data.servicio_id })
   if (!servicio.activo) throw new ValidationError('El servicio está inactivo')
-  await assertEmpresaAsignada(servicio.empresa_id, userId)
   try {
     return await ProveedorServicio.create({ ...data, proveedor_id: proveedorId })
   } catch (error) {
@@ -117,7 +104,7 @@ export async function addPrecioServicio(proveedorId, data, userId) {
   }
 }
 
-export async function updatePrecioServicio(proveedorId, servicioId, data, userId) {
+export async function updatePrecioServicio(proveedorId, servicioId, data, _userId) {
   await assertProveedor(proveedorId)
   const row = await ProveedorServicio.findOne({
     where: { proveedor_id: proveedorId, servicio_id: servicioId },
@@ -126,7 +113,6 @@ export async function updatePrecioServicio(proveedorId, servicioId, data, userId
   if (!row || row.proveedor_id !== Number(proveedorId)) {
     throw new NotFoundError('Precio de servicio no encontrado', { servicioId })
   }
-  await assertEmpresaAsignada(row.servicio.empresa_id, userId)
   const { servicio_id: _servicio_id, ...fields } = data
   Object.assign(row, fields)
   row.updated_at = new Date()
@@ -138,7 +124,7 @@ export async function updatePrecioServicio(proveedorId, servicioId, data, userId
   }
 }
 
-export async function deactivatePrecioServicio(proveedorId, servicioId, userId) {
+export async function deactivatePrecioServicio(proveedorId, servicioId, _userId) {
   await assertProveedor(proveedorId)
   const row = await ProveedorServicio.findOne({
     where: { proveedor_id: proveedorId, servicio_id: servicioId },
@@ -147,7 +133,6 @@ export async function deactivatePrecioServicio(proveedorId, servicioId, userId) 
   if (!row || row.proveedor_id !== Number(proveedorId)) {
     throw new NotFoundError('Precio de servicio no encontrado', { servicioId })
   }
-  await assertEmpresaAsignada(row.servicio.empresa_id, userId)
   row.activo = false
   row.updated_at = new Date()
   await row.save()

@@ -22,9 +22,9 @@ describeDb('catalogs migration', () => {
 
   it('keeps critical unique indexes', async () => {
     const [prodIdx] = await sequelize.query(
-      "SHOW INDEX FROM productos WHERE Key_name = 'uq_producto_empresa_sku'"
+      "SHOW INDEX FROM productos WHERE Key_name = 'uq_producto_sku'"
     )
-    expect(prodIdx.map((row) => row.Column_name)).toEqual(['empresa_id', 'sku'])
+    expect(prodIdx.map((row) => row.Column_name)).toEqual(['sku'])
 
     const [provIdx] = await sequelize.query(
       "SHOW INDEX FROM proveedores WHERE Key_name = 'uq_proveedores_rfc'"
@@ -51,11 +51,11 @@ describeDb('catalogs migration', () => {
     )
     expect(Number(checks[0].n)).toBe(2)
 
-    // minor#13: FKs from productos to empresas/unidades/monedas
+    // minor#13: FKs from productos to unidades/monedas (empresa se globalizó en 2026121715)
     const [fks] = await sequelize.query(
       "SELECT COUNT(*) AS n FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'productos' AND REFERENCED_TABLE_NAME IS NOT NULL"
     )
-    expect(Number(fks[0].n)).toBe(3)
+    expect(Number(fks[0].n)).toBe(2)
 
     // moneda de facturas referencia el catalogo (resto de tablas ya lo tenian)
     const [facFk] = await sequelize.query(

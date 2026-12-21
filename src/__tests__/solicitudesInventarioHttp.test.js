@@ -237,12 +237,13 @@ describeDb('solicitudes internas de inventario HTTP', () => {
         bodyConsumo({ detalles: [{ producto_id: productoLibre.id, cantidad_solicitada: 1 }] })
       )
       expect(prodLibre.status).toBe(400)
+      // Catálogo global: producto de otra empresa sí es válido (el almacén/centro sí son de la empresa)
       const prodAjena = await post(
         '/api/inventario/solicitudes',
         solS,
         bodyConsumo({ detalles: [{ producto_id: productoB.id, cantidad_solicitada: 1 }] })
       )
-      expect(prodAjena.status).toBe(400)
+      expect(prodAjena.status).toBe(201)
       const duplicado = await post(
         '/api/inventario/solicitudes',
         solS,

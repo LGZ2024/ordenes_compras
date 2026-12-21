@@ -1,8 +1,7 @@
 ;(function () {
-  const state = { page: 1, limit: 10, search: '', activo: '', total: 0, empresaId: null }
+  const state = { page: 1, limit: 10, search: '', activo: '', total: 0 }
   const tbody = document.querySelector('#productos-table tbody')
   const pageLabel = document.getElementById('productos-page')
-  const empresaSelect = document.getElementById('productos-empresa')
   const dialog = document.getElementById('producto-dialog')
   const form = document.getElementById('producto-form')
 
@@ -27,16 +26,9 @@
   }
 
   const load = async () => {
-    if (!state.empresaId) {
-      tbody.innerHTML = ''
-      pageLabel.textContent = '1'
-      state.total = 0
-      return
-    }
     const params = new URLSearchParams({
       page: state.page,
-      limit: state.limit,
-      empresa_id: state.empresaId
+      limit: state.limit
     })
     if (state.search) params.set('search', state.search)
     if (state.activo) params.set('activo', state.activo)
@@ -140,7 +132,6 @@
         )
         toast('Producto actualizado')
       } else {
-        payload.empresa_id = state.empresaId
         await readJson(await window.apiFetch('/api/productos', { method: 'POST', body: payload }))
         toast('Producto creado')
       }
@@ -152,10 +143,6 @@
   })
 
   document.getElementById('productos-nuevo').addEventListener('click', () => {
-    if (!state.empresaId) {
-      toast('Selecciona una empresa primero', false)
-      return
-    }
     openCreate().catch((error) => toast(error.message, false))
   })
   document.getElementById('producto-cancelar').addEventListener('click', () => dialog.close())
@@ -193,11 +180,6 @@
     state.page = 1
     load().catch((error) => toast(error.message, false))
   })
-  empresaSelect.addEventListener('change', () => {
-    state.empresaId = empresaSelect.value ? Number(empresaSelect.value) : null
-    state.page = 1
-    load().catch((error) => toast(error.message, false))
-  })
   document.getElementById('productos-prev').addEventListener('click', () => {
     if (state.page > 1) state.page -= 1
     load().catch((error) => toast(error.message, false))
@@ -209,18 +191,5 @@
     }
   })
 
-  window
-    .apiFetch('/api/empresas/opciones')
-    .then(readJson)
-    .then((data) => {
-      empresaSelect.innerHTML = data.data
-        .map((e) => `<option value="${e.id}">${escapeHtml(e.nombre)}</option>`)
-        .join('')
-      if (data.data.length) {
-        state.empresaId = data.data[0].id
-        empresaSelect.value = String(data.data[0].id)
-      }
-      return load()
-    })
-    .catch((error) => toast(error.message, false))
+  load().catch((error) => toast(error.message, false))
 })()

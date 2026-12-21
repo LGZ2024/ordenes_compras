@@ -329,23 +329,20 @@ export async function cleanupFixtures(prefixes) {
   }
 
   // Links proveedor-producto/servicio de fixtures (auto-ligados en cotización/directa) antes que catálogos
-  const prodWhere = likeAny('nombre', prefixes)
-  if (empresaIds.length) prodWhere[Op.or].push({ empresa_id: empresaIds })
-  const prodIds = (await Producto.findAll({ where: prodWhere, attributes: ['id'] })).map(
-    (p) => p.id
-  )
+  // Productos/servicios son globales (sin empresa_id): se buscan solo por nombre
+  const prodIds = (
+    await Producto.findAll({ where: likeAny('nombre', prefixes), attributes: ['id'] })
+  ).map((p) => p.id)
   if (prodIds.length) await ProveedorProducto.destroy({ where: { producto_id: prodIds } })
-  const servWhere = likeAny('nombre', prefixes)
-  if (empresaIds.length) servWhere[Op.or].push({ empresa_id: empresaIds })
-  const servIds = (await Servicio.findAll({ where: servWhere, attributes: ['id'] })).map(
-    (s) => s.id
-  )
+  const servIds = (
+    await Servicio.findAll({ where: likeAny('nombre', prefixes), attributes: ['id'] })
+  ).map((s) => s.id)
   if (servIds.length) await ProveedorServicio.destroy({ where: { servicio_id: servIds } })
 
-  // Catálogos por empresa se borran antes que sus empresas (FK)
+  // Catálogos por empresa se borran antes que sus empresas (FK); productos/servicios globales aparte
+  await Producto.destroy({ where: likeAny('nombre', prefixes) })
+  await Servicio.destroy({ where: likeAny('nombre', prefixes) })
   const scoped = [
-    [Producto, 'nombre'],
-    [Servicio, 'nombre'],
     [Almacen, 'nombre'],
     [CentroCosto, 'nombre']
   ]
@@ -357,6 +354,24 @@ export async function cleanupFixtures(prefixes) {
   await Proveedor.destroy({ where: likeAny('razon_social', prefixes), force: true })
   await Temporada.destroy({ where: likeAny('temporada', prefixes), force: true })
   await Moneda.destroy({ where: likeAny('codigo', prefixes) })
+  const unidadesPorBorrar = await UnidadMedida.findAll({
+    where: likeAny('codigo', prefixes),
+    attributes: ['id']
+  })
+  if (unidadesPorBorrar.length) {
+    const unidadIds = unidadesPorBorrar.map((u) => u.id)
+    const prodsDeUnidad = await Producto.findAll({
+      where: { unidad_medida_id: unidadIds },
+      attributes: ['id']
+    })
+    if (prodsDeUnidad.length) {
+      const pIds = prodsDeUnidad.map((p) => p.id)
+      await MovimientoInventario.destroy({ where: { producto_id: pIds } })
+      await InventarioExistencia.destroy({ where: { producto_id: pIds } })
+    }
+    await Producto.destroy({ where: { unidad_medida_id: unidadIds } })
+    await Servicio.destroy({ where: { unidad_medida_id: unidadIds } })
+  }
   await UnidadMedida.destroy({ where: likeAny('codigo', prefixes) })
   if (usuarioIds.length) {
     await UsuarioEmpresa.destroy({ where: { usuario_id: usuarioIds } })

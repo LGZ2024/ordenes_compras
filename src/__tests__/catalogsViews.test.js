@@ -5,8 +5,15 @@ import { paths } from '../config/paths.js'
 
 const read = (rel) => readFileSync(join(paths.root, rel), 'utf8')
 
-const GLOBAL_VIEWS = ['proveedores', 'monedas', 'unidades-medida', 'condiciones-pago']
-const SCOPED_VIEWS = ['productos', 'servicios', 'almacenes', 'centros-costos']
+const GLOBAL_VIEWS = [
+  'proveedores',
+  'monedas',
+  'unidades-medida',
+  'condiciones-pago',
+  'productos',
+  'servicios'
+]
+const SCOPED_VIEWS = ['almacenes', 'centros-costos']
 
 describe('catalogs views (global)', () => {
   it('ships view shell with empty state for each global catalog', () => {
@@ -25,7 +32,9 @@ describe('catalogs views (global)', () => {
       proveedores: '/api/proveedores',
       monedas: '/api/monedas',
       'unidades-medida': '/api/unidades-medida',
-      'condiciones-pago': '/api/condiciones-pago'
+      'condiciones-pago': '/api/condiciones-pago',
+      productos: '/api/productos',
+      servicios: '/api/servicios'
     }
     for (const view of GLOBAL_VIEWS) {
       const js = read(`public/js/${view}.js`)
@@ -45,8 +54,6 @@ describe('catalogs views (global)', () => {
 
   it('ships empresa-scoped views with selector and endpoints', () => {
     const endpoints = {
-      productos: '/api/productos',
-      servicios: '/api/servicios',
       almacenes: '/api/almacenes',
       'centros-costos': '/api/centros-costos'
     }

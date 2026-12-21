@@ -1,36 +1,20 @@
 import { Producto } from '../../../models/productos.js'
 import { Servicio } from '../../../models/servicios.js'
-import { Empresa } from '../../../models/empresas.js'
-import { empresaIdsDeUsuario } from '../../../shared/utils/empresaAccess.js'
 
-const empresaInclude = [{ model: Empresa, as: 'empresa', attributes: ['id', 'nombre'] }]
-
-// empresaId opcional: si viene, se filtra a esa empresa (solo si el usuario la tiene
-// asignada; si no, lista vacía — nunca filtra a empresas ajenas al usuario).
-const scopeIds = async (userId, empresaId) => {
-  const ids = await empresaIdsDeUsuario(userId)
-  if (!empresaId) return ids
-  return ids.filter((id) => String(id) === String(empresaId))
-}
-
-export async function productosOpciones(userId, empresaId) {
-  const ids = await scopeIds(userId, empresaId)
-  if (!ids.length) return []
+// Catálogos globales: cualquier empresa puede usar cualquier producto/servicio.
+// empresaId se conserva en la firma por compatibilidad con los callers (ya no filtra).
+export async function productosOpciones(_userId, _empresaId) {
   return Producto.findAll({
-    where: { empresa_id: ids, activo: true },
+    where: { activo: true },
     order: [['nombre', 'ASC']],
-    attributes: ['id', 'sku', 'nombre', 'descripcion', 'unidad_medida_id', 'controla_inventario'],
-    include: empresaInclude
+    attributes: ['id', 'sku', 'nombre', 'descripcion', 'unidad_medida_id', 'controla_inventario']
   })
 }
 
-export async function serviciosOpciones(userId, empresaId) {
-  const ids = await scopeIds(userId, empresaId)
-  if (!ids.length) return []
+export async function serviciosOpciones(_userId, _empresaId) {
   return Servicio.findAll({
-    where: { empresa_id: ids, activo: true },
+    where: { activo: true },
     order: [['nombre', 'ASC']],
-    attributes: ['id', 'codigo', 'nombre', 'descripcion', 'unidad_medida_id'],
-    include: empresaInclude
+    attributes: ['id', 'codigo', 'nombre', 'descripcion', 'unidad_medida_id']
   })
 }

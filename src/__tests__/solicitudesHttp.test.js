@@ -664,13 +664,14 @@ describeDb('solicitudes HTTP', () => {
           ]
         })
       })
-      expect(forRef.status).toBe(400)
+      // Catálogo global: producto de otra empresa sí es válido en la solicitud
+      expect(forRef.status).toBe(201)
       expect(
         await SolicitudCompra.count({
           where: { descripcion: `Sol E2E ref-for ${suffix}` },
           paranoid: false
         })
-      ).toBe(0)
+      ).toBe(1)
 
       const offRef = await fetch(`${base}/api/solicitudes`, {
         method: 'POST',
@@ -710,7 +711,8 @@ describeDb('solicitudes HTTP', () => {
           ]
         })
       })
-      expect(patchForRef.status).toBe(400)
+      // Catálogo global: editar con producto de otra empresa también es válido
+      expect(patchForRef.status).toBe(200)
 
       // T1b: update/delete revalidan empresa bajo lock ->403 (stale-company)
       const solStale = await fetch(`${base}/api/solicitudes`, {

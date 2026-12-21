@@ -1,9 +1,7 @@
 import { Op } from 'sequelize'
 import { Servicio } from '../../../models/servicios.js'
-import { Empresa } from '../../../models/empresas.js'
 import { parseListQuery } from '../../../shared/utils/listQuery.js'
 import { toConflict } from '../../../shared/utils/toConflict.js'
-import { assertEmpresaAsignada, empresaScope } from '../../../shared/utils/empresaAccess.js'
 import { UnidadMedida } from '../../../models/unidades_medidas.js'
 import { Moneda } from '../../../models/monedas.js'
 import { NotFoundError, ValidationError } from '../../../shared/utils/CustomError.js'
@@ -23,10 +21,10 @@ const assertRefsActivas = async (data) => {
   }
 }
 
-const servicioInclude = [{ model: Empresa, as: 'empresa', attributes: ['id', 'nombre'] }]
+// Catálogo global: sin empresa (todas las empresas pueden usar cualquier servicio)
+const servicioInclude = []
 
-export async function listServicios(query, userId) {
-  const scope = await empresaScope(userId, query.empresa_id)
+export async function listServicios(query, _userId) {
   const { page, limit, offset, where, order } = parseListQuery(query, {
     allowedFilters: ['activo'],
     allowedSorts: ['id', 'nombre', 'codigo'],
@@ -41,9 +39,6 @@ export async function listServicios(query, userId) {
     where[Op.or] = [{ nombre: { [Op.like]: term } }, { codigo: { [Op.like]: term } }]
   }
 
-  if (scope.vacio) return { rows: [], count: 0, page, limit }
-  where.empresa_id = scope.ids
-
   const { rows, count } = await Servicio.findAndCountAll({
     where,
     order,
@@ -54,37 +49,32 @@ export async function listServicios(query, userId) {
   return { rows, count, page, limit }
 }
 
-export async function getServicio(id, userId) {
+export async function getServicio(id, _userId) {
   const servicio = await Servicio.findByPk(id, { include: servicioInclude })
   if (!servicio) throw new NotFoundError('Servicio no encontrado', { id })
-  await assertEmpresaAsignada(servicio.empresa_id, userId)
   return servicio
 }
 
 export async function createServicio(data, userId) {
-  await assertEmpresaAsignada(data.empresa_id, userId)
   await assertRefsActivas(data)
   try {
     const servicio = await Servicio.create(data)
     return getServicio(servicio.id, userId)
   } catch (error) {
-    throw toConflict(error, 'El código ya existe para esta empresa')
+    throw toConflict(error, 'El código ya existe')
   }
 }
 
 export async function updateServicio(id, data, userId) {
   await assertRefsActivas(data)
   const servicio = await getServicio(id, userId)
-  if (data.empresa_id !== undefined) {
-    await assertEmpresaAsignada(data.empresa_id, userId)
-  }
   Object.assign(servicio, data)
   servicio.updated_at = new Date()
   try {
     await servicio.save()
     return getServicio(id, userId)
   } catch (error) {
-    throw toConflict(error, 'El código ya existe para esta empresa')
+    throw toConflict(error, 'El código ya existe')
   }
 }
 

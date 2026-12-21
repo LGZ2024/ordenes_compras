@@ -114,9 +114,6 @@ const resolverAlmacenProducto = async (data, userId, transaction) => {
 
   const producto = await Producto.findByPk(data.producto_id, { transaction })
   if (!producto) throw new NotFoundError('Producto no encontrado', { id: data.producto_id })
-  if (Number(producto.empresa_id) !== Number(almacen.empresa_id)) {
-    throw new ValidationError('El producto no pertenece a la empresa del almacén')
-  }
   return { almacen, producto }
 }
 

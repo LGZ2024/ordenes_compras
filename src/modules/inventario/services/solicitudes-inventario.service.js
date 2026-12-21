@@ -190,16 +190,13 @@ export async function createSolicitudInventario(data, userId) {
   const productos = await Producto.findAll({
     where: {
       id: productoIds,
-      empresa_id: data.empresa_id,
       activo: true,
       controla_inventario: true
     },
     attributes: ['id']
   })
   if (productos.length !== productoIds.length) {
-    throw new ValidationError(
-      'Todo producto debe ser inventariable, activo y pertenecer a la empresa'
-    )
+    throw new ValidationError('Todo producto debe ser inventariable y activo')
   }
 
   for (let attempt = 0; attempt < 5; attempt += 1) {

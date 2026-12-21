@@ -8,10 +8,6 @@ const modelConfig = {
     autoIncrement: true,
     allowNull: false
   },
-  empresa_id: {
-    type: DataTypes.INTEGER,
-    allowNull: false
-  },
   codigo: {
     type: DataTypes.STRING(50),
     allowNull: true
@@ -54,5 +50,5 @@ export const Servicio = sequelize.define('servicios', modelConfig, {
   tableName: 'servicios',
   timestamps: false,
   freezeTableName: true,
-  indexes: [{ name: 'uq_servicio_empresa_codigo', unique: true, fields: ['empresa_id', 'codigo'] }]
+  indexes: [{ name: 'uq_servicio_codigo', unique: true, fields: ['codigo'] }]
 })

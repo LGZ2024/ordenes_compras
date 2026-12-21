@@ -99,17 +99,13 @@ export function setupAssociations() {
   Empresa.belongsTo(RegimenFiscal, { foreignKey: 'regimen_fiscal_id', as: 'regimenFiscal' })
   RegimenFiscal.hasMany(Empresa, { foreignKey: 'regimen_fiscal_id', as: 'empresas' })
 
-  Producto.belongsTo(Empresa, { foreignKey: 'empresa_id', as: 'empresa' })
   Producto.belongsTo(UnidadMedida, { foreignKey: 'unidad_medida_id', as: 'unidadMedida' })
 
-  Servicio.belongsTo(Empresa, { foreignKey: 'empresa_id', as: 'empresa' })
   Servicio.belongsTo(UnidadMedida, { foreignKey: 'unidad_medida_id', as: 'unidadMedida' })
 
   Almacen.belongsTo(Empresa, { foreignKey: 'empresa_id', as: 'empresa' })
   CentroCosto.belongsTo(Empresa, { foreignKey: 'empresa_id', as: 'empresa' })
 
-  Empresa.hasMany(Producto, { foreignKey: 'empresa_id', as: 'productos' })
-  Empresa.hasMany(Servicio, { foreignKey: 'empresa_id', as: 'servicios' })
   Empresa.hasMany(Almacen, { foreignKey: 'empresa_id', as: 'almacenes' })
   Empresa.hasMany(CentroCosto, { foreignKey: 'empresa_id', as: 'centrosCostos' })
 

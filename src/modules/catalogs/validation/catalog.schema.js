@@ -82,7 +82,6 @@ export const updateCondicionPagoSchema = createCondicionPagoSchema
   .refine(requireAtLeastOneKey, { message: 'Debe enviar al menos un campo' })
 
 export const createProductoSchema = z.object({
-  empresa_id: idSchema,
   sku: z.string().trim().min(1).max(50).nullable().optional(),
   nombre: z.string().trim().min(1).max(150),
   descripcion: z.string().trim().max(2000).nullable().optional(),
@@ -98,12 +97,10 @@ export const createProductoSchema = z.object({
 })
 
 export const updateProductoSchema = createProductoSchema
-  .omit({ empresa_id: true })
   .partial()
   .refine(requireAtLeastOneKey, { message: 'Debe enviar al menos un campo' })
 
 export const createServicioSchema = z.object({
-  empresa_id: idSchema,
   codigo: z.string().trim().min(1).max(50).nullable().optional(),
   nombre: z.string().trim().min(1).max(150),
   descripcion: z.string().trim().max(2000).nullable().optional(),
@@ -117,7 +114,6 @@ export const createServicioSchema = z.object({
 })
 
 export const updateServicioSchema = createServicioSchema
-  .omit({ empresa_id: true })
   .partial()
   .refine(requireAtLeastOneKey, { message: 'Debe enviar al menos un campo' })
 

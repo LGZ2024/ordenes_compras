@@ -26,6 +26,7 @@ import { Permiso } from '../models/permisos.js'
 import { RolPermiso } from '../models/rol_permisos.js'
 import { Usuario } from '../models/usuarios.js'
 import { Proveedor } from '../models/proveedores.js'
+import { Moneda } from '../models/monedas.js'
 import { Producto } from '../models/productos.js'
 import { UnidadMedida } from '../models/unidades_medidas.js'
 import { Almacen } from '../models/almacenes.js'
@@ -324,17 +325,24 @@ describeDb('global catalogs HTTP', () => {
       expect(prodNulls.status).toBe(201)
       expect((await prodNulls.json()).data).not.toHaveProperty('precio_referencia')
 
+      const codigoMonedaPrueba = `X${String(suffix)
+        .slice(-2)
+        .split('')
+        .map((d) => String.fromCharCode(65 + Number(d)))
+        .join('')}`
+      await Moneda.destroy({ where: { codigo: codigoMonedaPrueba } })
       const monedaNoSimbolo = await fetch(`${base}/api/monedas`, {
         method: 'POST',
         headers: adminS.headers,
         body: JSON.stringify({
-          codigo: 'XTS',
+          codigo: codigoMonedaPrueba,
           nombre: `Moneda ${suffix}`,
           simbolo: null,
           tipo_cambio_mxn: 3.5
         })
       })
       expect(monedaNoSimbolo.status).toBe(201)
+      await Moneda.destroy({ where: { codigo: codigoMonedaPrueba } })
 
       const servicioNulls = await fetch(`${base}/api/servicios`, {
         method: 'POST',
@@ -395,11 +403,11 @@ describeDb('global catalogs HTTP', () => {
       })
       expect(unidadEdit.status).toBe(400)
 
-      // minor#7: malformed empresa_id -> 400, not 403
+      // Catálogo global: el filtro empresa_id ya no aplica (se ignora, lista completa)
       const badEmpresa = await fetch(`${base}/api/productos?empresa_id=abc`, {
         headers: adminS.headers
       })
-      expect(badEmpresa.status).toBe(400)
+      expect(badEmpresa.status).toBe(200)
 
       // M12: /opciones excluye inactivos (monedas, condiciones, unidades)
       const monedaNueva = await fetch(`${base}/api/monedas`, {
@@ -573,10 +581,10 @@ describeDb('global catalogs HTTP', () => {
       ).json()
       expect(adminList.data.some((row) => row.id === createdId)).toBe(true)
 
-      // (b) userB (empresa B) cannot touch A's producto
+      // (b) Catálogo global: userB (empresa B) SÍ puede ver/editar el producto de A
       expect(
         (await fetch(`${base}/api/productos/${createdId}`, { headers: userBS.headers })).status
-      ).toBe(403)
+      ).toBe(200)
       expect(
         (
           await fetch(`${base}/api/productos/${createdId}`, {
@@ -585,19 +593,19 @@ describeDb('global catalogs HTTP', () => {
             body: JSON.stringify({ nombre: 'hackeado' })
           })
         ).status
-      ).toBe(403)
+      ).toBe(200)
       expect(
         (
           await fetch(`${base}/api/productos?empresa_id=${empresaA.id}`, {
             headers: userBS.headers
           })
         ).status
-      ).toBe(403)
+      ).toBe(200)
 
       const listB = await (await fetch(`${base}/api/productos`, { headers: userBS.headers })).json()
-      expect(listB.data.every((row) => row.empresa_id === empresaB.id)).toBe(true)
+      expect(listB.data.some((row) => row.id === createdId)).toBe(true)
 
-      // (c) unassigned user: empty opciones + empty list + create blocked
+      // (c) unassigned user: empresas/opciones vacío (scope propio), pero catálogo global sí lista/crea
       const opsNone = await (
         await fetch(`${base}/api/empresas/opciones`, { headers: noneS.headers })
       ).json()
@@ -605,21 +613,20 @@ describeDb('global catalogs HTTP', () => {
       const listNone = await (
         await fetch(`${base}/api/productos`, { headers: noneS.headers })
       ).json()
-      expect(listNone.data).toEqual([])
+      expect(listNone.data.length).toBeGreaterThan(0)
       expect(
         (
           await fetch(`${base}/api/productos`, {
             method: 'POST',
             headers: noneS.headers,
             body: JSON.stringify({
-              empresa_id: empresaA.id,
               nombre: `X ${suffix}`,
               unidad_medida_id: 1,
               clasificacion: 'P'
             })
           })
         ).status
-      ).toBe(403)
+      ).toBe(201)
 
       // (d) duplicate SKU same empresa -> 409
       const dupSku = await fetch(`${base}/api/productos`, {
@@ -673,9 +680,10 @@ describeDb('global catalogs HTTP', () => {
         (await fetch(`${base}/api/centros-costos/${centroA2.id}`, { headers: centroBS.headers }))
           .status
       ).toBe(403)
+      // Servicios globales: otro usuario/empresa sí puede consultarlo
       expect(
         (await fetch(`${base}/api/servicios/${servA.id}`, { headers: servBS.headers })).status
-      ).toBe(403)
+      ).toBe(200)
 
       // (g) almacén predeterminado: solo uno por empresa; el nuevo limpia al anterior
       const almDef1 = await fetch(`${base}/api/almacenes`, {
@@ -815,16 +823,15 @@ describeDb('global catalogs HTTP', () => {
         await fetch(`${base}/api/productos/opciones`, { headers: cotS })
       ).json()
       expect(prodOps.data[0]).toHaveProperty('unidad_medida_id')
-      // Filtro por empresa: solo devuelve filas de esa empresa
+      expect(prodOps.data[0]).not.toHaveProperty('empresa')
+      // Catálogo global: el parámetro empresa_id se ignora, devuelve todas las opciones
       const prodOpsFiltradas = await (
-        await fetch(`${base}/api/productos/opciones?empresa_id=${prodOps.data[0].empresa.id}`, {
+        await fetch(`${base}/api/productos/opciones?empresa_id=999999`, {
           headers: cotS
         })
       ).json()
       expect(prodOpsFiltradas.data.length).toBeGreaterThan(0)
-      expect(prodOpsFiltradas.data.every((p) => p.empresa.id === prodOps.data[0].empresa.id)).toBe(
-        true
-      )
+      expect(prodOpsFiltradas.data.length).toBe(prodOps.data.length)
       // solicitudes consume empresas/opciones
       expect((await fetch(`${base}/api/empresas/opciones`, { headers: solS })).status).toBe(200)
       // pagos (solo su permiso) consume proveedores, monedas y empresas

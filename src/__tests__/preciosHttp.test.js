@@ -16,7 +16,6 @@ import { Usuario } from '../models/usuarios.js'
 import { Empresa } from '../models/empresas.js'
 import { UsuarioEmpresa } from '../models/usuario_empresas.js'
 import { Proveedor } from '../models/proveedores.js'
-import { ProveedorProducto } from '../models/proveedor_productos.js'
 import { ProveedorServicio } from '../models/proveedor_servicios.js'
 import { Producto } from '../models/productos.js'
 import { Servicio } from '../models/servicios.js'
@@ -205,19 +204,19 @@ describeDb('precios proveedor HTTP', () => {
         ).status
       ).toBe(403)
 
-      // 3) adding a producto of empresa B (not assigned to admin) -> 403
+      // 3) Catálogo global: agregar producto de otra empresa -> 201
       const crossEmpresa = await fetch(rowsUrl, {
         method: 'POST',
         headers: adminS.headers,
         body: JSON.stringify({ producto_id: productoB.id })
       })
-      expect(crossEmpresa.status).toBe(403)
+      expect(crossEmpresa.status).toBe(201)
 
-      // 4) unassigned user: options empty + add blocked
+      // 4) unassigned user: opciones globales sí listan; agregar precio sigue bloqueado por permiso de ruta
       const opsNone = await (
         await fetch(`${base}/api/productos/opciones`, { headers: noneS.headers })
       ).json()
-      expect(opsNone.data).toEqual([])
+      expect(opsNone.data.length).toBeGreaterThan(0)
       expect(
         (
           await fetch(rowsUrl, {
@@ -247,7 +246,6 @@ describeDb('precios proveedor HTTP', () => {
       expect(Object.keys(ops.data[0]).sort()).toEqual([
         'controla_inventario',
         'descripcion',
-        'empresa',
         'id',
         'nombre',
         'sku',
@@ -294,19 +292,12 @@ describeDb('precios proveedor HTTP', () => {
         ).status
       ).toBe(200)
 
-      // I9) listados con scope de empresa: filas de otra empresa invisibles
-      await ProveedorProducto.create({
-        proveedor_id: proveedor.id,
-        producto_id: productoB.id,
-        precio_unitario: 99,
-        moneda: 'MXN'
-      })
+      // I9) Catálogo global: los listados ya no filtran por empresa del producto/servicio
       const cotizadorScopedList = await fetch(rowsUrl, { headers: cotS.headers })
-      expect((await cotizadorScopedList.json()).data.map((row) => row.producto_id)).toEqual([
-        productoA.id
-      ])
+      expect((await cotizadorScopedList.json()).data.map((row) => row.producto_id)).toEqual(
+        expect.arrayContaining([productoA.id, productoB.id])
+      )
       const servicioB = await Servicio.create({
-        empresa_id: empresaB.id,
         nombre: `Serv Prec B ${suffix}`
       })
       await ProveedorServicio.create({
@@ -317,34 +308,36 @@ describeDb('precios proveedor HTTP', () => {
       })
 
       const listA = await (await fetch(rowsUrl, { headers: provS.headers })).json()
-      expect(listA.data).toHaveLength(1)
-      expect(listA.data.every((r) => r.producto.empresa_id === empresaA.id)).toBe(true)
+      expect(listA.data.map((r) => r.producto_id)).toEqual(
+        expect.arrayContaining([productoA.id, productoB.id])
+      )
 
       const provNoEmpS = await login(provNoEmpresa)
       const listNoEmp = await (await fetch(rowsUrl, { headers: provNoEmpS.headers })).json()
-      expect(listNoEmp.data).toHaveLength(0)
+      expect(listNoEmp.data.length).toBeGreaterThan(0)
 
       const servListA = await (
         await fetch(`${base}/api/proveedores/${proveedor.id}/servicios`, {
           headers: provS.headers
         })
       ).json()
-      expect(servListA.data).toHaveLength(1)
-      expect(servListA.data.every((r) => r.servicio.empresa_id === empresaA.id)).toBe(true)
+      expect(servListA.data.map((r) => r.servicio_id)).toEqual(
+        expect.arrayContaining([servicioA.id, servicioB.id])
+      )
 
-      // M16: PATCH/DELETE cross-empresa ->403; fila inexistente ->404
+      // M16: PATCH/DELETE cross-empresa permitidos (catálogo global); fila inexistente ->404
       const provBS = await login(provB)
       const crossPatch = await fetch(`${rowsUrl}/${productoA.id}`, {
         method: 'PATCH',
         headers: provBS.headers,
         body: JSON.stringify({ precio_unitario: 1 })
       })
-      expect(crossPatch.status).toBe(403)
+      expect(crossPatch.status).toBe(200)
       const crossDel = await fetch(`${rowsUrl}/${productoA.id}`, {
         method: 'DELETE',
         headers: provBS.headers
       })
-      expect(crossDel.status).toBe(403)
+      expect(crossDel.status).toBe(200)
       const missingRow = await fetch(`${rowsUrl}/999999`, {
         method: 'PATCH',
         headers: provS.headers,

@@ -170,9 +170,8 @@ const assertRepartoValido = async (reparto, empresaId) => {
   }
 }
 
-// T1: todo renglón referenciado debe ser catálogo ACTIVO de la empresa de la solicitud
-// (paridad con triggers trg_concepto_catalogo_bi/bu del schema)
-const assertCatalogoPropio = async (conceptos, empresaId) => {
+// Catálogos globales: todo renglón referenciado debe ser producto/servicio ACTIVO (sin importar empresa)
+const assertCatalogoPropio = async (conceptos, _empresaId) => {
   const productoIds = [
     ...new Set(
       conceptos
@@ -191,18 +190,18 @@ const assertCatalogoPropio = async (conceptos, empresaId) => {
   ]
   if (productoIds.length) {
     const encontrados = await Producto.count({
-      where: { id: productoIds, empresa_id: empresaId, activo: true }
+      where: { id: productoIds, activo: true }
     })
     if (encontrados !== productoIds.length) {
-      throw new ValidationError('El producto no esta activo o no pertenece a la empresa')
+      throw new ValidationError('El producto no esta activo o no existe')
     }
   }
   if (servicioIds.length) {
     const encontrados = await Servicio.count({
-      where: { id: servicioIds, empresa_id: empresaId, activo: true }
+      where: { id: servicioIds, activo: true }
     })
     if (encontrados !== servicioIds.length) {
-      throw new ValidationError('El servicio no esta activo o no pertenece a la empresa')
+      throw new ValidationError('El servicio no esta activo o no existe')
     }
   }
 }
