@@ -419,7 +419,16 @@ export async function updateSolicitud(id, data, userId) {
     : (data.proveedor_id ?? solicitud.proveedor_id ?? null)
   if (!requiereCotizacion) {
     await assertProveedorDirecta(proveedorId)
-    if (data.conceptos) assertPreciosDirecta(data.conceptos)
+    if (data.conceptos) {
+      assertPreciosDirecta(data.conceptos)
+    } else {
+      // Cambio a directa sin enviar conceptos: validar los precios ya guardados (> 0)
+      const guardados = await ConceptoSolicitud.findAll({
+        where: { solicitud_id: id },
+        attributes: ['precio_estimado']
+      })
+      assertPreciosDirecta(guardados)
+    }
   }
   const temporadaId = data.temporada_id ?? solicitud.temporada_id ?? null
   await assertTemporadaActiva(temporadaId)

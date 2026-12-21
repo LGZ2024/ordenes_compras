@@ -428,6 +428,37 @@ describeDb('solicitudes HTTP', () => {
       const sinPrecioBody = (await conCotizacionSinPrecio.json()).data
       expect(sinPrecioBody.conceptos[0].distribuciones).toHaveLength(2)
       expect(Number(sinPrecioBody.conceptos[0].distribuciones[0].porcentaje)).toBe(60)
+      // Con cotización precio 0 es válido (>=0), pero al pasarla a directa sin conceptos debe rechazarse (>0)
+      const precioCeroRes = await fetch(`${base}/api/solicitudes`, {
+        method: 'POST',
+        headers: userS.headers,
+        body: buildCreate({
+          descripcion: `Sol E2E precio cero ${suffix}`,
+          conceptos: [
+            {
+              descripcion: 'Precio cero con cotizacion',
+              tipo_concepto: 'producto',
+              producto_id: producto.id,
+              cantidad: 1,
+              precio_estimado: 0
+            }
+          ]
+        })
+      })
+      expect(precioCeroRes.status).toBe(201)
+      const precioCeroId = (await precioCeroRes.json()).data.id
+      const aDirectaSinPrecio = await fetch(`${base}/api/solicitudes/${precioCeroId}`, {
+        method: 'PATCH',
+        headers: userS.headers,
+        body: JSON.stringify({
+          requiere_cotizacion: false,
+          proveedor_id: proveedorSol.id,
+          metodo_pago: 'transferencia',
+          condicion_pago_id: condicionSol.id,
+          moneda: 'MXN'
+        })
+      })
+      expect(aDirectaSinPrecio.status).toBe(400)
       const aprobarSinPrecio = await fetch(`${base}/api/solicitudes/${sinPrecioBody.id}/aprobar`, {
         method: 'POST',
         headers: aprS.headers

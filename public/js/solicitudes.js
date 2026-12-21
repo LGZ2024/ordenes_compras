@@ -417,6 +417,7 @@
     if (proveedorSelect) proveedorSelect.required = directa
     document.querySelectorAll('#solicitud-conceptos [data-con-precio]').forEach((input) => {
       input.required = directa
+      input.min = directa ? '0.0001' : '0'
       input.placeholder = directa ? 'Precio *' : 'Precio est.'
     })
     document.querySelectorAll('[data-con-impuestos]').forEach((box) => {

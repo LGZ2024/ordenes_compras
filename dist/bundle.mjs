@@ -15225,7 +15225,18 @@ async function updateSolicitud(id, data, userId) {
   const proveedorId = requiereCotizacion ? null : data.proveedor_id ?? solicitud.proveedor_id ?? null;
   if (!requiereCotizacion) {
     await assertProveedorDirecta(proveedorId);
-    if (data.conceptos) assertPreciosDirecta(data.conceptos);
+    if (data.conceptos) {
+      assertPreciosDirecta(data.conceptos);
+    } else {
+      // Cambio a directa sin enviar conceptos: validar los precios ya guardados (> 0)
+      const guardados = await _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_3__/* .ConceptoSolicitud */ .i.findAll({
+        where: {
+          solicitud_id: id
+        },
+        attributes: ['precio_estimado']
+      });
+      assertPreciosDirecta(guardados);
+    }
   }
   const temporadaId = data.temporada_id ?? solicitud.temporada_id ?? null;
   await (0,_catalogs_services_temporadas_service_js__WEBPACK_IMPORTED_MODULE_16__/* .assertTemporadaActiva */ .qB)(temporadaId);
