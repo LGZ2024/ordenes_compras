@@ -54,9 +54,10 @@
           <label class="req">Empresa
             <select id="presupuesto-empresa" required></select>
           </label>
-          <label class="req"><span>Centro de costo <span class="help-tip" tabindex="0" aria-label="Ayuda centros de costo" data-tip="Puedes seleccionar uno o varios centros. Si son varios, el monto asignado se divide en partes iguales entre ellos.">?</span></span>
-            <select id="presupuesto-centro" required multiple size="5"></select>
-          </label>
+          <fieldset class="req" style="border:1px solid #ced4da;border-radius:6px;padding:8px 10px">
+            <legend style="font-size:0.85rem;font-weight:500">Centro de costo * <span class="help-tip" tabindex="0" aria-label="Ayuda centros de costo" data-tip="Marca uno o varios centros. Si marcas varios, el monto asignado se divide en partes iguales entre ellos.">?</span></legend>
+            <div id="presupuesto-centro" style="max-height:180px;overflow:auto;display:flex;flex-direction:column;gap:4px"></div>
+          </fieldset>
           <label class="req">Grupo
             <input type="text" id="presupuesto-grupo" maxlength="50" placeholder="Ej. A">
           </label>

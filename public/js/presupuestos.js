@@ -101,19 +101,33 @@
   }
 
   const fillCentros = async (empresaId) => {
-    const select = document.getElementById('presupuesto-centro')
+    const contenedor = document.getElementById('presupuesto-centro')
     if (!empresaId) {
-      select.innerHTML = ''
+      contenedor.innerHTML = ''
       return
     }
     const opciones = await readJson(
       await window.apiFetch(`/api/centros-costos/opciones?empresa_id=${empresaId}`)
     )
-    select.innerHTML = opciones.data
-      .map(
-        (c) => `<option value="${c.id}">${escapeHtml(c.clave)} — ${escapeHtml(c.nombre)}</option>`
-      )
-      .join('')
+    contenedor.innerHTML = opciones.data.length
+      ? opciones.data
+          .map(
+            (c) =>
+              `<label style="display:flex;align-items:center;gap:6px;font-weight:400"><input type="checkbox" data-centro-check value="${c.id}"> ${escapeHtml(c.clave)} — ${escapeHtml(c.nombre)}</label>`
+          )
+          .join('')
+      : '<span style="color:#6c757d;font-size:0.85rem">Sin centros de costo en esta empresa</span>'
+  }
+
+  const centrosSeleccionados = () =>
+    [...document.querySelectorAll('#presupuesto-centro input[data-centro-check]:checked')].map(
+      (input) => Number(input.value)
+    )
+
+  const setCentrosDeshabilitados = (deshabilitado) => {
+    document.querySelectorAll('#presupuesto-centro input[data-centro-check]').forEach((input) => {
+      input.disabled = deshabilitado
+    })
   }
 
   const openCreate = async () => {
@@ -130,6 +144,7 @@
     }
     const empresaId = await fillEmpresas()
     await fillCentros(empresaId)
+    setCentrosDeshabilitados(false)
     document.getElementById('presupuesto-anio').value = new Date().getFullYear()
     document.getElementById('presupuesto-mes').value = String(new Date().getMonth() + 1)
     dialog.showModal()
@@ -140,7 +155,10 @@
     document.getElementById('presupuesto-id').value = String(row.id)
     await fillEmpresas(row.empresa_id)
     await fillCentros(row.empresa_id)
-    document.getElementById('presupuesto-centro').value = String(row.centro_costo_id)
+    document.querySelectorAll('#presupuesto-centro input[data-centro-check]').forEach((input) => {
+      input.checked = Number(input.value) === Number(row.centro_costo_id)
+    })
+    setCentrosDeshabilitados(true)
     document.getElementById('presupuesto-anio').value = String(row.anio)
     document.getElementById('presupuesto-mes').value = String(row.mes)
     document.getElementById('presupuesto-monto').value = String(row.monto_asignado)
@@ -176,9 +194,7 @@
         )
         toast('Presupuesto actualizado')
       } else {
-        const centroIds = [...document.getElementById('presupuesto-centro').selectedOptions].map(
-          (o) => Number(o.value)
-        )
+        const centroIds = centrosSeleccionados()
         if (!centroIds.length) {
           toast('Selecciona al menos un centro de costo', false)
           return
