@@ -200,7 +200,11 @@ describeDb('global catalogs HTTP', () => {
       expect(unidadesData.length).toBeGreaterThanOrEqual(8)
       expect(Object.keys(unidadesData[0]).sort()).toEqual(['codigo', 'id', 'nombre'])
       const monedasData = (await monedasOps.json()).data
-      expect(monedasData.length).toBeGreaterThanOrEqual(4)
+      expect(monedasData.length).toBeGreaterThanOrEqual(1)
+      expect(monedasData.some((m) => m.codigo === 'MXN')).toBe(true)
+      expect(
+        monedasData.filter((m) => m.codigo !== 'MXN').every((m) => m.tipo_cambio_mxn != null)
+      ).toBe(true)
 
       // proveedores (global): permission + unique rfc
       expect((await fetch(`${base}/api/proveedores`, { headers: limitedS.headers })).status).toBe(
@@ -209,7 +213,10 @@ describeDb('global catalogs HTTP', () => {
       const prov = await fetch(`${base}/api/proveedores`, {
         method: 'POST',
         headers: adminS.headers,
-        body: JSON.stringify({ razon_social: `Prov E2E ${suffix}`, rfc: `RFC${suffix}` })
+        body: JSON.stringify({
+          razon_social: `Prov E2E ${suffix}`,
+          rfc: `ABC${String(suffix).slice(-6)}X1A`
+        })
       })
       expect(prov.status).toBe(201)
       // M14: audit columns creadas por el actor
@@ -286,7 +293,10 @@ describeDb('global catalogs HTTP', () => {
       const provDup = await fetch(`${base}/api/proveedores`, {
         method: 'POST',
         headers: adminS.headers,
-        body: JSON.stringify({ razon_social: `Prov Dup ${suffix}`, rfc: `RFC${suffix}` })
+        body: JSON.stringify({
+          razon_social: `Prov Dup ${suffix}`,
+          rfc: `ABC${String(suffix).slice(-6)}X1A`
+        })
       })
       expect(provDup.status).toBe(409)
       expect((await fetch(`${base}/api/proveedores`, { headers: adminS.headers })).status).toBe(200)
@@ -314,7 +324,12 @@ describeDb('global catalogs HTTP', () => {
       const monedaNoSimbolo = await fetch(`${base}/api/monedas`, {
         method: 'POST',
         headers: adminS.headers,
-        body: JSON.stringify({ codigo: 'XTS', nombre: `Moneda ${suffix}`, simbolo: null })
+        body: JSON.stringify({
+          codigo: 'XTS',
+          nombre: `Moneda ${suffix}`,
+          simbolo: null,
+          tipo_cambio_mxn: 3.5
+        })
       })
       expect(monedaNoSimbolo.status).toBe(201)
 
@@ -387,7 +402,11 @@ describeDb('global catalogs HTTP', () => {
       const monedaNueva = await fetch(`${base}/api/monedas`, {
         method: 'POST',
         headers: adminS.headers,
-        body: JSON.stringify({ codigo: 'QWZ', nombre: `Moneda Inactiva ${suffix}` })
+        body: JSON.stringify({
+          codigo: 'QWZ',
+          nombre: `Moneda Inactiva ${suffix}`,
+          tipo_cambio_mxn: 2.5
+        })
       })
       expect(monedaNueva.status).toBe(201)
       const monOff = await fetch(`${base}/api/monedas/QWZ`, {

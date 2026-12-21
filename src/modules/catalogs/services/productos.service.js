@@ -5,7 +5,23 @@ import { UnidadMedida } from '../../../models/unidades_medidas.js'
 import { parseListQuery } from '../../../shared/utils/listQuery.js'
 import { toConflict } from '../../../shared/utils/toConflict.js'
 import { assertEmpresaAsignada, empresaScope } from '../../../shared/utils/empresaAccess.js'
-import { NotFoundError } from '../../../shared/utils/CustomError.js'
+import { Moneda } from '../../../models/monedas.js'
+import { NotFoundError, ValidationError } from '../../../shared/utils/CustomError.js'
+
+const assertRefsActivas = async (data) => {
+  if (data.unidad_medida_id != null) {
+    const unidad = await UnidadMedida.findByPk(data.unidad_medida_id)
+    if (!unidad || !unidad.activo) {
+      throw new ValidationError('La unidad de medida no existe o está inactiva')
+    }
+  }
+  if (data.moneda) {
+    const moneda = await Moneda.findByPk(data.moneda)
+    if (!moneda || !moneda.activo) {
+      throw new ValidationError('La moneda no existe o está inactiva')
+    }
+  }
+}
 
 const productoInclude = [
   { model: Empresa, as: 'empresa', attributes: ['id', 'nombre'] },
@@ -50,6 +66,7 @@ export async function getProducto(id, userId) {
 
 export async function createProducto(data, userId) {
   await assertEmpresaAsignada(data.empresa_id, userId)
+  await assertRefsActivas(data)
   try {
     const producto = await Producto.create(data)
     return getProducto(producto.id, userId)
@@ -59,6 +76,7 @@ export async function createProducto(data, userId) {
 }
 
 export async function updateProducto(id, data, userId) {
+  await assertRefsActivas(data)
   const producto = await getProducto(id, userId)
   if (data.empresa_id !== undefined) {
     await assertEmpresaAsignada(data.empresa_id, userId)

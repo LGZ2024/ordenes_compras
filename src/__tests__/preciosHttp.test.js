@@ -246,6 +246,7 @@ describeDb('precios proveedor HTTP', () => {
       ).json()
       expect(Object.keys(ops.data[0]).sort()).toEqual([
         'controla_inventario',
+        'descripcion',
         'empresa',
         'id',
         'nombre',

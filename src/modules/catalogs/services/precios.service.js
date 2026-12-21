@@ -5,7 +5,13 @@ import { Producto } from '../../../models/productos.js'
 import { Servicio } from '../../../models/servicios.js'
 import { toConflict } from '../../../shared/utils/toConflict.js'
 import { assertEmpresaAsignada, empresaIdsDeUsuario } from '../../../shared/utils/empresaAccess.js'
-import { NotFoundError } from '../../../shared/utils/CustomError.js'
+import { NotFoundError, ValidationError } from '../../../shared/utils/CustomError.js'
+
+const assertProveedorActivo = async (proveedorId) => {
+  const proveedor = await assertProveedor(proveedorId)
+  if (!proveedor.activo) throw new ValidationError('El proveedor está inactivo')
+  return proveedor
+}
 
 const productoInclude = [
   { model: Producto, as: 'producto', attributes: ['id', 'sku', 'nombre', 'empresa_id'] }
@@ -35,9 +41,10 @@ export async function listPrecioProductos(proveedorId, userId) {
 }
 
 export async function addPrecioProducto(proveedorId, data, userId) {
-  await assertProveedor(proveedorId)
+  await assertProveedorActivo(proveedorId)
   const producto = await Producto.findByPk(data.producto_id)
   if (!producto) throw new NotFoundError('Producto no encontrado', { id: data.producto_id })
+  if (!producto.activo) throw new ValidationError('El producto está inactivo')
   await assertEmpresaAsignada(producto.empresa_id, userId)
   try {
     return await ProveedorProducto.create({ ...data, proveedor_id: proveedorId })
@@ -98,9 +105,10 @@ export async function listPrecioServicios(proveedorId, userId) {
 }
 
 export async function addPrecioServicio(proveedorId, data, userId) {
-  await assertProveedor(proveedorId)
+  await assertProveedorActivo(proveedorId)
   const servicio = await Servicio.findByPk(data.servicio_id)
   if (!servicio) throw new NotFoundError('Servicio no encontrado', { id: data.servicio_id })
+  if (!servicio.activo) throw new ValidationError('El servicio está inactivo')
   await assertEmpresaAsignada(servicio.empresa_id, userId)
   try {
     return await ProveedorServicio.create({ ...data, proveedor_id: proveedorId })

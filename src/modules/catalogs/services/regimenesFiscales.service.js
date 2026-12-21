@@ -1,5 +1,8 @@
 import { Op } from 'sequelize'
 import { RegimenFiscal } from '../../../models/regimenes_fiscales.js'
+import { Proveedor } from '../../../models/proveedores.js'
+import { Empresa } from '../../../models/empresas.js'
+import { FacturaProveedor } from '../../../models/facturas_proveedor.js'
 import { parseListQuery } from '../../../shared/utils/listQuery.js'
 import { toConflict } from '../../../shared/utils/toConflict.js'
 import { NotFoundError, ValidationError } from '../../../shared/utils/CustomError.js'
@@ -50,6 +53,20 @@ export async function createRegimenFiscal(data) {
 
 export async function updateRegimenFiscal(id, data) {
   const regimen = await getRegimenFiscal(id)
+  const cambiaIdentidad =
+    (data.codigo !== undefined && data.codigo !== regimen.codigo) ||
+    (data.tipo_persona !== undefined && data.tipo_persona !== regimen.tipo_persona)
+  if (cambiaIdentidad) {
+    const [enProveedores, enEmpresas, enFacturasEmisor, enFacturasReceptor] = await Promise.all([
+      Proveedor.count({ where: { regimen_fiscal_id: regimen.id } }),
+      Empresa.count({ where: { regimen_fiscal_id: regimen.id } }),
+      FacturaProveedor.count({ where: { regimen_fiscal_emisor_id: regimen.id } }),
+      FacturaProveedor.count({ where: { regimen_fiscal_receptor_id: regimen.id } })
+    ])
+    if (enProveedores + enEmpresas + enFacturasEmisor + enFacturasReceptor > 0) {
+      throw new ValidationError('El régimen fiscal está en uso; no se puede cambiar código ni tipo')
+    }
+  }
   Object.assign(regimen, data)
   regimen.updated_at = new Date()
   try {

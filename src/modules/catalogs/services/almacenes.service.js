@@ -1,10 +1,11 @@
 import { Op } from 'sequelize'
+import sequelize from '../../../db/db.js'
 import { Almacen } from '../../../models/almacenes.js'
 import { Empresa } from '../../../models/empresas.js'
 import { parseListQuery } from '../../../shared/utils/listQuery.js'
 import { toConflict } from '../../../shared/utils/toConflict.js'
 import { assertEmpresaAsignada, empresaScope } from '../../../shared/utils/empresaAccess.js'
-import { NotFoundError } from '../../../shared/utils/CustomError.js'
+import { NotFoundError, ValidationError } from '../../../shared/utils/CustomError.js'
 
 const almacenInclude = [{ model: Empresa, as: 'empresa', attributes: ['id', 'nombre'] }]
 
@@ -44,18 +45,24 @@ export async function getAlmacen(id, userId) {
   return almacen
 }
 
-const limpiarDefaultsOtros = async (empresaId, exceptoId) => {
+const limpiarDefaultsOtros = async (empresaId, exceptoId, transaction) => {
   await Almacen.update(
     { es_default: false },
-    { where: { empresa_id: empresaId, id: { [Op.ne]: exceptoId } } }
+    { where: { empresa_id: empresaId, id: { [Op.ne]: exceptoId } }, transaction }
   )
 }
 
 export async function createAlmacen(data, userId) {
   await assertEmpresaAsignada(data.empresa_id, userId)
+  if (data.es_default && data.activo === false) {
+    throw new ValidationError('Un almacén inactivo no puede ser el default')
+  }
   try {
-    const almacen = await Almacen.create(data)
-    if (data.es_default) await limpiarDefaultsOtros(data.empresa_id, almacen.id)
+    const almacen = await sequelize.transaction(async (transaction) => {
+      const creado = await Almacen.create(data, { transaction })
+      if (data.es_default) await limpiarDefaultsOtros(data.empresa_id, creado.id, transaction)
+      return creado
+    })
     return getAlmacen(almacen.id, userId)
   } catch (error) {
     throw toConflict(error, 'El código de almacén ya existe para esta empresa')
@@ -67,13 +74,19 @@ export async function updateAlmacen(id, data, userId) {
   if (data.empresa_id !== undefined) {
     await assertEmpresaAsignada(data.empresa_id, userId)
   }
-  Object.assign(almacen, data)
-  almacen.updated_at = new Date()
+  const activoEfectivo = data.activo ?? almacen.activo
+  if (data.es_default === true && !activoEfectivo) {
+    throw new ValidationError('Un almacén inactivo no puede ser el default')
+  }
   try {
-    await almacen.save()
-    if (data.es_default === true) {
-      await limpiarDefaultsOtros(almacen.empresa_id, almacen.id)
-    }
+    await sequelize.transaction(async (transaction) => {
+      Object.assign(almacen, data)
+      almacen.updated_at = new Date()
+      await almacen.save({ transaction })
+      if (data.es_default === true) {
+        await limpiarDefaultsOtros(almacen.empresa_id, almacen.id, transaction)
+      }
+    })
     return getAlmacen(id, userId)
   } catch (error) {
     throw toConflict(error, 'El código de almacén ya existe para esta empresa')
@@ -93,6 +106,7 @@ export async function almacenesOpciones(userId, empresaId) {
 export async function deactivateAlmacen(id, userId) {
   const almacen = await getAlmacen(id, userId)
   almacen.activo = false
+  almacen.es_default = false
   almacen.updated_at = new Date()
   await almacen.save()
   return almacen

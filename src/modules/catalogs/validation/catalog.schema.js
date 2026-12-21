@@ -1,20 +1,36 @@
 import { z } from 'zod'
 import { idSchema, requireAtLeastOneKey } from '../../users/validation/common.schema.js'
 
-export const createMonedaSchema = z.object({
-  codigo: z
-    .string()
-    .trim()
-    .regex(/^[A-Z]{3}$/, 'Debe ser de3 letras mayúsculas'),
-  nombre: z.string().trim().min(1).max(80),
-  simbolo: z.string().trim().max(8).nullable().optional(),
-  tipo_cambio_mxn: z.number().gt(0).nullable().optional(),
-  decimales: z.number().int().min(0).max(4).optional(),
-  activo: z.boolean().optional()
-})
+export const createMonedaSchema = z
+  .object({
+    codigo: z
+      .string()
+      .trim()
+      .regex(/^[A-Z]{3}$/, 'Debe ser de3 letras mayúsculas'),
+    nombre: z.string().trim().min(1).max(80),
+    simbolo: z.string().trim().max(8).nullable().optional(),
+    tipo_cambio_mxn: z.number().gt(0).nullable().optional(),
+    decimales: z.number().int().min(0).max(4).optional(),
+    activo: z.boolean().optional()
+  })
+  .refine((data) => data.codigo === 'MXN' || data.tipo_cambio_mxn != null, {
+    message: 'tipo_cambio_mxn es requerido para monedas distintas de MXN',
+    path: ['tipo_cambio_mxn']
+  })
 
-export const updateMonedaSchema = createMonedaSchema
-  .partial()
+export const updateMonedaSchema = z
+  .object({
+    codigo: z
+      .string()
+      .trim()
+      .regex(/^[A-Z]{3}$/, 'Debe ser de3 letras mayúsculas')
+      .optional(),
+    nombre: z.string().trim().min(1).max(80).optional(),
+    simbolo: z.string().trim().max(8).nullable().optional(),
+    tipo_cambio_mxn: z.number().gt(0).nullable().optional(),
+    decimales: z.number().int().min(0).max(4).optional(),
+    activo: z.boolean().optional()
+  })
   .refine(requireAtLeastOneKey, { message: 'Debe enviar al menos un campo' })
 
 export const createRegimenFiscalSchema = z.object({
@@ -82,6 +98,7 @@ export const createProductoSchema = z.object({
 })
 
 export const updateProductoSchema = createProductoSchema
+  .omit({ empresa_id: true })
   .partial()
   .refine(requireAtLeastOneKey, { message: 'Debe enviar al menos un campo' })
 
@@ -100,6 +117,7 @@ export const createServicioSchema = z.object({
 })
 
 export const updateServicioSchema = createServicioSchema
+  .omit({ empresa_id: true })
   .partial()
   .refine(requireAtLeastOneKey, { message: 'Debe enviar al menos un campo' })
 
@@ -112,6 +130,7 @@ export const createAlmacenSchema = z.object({
 })
 
 export const updateAlmacenSchema = createAlmacenSchema
+  .omit({ empresa_id: true })
   .partial()
   .refine(requireAtLeastOneKey, { message: 'Debe enviar al menos un campo' })
 
@@ -123,16 +142,22 @@ export const createCentroCostoSchema = z.object({
 })
 
 export const updateCentroCostoSchema = createCentroCostoSchema
+  .omit({ empresa_id: true })
   .partial()
   .refine(requireAtLeastOneKey, { message: 'Debe enviar al menos un campo' })
 
 export const createProveedorSchema = z.object({
   razon_social: z.string().trim().min(1).max(200),
   nombre_comercial: z.string().trim().max(200).nullable().optional(),
-  rfc: z.string().trim().max(20).nullable().optional(),
+  rfc: z
+    .string()
+    .trim()
+    .regex(/^[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}$/, 'El RFC no tiene formato válido')
+    .nullable()
+    .optional(),
   contacto: z.string().trim().max(150).nullable().optional(),
   telefono: z.string().trim().max(30).nullable().optional(),
-  correo: z.string().trim().max(150).nullable().optional(),
+  correo: z.string().trim().email().max(150).nullable().optional(),
   direccion: z.string().trim().max(250).nullable().optional(),
   ciudad: z.string().trim().max(100).nullable().optional(),
   estado: z.string().trim().max(100).nullable().optional(),

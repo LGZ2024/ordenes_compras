@@ -66,8 +66,17 @@ export async function getProveedor(id) {
   return proveedor
 }
 
+const assertCondicionActiva = async (condicionPagoId) => {
+  if (condicionPagoId == null) return
+  const condicion = await CondicionPago.findByPk(condicionPagoId)
+  if (!condicion || !condicion.activo) {
+    throw new ValidationError('La condición de pago no existe o está inactiva')
+  }
+}
+
 export async function createProveedor(data, userId) {
   await assertRegimenFiscalActivo(data.regimen_fiscal_id)
+  await assertCondicionActiva(data.condicion_pago_id)
   try {
     const proveedor = await Proveedor.create({ ...data, created_by: userId ?? null })
     return getProveedor(proveedor.id)
@@ -78,6 +87,7 @@ export async function createProveedor(data, userId) {
 
 export async function updateProveedor(id, data, userId) {
   await assertRegimenFiscalActivo(data.regimen_fiscal_id)
+  if (data.condicion_pago_id !== undefined) await assertCondicionActiva(data.condicion_pago_id)
   const proveedor = await getProveedor(id)
   Object.assign(proveedor, data)
   proveedor.updated_at = new Date()
@@ -94,7 +104,8 @@ export async function deactivateProveedor(id, userId) {
   const proveedor = await getProveedor(id)
   proveedor.activo = false
   proveedor.updated_at = new Date()
-  if (userId !== undefined) proveedor.deleted_by = userId
+  proveedor.deleted_by = null
+  if (userId !== undefined) proveedor.updated_by = userId
   await proveedor.save()
   return proveedor
 }
@@ -156,7 +167,12 @@ export async function subirAnexoProveedor(id, archivo, userId) {
   proveedor.anexo_mime = detectado.mime
   proveedor.updated_at = new Date()
   if (userId !== undefined) proveedor.updated_by = userId
-  await proveedor.save()
+  try {
+    await proveedor.save()
+  } catch (error) {
+    await borrarArchivo(guardado.rutaAbsoluta)
+    throw error
+  }
   if (rutaAnterior && rutaAnterior !== guardado.rutaAbsoluta) await borrarArchivo(rutaAnterior)
   return getProveedor(id)
 }

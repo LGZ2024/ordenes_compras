@@ -46,6 +46,9 @@ export async function resolverMonedaYTipoCambio(codigo) {
 
 export async function createMoneda(data) {
   if (data.codigo === 'MXN') data.tipo_cambio_mxn = 1
+  else if (!(Number(data.tipo_cambio_mxn) > 0)) {
+    throw new ValidationError('tipo_cambio_mxn es requerido para monedas distintas de MXN')
+  }
   try {
     return await Moneda.create(data)
   } catch (error) {
@@ -60,6 +63,9 @@ export async function updateMoneda(codigo, data) {
   }
   delete data.codigo
   if (moneda.codigo === 'MXN') data.tipo_cambio_mxn = 1
+  else if (data.tipo_cambio_mxn === null) {
+    throw new ValidationError('tipo_cambio_mxn es requerido para monedas distintas de MXN')
+  }
   Object.assign(moneda, data)
   try {
     await moneda.save()
@@ -70,6 +76,9 @@ export async function updateMoneda(codigo, data) {
 }
 
 export async function deactivateMoneda(codigo) {
+  if (String(codigo).toUpperCase() === 'MXN') {
+    throw new ValidationError('La moneda MXN no se puede desactivar')
+  }
   const moneda = await getMoneda(codigo)
   moneda.activo = false
   await moneda.save()
@@ -78,7 +87,10 @@ export async function deactivateMoneda(codigo) {
 
 export async function monedasOpciones() {
   return Moneda.findAll({
-    where: { activo: true },
+    where: {
+      activo: true,
+      [Op.or]: [{ codigo: 'MXN' }, { tipo_cambio_mxn: { [Op.ne]: null } }]
+    },
     order: [['codigo', 'ASC']],
     attributes: ['codigo', 'nombre', 'simbolo', 'tipo_cambio_mxn']
   })

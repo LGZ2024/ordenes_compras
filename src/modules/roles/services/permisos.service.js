@@ -137,6 +137,7 @@ export async function deletePermiso(id) {
       throw new ConflictError('No puedes eliminar un permiso asignado a un rol')
     }
 
+    await PermisoAccion.destroy({ where: { permiso_id: permiso.id }, transaction })
     await permiso.destroy({ transaction })
   })
 }
