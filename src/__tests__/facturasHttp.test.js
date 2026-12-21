@@ -21,6 +21,7 @@ import { HistorialEstado } from '../models/historial_estados.js'
 import { PresupuestoCentroCosto } from '../models/presupuestos_centro_costo.js'
 import { MovimientoPresupuesto } from '../models/movimientos_presupuesto.js'
 import { OrdenCompra } from '../models/ordenes_compra.js'
+import { Proveedor } from '../models/proveedores.js'
 import { RegimenFiscal } from '../models/regimenes_fiscales.js'
 
 const describeDb = process.env.RUN_DB_TESTS === '1' ? describe : describe.skip
@@ -374,9 +375,7 @@ describeDb('facturas HTTP', () => {
   it('enviar sin lineas o superando lo recibido devuelve 400', async () => {
     const headers = await login(fixture.usuarioGestion)
     const vacia = await crear(headers, folioUnico(), { conceptos: [] })
-    expect(vacia.status).toBe(201)
-    const envioVacio = await req('POST', `/api/facturas/${vacia.body.data.id}/enviar`, headers)
-    expect(envioVacio.status).toBe(400)
+    expect(vacia.status).toBe(400)
 
     const headersParcial = await login(parcialFixture.usuarioGestion)
     const excedeRecibido = await req('POST', '/api/facturas', headersParcial, {
@@ -395,13 +394,7 @@ describeDb('facturas HTTP', () => {
         }
       ]
     })
-    expect(excedeRecibido.status).toBe(201)
-    const envio = await req(
-      'POST',
-      `/api/facturas/${excedeRecibido.body.data.id}/enviar`,
-      headersParcial
-    )
-    expect(envio.status).toBe(400)
+    expect(excedeRecibido.status).toBe(400)
   })
 
   it('enviar factura valida cambia a pendiente_revision y escribe historial UUID', async () => {
@@ -574,20 +567,9 @@ describeDb('facturas HTTP', () => {
         { concepto_orden_id: fx.conceptoOrden.id, cantidad: 5, precio_unitario: 100 }
       ])
     )
-    expect(second.status).toBe(201)
-    // cap acumulativo en enviar: aprobada6 + esta5 > recibido10 ->400 (ya no llega a aprobar)
-    const secondSend = await req('POST', `/api/facturas/${second.body.data.id}/enviar`, gestion)
-    expect(secondSend.status).toBe(400)
-    expect(secondSend.body.message).toContain('acumulada')
-
-    const secondId = second.body.data.id
-    const over = await req('POST', `/api/facturas/${secondId}/aprobar`, aprobador)
-    expect(over.status).toBe(409)
-
-    const factura = await FacturaProveedor.findByPk(secondId)
-    expect(factura.estado).toBe('borrador')
-    expect(factura.revisado_por).toBeNull()
-    expect(factura.fecha_revision).toBeNull()
+    // cap acumulativo al crear: aprobada6 + esta5 > pendiente4 ->400
+    expect(second.status).toBe(400)
+    expect(second.body.message).toContain('pendiente')
     const presupuesto = await presupuestoDe(fx)
     expect(Number(presupuesto.monto_comprometido)).toBe(580)
     expect(Number(presupuesto.monto_real)).toBe(696)
@@ -596,11 +578,6 @@ describeDb('facturas HTTP', () => {
         where: { orden_compra_id: fx.orden.id, tipo: 'comprometido_a_real' }
       })
     ).toBe(1)
-    expect(
-      await HistorialEstado.count({
-        where: { entidad_uuid: secondId, estado_nuevo: 'aprobada' }
-      })
-    ).toBe(0)
   })
 
   it('revierte aprobacion cuando el monto real excede compromiso y disponible', async () => {
@@ -716,11 +693,20 @@ describeDb('facturas HTTP', () => {
       return req('POST', `/api/facturas/${created.body.data.id}/enviar`, gestion)
     }
 
-    // recibido = 10 (fixture): 6 + 6 superaría el cap acumulado
+    // recibido = 10 (fixture): 6 + 6 superaría el cap acumulado (al crear ya rechaza)
     expect((await crearYEnviar(6)).status).toBe(200)
-    const segunda = await crearYEnviar(6)
-    expect(segunda.status).toBe(400)
-    expect(segunda.body.message).toContain('acumulada')
+    const segundaCrear = await req('POST', '/api/facturas', gestion, {
+      empresa_id: fx.empresa.id,
+      proveedor_id: fx.proveedor.id,
+      orden_compra_id: fx.orden.id,
+      serie: 'FAC',
+      folio: folioUnico(),
+      fecha_emision: '2026-12-10',
+      fecha_vencimiento: '2026-12-20',
+      conceptos: [{ concepto_orden_id: fx.conceptoOrden.id, cantidad: 6, precio_unitario: 100 }]
+    })
+    expect(segundaCrear.status).toBe(400)
+    expect(segundaCrear.body.message).toContain('pendiente')
   })
 
   it('permite cancelar en borrador, pendiente y rechazada; bloquea aprobada y transiciones invalidas', async () => {
@@ -924,10 +910,10 @@ describeDb('facturas HTTP', () => {
     const creada = await crear(headers)
     expect(creada.status).toBe(201)
     const facturaId = creada.body.data.id
-    await FacturaProveedor.update(
-      { proveedor_id: fixture.proveedor.id + 999999 },
-      { where: { id: facturaId } }
-    )
+    const proveedorAjeno = await Proveedor.create({
+      razon_social: `Prov Ajeno ${fixture.suffix}`
+    })
+    await FacturaProveedor.update({ proveedor_id: proveedorAjeno.id }, { where: { id: facturaId } })
     const patch = await req('PATCH', `/api/facturas/${facturaId}`, headers, { serie: 'FAC' })
     expect(patch.status).toBe(200)
     const alineada = await FacturaProveedor.findByPk(facturaId)

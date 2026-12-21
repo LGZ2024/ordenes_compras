@@ -15,6 +15,14 @@ import { assertEmpresaAsignada, empresaScope } from '../../../shared/utils/empre
 import { toConflict } from '../../../shared/utils/toConflict.js'
 import { resolverMonedaYTipoCambio } from '../../catalogs/services/monedas.service.js'
 import { asegurarPrecioReferenciaProveedor } from '../../catalogs/services/proveedores.service.js'
+
+const assertCondicionActivaSiExiste = async (condicionPagoId) => {
+  if (condicionPagoId == null) return
+  const condicion = await CondicionPago.findByPk(condicionPagoId)
+  if (!condicion || !condicion.activo) {
+    throw new ValidationError('La condición de pago no existe o está inactiva')
+  }
+}
 import { ConflictError, NotFoundError, ValidationError } from '../../../shared/utils/CustomError.js'
 
 const round4 = (value) => Number(value.toFixed(4))
@@ -203,6 +211,7 @@ export async function createCotizacion(data, userId) {
   const proveedor = await Proveedor.findByPk(data.proveedor_id)
   if (!proveedor) throw new NotFoundError('Proveedor no encontrado', { id: data.proveedor_id })
   if (!proveedor.activo) throw new ValidationError('El proveedor está inactivo')
+  await assertCondicionActivaSiExiste(data.condicion_pago_id)
 
   const { tipo_cambio_mxn: tipoCambio } = await resolverMonedaYTipoCambio(data.moneda || 'MXN')
   const moneda = String(data.moneda || 'MXN')
@@ -378,6 +387,11 @@ export async function nuevaVersionCotizacion(id, userId) {
           base: Number(imp.base)
         }))
       }))
+      const proveedorPrevia = await Proveedor.findByPk(anterior.proveedor_id, { transaction })
+      if (!proveedorPrevia || !proveedorPrevia.activo) {
+        throw new ValidationError('El proveedor está inactivo; no se puede crear una nueva versión')
+      }
+      const { tipo_cambio_mxn: tipoCambioNueva } = await resolverMonedaYTipoCambio(anterior.moneda)
       await assertCitasValidas(anterior.solicitud_id, conceptosInput)
       const built = buildConceptos(conceptosInput)
       const subtotal = round4(built.reduce((acc, c) => acc + c.base, 0))
@@ -392,11 +406,15 @@ export async function nuevaVersionCotizacion(id, userId) {
           cotizacion_anterior_id: anterior.id,
           numero_cotizacion: anterior.numero_cotizacion,
           fecha_cotizacion: new Date().toISOString().slice(0, 10),
-          fecha_vigencia: anterior.fecha_vigencia,
+          fecha_vigencia:
+            anterior.fecha_vigencia &&
+            anterior.fecha_vigencia >= new Date().toISOString().slice(0, 10)
+              ? anterior.fecha_vigencia
+              : null,
           dias_entrega: anterior.dias_entrega,
           condicion_pago_id: anterior.condicion_pago_id,
           moneda: anterior.moneda,
-          tipo_cambio_mxn: anterior.tipo_cambio_mxn,
+          tipo_cambio_mxn: tipoCambioNueva,
           subtotal,
           impuestos,
           retenciones,
@@ -417,6 +435,17 @@ export async function nuevaVersionCotizacion(id, userId) {
             { transaction }
           )
         }
+        await asegurarPrecioReferenciaProveedor(
+          {
+            proveedorId: anterior.proveedor_id,
+            tipoConcepto: item.data.tipo_concepto,
+            referenciaId: item.data.producto_id || item.data.servicio_id,
+            precioUnitario: item.data.precio_unitario,
+            moneda: anterior.moneda,
+            diasEntrega: anterior.dias_entrega ?? null
+          },
+          transaction
+        )
       }
       await writeHistorial(
         'cotizacion',
@@ -451,6 +480,9 @@ export async function updateCotizacion(id, data, userId) {
       await assertCitasValidas(cotizacion.solicitud_id, data.conceptos)
     }
 
+    if (data.condicion_pago_id !== undefined) {
+      await assertCondicionActivaSiExiste(data.condicion_pago_id)
+    }
     const moneda = String(data.moneda ?? cotizacion.moneda)
       .trim()
       .toUpperCase()
@@ -703,6 +735,8 @@ export async function recibirCotizacion(id, userId) {
     }
     const faltantes = []
     if (!cotizacion.fecha_vigencia) faltantes.push('vigencia')
+    else if (cotizacion.fecha_cotizacion && cotizacion.fecha_vigencia < cotizacion.fecha_cotizacion)
+      faltantes.push('vigencia (anterior a la fecha de cotización)')
     if (cotizacion.dias_entrega == null) faltantes.push('días de entrega')
     if (!cotizacion.condicion_pago_id) faltantes.push('condición de pago')
     if (cotizacion.moneda !== 'MXN' && !(Number(cotizacion.tipo_cambio_mxn) > 0)) {

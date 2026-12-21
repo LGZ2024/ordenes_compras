@@ -393,7 +393,7 @@ describeDb('ordenes HTTP', () => {
       expect(notSelected.status).toBe(400)
 
       // vigencia vencida
-      const { cot: cotVig } = await preparar(S, { fecha_vigencia: '2026-01-01' })
+      const { cot: cotVig } = await preparar(S, { fecha_vigencia: '2026-12-11' })
       const expired = await fetch(`${base}/api/ordenes`, {
         method: 'POST',
         headers: S,

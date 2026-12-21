@@ -84,6 +84,9 @@ const assertCentroDeEmpresa = async (centroId, empresaId) => {
   if (!centro) {
     throw new ValidationError('El centro de costo no pertenece a esa empresa')
   }
+  if (!centro.activo) {
+    throw new ValidationError('El centro de costo está inactivo')
+  }
 }
 
 const assertProveedorDirecta = async (proveedorId) => {
@@ -463,6 +466,16 @@ export async function updateSolicitud(id, data, userId) {
     await assertEmpresaAsignada(actual.empresa_id, userId)
     if (actual.estado !== 'pendiente_revision') {
       throw new ConflictError('Solo se puede editar una solicitud pendiente de revisión')
+    }
+    if (
+      data.empresa_id !== undefined &&
+      Number(data.empresa_id) !== Number(actual.empresa_id) &&
+      !data.conceptos &&
+      !data.distribuciones
+    ) {
+      throw new ConflictError(
+        'Para cambiar la empresa debes reenviar los conceptos y el reparto completos'
+      )
     }
     const centroAnterior = actual.centro_costo_id
     const fields = { ...data }

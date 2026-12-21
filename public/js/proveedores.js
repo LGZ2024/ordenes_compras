@@ -105,10 +105,30 @@
     document.getElementById('proveedor-ciudad').value = data.ciudad || ''
     document.getElementById('proveedor-estado').value = data.estado || ''
     document.getElementById('proveedor-cuenta').value = data.cuenta_bancaria || ''
+    const ensureOption = (selectId, value, label) => {
+      const select = document.getElementById(selectId)
+      if (value && ![...select.options].some((o) => o.value === String(value))) {
+        const opt = document.createElement('option')
+        opt.value = String(value)
+        opt.textContent = label
+        select.appendChild(opt)
+      }
+    }
+    ensureOption(
+      'proveedor-regimen',
+      data.regimen_fiscal_id,
+      data.regimenFiscal
+        ? `${data.regimenFiscal.codigo} — ${data.regimenFiscal.nombre} (inactivo)`
+        : 'Régimen inactivo'
+    )
+    ensureOption(
+      'proveedor-condicion',
+      data.condicion_pago_id,
+      data.condicionPago ? `${data.condicionPago.nombre} (inactiva)` : 'Condición inactiva'
+    )
     document.getElementById('proveedor-regimen').value = data.regimen_fiscal_id ?? ''
     document.getElementById('proveedor-activo').checked = data.activo
     document.getElementById('proveedor-condicion').value = data.condicion_pago_id ?? ''
-    dialog.showModal()
   }
 
   form.addEventListener('submit', async (event) => {

@@ -62,7 +62,7 @@ export async function createPresupuesto(data, userId) {
   const idsCrudos = data.centro_costo_ids?.length ? data.centro_costo_ids : [data.centro_costo_id]
   const ids = [...new Set(idsCrudos.map(Number))]
   const centros = await CentroCosto.findAll({
-    where: { id: ids, empresa_id: data.empresa_id },
+    where: { id: ids, empresa_id: data.empresa_id, activo: true },
     attributes: ['id']
   })
   if (centros.length !== ids.length) {
@@ -171,67 +171,6 @@ export async function deletePresupuesto(id, userId) {
     await actual.destroy({ transaction })
     return actual
   })
-}
-
-export async function listMovimientos(
-  page,
-  limit,
-  factura_id,
-  orden_compra_id,
-  tipo_movimiento,
-  estado,
-  fecha_desde,
-  fecha_hasta,
-  order_by,
-  sort_dir
-) {
-  page = Number(page) || 1
-  limit = Number(limit) || 20
-  if (page < 1) page = 1
-  if (limit < 1) limit = 20
-
-  const where = {}
-  if (factura_id) where.factura_id = factura_id
-  if (orden_compra_id) where.orden_compra_id = orden_compra_id
-  if (tipo_movimiento) where.tipo = tipo_movimiento
-  if (estado) where.estado = estado
-  if (fecha_desde) where.fecha = { [sequelize.Op.gte]: fecha_desde }
-  if (fecha_hasta) {
-    if (where.fecha) {
-      where.fecha[sequelize.Op.lte] = fecha_hasta
-    } else {
-      where.fecha = { [sequelize.Op.lte]: fecha_hasta }
-    }
-  }
-
-  const { rows, count } = await MovimientoPresupuesto.findAndCountAll({
-    where,
-    include: [{ model: Usuario, as: 'usuario', attributes: ['id', 'nombre_completo'] }],
-    order: order_by ? [[order_by, sort_dir || 'DESC']] : [['created_at', 'DESC']],
-    limit,
-    offset: (page - 1) * limit
-  })
-
-  return {
-    data: rows.map((m) => ({
-      id: m.id,
-      tipo: m.tipo,
-      presupuesto_id: m.presupuesto_id,
-      orden_compra_id: m.orden_compra_id,
-      entidad: m.entidad,
-      entidad_id: m.entidad_id,
-      monto: m.monto,
-      usuario: m.usuario ? m.usuario.nombre_completo : null,
-      comentario: m.comentario,
-      fecha: m.fecha ? (m.fecha.format ? m.fecha.format('YYYY-MM-DD') : m.fecha) : null
-    })),
-    meta: {
-      page,
-      limit,
-      total: count,
-      pages: Math.ceil(count / limit)
-    }
-  }
 }
 
 export async function listMovimientosPresupuesto(presupuestoId, userId) {

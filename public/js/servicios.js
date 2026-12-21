@@ -79,6 +79,16 @@
       .join('')
   }
 
+  const ensureOption = (selectId, value, label) => {
+    const select = document.getElementById(selectId)
+    if (value && ![...select.options].some((o) => o.value === String(value))) {
+      const opt = document.createElement('option')
+      opt.value = String(value)
+      opt.textContent = label
+      select.appendChild(opt)
+    }
+  }
+
   const openCreate = async () => {
     form.reset()
     document.getElementById('servicio-id').value = ''
@@ -94,6 +104,8 @@
     document.getElementById('servicio-codigo').value = data.codigo || ''
     document.getElementById('servicio-nombre').value = data.nombre
     document.getElementById('servicio-descripcion').value = data.descripcion || ''
+    ensureOption('servicio-unidad', data.unidad_medida_id, `${data.unidad_medida_id} (inactiva)`)
+    ensureOption('servicio-moneda', data.moneda, `${data.moneda} (inactiva)`)
     document.getElementById('servicio-unidad').value = data.unidad_medida_id ?? ''
     document.getElementById('servicio-moneda').value = data.moneda
     document.getElementById('servicio-activo').checked = data.activo

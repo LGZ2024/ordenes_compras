@@ -80,6 +80,16 @@
       .join('')
   }
 
+  const ensureOption = (selectId, value, label) => {
+    const select = document.getElementById(selectId)
+    if (value && ![...select.options].some((o) => o.value === String(value))) {
+      const opt = document.createElement('option')
+      opt.value = String(value)
+      opt.textContent = label
+      select.appendChild(opt)
+    }
+  }
+
   const openCreate = async () => {
     form.reset()
     document.getElementById('producto-id').value = ''
@@ -95,6 +105,12 @@
     document.getElementById('producto-sku').value = data.sku || ''
     document.getElementById('producto-nombre').value = data.nombre
     document.getElementById('producto-descripcion').value = data.descripcion || ''
+    ensureOption(
+      'producto-unidad',
+      data.unidad_medida_id,
+      `${data.unidadMedida?.nombre || data.unidad_medida_id} (inactiva)`
+    )
+    ensureOption('producto-moneda', data.moneda, `${data.moneda} (inactiva)`)
     document.getElementById('producto-unidad').value = data.unidad_medida_id
     document.getElementById('producto-moneda').value = data.moneda
     document.getElementById('producto-clasificacion').value = data.clasificacion

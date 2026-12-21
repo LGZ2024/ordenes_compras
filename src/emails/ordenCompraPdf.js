@@ -26,6 +26,14 @@ export const generarOrdenPdf = (orden) =>
       .fontSize(18)
       .font('Helvetica-Bold')
       .text(`Orden de Compra ${orden.folio}`, { align: 'left' })
+    if (!['generada', 'enviada', 'completada'].includes(orden.estado)) {
+      doc
+        .fontSize(13)
+        .font('Helvetica-Bold')
+        .fillColor('#b00020')
+        .text(`BORRADOR — ${orden.estado || ''} (sin validez)`)
+      doc.fillColor('#000000')
+    }
     doc.moveDown(0.5)
     doc.fontSize(10).font('Helvetica')
     if (orden.empresa) {

@@ -256,6 +256,12 @@ const validarLineas = async (orden, lineas, excludeId, transaction) => {
     if (recibidaC > pendienteC) {
       throw new ValidationError('La cantidad recibida excede la cantidad ordenada')
     }
+    const rechazadaC = Math.round(Number(linea.cantidad_rechazada || 0) * 100)
+    if (recibidaC + rechazadaC > pendienteC) {
+      throw new ValidationError(
+        'La cantidad recibida más la rechazada excede la cantidad pendiente'
+      )
+    }
   }
   return conceptos
 }

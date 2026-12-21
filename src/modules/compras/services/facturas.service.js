@@ -25,6 +25,15 @@ import { Pago } from '../../../models/pagos.js'
 import { CentroCosto } from '../../../models/centros_costos.js'
 import { Empresa } from '../../../models/empresas.js'
 import { RegimenFiscal } from '../../../models/regimenes_fiscales.js'
+import { CondicionPago } from '../../../models/condiciones_pago.js'
+
+const assertCondicionActivaSiExiste = async (condicionPagoId) => {
+  if (condicionPagoId == null) return
+  const condicion = await CondicionPago.findByPk(condicionPagoId)
+  if (!condicion || !condicion.activo) {
+    throw new ValidationError('La condición de pago no existe o está inactiva')
+  }
+}
 
 const facturaInclude = [
   {
@@ -152,10 +161,24 @@ const crearLineasCalculadas = async (orden, lineas, transaction) => {
     throw new ValidationError('Los conceptos deben pertenecer a la orden')
   }
   const porId = new Map(conceptosOrden.map((concepto) => [concepto.id, concepto]))
+  const [recibidoPorConcepto, comprometidoPorConcepto] = await Promise.all([
+    recibidoPorConceptoOrden(ids, transaction),
+    comprometidoPorConceptoOrden(ids, transaction)
+  ])
   return lineas.map((linea) => {
     const conceptoOrden = porId.get(linea.concepto_orden_id)
     if (Number(linea.cantidad) > Number(conceptoOrden.cantidad)) {
       throw new ValidationError('La cantidad facturada excede la cantidad ordenada')
+    }
+    const pendiente = Math.max(
+      0,
+      Math.min(Number(conceptoOrden.cantidad), recibidoPorConcepto.get(conceptoOrden.id) || 0) -
+        (comprometidoPorConcepto.get(conceptoOrden.id) || 0)
+    )
+    if (round4(Number(linea.cantidad)) > round4(pendiente)) {
+      throw new ValidationError(
+        `La cantidad facturada excede la pendiente del concepto "${conceptoOrden.descripcion}" (pendiente ${pendiente})`
+      )
     }
     if (linea.impuestosDetalle?.length) {
       const impuestosValidos = new Set(
@@ -462,7 +485,7 @@ export async function opcionesOrdenes(userId) {
   const distPorCot = await distribucionesPorConceptoCotizacion(
     ordenes.flatMap((orden) => (orden.conceptos || []).map((c) => c.concepto_cotizacion_id))
   )
-  return ordenes.map((orden) => ({
+  const opciones = ordenes.map((orden) => ({
     id: orden.id,
     folio: orden.folio,
     estado: orden.estado,
@@ -496,6 +519,10 @@ export async function opcionesOrdenes(userId) {
       }))
     }))
   }))
+  // Solo órdenes con al menos un concepto pendiente de facturar
+  return opciones.filter((opcion) =>
+    opcion.conceptos.some((concepto) => Number(concepto.cantidad_pendiente) > 0)
+  )
 }
 
 export async function createFactura(data, userId) {
@@ -504,6 +531,7 @@ export async function createFactura(data, userId) {
       const orden = await cargarOrdenConSolicitud(data.orden_compra_id, transaction)
       await getUserEmpresa(orden.solicitud.empresa_id, userId)
       validarFacturaContraOrden(data, orden)
+      await assertCondicionActivaSiExiste(data.condicion_pago_id)
 
       const lineas = await crearLineasCalculadas(orden, data.conceptos || [], transaction)
       const totales = calcularTotales(lineas)
@@ -576,6 +604,9 @@ export async function updateFactura(id, data, userId) {
         throw new ConflictError('La facturacion de la orden ya fue cerrada')
       }
 
+      if (data.condicion_pago_id !== undefined) {
+        await assertCondicionActivaSiExiste(data.condicion_pago_id)
+      }
       const fechaEmision = data.fecha_emision ?? factura.fecha_emision
       const fechaVencimiento = data.fecha_vencimiento ?? factura.fecha_vencimiento
       if (fechaVencimiento < fechaEmision) {
@@ -693,7 +724,7 @@ const aplicarCostoReal = async (factura, orden, userId, transaction) => {
     })
     if (!distribuciones.length) continue
 
-    const baseMonto = round4(Number(concepto.base) + Number(concepto.traslado))
+    const baseMonto = round4(Number(concepto.importe))
     for (const distribucion of distribuciones) {
       const destino = await findPresupuestoDestino(
         orden.solicitud,

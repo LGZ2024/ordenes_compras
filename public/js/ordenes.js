@@ -31,6 +31,7 @@
     pendiente: 'Pendiente de factura',
     registrada: 'Factura registrada',
     en_revision: 'En revisión',
+    mixta: 'Facturada parcial',
     facturada: 'Facturada'
   }
 

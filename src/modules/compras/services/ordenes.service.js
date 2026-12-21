@@ -109,7 +109,10 @@ const ordenInclude = [
 
 const estatusFacturaDeOrden = (facturas) => {
   if (!facturas?.length) return 'pendiente'
-  if (facturas.some((f) => f.estado === 'aprobada')) return 'facturada'
+  const hayAprobada = facturas.some((f) => f.estado === 'aprobada')
+  const hayPendiente = facturas.some((f) => ['pendiente_revision', 'borrador'].includes(f.estado))
+  if (hayAprobada && hayPendiente) return 'mixta'
+  if (hayAprobada) return 'facturada'
   if (facturas.some((f) => f.estado === 'pendiente_revision')) return 'en_revision'
   if (facturas.some((f) => ['borrador', 'rechazada'].includes(f.estado))) return 'registrada'
   return 'pendiente'
@@ -503,7 +506,7 @@ export async function createOrdenDesdeSolicitudDirecta(data, userId) {
         const cotPorSolicitud = new Map(
           conceptosCotizacionCreados.map((cc) => [cc.concepto_solicitud_id, cc])
         )
-        await ConceptoCotizacionImpuesto.bulkCreate(
+        const creadosImp = await ConceptoCotizacionImpuesto.bulkCreate(
           impuestosSolicitud.map((imp) => {
             const cc = cotPorSolicitud.get(imp.concepto_solicitud_id)
             const base = round4(Number(cc.cantidad) * Number(cc.precio_unitario))
@@ -525,6 +528,33 @@ export async function createOrdenDesdeSolicitudDirecta(data, userId) {
           }),
           { transaction }
         )
+        let impuestosSum = 0
+        let retencionesSum = 0
+        const porCc = new Map()
+        for (const imp of creadosImp) {
+          const acum = porCc.get(imp.concepto_cotizacion_id) || { traslado: 0, retencion: 0 }
+          if (imp.tipo_impuesto === 'retencion') acum.retencion += Number(imp.importe)
+          else acum.traslado += Number(imp.importe)
+          porCc.set(imp.concepto_cotizacion_id, acum)
+        }
+        for (const cc of conceptosCotizacionCreados) {
+          const acum = porCc.get(cc.id)
+          if (!acum) continue
+          impuestosSum += acum.traslado
+          retencionesSum += acum.retencion
+          await ConceptoCotizacion.update(
+            {
+              impuestos: round4(acum.traslado),
+              retenciones: round4(acum.retencion),
+              total: round4(Number(cc.total) + acum.traslado - acum.retencion)
+            },
+            { where: { id: cc.id }, transaction }
+          )
+        }
+        cotizacion.impuestos = round4(impuestosSum)
+        cotizacion.retenciones = round4(retencionesSum)
+        cotizacion.total = round4(subtotal + impuestosSum - retencionesSum)
+        await cotizacion.save({ transaction })
       }
       await writeHistorialOrden(
         'cotizacion',
@@ -560,6 +590,16 @@ export async function createOrdenDesdeSolicitudDirecta(data, userId) {
   const cantidadPorSolicitud = new Map(
     (data.conceptos || []).map((c) => [Number(c.concepto_solicitud_id), Number(c.cantidad)])
   )
+  if ((data.conceptos || []).length) {
+    const conocidos = new Set(conceptosCotizacion.map((c) => Number(c.concepto_solicitud_id)))
+    const pedidos = (data.conceptos || []).map((c) => Number(c.concepto_solicitud_id))
+    if (new Set(pedidos).size !== pedidos.length) {
+      throw new ValidationError('No se puede repetir un concepto en la orden directa')
+    }
+    if (pedidos.some((id) => !conocidos.has(id))) {
+      throw new ValidationError('Un concepto indicado no pertenece a la solicitud')
+    }
+  }
   return createOrden(
     {
       cotizacion_id: cotizacionInterna.id,
@@ -629,7 +669,15 @@ export async function updateOrden(id, data, userId) {
       throw new ConflictError('Solo se puede editar una orden en borrador')
     }
 
-    if (data.fecha_orden !== undefined) orden.fecha_orden = data.fecha_orden
+    if (data.fecha_orden !== undefined) {
+      const vigencia = orden.cotizacion?.fecha_vigencia
+      if (vigencia && vigencia < data.fecha_orden) {
+        throw new ValidationError(
+          'La fecha de la orden excede la vigencia de la cotización seleccionada'
+        )
+      }
+      orden.fecha_orden = data.fecha_orden
+    }
     if (data.fecha_entrega !== undefined) orden.fecha_entrega = data.fecha_entrega
 
     if (data.conceptos) {
@@ -1106,6 +1154,7 @@ const construirDatosOrden = async (orden) => {
   }
   return {
     folio: orden.folio,
+    estado: orden.estado,
     fechaOrden: orden.fecha_orden,
     fechaEntrega: orden.fecha_entrega || null,
     fechaRequerida: orden.solicitud?.fecha_requerida || null,

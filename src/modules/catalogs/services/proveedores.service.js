@@ -86,9 +86,21 @@ export async function createProveedor(data, userId) {
 }
 
 export async function updateProveedor(id, data, userId) {
-  await assertRegimenFiscalActivo(data.regimen_fiscal_id)
-  if (data.condicion_pago_id !== undefined) await assertCondicionActiva(data.condicion_pago_id)
   const proveedor = await getProveedor(id)
+  // Solo validar activo cuando el valor cambia: una referencia ya inactiva no debe
+  // bloquear la edición de otros campos (el select la conserva visible como inactiva).
+  if (
+    data.regimen_fiscal_id !== undefined &&
+    Number(data.regimen_fiscal_id ?? 0) !== Number(proveedor.regimen_fiscal_id ?? 0)
+  ) {
+    await assertRegimenFiscalActivo(data.regimen_fiscal_id)
+  }
+  if (
+    data.condicion_pago_id !== undefined &&
+    Number(data.condicion_pago_id ?? 0) !== Number(proveedor.condicion_pago_id ?? 0)
+  ) {
+    await assertCondicionActiva(data.condicion_pago_id)
+  }
   Object.assign(proveedor, data)
   proveedor.updated_at = new Date()
   if (userId !== undefined) proveedor.updated_by = userId
