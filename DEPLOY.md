@@ -34,7 +34,9 @@ npm run db:seed            # idempotente; omite seeders demo *.seed.mjs por dise
 Luego reiniciar la app Node en Plesk (botón restart de la app o el servicio Passenger).
 
 > El `db:seed` ya no incluye los demo (`*.seed.mjs`): en prod solo corren los
-> 11 seeders de permisos/catálogos. No correrlos a mano salvo recuperación.
+> 12 seeders de permisos/catálogos. No correrlos a mano salvo recuperación.
+> Permisos nuevos de módulos futuros: registrarlos en
+> `src/shared/permisos/otorgarPermisosAdmin.js` y correr `npm run db:grant-admin`.
 
 ## 3. Smoke post-deploy
 

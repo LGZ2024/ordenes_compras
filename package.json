@@ -28,6 +28,7 @@
     "db:migrate": "cross-env NODE_ENV=development node scripts/verify-db.mjs",
     "db:seed": "cross-env NODE_ENV=development node scripts/seed-db.mjs",
     "db:dump-schema": "node scripts/generar-esquema.mjs",
+    "db:grant-admin": "node scripts/otorgar-permisos-admin.mjs",
     "verify:env": "cross-env NODE_ENV=development node scripts/verify-env.mjs",
     "verify:plesk": "cross-env PLESK_MODE=true node scripts/check-plesk.mjs",
     "check-port": "node scripts/check-port.mjs",
