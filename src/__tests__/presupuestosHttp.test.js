@@ -154,6 +154,42 @@ describeDb('presupuestos HTTP', () => {
       )
       expect(dup.status).toBe(409)
 
+      // Grupo: alta multcentro divide el monto en partes iguales
+      const centroC = await CentroCosto.create({
+        empresa_id: empresaA.id,
+        clave: `PG${suffix % 10000}`,
+        nombre: `Presu E2E Centro C ${suffix}`
+      })
+      const grupoRes = await fetch(
+        `${base}/api/presupuestos`,
+        body({
+          empresa_id: empresaA.id,
+          centro_costo_ids: [centroA.id, centroC.id],
+          grupo: 'A',
+          anio: 2028,
+          mes: 0,
+          monto_asignado: 1000
+        })
+      )
+      expect(grupoRes.status).toBe(201)
+      const grupoData = (await grupoRes.json()).data
+      expect(grupoData).toHaveLength(2)
+      expect(grupoData.every((f) => f.grupo === 'A')).toBe(true)
+      expect(grupoData.reduce((acc, f) => acc + Number(f.monto_asignado), 0)).toBe(1000)
+      // mismo centro+periodo con otro grupo: permitido
+      const grupoB = await fetch(
+        `${base}/api/presupuestos`,
+        body({
+          empresa_id: empresaA.id,
+          centro_costo_id: centroA.id,
+          grupo: 'B',
+          anio: 2028,
+          mes: 0,
+          monto_asignado: 10
+        })
+      )
+      expect(grupoB.status).toBe(201)
+
       // centro de otra empresa -> 400
       const crossCentro = await fetch(
         `${base}/api/presupuestos`,

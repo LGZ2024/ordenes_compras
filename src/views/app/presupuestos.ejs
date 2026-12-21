@@ -26,6 +26,7 @@
             <tr>
               <th>Empresa</th>
               <th>Centro</th>
+              <th>Grupo</th>
               <th>Periodo</th>
               <th>Asignado</th>
               <th>Reservado</th>
@@ -53,8 +54,11 @@
           <label class="req">Empresa
             <select id="presupuesto-empresa" required></select>
           </label>
-          <label class="req">Centro de costo
-            <select id="presupuesto-centro" required></select>
+          <label class="req"><span>Centro de costo <span class="help-tip" tabindex="0" aria-label="Ayuda centros de costo" data-tip="Puedes seleccionar uno o varios centros. Si son varios, el monto asignado se divide en partes iguales entre ellos.">?</span></span>
+            <select id="presupuesto-centro" required multiple size="5"></select>
+          </label>
+          <label class="req">Grupo
+            <input type="text" id="presupuesto-grupo" maxlength="50" placeholder="Ej. A">
           </label>
           <label class="req">Año
             <input type="number" id="presupuesto-anio" min="2000" step="1" required>

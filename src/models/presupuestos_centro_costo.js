@@ -25,6 +25,11 @@ const modelConfig = {
     allowNull: false,
     defaultValue: 0
   },
+  grupo: {
+    type: DataTypes.STRING(50),
+    allowNull: false,
+    defaultValue: ''
+  },
   monto_asignado: {
     type: DataTypes.DECIMAL(14, 4),
     allowNull: false
@@ -69,9 +74,9 @@ export const PresupuestoCentroCosto = sequelize.define('presupuestos_centro_cost
   freezeTableName: true,
   indexes: [
     {
-      name: 'uq_presupuesto_centro_periodo',
+      name: 'uq_presupuesto_centro_periodo_grupo',
       unique: true,
-      fields: ['empresa_id', 'centro_costo_id', 'anio', 'mes']
+      fields: ['empresa_id', 'centro_costo_id', 'anio', 'mes', 'grupo']
     }
   ]
 })

@@ -714,6 +714,10 @@ const findPresupuestoDestino = async (solicitud, centroCostoId, transaction) => 
       mes,
       activo: true
     },
+    order: [
+      ['monto_asignado', 'DESC'],
+      ['id', 'ASC']
+    ],
     transaction
   })
   if (mensual) return mensual
@@ -725,6 +729,10 @@ const findPresupuestoDestino = async (solicitud, centroCostoId, transaction) => 
       mes: 0,
       activo: true
     },
+    order: [
+      ['monto_asignado', 'DESC'],
+      ['id', 'ASC']
+    ],
     transaction
   })
 }

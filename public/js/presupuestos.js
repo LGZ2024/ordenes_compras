@@ -72,6 +72,7 @@
       <tr>
         <td>${escapeHtml(row.empresa ? row.empresa.nombre : '')}</td>
         <td>${escapeHtml(row.centroCosto ? `${row.centroCosto.clave} — ${row.centroCosto.nombre}` : '')}</td>
+        <td>${escapeHtml(row.grupo || '—')}</td>
         <td>${row.mes === 0 ? `${row.anio} — Anual` : `${row.anio} — ${MESES[row.mes] || row.mes}`}</td>
         <td>${money(row.monto_asignado)}</td>
         <td>${money(row.monto_reservado)}</td>
@@ -143,6 +144,7 @@
     document.getElementById('presupuesto-anio').value = String(row.anio)
     document.getElementById('presupuesto-mes').value = String(row.mes)
     document.getElementById('presupuesto-monto').value = String(row.monto_asignado)
+    document.getElementById('presupuesto-grupo').value = row.grupo || ''
     document.getElementById('presupuesto-activo').checked = Boolean(row.activo)
     document.querySelector('.presupuesto-activo-field').style.display = ''
     for (const id of [
@@ -167,25 +169,39 @@
             method: 'PATCH',
             body: {
               monto_asignado: monto,
+              grupo: document.getElementById('presupuesto-grupo').value || '',
               activo: document.getElementById('presupuesto-activo').checked
             }
           })
         )
         toast('Presupuesto actualizado')
       } else {
-        await readJson(
+        const centroIds = [...document.getElementById('presupuesto-centro').selectedOptions].map(
+          (o) => Number(o.value)
+        )
+        if (!centroIds.length) {
+          toast('Selecciona al menos un centro de costo', false)
+          return
+        }
+        const creado = await readJson(
           await window.apiFetch('/api/presupuestos', {
             method: 'POST',
             body: {
               empresa_id: Number(document.getElementById('presupuesto-empresa').value),
-              centro_costo_id: Number(document.getElementById('presupuesto-centro').value),
+              centro_costo_ids: centroIds,
+              grupo: document.getElementById('presupuesto-grupo').value || '',
               anio: Number(document.getElementById('presupuesto-anio').value),
               mes: Number(document.getElementById('presupuesto-mes').value),
               monto_asignado: monto
             }
           })
         )
-        toast('Presupuesto creado')
+        const creados = Array.isArray(creado.data) ? creado.data.length : 1
+        toast(
+          creados > 1
+            ? `Presupuesto creado para ${creados} centros (dividido en partes iguales)`
+            : 'Presupuesto creado'
+        )
       }
       dialog.close()
       await load()

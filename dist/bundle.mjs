@@ -4367,6 +4367,11 @@ const modelConfig = {
     allowNull: false,
     defaultValue: 0
   },
+  grupo: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.STRING(50),
+    allowNull: false,
+    defaultValue: ''
+  },
   monto_asignado: {
     type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.DECIMAL(14, 4),
     allowNull: false
@@ -4409,9 +4414,9 @@ const PresupuestoCentroCosto = _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["defaul
   updatedAt: 'updated_at',
   freezeTableName: true,
   indexes: [{
-    name: 'uq_presupuesto_centro_periodo',
+    name: 'uq_presupuesto_centro_periodo_grupo',
     unique: true,
-    fields: ['empresa_id', 'centro_costo_id', 'anio', 'mes']
+    fields: ['empresa_id', 'centro_costo_id', 'anio', 'mes', 'grupo']
   }]
 });
 __webpack_async_result__();
@@ -11197,6 +11202,7 @@ const findPresupuestoDestino = async (solicitud, centroCostoId, transaction) => 
       mes,
       activo: true
     },
+    order: [['monto_asignado', 'DESC'], ['id', 'ASC']],
     transaction
   });
   if (mensual) return mensual;
@@ -11208,6 +11214,7 @@ const findPresupuestoDestino = async (solicitud, centroCostoId, transaction) => 
       mes: 0,
       activo: true
     },
+    order: [['monto_asignado', 'DESC'], ['id', 'ASC']],
     transaction
   });
 };
@@ -12438,6 +12445,7 @@ const findPresupuestoDestino = async (solicitud, centroCostoId, transaction) => 
       mes,
       activo: true
     },
+    order: [['monto_asignado', 'DESC'], ['id', 'ASC']],
     transaction
   });
   if (mensual) return mensual;
@@ -12449,6 +12457,7 @@ const findPresupuestoDestino = async (solicitud, centroCostoId, transaction) => 
       mes: 0,
       activo: true
     },
+    order: [['monto_asignado', 'DESC'], ['id', 'ASC']],
     transaction
   });
 };
@@ -13789,26 +13798,65 @@ async function getPresupuesto(id, userId) {
   await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_7__/* .assertEmpresaAsignada */ .Ky)(presu.empresa_id, userId);
   return withDisponible(presu);
 }
+const round4Presu = value => Math.round((Number(value || 0) + Number.EPSILON) * 10000) / 10000;
 async function createPresupuesto(data, userId) {
-  const centro = await _models_centros_costos_js__WEBPACK_IMPORTED_MODULE_3__/* .CentroCosto */ .K.findOne({
+  const idsCrudos = data.centro_costo_ids?.length ? data.centro_costo_ids : [data.centro_costo_id];
+  const ids = [...new Set(idsCrudos.map(Number))];
+  const centros = await _models_centros_costos_js__WEBPACK_IMPORTED_MODULE_3__/* .CentroCosto */ .K.findAll({
     where: {
-      id: data.centro_costo_id,
+      id: ids,
       empresa_id: data.empresa_id
-    }
+    },
+    attributes: ['id']
   });
-  if (!centro) {
-    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_9__/* .ValidationError */ .yI('El centro de costo no pertenece a la empresa');
+  if (centros.length !== ids.length) {
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_9__/* .ValidationError */ .yI('Un centro de costo no pertenece a la empresa');
   }
   await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_7__/* .assertEmpresaAsignada */ .Ky)(data.empresa_id, userId);
-  let presu;
+  const grupo = data.grupo?.trim() ?? '';
+  const total = Number(data.monto_asignado);
+  const base = {
+    empresa_id: data.empresa_id,
+    anio: data.anio,
+    mes: data.mes,
+    grupo
+  };
   try {
-    presu = await _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_1__/* .PresupuestoCentroCosto */ .d.create(data);
+    if (ids.length === 1) {
+      const presu = await _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_1__/* .PresupuestoCentroCosto */ .d.create({
+        ...base,
+        centro_costo_id: ids[0],
+        monto_asignado: total
+      });
+      return withDisponible(await _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_1__/* .PresupuestoCentroCosto */ .d.findByPk(presu.id, {
+        include: presuInclude
+      }));
+    }
+    const cuota = round4Presu(total / ids.length);
+    const creados = await _db_db_js__WEBPACK_IMPORTED_MODULE_0__/* ["default"] */ .A.transaction(async transaction => {
+      const filas = [];
+      for (let i = 0; i < ids.length; i += 1) {
+        const monto = i === ids.length - 1 ? round4Presu(total - cuota * (ids.length - 1)) : cuota;
+        filas.push(await _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_1__/* .PresupuestoCentroCosto */ .d.create({
+          ...base,
+          centro_costo_id: ids[i],
+          monto_asignado: monto
+        }, {
+          transaction
+        }));
+      }
+      return filas;
+    });
+    const detalle = await _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_1__/* .PresupuestoCentroCosto */ .d.findAll({
+      where: {
+        id: creados.map(f => f.id)
+      },
+      include: presuInclude
+    });
+    return detalle.map(withDisponible);
   } catch (error) {
-    throw (0,_shared_utils_toConflict_js__WEBPACK_IMPORTED_MODULE_8__/* .toConflict */ .w)(error, 'Ya existe un presupuesto para ese centro y periodo');
+    throw (0,_shared_utils_toConflict_js__WEBPACK_IMPORTED_MODULE_8__/* .toConflict */ .w)(error, 'Ya existe un presupuesto para ese centro, periodo y grupo');
   }
-  return withDisponible(await _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_1__/* .PresupuestoCentroCosto */ .d.findByPk(presu.id, {
-    include: presuInclude
-  }));
 }
 async function updatePresupuesto(id, data, userId) {
   return _db_db_js__WEBPACK_IMPORTED_MODULE_0__/* ["default"] */ .A.transaction(async transaction => {
@@ -15354,7 +15402,7 @@ async function reservarPresupuestoSolicitud(solicitud, userId, transaction) {
         [sequelize__WEBPACK_IMPORTED_MODULE_0__.Op.in]: [mes, 0]
       }
     },
-    order: [['mes', 'DESC']],
+    order: [['mes', 'DESC'], ['monto_asignado', 'DESC'], ['id', 'ASC']],
     transaction
   }) : [];
   const destinoPorCentro = new Map();
@@ -15783,13 +15831,19 @@ const cancelarPagoSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
 
 const createPresupuestoSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   empresa_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
-  centro_costo_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
+  centro_costo_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY.optional(),
+  centro_costo_ids: zod__WEBPACK_IMPORTED_MODULE_0__.z.array(_users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY).min(1).optional(),
+  grupo: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(50).optional(),
   anio: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().int().min(2000).max(2147483647),
   mes: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().int().min(0).max(12),
   monto_asignado: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().min(0).max(999999999999.99)
+}).refine(data => data.centro_costo_id !== undefined || data.centro_costo_ids !== undefined, {
+  message: 'Debe indicar un centro de costo o una lista de centros',
+  path: ['centro_costo_id']
 });
 const updatePresupuestoSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   monto_asignado: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().min(0).max(999999999999.99).optional(),
+  grupo: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(50).optional(),
   activo: zod__WEBPACK_IMPORTED_MODULE_0__.z.boolean().optional()
 }).refine(_users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .requireAtLeastOneKey */ .P$, {
   message: 'Debe enviar al menos un campo'

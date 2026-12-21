@@ -56,22 +56,62 @@ export async function getPresupuesto(id, userId) {
   return withDisponible(presu)
 }
 
+const round4Presu = (value) => Math.round((Number(value || 0) + Number.EPSILON) * 10000) / 10000
+
 export async function createPresupuesto(data, userId) {
-  const centro = await CentroCosto.findOne({
-    where: { id: data.centro_costo_id, empresa_id: data.empresa_id }
+  const idsCrudos = data.centro_costo_ids?.length ? data.centro_costo_ids : [data.centro_costo_id]
+  const ids = [...new Set(idsCrudos.map(Number))]
+  const centros = await CentroCosto.findAll({
+    where: { id: ids, empresa_id: data.empresa_id },
+    attributes: ['id']
   })
-  if (!centro) {
-    throw new ValidationError('El centro de costo no pertenece a la empresa')
+  if (centros.length !== ids.length) {
+    throw new ValidationError('Un centro de costo no pertenece a la empresa')
   }
   await assertEmpresaAsignada(data.empresa_id, userId)
 
-  let presu
-  try {
-    presu = await PresupuestoCentroCosto.create(data)
-  } catch (error) {
-    throw toConflict(error, 'Ya existe un presupuesto para ese centro y periodo')
+  const grupo = data.grupo?.trim() ?? ''
+  const total = Number(data.monto_asignado)
+  const base = {
+    empresa_id: data.empresa_id,
+    anio: data.anio,
+    mes: data.mes,
+    grupo
   }
-  return withDisponible(await PresupuestoCentroCosto.findByPk(presu.id, { include: presuInclude }))
+
+  try {
+    if (ids.length === 1) {
+      const presu = await PresupuestoCentroCosto.create({
+        ...base,
+        centro_costo_id: ids[0],
+        monto_asignado: total
+      })
+      return withDisponible(
+        await PresupuestoCentroCosto.findByPk(presu.id, { include: presuInclude })
+      )
+    }
+    const cuota = round4Presu(total / ids.length)
+    const creados = await sequelize.transaction(async (transaction) => {
+      const filas = []
+      for (let i = 0; i < ids.length; i += 1) {
+        const monto = i === ids.length - 1 ? round4Presu(total - cuota * (ids.length - 1)) : cuota
+        filas.push(
+          await PresupuestoCentroCosto.create(
+            { ...base, centro_costo_id: ids[i], monto_asignado: monto },
+            { transaction }
+          )
+        )
+      }
+      return filas
+    })
+    const detalle = await PresupuestoCentroCosto.findAll({
+      where: { id: creados.map((f) => f.id) },
+      include: presuInclude
+    })
+    return detalle.map(withDisponible)
+  } catch (error) {
+    throw toConflict(error, 'Ya existe un presupuesto para ese centro, periodo y grupo')
+  }
 }
 export async function updatePresupuesto(id, data, userId) {
   return sequelize.transaction(async (transaction) => {

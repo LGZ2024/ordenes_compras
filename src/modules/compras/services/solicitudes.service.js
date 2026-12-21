@@ -649,7 +649,11 @@ async function reservarPresupuestoSolicitud(solicitud, userId, transaction) {
           activo: true,
           mes: { [Op.in]: [mes, 0] }
         },
-        order: [['mes', 'DESC']],
+        order: [
+          ['mes', 'DESC'],
+          ['monto_asignado', 'DESC'],
+          ['id', 'ASC']
+        ],
         transaction
       })
     : []
