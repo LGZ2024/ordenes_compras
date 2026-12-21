@@ -133,10 +133,8 @@ export const startServer = async (options) => {
             ...(isDev ? ["'unsafe-inline'"] : [])
           ],
 
-          // Los handlers inline (onclick) son parte de la arquitectura del frontend (EJS).
-          // Helmet por defecto pone scriptSrcAttr: "'none'" y 'unsafe-inline' en scriptSrc no los cubre.
-          scriptSrcAttr: ["'unsafe-inline'"],
-
+          // Atributos de script bloqueados por defecto en helmet: no hay handlers inline en EJS;
+          // los <script> inline llevan nonce. Verificado por prueba en appViews.test.js.
           styleSrc: [
             "'self'",
             "'unsafe-inline'",

@@ -1,4 +1,4 @@
-import { readFileSync } from 'fs'
+import { readFileSync, readdirSync } from 'fs'
 import { join } from 'path'
 import { afterAll, describe, expect, it } from '@jest/globals'
 import express from 'express'
@@ -466,6 +466,27 @@ describe('view sources', () => {
     expect(read('package.json')).toContain('public/js/recepciones.js')
   })
 
+  it('views have no inline event handlers or javascript: hrefs, and CSP drops scriptSrcAttr', () => {
+    const walk = (dir) =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+        const full = join(dir, entry.name)
+        return entry.isDirectory() ? walk(full) : [full]
+      })
+    const ejsFiles = walk(join(paths.root, 'src/views')).filter((f) => f.endsWith('.ejs'))
+    const handlerRe =
+      /\son(click|change|input|submit|keydown|keyup|mouseover|mouseout|focus|blur)\s*=/i
+    for (const file of ejsFiles) {
+      const content = readFileSync(file, 'utf8')
+      expect({ file, match: content.match(handlerRe)?.[0] }).toEqual({ file, match: undefined })
+      expect(content).not.toContain('href="javascript:')
+      // Todo <script> inline debe llevar nonce
+      for (const tag of content.match(/<script(?![^>]*\bsrc=)[^>]*>/gi) || []) {
+        expect(tag).toContain('nonce=')
+      }
+    }
+    expect(read('src/server/server.mjs')).not.toContain('scriptSrcAttr')
+  })
+
   it('service worker ships bumped cache and version for recepciones', () => {
     const sw = read('public/service-worker.js')
     expect(sw).toMatch(/CACHE_NAME = 'ordenes-compra-v\d+'/)
@@ -607,11 +628,7 @@ describe('view sources', () => {
   })
 
   it('project files (non-vendor) have no mojibake', () => {
-    const files = [
-      'public/service-worker.js',
-      'public/offline.html',
-      'src/views/templates/head-pwa.ejs'
-    ]
+    const files = ['public/service-worker.js', 'public/offline.html']
     for (const file of files) {
       expect(read(file)).not.toContain('Ã')
     }

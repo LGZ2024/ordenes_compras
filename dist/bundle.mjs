@@ -19148,9 +19148,8 @@ const startServer = async options => {
       directives: {
         defaultSrc: ["'self'"],
         scriptSrc: ["'self'", (req, res) => `'nonce-${res.locals.nonce}'`, 'https://cdn.jsdelivr.net', 'https://code.jquery.com', ...(isDev ? ["'unsafe-inline'"] : [])],
-        // Los handlers inline (onclick) son parte de la arquitectura del frontend (EJS).
-        // Helmet por defecto pone scriptSrcAttr: "'none'" y 'unsafe-inline' en scriptSrc no los cubre.
-        scriptSrcAttr: ["'unsafe-inline'"],
+        // Atributos de script bloqueados por defecto en helmet: no hay handlers inline en EJS;
+        // los <script> inline llevan nonce. Verificado por prueba en appViews.test.js.
         styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com', 'https://cdn.jsdelivr.net', 'https://ka-f.fontawesome.com'],
         fontSrc: ["'self'", 'https://ka-f.fontawesome.com', 'https://fonts.googleapis.com',
         // ✅ dominio de la hoja de estilos
