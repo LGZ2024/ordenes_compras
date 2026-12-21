@@ -38,7 +38,14 @@ describeDb('pagos HTTP', () => {
     const proveedor = await Proveedor.create({ razon_social: `Pag Prov ${suffix}` })
     const proveedorQ = await Proveedor.create({ razon_social: `Pag Prov Q ${suffix}` })
     await Moneda.findOrCreate({ where: { codigo: 'MXN' }, defaults: { nombre: 'Peso mexicano' } })
-    await Moneda.findOrCreate({ where: { codigo: 'USD' }, defaults: { nombre: 'Dólar' } })
+    const [monedaUsd] = await Moneda.findOrCreate({
+      where: { codigo: 'USD' },
+      defaults: { nombre: 'Dólar', tipo_cambio_mxn: 17.5 }
+    })
+    if (Number(monedaUsd.tipo_cambio_mxn) !== 17.5) {
+      monedaUsd.tipo_cambio_mxn = 17.5
+      await monedaUsd.save()
+    }
 
     const crearFactura = async ({
       total,
@@ -159,14 +166,14 @@ describeDb('pagos HTTP', () => {
       const pago2 = (await creada2.json()).data
       expect(Number(pago2.folio.split('-')[2])).toBe(Number(pago1.folio.split('-')[2]) + 1)
 
-      // USD sin tc -> 400; con tc -> 201
-      expect((await post('/api/pagos', S, bodyPago({ moneda: 'USD', monto: 50 }))).status).toBe(400)
+      // USD: el TC se deriva del catálogo de Monedas (17.5), no del cliente
       const usd = await post(
         '/api/pagos',
         S,
-        bodyPago({ moneda: 'USD', tipo_cambio_mxn: 17.5, monto: 50 })
+        bodyPago({ moneda: 'USD', tipo_cambio_mxn: 999, monto: 50 })
       )
       expect(usd.status).toBe(201)
+      expect(Number((await usd.json()).data.tipo_cambio_mxn)).toBe(17.5)
 
       const facturaA = await crearFactura({ total: 80 })
       const facturaB = await crearFactura({ total: 20 })

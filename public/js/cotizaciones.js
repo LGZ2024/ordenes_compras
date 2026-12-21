@@ -47,17 +47,28 @@
     return data
   }
 
+  let decimalesPorMoneda = new Map()
+  const decDe = (moneda) => decimalesPorMoneda.get(String(moneda || 'MXN').toUpperCase()) ?? 4
+  const decimalesListos = (async () => {
+    try {
+      const ops = await readJson(await window.apiFetch('/api/monedas/opciones'))
+      decimalesPorMoneda = new Map((ops.data || []).map((m) => [m.codigo, m.decimales ?? 4]))
+    } catch {}
+  })()
+
   const money = (value, moneda = 'MXN') => {
     const currency = typeof moneda === 'string' && moneda.length === 3 ? moneda : 'MXN'
+    const dec = decDe(currency)
     return new Intl.NumberFormat('es-MX', {
       style: 'currency',
       currency,
-      minimumFractionDigits: 4,
-      maximumFractionDigits: 4
+      minimumFractionDigits: dec,
+      maximumFractionDigits: dec
     }).format(Number(value ?? 0))
   }
 
   const load = async () => {
+    await decimalesListos
     const params = new URLSearchParams({ page: state.page, limit: state.limit })
     if (state.search) params.set('search', state.search)
     if (state.estado) params.set('estado', state.estado)
@@ -343,8 +354,8 @@
     if (reference.dias_entrega != null) details.push(`entrega ${reference.dias_entrega} días`)
     const info = document.createElement('span')
     info.textContent = `Referencia: ${Number(reference.precio_unitario).toLocaleString('es-MX', {
-      minimumFractionDigits: 4,
-      maximumFractionDigits: 4
+      minimumFractionDigits: decDe(currency),
+      maximumFractionDigits: decDe(currency)
     })} ${currency}${details.length ? ` (${details.join(', ')})` : ''}`
     container.appendChild(info)
 

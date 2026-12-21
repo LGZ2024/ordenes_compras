@@ -41,15 +41,27 @@
     return data
   }
 
-  const money = (value, moneda) =>
-    Number(value || 0).toLocaleString('es-MX', {
+  let decimalesPorMoneda = new Map()
+  const decDe = (moneda) => decimalesPorMoneda.get(String(moneda || 'MXN').toUpperCase()) ?? 4
+  const decimalesListos = (async () => {
+    try {
+      const ops = await readJson(await window.apiFetch('/api/monedas/opciones'))
+      decimalesPorMoneda = new Map((ops.data || []).map((m) => [m.codigo, m.decimales ?? 4]))
+    } catch {}
+  })()
+
+  const money = (value, moneda) => {
+    const dec = decDe(moneda)
+    return Number(value || 0).toLocaleString('es-MX', {
       style: 'currency',
       currency: moneda || 'MXN',
-      minimumFractionDigits: 4,
-      maximumFractionDigits: 4
+      minimumFractionDigits: dec,
+      maximumFractionDigits: dec
     })
+  }
 
   const load = async () => {
+    await decimalesListos
     if (!state.empresaId) {
       tbody.innerHTML = ''
       pageLabel.textContent = '1'
@@ -87,14 +99,22 @@
   }
 
   const syncTcWrap = () => {
-    const moneda = document.getElementById('pago-moneda').value
+    const select = document.getElementById('pago-moneda')
+    const moneda = select.value
     const wrap = document.getElementById('pago-tc-wrap')
     const input = document.getElementById('pago-tc')
     const esMxn = !moneda || moneda === 'MXN'
     wrap.style.display = esMxn ? 'none' : ''
     wrap.classList.toggle('req', !esMxn)
     wrap.classList.toggle('opt', esMxn)
-    input.required = !esMxn
+    input.required = false
+    input.readOnly = true
+    if (esMxn) {
+      input.value = '1.0000'
+    } else {
+      const tasa = select.selectedOptions[0]?.dataset?.tipoCambio
+      input.value = tasa ? Number(tasa).toFixed(4) : ''
+    }
   }
 
   const loadProveedoresMonedas = async () => {
@@ -107,8 +127,12 @@
         .map((p) => `<option value="${p.id}">${escapeHtml(p.razon_social)}</option>`)
         .join('')
     document.getElementById('pago-moneda').innerHTML = monedas.data
-      .map((m) => `<option value="${m.codigo}">${escapeHtml(m.codigo)}</option>`)
+      .map(
+        (m) =>
+          `<option value="${m.codigo}" data-tipo-cambio="${m.tipo_cambio_mxn ?? ''}">${escapeHtml(m.codigo)}</option>`
+      )
       .join('')
+    decimalesPorMoneda = new Map((monedas.data || []).map((m) => [m.codigo, m.decimales ?? 4]))
     const monedaSelect = document.getElementById('pago-moneda')
     if ([...monedaSelect.options].some((o) => o.value === 'MXN')) monedaSelect.value = 'MXN'
     syncTcWrap()

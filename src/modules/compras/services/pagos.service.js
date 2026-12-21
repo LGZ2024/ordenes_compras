@@ -12,6 +12,7 @@ import { parseListQuery } from '../../../shared/utils/listQuery.js'
 import { toConflict } from '../../../shared/utils/toConflict.js'
 import { assertEmpresaAsignada, empresaScope } from '../../../shared/utils/empresaAccess.js'
 import { ConflictError, NotFoundError, ValidationError } from '../../../shared/utils/CustomError.js'
+import { resolverMonedaYTipoCambio } from '../../catalogs/services/monedas.service.js'
 
 const usuarioAttrs = ['id', 'usuario', 'nombre_completo']
 const pagoIncludeBase = [
@@ -165,11 +166,10 @@ export async function createPago(data, userId) {
   const proveedor = await Proveedor.findByPk(data.proveedor_id)
   if (!proveedor) throw new NotFoundError('Proveedor no encontrado', { id: data.proveedor_id })
 
-  const moneda = data.moneda || 'MXN'
-  const tipoCambio = moneda === 'MXN' ? 1 : data.tipo_cambio_mxn
-  if (!tipoCambio) {
-    throw new ValidationError('tipo_cambio_mxn es requerido para monedas distintas de MXN')
-  }
+  const { tipo_cambio_mxn: tipoCambio } = await resolverMonedaYTipoCambio(data.moneda || 'MXN')
+  const moneda = String(data.moneda || 'MXN')
+    .trim()
+    .toUpperCase()
 
   for (let attempt = 0; attempt < 5; attempt += 1) {
     try {

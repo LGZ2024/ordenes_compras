@@ -204,6 +204,7 @@ describeDb('global catalogs HTTP', () => {
       const monedasData = (await monedasOps.json()).data
       expect(monedasData.length).toBeGreaterThanOrEqual(1)
       expect(monedasData.some((m) => m.codigo === 'MXN')).toBe(true)
+      expect(monedasData[0]).toHaveProperty('decimales')
       expect(
         monedasData.filter((m) => m.codigo !== 'MXN').every((m) => m.tipo_cambio_mxn != null)
       ).toBe(true)

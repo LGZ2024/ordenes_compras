@@ -37,8 +37,13 @@
       .replaceAll('<', '&lt;')
       .replaceAll('>', '&gt;')
       .replaceAll('"', '&quot;')
-  const money = (value) =>
-    `$${Number(value ?? 0).toLocaleString('es-MX', { minimumFractionDigits: 4, maximumFractionDigits: 4 })}`
+  const money = (value, moneda = 'MXN') => {
+    const dec = decDe(moneda)
+    return `$${Number(value ?? 0).toLocaleString('es-MX', {
+      minimumFractionDigits: dec,
+      maximumFractionDigits: dec
+    })}`
+  }
   const toast = (text, ok = true) => {
     if (typeof Toastify !== 'function') return
     Toastify({ text, duration: 2500, backgroundColor: ok ? '#28a745' : '#dc3545' }).showToast()
@@ -48,6 +53,15 @@
     if (!res.ok) throw new Error(data.message || data.error || 'Error de solicitud')
     return data
   }
+
+  let decimalesPorMoneda = new Map()
+  const decDe = (moneda) => decimalesPorMoneda.get(String(moneda || 'MXN').toUpperCase()) ?? 4
+  const decimalesListos = (async () => {
+    try {
+      const ops = await readJson(await window.apiFetch('/api/monedas/opciones'))
+      decimalesPorMoneda = new Map((ops.data || []).map((m) => [m.codigo, m.decimales ?? 4]))
+    } catch {}
+  })()
 
   const setEditable = (editable) => {
     const ids = [
@@ -89,6 +103,7 @@
   form.addEventListener('change', marcarSinGuardar)
 
   const load = async () => {
+    await decimalesListos
     const params = new URLSearchParams({ page: state.page, limit: state.limit })
     if (state.estado) params.set('estado', state.estado)
     if (state.search) params.set('search', state.search)
@@ -110,9 +125,9 @@
         <td><code>${escapeHtml(`${f.serie || ''}-${f.folio || ''}`)}</code></td>
         <td>${escapeHtml(f.proveedor?.razon_social || '—')}</td>
         <td>${escapeHtml(f.ordenCompra?.folio || '—')}</td>
-        <td>${money(f.total)}</td>
-        <td>${money(f.aplicado)}</td>
-        <td>${money(f.saldo)}</td>
+        <td>${money(f.total, f.moneda)}</td>
+        <td>${money(f.aplicado, f.moneda)}</td>
+        <td>${money(f.saldo, f.moneda)}</td>
         <td>${escapeHtml(ESTADOS[f.estado] || f.estado)}</td>
         <td><button type="button" data-ver="${escapeHtml(f.id)}">Ver</button></td>
       </tr>`
@@ -189,6 +204,7 @@
   }
 
   const recalcularTotales = () => {
+    const monedaForm = state.opcion?.moneda || state.detalle?.moneda || 'MXN'
     let subtotal = 0
     let iva = 0
     let retenciones = 0
@@ -198,9 +214,9 @@
       const cantidad = Number(fila.querySelector('[data-cantidad]').value) || 0
       const precio = Number(fila.querySelector('[data-precio]').value) || 0
       const calc = calcularLineaCliente(cantidad, precio, leerImpuestosLinea(fila))
-      fila.querySelector('[data-linea-importe]').textContent = money(calc.base)
-      fila.querySelector('[data-linea-iva]').textContent = money(calc.traslado)
-      fila.querySelector('[data-linea-total]').textContent = money(calc.totalLinea)
+      fila.querySelector('[data-linea-importe]').textContent = money(calc.base, monedaForm)
+      fila.querySelector('[data-linea-iva]').textContent = money(calc.traslado, monedaForm)
+      fila.querySelector('[data-linea-total]').textContent = money(calc.totalLinea, monedaForm)
       const opcionConcepto = (state.opcion?.conceptos || []).find(
         (x) => Number(x.id) === Number(fila.dataset.concepto)
       )
@@ -222,7 +238,7 @@
         ? `<table class="data-table"><thead><tr><th>Concepto</th><th>Centro de costo</th><th>%</th><th>Monto</th></tr></thead><tbody>${filasReparto
             .map(
               (r) =>
-                `<tr><td>${escapeHtml(r.descripcion)}</td><td>${escapeHtml(r.clave || '')} — ${escapeHtml(r.nombre || '')}</td><td>${r.porcentaje}%</td><td>${money(r.monto)}</td></tr>`
+                `<tr><td>${escapeHtml(r.descripcion)}</td><td>${escapeHtml(r.clave || '')} — ${escapeHtml(r.nombre || '')}</td><td>${r.porcentaje}%</td><td>${money(r.monto, monedaForm)}</td></tr>`
             )
             .join('')}</tbody></table>`
         : '<p class="adjuntos-ayuda">Sin reparto por centro de costo</p>'
@@ -231,17 +247,18 @@
     if (repartoTotal) {
       repartoTotal.innerHTML = porCentro.size
         ? `Reparto por centro de costo: ${[...porCentro.values()]
-            .map((c) => `${escapeHtml(c.clave)} ${money(c.monto)}`)
+            .map((c) => `${escapeHtml(c.clave)} ${money(c.monto, monedaForm)}`)
             .join(' · ')}`
         : ''
     }
-    document.getElementById('factura-subtotal').textContent = money(subtotal)
-    document.getElementById('factura-iva').textContent = money(iva)
-    document.getElementById('factura-retenciones').textContent = money(retenciones)
+    document.getElementById('factura-subtotal').textContent = money(subtotal, monedaForm)
+    document.getElementById('factura-iva').textContent = money(iva, monedaForm)
+    document.getElementById('factura-retenciones').textContent = money(retenciones, monedaForm)
     document.getElementById('factura-retenciones-wrap').style.display =
       retenciones > 0 ? '' : 'none'
     document.getElementById('factura-total-neto').textContent = money(
-      round4(subtotal + iva - retenciones)
+      round4(subtotal + iva - retenciones),
+      monedaForm
     )
   }
 
@@ -464,8 +481,10 @@
     document.getElementById('factura-editar').hidden = !puedeEditar
     document.getElementById('factura-guardar').hidden = true
     document.getElementById('factura-detalle').textContent =
-      `Detalle: ${r.serie || ''}-${r.folio || ''} · ${ESTADOS[r.estado] || r.estado} · ${money(r.total)}` +
-      (r.estado === 'aprobada' ? ` · Pagado ${money(r.aplicado)} · Saldo ${money(r.saldo)}` : '')
+      `Detalle: ${r.serie || ''}-${r.folio || ''} · ${ESTADOS[r.estado] || r.estado} · ${money(r.total, r.moneda)}` +
+      (r.estado === 'aprobada'
+        ? ` · Pagado ${money(r.aplicado, r.moneda)} · Saldo ${money(r.saldo, r.moneda)}`
+        : '')
 
     const acciones = []
     if (canManage && r.estado === 'borrador') {

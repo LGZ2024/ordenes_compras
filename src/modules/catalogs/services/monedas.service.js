@@ -92,6 +92,6 @@ export async function monedasOpciones() {
       [Op.or]: [{ codigo: 'MXN' }, { tipo_cambio_mxn: { [Op.ne]: null } }]
     },
     order: [['codigo', 'ASC']],
-    attributes: ['codigo', 'nombre', 'simbolo', 'tipo_cambio_mxn']
+    attributes: ['codigo', 'nombre', 'simbolo', 'tipo_cambio_mxn', 'decimales']
   })
 }

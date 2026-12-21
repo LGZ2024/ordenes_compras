@@ -7331,7 +7331,7 @@ async function monedasOpciones() {
       }]
     },
     order: [['codigo', 'ASC']],
-    attributes: ['codigo', 'nombre', 'simbolo', 'tipo_cambio_mxn']
+    attributes: ['codigo', 'nombre', 'simbolo', 'tipo_cambio_mxn', 'decimales']
   });
 }
 __webpack_async_result__();
@@ -13523,8 +13523,10 @@ __webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependen
 /* harmony import */ var _shared_utils_toConflict_js__WEBPACK_IMPORTED_MODULE_11__ = __webpack_require__(997);
 /* harmony import */ var _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_12__ = __webpack_require__(3657);
 /* harmony import */ var _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_13__ = __webpack_require__(4835);
-var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _models_pagos_js__WEBPACK_IMPORTED_MODULE_2__, _models_aplicaciones_pago_js__WEBPACK_IMPORTED_MODULE_3__, _models_pago_documentos_js__WEBPACK_IMPORTED_MODULE_4__, _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_5__, _models_empresas_js__WEBPACK_IMPORTED_MODULE_6__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_7__, _models_usuarios_js__WEBPACK_IMPORTED_MODULE_8__, _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_9__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_12__]);
-([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _models_pagos_js__WEBPACK_IMPORTED_MODULE_2__, _models_aplicaciones_pago_js__WEBPACK_IMPORTED_MODULE_3__, _models_pago_documentos_js__WEBPACK_IMPORTED_MODULE_4__, _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_5__, _models_empresas_js__WEBPACK_IMPORTED_MODULE_6__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_7__, _models_usuarios_js__WEBPACK_IMPORTED_MODULE_8__, _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_9__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_12__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+/* harmony import */ var _catalogs_services_monedas_service_js__WEBPACK_IMPORTED_MODULE_14__ = __webpack_require__(9336);
+var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _models_pagos_js__WEBPACK_IMPORTED_MODULE_2__, _models_aplicaciones_pago_js__WEBPACK_IMPORTED_MODULE_3__, _models_pago_documentos_js__WEBPACK_IMPORTED_MODULE_4__, _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_5__, _models_empresas_js__WEBPACK_IMPORTED_MODULE_6__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_7__, _models_usuarios_js__WEBPACK_IMPORTED_MODULE_8__, _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_9__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_12__, _catalogs_services_monedas_service_js__WEBPACK_IMPORTED_MODULE_14__]);
+([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _models_pagos_js__WEBPACK_IMPORTED_MODULE_2__, _models_aplicaciones_pago_js__WEBPACK_IMPORTED_MODULE_3__, _models_pago_documentos_js__WEBPACK_IMPORTED_MODULE_4__, _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_5__, _models_empresas_js__WEBPACK_IMPORTED_MODULE_6__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_7__, _models_usuarios_js__WEBPACK_IMPORTED_MODULE_8__, _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_9__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_12__, _catalogs_services_monedas_service_js__WEBPACK_IMPORTED_MODULE_14__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+
 
 
 
@@ -13715,11 +13717,10 @@ async function createPago(data, userId) {
   if (!proveedor) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_13__/* .NotFoundError */ .m_('Proveedor no encontrado', {
     id: data.proveedor_id
   });
-  const moneda = data.moneda || 'MXN';
-  const tipoCambio = moneda === 'MXN' ? 1 : data.tipo_cambio_mxn;
-  if (!tipoCambio) {
-    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_13__/* .ValidationError */ .yI('tipo_cambio_mxn es requerido para monedas distintas de MXN');
-  }
+  const {
+    tipo_cambio_mxn: tipoCambio
+  } = await (0,_catalogs_services_monedas_service_js__WEBPACK_IMPORTED_MODULE_14__/* .resolverMonedaYTipoCambio */ .LD)(data.moneda || 'MXN');
+  const moneda = String(data.moneda || 'MXN').trim().toUpperCase();
   for (let attempt = 0; attempt < 5; attempt += 1) {
     try {
       return await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {

@@ -60,8 +60,8 @@
           <label class="req">Moneda
             <select id="pago-moneda" required></select>
           </label>
-          <label id="pago-tc-wrap" class="opt" style="display: none">Tipo de cambio (MXN)
-            <input type="number" id="pago-tc" min="0.0001" step="0.0001">
+          <label id="pago-tc-wrap" class="opt" style="display: none"><span>Tipo de cambio (MXN) <span class="help-tip" tabindex="0" aria-label="Ayuda tipo de cambio" data-tip="Se toma del catálogo de Monedas (4 decimales).">?</span></span>
+            <input type="number" id="pago-tc" min="0.0001" step="0.0001" readonly placeholder="Se configura en Monedas">
           </label>
           <label class="req">Método
             <select id="pago-metodo" required>
