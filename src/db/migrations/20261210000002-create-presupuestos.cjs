@@ -150,12 +150,15 @@ module.exports = {
       'centros_costos',
       ['empresa_id', 'id']
     )
-    await addUnique('presupuestos_centro_costo', 'uq_presupuesto_centro_periodo', [
-      'empresa_id',
-      'centro_costo_id',
-      'anio',
-      'mes'
-    ])
+    // Superado por 20261217100000 (único con grupo) en esquemas migrados: no recrear el viejo
+    if (!(await columnExists('presupuestos_centro_costo', 'grupo'))) {
+      await addUnique('presupuestos_centro_costo', 'uq_presupuesto_centro_periodo', [
+        'empresa_id',
+        'centro_costo_id',
+        'anio',
+        'mes'
+      ])
+    }
     await addUnique('distribuciones_centro_costo', 'uq_distribucion_concepto_centro', [
       'concepto_solicitud_id',
       'centro_costo_id'

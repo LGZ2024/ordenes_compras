@@ -18,7 +18,7 @@ import { assertEmpresaAsignada, empresaScope } from '../../../shared/utils/empre
 import { ConflictError, NotFoundError, ValidationError } from '../../../shared/utils/CustomError.js'
 import { toConflict } from '../../../shared/utils/toConflict.js'
 import { calcularLinea, calcularTotales, round2, round4 } from './facturas.calc.js'
-import { registrarMovimiento } from './presupuestos.service.js'
+import { registrarMovimiento, registrarConversionRealPool } from './presupuestos.service.js'
 import { AplicacionPago } from '../../../models/aplicaciones_pago.js'
 import { FacturaDocumento } from '../../../models/factura_documentos.js'
 import { Pago } from '../../../models/pagos.js'
@@ -726,36 +726,61 @@ const aplicarCostoReal = async (factura, orden, userId, transaction) => {
 
     const baseMonto = round4(Number(concepto.importe))
     for (const distribucion of distribuciones) {
-      const destino = await findPresupuestoDestino(
-        orden.solicitud,
-        distribucion.centro_costo_id,
-        transaction
-      )
-      if (!destino) continue
       const monto = round2(
         baseMonto * Number(orden.tipo_cambio_mxn) * (Number(distribucion.porcentaje) / 100)
       )
-      totales.set(destino.id, round2((totales.get(destino.id) || 0) + monto))
+      totales.set(
+        distribucion.centro_costo_id,
+        round2((totales.get(distribucion.centro_costo_id) || 0) + monto)
+      )
     }
   }
 
+  const fechaRef = orden.solicitud.fecha_requerida || orden.solicitud.fecha_solicitud
+  const anio = Number(String(fechaRef).slice(0, 4))
+  const mes = Number(String(fechaRef).slice(5, 7))
   let costoReal = 0
-  for (const [presupuestoId, monto] of totales) {
+  for (const [centroCostoId, monto] of totales) {
     const redondeado = round2(monto)
     if (redondeado <= 0) continue
-    await registrarMovimiento(
+    const comentario = `Factura ${factura.serie}-${factura.folio} (${factura.id})`
+    const aplicados = await registrarConversionRealPool(
       {
-        presupuesto_id: presupuestoId,
-        tipo: 'comprometido_a_real',
-        orden_compra_id: orden.id,
-        entidad: 'orden',
-        entidad_id: orden.id,
+        ordenId: orden.id,
+        centroCostoId,
+        empresaId: orden.solicitud.empresa_id,
+        anio,
+        mes,
         monto: redondeado,
         usuario_id: userId,
-        comentario: `Factura ${factura.serie}-${factura.folio} (${factura.id})`
+        comentario
       },
       transaction
     )
+    const convertido = aplicados
+      ? round2(aplicados.reduce((acc, a) => acc + Number(a.monto), 0))
+      : 0
+    const restante = round2(redondeado - convertido)
+    if (restante > 0) {
+      const destino = await findPresupuestoDestino(orden.solicitud, centroCostoId, transaction)
+      if (!destino) {
+        if (aplicados === null) continue
+        throw new ValidationError('El monto real excede el compromiso y el presupuesto disponible')
+      }
+      await registrarMovimiento(
+        {
+          presupuesto_id: destino.id,
+          tipo: 'comprometido_a_real',
+          orden_compra_id: orden.id,
+          entidad: 'orden',
+          entidad_id: orden.id,
+          monto: restante,
+          usuario_id: userId,
+          comentario
+        },
+        transaction
+      )
+    }
     costoReal = round2(costoReal + redondeado)
   }
   return costoReal

@@ -18,8 +18,7 @@ import { assertTemporadaActiva } from '../../catalogs/services/temporadas.servic
 import { resolverMonedaYTipoCambio } from '../../catalogs/services/monedas.service.js'
 import { asegurarPrecioReferenciaProveedor } from '../../catalogs/services/proveedores.service.js'
 import { Proveedor } from '../../../models/proveedores.js'
-import { PresupuestoCentroCosto } from '../../../models/presupuestos_centro_costo.js'
-import { registrarMovimiento } from './presupuestos.service.js'
+import { registrarMovimientoPool } from './presupuestos.service.js'
 import { parseListQuery } from '../../../shared/utils/listQuery.js'
 import { assertEmpresaAsignada, empresaScope } from '../../../shared/utils/empresaAccess.js'
 import { toConflict } from '../../../shared/utils/toConflict.js'
@@ -697,32 +696,7 @@ async function reservarPresupuestoSolicitud(solicitud, userId, transaction) {
   const fecha = solicitud.fecha_requerida || solicitud.fecha_solicitud
   const anio = Number(String(fecha).slice(0, 4))
   const mes = Number(String(fecha).slice(5, 7))
-  const centros = [...new Set(distribuciones.map((distribucion) => distribucion.centro_costo_id))]
-  const candidatos = centros.length
-    ? await PresupuestoCentroCosto.findAll({
-        where: {
-          empresa_id: solicitud.empresa_id,
-          centro_costo_id: centros,
-          anio,
-          activo: true,
-          mes: { [Op.in]: [mes, 0] }
-        },
-        order: [
-          ['mes', 'DESC'],
-          ['monto_asignado', 'DESC'],
-          ['id', 'ASC']
-        ],
-        transaction
-      })
-    : []
-  const destinoPorCentro = new Map()
-  for (const candidato of candidatos) {
-    if (!destinoPorCentro.has(candidato.centro_costo_id)) {
-      destinoPorCentro.set(candidato.centro_costo_id, candidato)
-    }
-  }
-
-  const totales = new Map()
+  const totalesPorCentro = new Map()
   for (const concepto of conceptosConPrecio) {
     const dists = distsPorConcepto.get(concepto.id) || []
     const suma = dists.reduce((acc, d) => acc + Number(d.porcentaje), 0)
@@ -730,27 +704,31 @@ async function reservarPresupuestoSolicitud(solicitud, userId, transaction) {
       throw new ValidationError('El reparto de centros de costo debe sumar 100%')
     }
     for (const distribucion of dists) {
-      const destino = destinoPorCentro.get(distribucion.centro_costo_id)
-      if (!destino) continue
       const monto =
         Number(concepto.cantidad) *
         Number(concepto.precio_estimado) *
         Number(concepto.tipo_cambio_mxn_estimado) *
         (Number(distribucion.porcentaje) / 100)
-      totales.set(destino.id, (totales.get(destino.id) || 0) + monto)
+      totalesPorCentro.set(
+        distribucion.centro_costo_id,
+        (totalesPorCentro.get(distribucion.centro_costo_id) || 0) + monto
+      )
     }
   }
 
-  for (const [presupuestoId, monto] of totales) {
+  for (const [centroCostoId, monto] of totalesPorCentro) {
     const redondeado = Math.round(monto * 100) / 100
     if (redondeado > 0) {
-      await registrarMovimiento(
+      await registrarMovimientoPool(
         {
-          presupuesto_id: presupuestoId,
+          empresaId: solicitud.empresa_id,
+          centroCostoId,
+          anio,
+          mes,
           tipo: 'reservado',
+          monto: redondeado,
           entidad: 'solicitud',
           entidad_id: solicitud.id,
-          monto: redondeado,
           usuario_id: userId,
           comentario: 'Reserva automatica por aprobacion de solicitud'
         },

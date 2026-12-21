@@ -13,14 +13,13 @@ import { ConceptoSolicitud } from '../../../models/conceptos_solicituds.js'
 import { ConceptoSolicitudImpuesto } from '../../../models/conceptos_solicitud_impuestos.js'
 import { Temporada } from '../../../models/temporadas.js'
 import { DistribucionCentroCosto } from '../../../models/distribuciones_centro_costo.js'
-import { PresupuestoCentroCosto } from '../../../models/presupuestos_centro_costo.js'
 import { HistorialEstado } from '../../../models/historial_estados.js'
 import { Proveedor } from '../../../models/proveedores.js'
 import { Empresa } from '../../../models/empresas.js'
 import { Rol } from '../../../models/roles.js'
 import { Permiso } from '../../../models/permisos.js'
 import { Usuario } from '../../../models/usuarios.js'
-import { registrarMovimiento } from './presupuestos.service.js'
+import { registrarMovimiento, registrarMovimientoPool } from './presupuestos.service.js'
 import { parseListQuery } from '../../../shared/utils/listQuery.js'
 import { assertEmpresaAsignada, empresaScope } from '../../../shared/utils/empresaAccess.js'
 import { toConflict } from '../../../shared/utils/toConflict.js'
@@ -762,42 +761,6 @@ const writeHistorialOrden = (
     { transaction }
   )
 
-// Paridad schema: lookup presupuesto mensual -> anual (mes=0), activo, empresa
-const findPresupuestoDestino = async (solicitud, centroCostoId, transaction) => {
-  const fecha = solicitud.fecha_requerida || solicitud.fecha_solicitud
-  const anio = Number(String(fecha).slice(0, 4))
-  const mes = Number(String(fecha).slice(5, 7))
-  const mensual = await PresupuestoCentroCosto.findOne({
-    where: {
-      empresa_id: solicitud.empresa_id,
-      centro_costo_id: centroCostoId,
-      anio,
-      mes,
-      activo: true
-    },
-    order: [
-      ['monto_asignado', 'DESC'],
-      ['id', 'ASC']
-    ],
-    transaction
-  })
-  if (mensual) return mensual
-  return PresupuestoCentroCosto.findOne({
-    where: {
-      empresa_id: solicitud.empresa_id,
-      centro_costo_id: centroCostoId,
-      anio,
-      mes: 0,
-      activo: true
-    },
-    order: [
-      ['monto_asignado', 'DESC'],
-      ['id', 'ASC']
-    ],
-    transaction
-  })
-}
-
 // Paridad trg_ordenes_presupuesto_au: libera reserva viva + compromete por distribución
 const compromisoPresupuestal = async (orden, userId, transaction) => {
   const [reservas] = await sequelize.query(
@@ -849,27 +812,27 @@ const compromisoPresupuestal = async (orden, userId, transaction) => {
       round4(Number(conceptoOrden.cantidad) * Number(conceptoOrden.precio_unitario)) +
       Number(conceptoOrden.impuestos)
     for (const dist of dists) {
-      const destino = await findPresupuestoDestino(
-        orden.solicitud,
-        dist.centro_costo_id,
-        transaction
-      )
-      if (!destino) continue
       const monto = baseMonto * Number(orden.tipo_cambio_mxn) * (Number(dist.porcentaje) / 100)
-      totales.set(destino.id, (totales.get(destino.id) || 0) + monto)
+      totales.set(dist.centro_costo_id, (totales.get(dist.centro_costo_id) || 0) + monto)
     }
   }
-  for (const [presupuestoId, monto] of totales) {
+  const fechaRef = orden.solicitud.fecha_requerida || orden.solicitud.fecha_solicitud
+  const anio = Number(String(fechaRef).slice(0, 4))
+  const mes = Number(String(fechaRef).slice(5, 7))
+  for (const [centroCostoId, monto] of totales) {
     const redondeado = Math.round(monto * 100) / 100
     if (redondeado > 0) {
-      await registrarMovimiento(
+      await registrarMovimientoPool(
         {
-          presupuesto_id: presupuestoId,
+          empresaId: orden.solicitud.empresa_id,
+          centroCostoId,
+          anio,
+          mes,
           tipo: 'comprometido',
-          orden_compra_id: orden.id,
+          monto: redondeado,
           entidad: 'orden',
           entidad_id: orden.id,
-          monto: redondeado,
+          orden_compra_id: orden.id,
           usuario_id: userId,
           comentario: 'Compromiso presupuestal al generar la orden'
         },

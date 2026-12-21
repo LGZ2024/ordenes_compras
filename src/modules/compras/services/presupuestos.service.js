@@ -283,3 +283,127 @@ export async function registrarMovimiento(data, transaction) {
     { transaction }
   )
 }
+
+const disponibleDe = (fila) =>
+  Number(fila.monto_asignado) -
+  Number(fila.monto_reservado) -
+  Number(fila.monto_comprometido) -
+  Number(fila.monto_real)
+
+// Filas activas del pool: periodo exacto; si no hay ninguna, anual (mes=0). Nunca mezcla periodos.
+const filasPool = async ({ empresaId, centroCostoId, anio, mes }, transaction) => {
+  const base = { empresa_id: empresaId, centro_costo_id: centroCostoId, anio, activo: true }
+  let filas = await PresupuestoCentroCosto.findAll({
+    where: { ...base, mes },
+    order: [['id', 'ASC']],
+    transaction,
+    lock: transaction.LOCK.UPDATE
+  })
+  if (!filas.length && mes !== 0) {
+    filas = await PresupuestoCentroCosto.findAll({
+      where: { ...base, mes: 0 },
+      order: [['id', 'ASC']],
+      transaction,
+      lock: transaction.LOCK.UPDATE
+    })
+  }
+  return filas
+}
+
+// Consumo nuevo (reservado/comprometido) repartido FIFO entre las filas del pool.
+// Devuelve [] si el centro no tiene presupuesto (el caller decide omitir, como hoy).
+export async function registrarMovimientoPool(
+  {
+    empresaId,
+    centroCostoId,
+    anio,
+    mes,
+    tipo,
+    monto,
+    entidad,
+    entidad_id,
+    orden_compra_id,
+    usuario_id,
+    comentario
+  },
+  transaction
+) {
+  const filas = await filasPool({ empresaId, centroCostoId, anio, mes }, transaction)
+  if (!filas.length) return []
+  let restante = round4Presu(monto)
+  const aplicados = []
+  for (const fila of filas) {
+    if (restante <= 0) break
+    const disponible = disponibleDe(fila)
+    if (disponible <= 0) continue
+    const porcion = round4Presu(Math.min(disponible, restante))
+    if (porcion <= 0) continue
+    await registrarMovimiento(
+      {
+        presupuesto_id: fila.id,
+        tipo,
+        entidad,
+        entidad_id,
+        orden_compra_id: orden_compra_id ?? null,
+        monto: porcion,
+        usuario_id,
+        comentario: comentario ?? null
+      },
+      transaction
+    )
+    aplicados.push({ presupuesto_id: fila.id, monto: porcion })
+    restante = round4Presu(restante - porcion)
+  }
+  if (restante > 0) {
+    throw new ValidationError('El movimiento excede el presupuesto disponible')
+  }
+  return aplicados
+}
+
+// Convierte compromiso a real siguiendo el vivo por fila de esta orden (FIFO por periodo).
+// Sin vivo en ninguna fila: null (el caller cae a la fila destino única, comportamiento actual).
+export async function registrarConversionRealPool(
+  { ordenId, ordenCompraId, centroCostoId, empresaId, anio, mes, monto, usuario_id, comentario },
+  transaction
+) {
+  const [vivos] = await sequelize.query(
+    `SELECT mp.presupuesto_id AS presupuestoId,
+            SUM(CASE mp.tipo WHEN 'comprometido' THEN mp.monto
+                            WHEN 'liberacion_compromiso' THEN -mp.monto
+                            WHEN 'comprometido_a_real' THEN -mp.monto ELSE 0 END) AS vivo,
+            p.mes AS mesFila
+     FROM movimientos_presupuesto mp
+     JOIN presupuestos_centro_costo p ON p.id = mp.presupuesto_id
+     WHERE mp.entidad = 'orden' AND mp.entidad_id = :ordenId
+       AND p.empresa_id = :empresaId AND p.centro_costo_id = :centroCostoId AND p.anio = :anio
+       AND p.activo = true AND p.mes IN (:mes, 0)
+     GROUP BY mp.presupuesto_id, p.mes
+     HAVING vivo > 0
+     ORDER BY CASE WHEN p.mes = :mes THEN 0 ELSE 1 END, mp.presupuesto_id ASC`,
+    { replacements: { ordenId, empresaId, centroCostoId, anio, mes }, transaction }
+  )
+  if (!vivos.length) return null
+  let restante = round4Presu(monto)
+  const aplicados = []
+  for (const fila of vivos) {
+    if (restante <= 0) break
+    const porcion = round4Presu(Math.min(Number(fila.vivo), restante))
+    if (porcion <= 0) continue
+    await registrarMovimiento(
+      {
+        presupuesto_id: fila.presupuestoId,
+        tipo: 'comprometido_a_real',
+        orden_compra_id: ordenCompraId !== undefined ? ordenCompraId : ordenId,
+        entidad: 'orden',
+        entidad_id: ordenId,
+        monto: porcion,
+        usuario_id,
+        comentario: comentario ?? null
+      },
+      transaction
+    )
+    aplicados.push({ presupuesto_id: fila.presupuestoId, monto: porcion })
+    restante = round4Presu(restante - porcion)
+  }
+  return aplicados
+}

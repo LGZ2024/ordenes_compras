@@ -10,6 +10,7 @@ import { Producto } from '../models/productos.js'
 import { SolicitudCompra } from '../models/solicitudes_compras.js'
 import { UsuarioEmpresa } from '../models/usuario_empresas.js'
 import migration from '../db/migrations/20261210000002-create-presupuestos.cjs'
+import grupoMigration from '../db/migrations/20261217100000-add-grupo-presupuestos.cjs'
 
 const describeDb = process.env.RUN_DB_TESTS === '1' ? describe : describe.skip
 
@@ -70,7 +71,7 @@ describeDb('presupuestos migration', () => {
     expect(Number(composite[0].n)).toBe(2)
 
     const [uniq] = await sequelize.query(
-      "SELECT COUNT(*) AS n FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'presupuestos_centro_costo' AND INDEX_NAME = 'uq_presupuesto_centro_periodo'"
+      "SELECT COUNT(*) AS n FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'presupuestos_centro_costo' AND INDEX_NAME = 'uq_presupuesto_centro_periodo_grupo'"
     )
     expect(Number(uniq[0].n)).toBeGreaterThan(0)
 
@@ -154,6 +155,8 @@ const backfillCase = async () => {
       `SELECT COUNT(*) AS n FROM distribuciones_centro_costo WHERE concepto_solicitud_id = ${conceptoId}`
     )
     expect(Number(dist2[0].n)).toBe(1)
+    // La migración histórica recrea el índice único viejo; la de grupo lo vuelve a retirar
+    await grupoMigration.up(sequelize.getQueryInterface())
   } finally {
     await sequelize.query(
       `DELETE FROM distribuciones_centro_costo WHERE concepto_solicitud_id = ${conceptoId}`

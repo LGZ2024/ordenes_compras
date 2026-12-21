@@ -8,7 +8,12 @@ import { csrfProtection } from '../shared/middleware/csrf.js'
 import { usuariosModuleRouter } from '../modules/users/routes/index.js'
 import { solicitudesRouter } from '../modules/compras/routes/solicitudes.routes.js'
 import { presupuestosRouter } from '../modules/compras/routes/presupuestos.routes.js'
-import { registrarMovimiento } from '../modules/compras/services/presupuestos.service.js'
+import {
+  registrarMovimiento,
+  registrarMovimientoPool,
+  registrarConversionRealPool
+} from '../modules/compras/services/presupuestos.service.js'
+import { PresupuestoCentroCosto } from '../models/presupuestos_centro_costo.js'
 import { Rol } from '../models/roles.js'
 import { Permiso } from '../models/permisos.js'
 import { RolPermiso } from '../models/rol_permisos.js'
@@ -189,6 +194,110 @@ describeDb('presupuestos HTTP', () => {
         })
       )
       expect(grupoB.status).toBe(201)
+
+      // Pool FIFO: consumo nuevo se reparte entre grupos del mismo centro/periodo (id ASC)
+      const centroDPool = await CentroCosto.create({
+        empresa_id: empresaA.id,
+        clave: `PP${suffix % 10000}`,
+        nombre: `Presu E2E Centro Pool ${suffix}`
+      })
+      for (const grupo of ['A', 'B']) {
+        const altaGrupo = await fetch(
+          `${base}/api/presupuestos`,
+          body({
+            empresa_id: empresaA.id,
+            centro_costo_id: centroDPool.id,
+            grupo,
+            anio: 2029,
+            mes: 0,
+            monto_asignado: 500
+          })
+        )
+        expect(altaGrupo.status).toBe(201)
+      }
+      const reservaPool = await sequelize.transaction(async (transaction) =>
+        registrarMovimientoPool(
+          {
+            empresaId: empresaA.id,
+            centroCostoId: centroDPool.id,
+            anio: 2029,
+            mes: 0,
+            tipo: 'reservado',
+            monto: 650,
+            entidad: 'solicitud',
+            entidad_id: 999001,
+            usuario_id: admin.id
+          },
+          transaction
+        )
+      )
+      expect(reservaPool).toHaveLength(2)
+      const filasPool = await PresupuestoCentroCosto.findAll({
+        where: { centro_costo_id: centroDPool.id },
+        order: [['id', 'ASC']]
+      })
+      expect(Number(filasPool[0].monto_reservado)).toBe(500)
+      expect(Number(filasPool[1].monto_reservado)).toBe(150)
+      // Conversión a real sigue el vivo comprometido por fila (centro independiente, sin reserva previa)
+      const centroEPool = await CentroCosto.create({
+        empresa_id: empresaA.id,
+        clave: `PQ${suffix % 10000}`,
+        nombre: `Presu E2E Centro Conv ${suffix}`
+      })
+      for (const grupo of ['A', 'B']) {
+        const altaGrupoE = await fetch(
+          `${base}/api/presupuestos`,
+          body({
+            empresa_id: empresaA.id,
+            centro_costo_id: centroEPool.id,
+            grupo,
+            anio: 2029,
+            mes: 0,
+            monto_asignado: 500
+          })
+        )
+        expect(altaGrupoE.status).toBe(201)
+      }
+      await sequelize.transaction(async (transaction) => {
+        await registrarMovimientoPool(
+          {
+            empresaId: empresaA.id,
+            centroCostoId: centroEPool.id,
+            anio: 2029,
+            mes: 0,
+            tipo: 'comprometido',
+            monto: 300,
+            entidad: 'orden',
+            entidad_id: 999002,
+            orden_compra_id: null,
+            usuario_id: admin.id
+          },
+          transaction
+        )
+      })
+      const conversion = await sequelize.transaction(async (transaction) =>
+        registrarConversionRealPool(
+          {
+            ordenId: 999002,
+            ordenCompraId: null,
+            centroCostoId: centroEPool.id,
+            empresaId: empresaA.id,
+            anio: 2029,
+            mes: 0,
+            monto: 200,
+            usuario_id: admin.id
+          },
+          transaction
+        )
+      )
+      expect(conversion).toHaveLength(1)
+      expect(Number(conversion[0].monto)).toBe(200)
+      const filasPool3 = await PresupuestoCentroCosto.findAll({
+        where: { centro_costo_id: centroEPool.id },
+        order: [['id', 'ASC']]
+      })
+      expect(Number(filasPool3[0].monto_real)).toBe(200)
+      expect(Number(filasPool3[1].monto_real)).toBe(0)
 
       // centro de otra empresa -> 400
       const crossCentro = await fetch(
