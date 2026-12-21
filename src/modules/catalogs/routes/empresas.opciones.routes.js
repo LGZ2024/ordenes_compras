@@ -16,7 +16,14 @@ empresasOpcionesRouter.get(
     'almacenes:gestionar',
     'centros_costos:gestionar',
     'solicitudes:gestionar',
-    'presupuestos:gestionar'
+    'presupuestos:gestionar',
+    'inventario:gestionar',
+    'inventario:solicitar',
+    'pagos:gestionar',
+    'cotizaciones:gestionar',
+    'ordenes:gestionar',
+    'recepciones:gestionar',
+    'facturas:gestionar'
   ]),
   async (req, res) => {
     return success(res, await empresasOpciones(req.currentUser.id))

@@ -16,7 +16,8 @@ centrosRouter.get(
     'solicitudes:gestionar',
     'centros_costos:gestionar',
     'presupuestos:gestionar',
-    'inventario:gestionar'
+    'inventario:gestionar',
+    'inventario:solicitar'
   ]),
   centrosController.opciones
 )

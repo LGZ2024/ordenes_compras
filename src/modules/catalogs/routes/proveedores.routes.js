@@ -12,7 +12,12 @@ export const proveedoresRouter = Router()
 proveedoresRouter.use(authenticate, loadActiveUser)
 proveedoresRouter.get(
   '/opciones',
-  requireAnyPermission(['cotizaciones:gestionar', 'proveedores:gestionar']),
+  requireAnyPermission([
+    'cotizaciones:gestionar',
+    'proveedores:gestionar',
+    'solicitudes:gestionar',
+    'pagos:gestionar'
+  ]),
   proveedoresController.opciones
 )
 proveedoresRouter.get('/', requirePermission('proveedores:gestionar'), proveedoresController.list)

@@ -72,7 +72,7 @@
       <li<%- currentPath === '/app/recepciones' ? ' class="active"' : '' %>><a href="/app/recepciones" title="Recepciones" aria-label="Recepciones"><i class="fa fa-inbox" aria-hidden="true"></i><span class="nav-label">Recepciones</span></a></li>
     <% } %>
     <% if (permisos.includes('facturas:gestionar') || permisos.includes('facturas:aprobar')) { %>
-      <li><a href="/app/facturas" title="Facturas" aria-label="Facturas"><i class="fa fa-file-text-o" aria-hidden="true"></i><span class="nav-label">Facturas</span></a></li>
+      <li<%- currentPath === '/app/facturas' ? ' class="active"' : '' %>><a href="/app/facturas" title="Facturas" aria-label="Facturas"><i class="fa fa-file-text-o" aria-hidden="true"></i><span class="nav-label">Facturas</span></a></li>
       <!-- facturas:gestionar --><!-- facturas:aprobar --><% } %>
     <% if (permisos.includes('inventario:gestionar')) { %>
       <li<%- currentPath === '/app/inventario' ? ' class="active"' : '' %>><a href="/app/inventario" title="Inventario" aria-label="Inventario"><i class="fa fa-cubes" aria-hidden="true"></i><span class="nav-label">Inventario</span></a></li>

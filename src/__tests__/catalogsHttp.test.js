@@ -713,6 +713,8 @@ describeDb('global catalogs HTTP', () => {
       })
     }
 
+    const pagoUser = await makeUser('cat-ops-pago', ['pagos:gestionar'])
+    const invSolUser = await makeUser('cat-ops-invsol', ['inventario:solicitar'])
     const provUser = await makeUser('cat-ops-prov', ['proveedores:gestionar'])
     const cotUser = await makeUser('cat-ops-cot', ['cotizaciones:gestionar'])
     const solUser = await makeUser('cat-ops-sol', ['solicitudes:gestionar'])
@@ -743,6 +745,7 @@ describeDb('global catalogs HTTP', () => {
     app.use('/api/servicios', serviciosRouter)
     app.use('/api/empresas', empresasOpcionesRouter)
     app.use('/api/centros-costos', centrosRouter)
+    app.use('/api/proveedores', proveedoresRouter)
     const server = app.listen(0)
     const base = `http://127.0.0.1:${server.address().port}`
 
@@ -797,6 +800,18 @@ describeDb('global catalogs HTTP', () => {
       )
       // solicitudes consume empresas/opciones
       expect((await fetch(`${base}/api/empresas/opciones`, { headers: solS })).status).toBe(200)
+      // pagos (solo su permiso) consume proveedores, monedas y empresas
+      const pagoS = await login(pagoUser)
+      expect((await fetch(`${base}/api/proveedores/opciones`, { headers: pagoS })).status).toBe(200)
+      expect((await fetch(`${base}/api/monedas/opciones`, { headers: pagoS })).status).toBe(200)
+      expect((await fetch(`${base}/api/empresas/opciones`, { headers: pagoS })).status).toBe(200)
+      // inventario:solicitar consume empresas, productos y centros
+      const invSolS = await login(invSolUser)
+      expect((await fetch(`${base}/api/empresas/opciones`, { headers: invSolS })).status).toBe(200)
+      expect((await fetch(`${base}/api/productos/opciones`, { headers: invSolS })).status).toBe(200)
+      expect(
+        (await fetch(`${base}/api/centros-costos/opciones`, { headers: invSolS })).status
+      ).toBe(200)
       // presupuestos consume empresas/opciones y centros/opciones
       expect((await fetch(`${base}/api/empresas/opciones`, { headers: presS })).status).toBe(200)
       expect((await fetch(`${base}/api/centros-costos/opciones`, { headers: presS })).status).toBe(

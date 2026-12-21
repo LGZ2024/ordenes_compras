@@ -12,7 +12,12 @@ export const almacenesRouter = Router()
 almacenesRouter.use(authenticate, loadActiveUser)
 almacenesRouter.get(
   '/opciones',
-  requireAnyPermission(['almacenes:gestionar', 'inventario:gestionar', 'recepciones:gestionar']),
+  requireAnyPermission([
+    'almacenes:gestionar',
+    'inventario:gestionar',
+    'inventario:solicitar',
+    'recepciones:gestionar'
+  ]),
   almacenesController.opciones
 )
 almacenesRouter.get('/', requirePermission('almacenes:gestionar'), almacenesController.list)

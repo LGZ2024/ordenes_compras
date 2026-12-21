@@ -16,7 +16,9 @@ productosRouter.get(
     'proveedores:gestionar',
     'productos:gestionar',
     'solicitudes:gestionar',
-    'cotizaciones:gestionar'
+    'cotizaciones:gestionar',
+    'inventario:gestionar',
+    'inventario:solicitar'
   ]),
   productosController.opciones
 )

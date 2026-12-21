@@ -16,7 +16,9 @@ serviciosRouter.get(
     'proveedores:gestionar',
     'servicios:gestionar',
     'solicitudes:gestionar',
-    'cotizaciones:gestionar'
+    'cotizaciones:gestionar',
+    'inventario:gestionar',
+    'inventario:solicitar'
   ]),
   serviciosController.opciones
 )

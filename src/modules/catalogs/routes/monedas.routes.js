@@ -16,7 +16,9 @@ monedasRouter.get(
     'productos:gestionar',
     'servicios:gestionar',
     'proveedores:gestionar',
-    'cotizaciones:gestionar'
+    'cotizaciones:gestionar',
+    'solicitudes:gestionar',
+    'pagos:gestionar'
   ]),
   monedasController.opciones
 )

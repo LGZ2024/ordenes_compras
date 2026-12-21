@@ -44,6 +44,12 @@
         <% if ((locals.viewPermisos || []).includes('monedas:gestionar')) { %>
           <li><a href="/app/monedas">Monedas</a></li>
         <% } %>
+        <% if ((locals.viewPermisos || []).includes('temporadas:gestionar')) { %>
+          <li><a href="/app/temporadas">Temporadas</a></li>
+        <% } %>
+        <% if ((locals.viewPermisos || []).includes('regimenes:gestionar')) { %>
+          <li><a href="/app/regimenes-fiscales">Regímenes fiscales</a></li>
+        <% } %>
         <% if ((locals.viewPermisos || []).includes('solicitudes:gestionar') || (locals.viewPermisos || []).includes('solicitudes:aprobar')) { %>
           <li><a href="/app/solicitudes">Solicitudes de compra</a></li>
         <% } %>
@@ -61,6 +67,15 @@
         <% } %>
         <% if ((locals.viewPermisos || []).includes('facturas:gestionar') || (locals.viewPermisos || []).includes('facturas:aprobar')) { %>
           <li><a href="/app/facturas">Facturas</a></li>
+        <% } %>
+        <% if ((locals.viewPermisos || []).includes('inventario:gestionar')) { %>
+          <li><a href="/app/inventario">Inventario</a></li>
+        <% } %>
+        <% if ((locals.viewPermisos || []).includes('inventario:solicitar')) { %>
+          <li><a href="/app/inventario-solicitudes">Solicitudes de inventario</a></li>
+        <% } %>
+        <% if ((locals.viewPermisos || []).includes('pagos:gestionar')) { %>
+          <li><a href="/app/pagos">Pagos</a></li>
         <% } %>
       </ul>
     </main>
