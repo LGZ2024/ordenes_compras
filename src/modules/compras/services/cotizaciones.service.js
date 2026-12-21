@@ -55,9 +55,9 @@ const writeHistorial = (entidad, entidadId, anterior, nuevo, userId, comentario,
     { transaction }
   )
 
-const importeDeImpuesto = (impuesto) => {
+const importeDeImpuesto = (impuesto, cantidad) => {
   if (impuesto.tipo_factor === 'exento') return 0
-  if (impuesto.tipo_factor === 'cuota') return round4(impuesto.base * impuesto.tasa_cuota)
+  if (impuesto.tipo_factor === 'cuota') return round4(Number(cantidad || 0) * impuesto.tasa_cuota)
   return round4((impuesto.base * impuesto.tasa_cuota) / 100)
 }
 
@@ -68,7 +68,7 @@ const buildConceptos = (conceptosInput) =>
     const impuestos = (concepto.impuestos || []).map((impuesto) => ({
       ...impuesto,
       base,
-      importe: importeDeImpuesto({ ...impuesto, base })
+      importe: importeDeImpuesto({ ...impuesto, base }, concepto.cantidad)
     }))
     const impuestosSum = round4(
       impuestos

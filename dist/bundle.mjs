@@ -9715,9 +9715,9 @@ const writeHistorial = (entidad, entidadId, anterior, nuevo, userId, comentario,
 }, {
   transaction
 });
-const importeDeImpuesto = impuesto => {
+const importeDeImpuesto = (impuesto, cantidad) => {
   if (impuesto.tipo_factor === 'exento') return 0;
-  if (impuesto.tipo_factor === 'cuota') return round4(impuesto.base * impuesto.tasa_cuota);
+  if (impuesto.tipo_factor === 'cuota') return round4(Number(cantidad || 0) * impuesto.tasa_cuota);
   return round4(impuesto.base * impuesto.tasa_cuota / 100);
 };
 const buildConceptos = conceptosInput => conceptosInput.map(concepto => {
@@ -9729,7 +9729,7 @@ const buildConceptos = conceptosInput => conceptosInput.map(concepto => {
     importe: importeDeImpuesto({
       ...impuesto,
       base
-    })
+    }, concepto.cantidad)
   }));
   const impuestosSum = round4(impuestos.filter(imp => imp.tipo_impuesto === 'traslado').reduce((acc, imp) => acc + imp.importe, 0));
   const retencionesSum = round4(impuestos.filter(imp => imp.tipo_impuesto === 'retencion').reduce((acc, imp) => acc + imp.importe, 0));
@@ -10510,7 +10510,8 @@ function calcularLinea(concepto, {
     impuestosDetalle = detalle.map(impuesto => {
       const exento = impuesto.exento === true;
       const tasa = toNumber(impuesto.tasa_o_cuota);
-      const tipoFactor = impuesto.tipo_factor ?? (exento ? 'exento' : impuesto.concepto_orden_impuesto_id ? 'tasa' : 'tasa');
+      const impuestoOrden = impuesto.concepto_orden_impuesto_id ? impuestosOC.find(i => i.id === impuesto.concepto_orden_impuesto_id) : null;
+      const tipoFactor = impuesto.tipo_factor ?? impuestoOrden?.tipo_factor ?? (exento ? 'exento' : 'tasa');
       return {
         concepto_orden_impuesto_id: impuesto.concepto_orden_impuesto_id ?? null,
         tipo_impuesto: impuesto.tipo_impuesto,
@@ -12007,7 +12008,7 @@ const buildConceptosOrden = async (items, cotizacion, ordenId, transaction) => {
       if (imp.tipo_factor === 'tasa') {
         importe = round4(baseProrrateada * Number(imp.tasa_cuota) / 100);
       } else if (imp.tipo_factor === 'cuota') {
-        importe = round4(baseProrrateada * Number(imp.tasa_cuota));
+        importe = round4(Number(item.cantidad) * Number(imp.tasa_cuota));
       }
       if (imp.tipo_impuesto === 'retencion') {
         retencionesSum += importe;
@@ -12283,7 +12284,7 @@ async function createOrdenDesdeSolicitudDirecta(data, userId) {
           if (imp.tipo_factor === 'tasa') {
             importe = round4(base * Number(imp.tasa_cuota || 0) / 100);
           } else if (imp.tipo_factor === 'cuota') {
-            importe = round4(base * Number(imp.tasa_cuota || 0));
+            importe = round4(Number(cc.cantidad) * Number(imp.tasa_cuota || 0));
           }
           return {
             concepto_cotizacion_id: cc.id,
@@ -14943,7 +14944,7 @@ const persistirImpuestosSolicitud = async (conceptosCreados, conceptosInput, tra
     const base = round4Solicitud(Number(creado.cantidad) * Number(creado.precio_estimado || 0));
     for (const imp of conceptosInput[idx]?.impuestos || []) {
       let importe = 0;
-      if (imp.tipo_factor === 'tasa') importe = round4Solicitud(base * Number(imp.tasa_cuota) / 100);else if (imp.tipo_factor === 'cuota') importe = round4Solicitud(base * Number(imp.tasa_cuota));
+      if (imp.tipo_factor === 'tasa') importe = round4Solicitud(base * Number(imp.tasa_cuota) / 100);else if (imp.tipo_factor === 'cuota') importe = round4Solicitud(Number(creado.cantidad) * Number(imp.tasa_cuota));
       filas.push({
         concepto_solicitud_id: creado.id,
         codigo_impuesto: imp.codigo_impuesto,
@@ -15177,6 +15178,10 @@ async function createSolicitud(data, userId) {
         });
         const conceptosCreados = await _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_3__/* .ConceptoSolicitud */ .i.bulkCreate(data.conceptos.map(concepto => ({
           ...sinDistribuciones(concepto),
+          ...(requiereCotizacion ? {} : {
+            moneda_estimacion: monedaDirecta,
+            tipo_cambio_mxn_estimado: tipoCambioDirecta
+          }),
           solicitud_id: solicitud.id
         })), {
           transaction
@@ -15290,6 +15295,17 @@ async function updateSolicitud(id, data, userId) {
     await actual.save({
       transaction
     });
+    if (!requiereCotizacion && !data.conceptos) {
+      await _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_3__/* .ConceptoSolicitud */ .i.update({
+        moneda_estimacion: monedaDirecta,
+        tipo_cambio_mxn_estimado: tipoCambioDirecta
+      }, {
+        where: {
+          solicitud_id: actual.id
+        },
+        transaction
+      });
+    }
     const reparto = data.distribuciones ?? [{
       centro_costo_id: actual.centro_costo_id,
       porcentaje: 100
@@ -15322,6 +15338,10 @@ async function updateSolicitud(id, data, userId) {
       });
       const conceptosCreados = await _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_3__/* .ConceptoSolicitud */ .i.bulkCreate(data.conceptos.map(concepto => ({
         ...sinDistribuciones(concepto),
+        ...(requiereCotizacion ? {} : {
+          moneda_estimacion: monedaDirecta,
+          tipo_cambio_mxn_estimado: tipoCambioDirecta
+        }),
         solicitud_id: actual.id
       })), {
         transaction
@@ -15725,6 +15745,7 @@ const monto = zod__WEBPACK_IMPORTED_MODULE_0__.z.number().min(0).max(9999999999.
 const impuestoDetalleInput = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   concepto_orden_impuesto_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY.optional().nullable(),
   tipo_impuesto: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().min(1).max(50),
+  tipo_factor: zod__WEBPACK_IMPORTED_MODULE_0__.z.enum(['tasa', 'cuota', 'exento']).optional(),
   naturaleza: zod__WEBPACK_IMPORTED_MODULE_0__.z.enum(['traslado', 'retencion']).optional().default('traslado'),
   tasa_o_cuota: monto,
   exento: zod__WEBPACK_IMPORTED_MODULE_0__.z.boolean().optional().default(false),

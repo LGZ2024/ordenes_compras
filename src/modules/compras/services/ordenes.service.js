@@ -234,7 +234,7 @@ const buildConceptosOrden = async (items, cotizacion, ordenId, transaction) => {
       if (imp.tipo_factor === 'tasa') {
         importe = round4((baseProrrateada * Number(imp.tasa_cuota)) / 100)
       } else if (imp.tipo_factor === 'cuota') {
-        importe = round4(baseProrrateada * Number(imp.tasa_cuota))
+        importe = round4(Number(item.cantidad) * Number(imp.tasa_cuota))
       }
       if (imp.tipo_impuesto === 'retencion') {
         retencionesSum += importe
@@ -511,7 +511,7 @@ export async function createOrdenDesdeSolicitudDirecta(data, userId) {
             if (imp.tipo_factor === 'tasa') {
               importe = round4((base * Number(imp.tasa_cuota || 0)) / 100)
             } else if (imp.tipo_factor === 'cuota') {
-              importe = round4(base * Number(imp.tasa_cuota || 0))
+              importe = round4(Number(cc.cantidad) * Number(imp.tasa_cuota || 0))
             }
             return {
               concepto_cotizacion_id: cc.id,

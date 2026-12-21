@@ -386,6 +386,8 @@ describeDb('solicitudes HTTP', () => {
       expect(Number(directaImpBody.conceptos[0].impuestosDetalle[0].importe)).toBe(32)
       expect(directaImpBody.moneda).toBe('TSL')
       expect(Number(directaImpBody.tipo_cambio_mxn)).toBe(17.1234)
+      expect(Number(directaImpBody.conceptos[0].tipo_cambio_mxn_estimado)).toBe(17.1234)
+      expect(directaImpBody.conceptos[0].moneda_estimacion).toBe('TSL')
       const linkDirecta = await ProveedorProducto.findOne({
         where: { proveedor_id: proveedorSol.id, producto_id: producto.id }
       })

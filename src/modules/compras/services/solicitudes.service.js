@@ -136,7 +136,8 @@ const persistirImpuestosSolicitud = async (conceptosCreados, conceptosInput, tra
       let importe = 0
       if (imp.tipo_factor === 'tasa')
         importe = round4Solicitud((base * Number(imp.tasa_cuota)) / 100)
-      else if (imp.tipo_factor === 'cuota') importe = round4Solicitud(base * Number(imp.tasa_cuota))
+      else if (imp.tipo_factor === 'cuota')
+        importe = round4Solicitud(Number(creado.cantidad) * Number(imp.tasa_cuota))
       filas.push({
         concepto_solicitud_id: creado.id,
         codigo_impuesto: imp.codigo_impuesto,
@@ -345,6 +346,12 @@ export async function createSolicitud(data, userId) {
         const conceptosCreados = await ConceptoSolicitud.bulkCreate(
           data.conceptos.map((concepto) => ({
             ...sinDistribuciones(concepto),
+            ...(requiereCotizacion
+              ? {}
+              : {
+                  moneda_estimacion: monedaDirecta,
+                  tipo_cambio_mxn_estimado: tipoCambioDirecta
+                }),
             solicitud_id: solicitud.id
           })),
           { transaction }
@@ -471,6 +478,15 @@ export async function updateSolicitud(id, data, userId) {
     actual.temporada_id = temporadaId
     actual.updated_at = new Date()
     await actual.save({ transaction })
+    if (!requiereCotizacion && !data.conceptos) {
+      await ConceptoSolicitud.update(
+        {
+          moneda_estimacion: monedaDirecta,
+          tipo_cambio_mxn_estimado: tipoCambioDirecta
+        },
+        { where: { solicitud_id: actual.id }, transaction }
+      )
+    }
 
     const reparto = data.distribuciones ?? [
       { centro_costo_id: actual.centro_costo_id, porcentaje: 100 }
@@ -499,6 +515,12 @@ export async function updateSolicitud(id, data, userId) {
       const conceptosCreados = await ConceptoSolicitud.bulkCreate(
         data.conceptos.map((concepto) => ({
           ...sinDistribuciones(concepto),
+          ...(requiereCotizacion
+            ? {}
+            : {
+                moneda_estimacion: monedaDirecta,
+                tipo_cambio_mxn_estimado: tipoCambioDirecta
+              }),
           solicitud_id: actual.id
         })),
         { transaction }

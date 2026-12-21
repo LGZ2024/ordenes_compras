@@ -446,9 +446,10 @@ describeDb('cotizaciones HTTP', () => {
       expect(cuotaRes.status).toBe(201)
       const cotCuota = (await cuotaRes.json()).data
       expect(Number(cotCuota.conceptos[0].impuestosDetalle[0].base)).toBe(20)
-      expect(Number(cotCuota.conceptos[0].impuestosDetalle[0].importe)).toBe(100)
-      expect(Number(cotCuota.impuestos)).toBe(100)
-      expect(Number(cotCuota.total)).toBe(120)
+      // Cuota = cantidad (2) * cuota (5) = 10, misma semántica que factura
+      expect(Number(cotCuota.conceptos[0].impuestosDetalle[0].importe)).toBe(10)
+      expect(Number(cotCuota.impuestos)).toBe(10)
+      expect(Number(cotCuota.total)).toBe(30)
 
       // 2d) tasa con base client-side manipulada (0) → server rederiva (I11)
       const baseRes = await fetch(`${base}/api/cotizaciones`, {

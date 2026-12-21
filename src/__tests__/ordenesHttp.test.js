@@ -581,8 +581,8 @@ describeDb('ordenes HTTP', () => {
       })
       expect(cuotaOrden.status).toBe(201)
       const cuotaData = (await cuotaOrden.json()).data
-      // base=27.5; cuota importe=ROUND(27.5*5,4)=137.5
-      expect(Number(cuotaData.impuestos)).toBe(137.5)
+      // cuota importe = cantidad orden (5) * cuota (5) = 25 (misma semántica que factura)
+      expect(Number(cuotaData.impuestos)).toBe(25)
 
       // exento
       const { cot: cotEx } = await preparar(S, {}, [

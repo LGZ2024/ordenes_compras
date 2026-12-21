@@ -9,6 +9,7 @@ const impuestoDetalleInput = z
   .object({
     concepto_orden_impuesto_id: idSchema.optional().nullable(),
     tipo_impuesto: z.string().trim().min(1).max(50),
+    tipo_factor: z.enum(['tasa', 'cuota', 'exento']).optional(),
     naturaleza: z.enum(['traslado', 'retencion']).optional().default('traslado'),
     tasa_o_cuota: monto,
     exento: z.boolean().optional().default(false),

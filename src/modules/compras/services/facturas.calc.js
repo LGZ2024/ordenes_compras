@@ -24,9 +24,11 @@ export function calcularLinea(concepto, { impuestosOC = [] } = {}) {
     impuestosDetalle = detalle.map((impuesto) => {
       const exento = impuesto.exento === true
       const tasa = toNumber(impuesto.tasa_o_cuota)
+      const impuestoOrden = impuesto.concepto_orden_impuesto_id
+        ? impuestosOC.find((i) => i.id === impuesto.concepto_orden_impuesto_id)
+        : null
       const tipoFactor =
-        impuesto.tipo_factor ??
-        (exento ? 'exento' : impuesto.concepto_orden_impuesto_id ? 'tasa' : 'tasa')
+        impuesto.tipo_factor ?? impuestoOrden?.tipo_factor ?? (exento ? 'exento' : 'tasa')
       return {
         concepto_orden_impuesto_id: impuesto.concepto_orden_impuesto_id ?? null,
         tipo_impuesto: impuesto.tipo_impuesto,
