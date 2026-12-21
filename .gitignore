@@ -15,6 +15,7 @@
 /docker
 /tmp/permisos_rancho_sdd
 /tmp/permisos_rancho_sdd/*
+/tmp/tmp-*
 /logs/*
 /uploads/*
 # git worktrees locales
