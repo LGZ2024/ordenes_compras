@@ -2,6 +2,8 @@ import { Op } from 'sequelize'
 import { Proveedor } from '../../../models/proveedores.js'
 import { CondicionPago } from '../../../models/condiciones_pago.js'
 import { RegimenFiscal } from '../../../models/regimenes_fiscales.js'
+import { ProveedorProducto } from '../../../models/proveedor_productos.js'
+import { ProveedorServicio } from '../../../models/proveedor_servicios.js'
 import { assertRegimenFiscalActivo } from './regimenesFiscales.service.js'
 import { parseListQuery } from '../../../shared/utils/listQuery.js'
 import { toConflict } from '../../../shared/utils/toConflict.js'
@@ -95,6 +97,29 @@ export async function deactivateProveedor(id, userId) {
   if (userId !== undefined) proveedor.deleted_by = userId
   await proveedor.save()
   return proveedor
+}
+
+// Liga producto/servicio al proveedor con el precio capturado SOLO si no existe.
+// Si ya hay precio de referencia, se respeta (no se sobrescribe).
+export async function asegurarPrecioReferenciaProveedor(
+  { proveedorId, tipoConcepto, referenciaId, precioUnitario, moneda, diasEntrega },
+  transaction
+) {
+  if (!proveedorId || !referenciaId || !(Number(precioUnitario) > 0)) return null
+  const esServicio = tipoConcepto === 'servicio'
+  const Modelo = esServicio ? ProveedorServicio : ProveedorProducto
+  const campoRef = esServicio ? 'servicio_id' : 'producto_id'
+  const [fila] = await Modelo.findOrCreate({
+    where: { proveedor_id: proveedorId, [campoRef]: referenciaId },
+    defaults: {
+      precio_unitario: Number(precioUnitario),
+      moneda: moneda || 'MXN',
+      dias_entrega: diasEntrega ?? null,
+      activo: true
+    },
+    transaction
+  })
+  return fila
 }
 
 export async function subirAnexoProveedor(id, archivo, userId) {

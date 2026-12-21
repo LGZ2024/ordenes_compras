@@ -327,6 +327,20 @@ export async function cleanupFixtures(prefixes) {
     await InventarioExistencia.destroy({ where: { [Op.or]: condInv } })
   }
 
+  // Links proveedor-producto/servicio de fixtures (auto-ligados en cotización/directa) antes que catálogos
+  const prodWhere = likeAny('nombre', prefixes)
+  if (empresaIds.length) prodWhere[Op.or].push({ empresa_id: empresaIds })
+  const prodIds = (await Producto.findAll({ where: prodWhere, attributes: ['id'] })).map(
+    (p) => p.id
+  )
+  if (prodIds.length) await ProveedorProducto.destroy({ where: { producto_id: prodIds } })
+  const servWhere = likeAny('nombre', prefixes)
+  if (empresaIds.length) servWhere[Op.or].push({ empresa_id: empresaIds })
+  const servIds = (await Servicio.findAll({ where: servWhere, attributes: ['id'] })).map(
+    (s) => s.id
+  )
+  if (servIds.length) await ProveedorServicio.destroy({ where: { servicio_id: servIds } })
+
   // Catálogos por empresa se borran antes que sus empresas (FK)
   const scoped = [
     [Producto, 'nombre'],

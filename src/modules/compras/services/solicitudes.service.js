@@ -16,6 +16,7 @@ import { Temporada } from '../../../models/temporadas.js'
 import { CondicionPago } from '../../../models/condiciones_pago.js'
 import { assertTemporadaActiva } from '../../catalogs/services/temporadas.service.js'
 import { resolverMonedaYTipoCambio } from '../../catalogs/services/monedas.service.js'
+import { asegurarPrecioReferenciaProveedor } from '../../catalogs/services/proveedores.service.js'
 import { Proveedor } from '../../../models/proveedores.js'
 import { PresupuestoCentroCosto } from '../../../models/presupuestos_centro_costo.js'
 import { registrarMovimiento } from './presupuestos.service.js'
@@ -361,6 +362,19 @@ export async function createSolicitud(data, userId) {
         )
         if (!requiereCotizacion) {
           await persistirImpuestosSolicitud(conceptosCreados, data.conceptos, transaction)
+          for (let idx = 0; idx < conceptosCreados.length; idx += 1) {
+            await asegurarPrecioReferenciaProveedor(
+              {
+                proveedorId,
+                tipoConcepto: conceptosCreados[idx].tipo_concepto,
+                referenciaId:
+                  conceptosCreados[idx].producto_id || conceptosCreados[idx].servicio_id,
+                precioUnitario: data.conceptos[idx].precio_estimado,
+                moneda: monedaDirecta
+              },
+              transaction
+            )
+          }
         }
         await writeHistorial(
           solicitud.id,

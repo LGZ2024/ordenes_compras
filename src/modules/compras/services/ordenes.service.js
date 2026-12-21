@@ -36,6 +36,7 @@ import { enviarCorreo } from '../../../emails/index.js'
 import { generarOrdenPdf } from '../../../emails/ordenCompraPdf.js'
 import { CondicionPago } from '../../../models/condiciones_pago.js'
 import { RegimenFiscal } from '../../../models/regimenes_fiscales.js'
+import { asegurarPrecioReferenciaProveedor } from '../../catalogs/services/proveedores.service.js'
 import { UnidadMedida } from '../../../models/unidades_medidas.js'
 import { FacturaProveedor } from '../../../models/facturas_proveedor.js'
 
@@ -482,6 +483,18 @@ export async function createOrdenDesdeSolicitudDirecta(data, userId) {
         })),
         { transaction }
       )
+      for (const c of conceptos) {
+        await asegurarPrecioReferenciaProveedor(
+          {
+            proveedorId: solicitud.proveedor_id,
+            tipoConcepto: c.tipo_concepto,
+            referenciaId: c.producto_id || c.servicio_id,
+            precioUnitario: c.precio_estimado,
+            moneda: solicitud.moneda || c.moneda_estimacion || 'MXN'
+          },
+          transaction
+        )
+      }
       const impuestosSolicitud = await ConceptoSolicitudImpuesto.findAll({
         where: { concepto_solicitud_id: conceptos.map((c) => c.id) },
         transaction

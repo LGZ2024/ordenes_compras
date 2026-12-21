@@ -22,6 +22,7 @@ import { Proveedor } from '../models/proveedores.js'
 import { Temporada } from '../models/temporadas.js'
 import { CondicionPago } from '../models/condiciones_pago.js'
 import { Moneda } from '../models/monedas.js'
+import { ProveedorProducto } from '../models/proveedor_productos.js'
 
 const describeDb = process.env.RUN_DB_TESTS === '1' ? describe : describe.skip
 
@@ -385,6 +386,12 @@ describeDb('solicitudes HTTP', () => {
       expect(Number(directaImpBody.conceptos[0].impuestosDetalle[0].importe)).toBe(32)
       expect(directaImpBody.moneda).toBe('TSL')
       expect(Number(directaImpBody.tipo_cambio_mxn)).toBe(17.1234)
+      const linkDirecta = await ProveedorProducto.findOne({
+        where: { proveedor_id: proveedorSol.id, producto_id: producto.id }
+      })
+      expect(linkDirecta).toBeTruthy()
+      expect(Number(linkDirecta.precio_unitario)).toBe(100)
+      expect(linkDirecta.moneda).toBe('TSL')
       const centroFlujo = await CentroCosto.create({
         empresa_id: empresaA.id,
         clave: `CAF${suffix % 10000}`,

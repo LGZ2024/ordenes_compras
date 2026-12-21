@@ -311,6 +311,12 @@ describeDb('cotizaciones HTTP', () => {
       ).toBe(403)
       expect(Number(cot.conceptos[0].total)).toBe(63.8)
       expect(Number(cot.conceptos[0].precio_unitario)).toBe(5.5)
+      const linkCot = await ProveedorProducto.findOne({
+        where: { proveedor_id: proveedor.id, producto_id: producto.id }
+      })
+      expect(linkCot).toBeTruthy()
+      expect(Number(linkCot.precio_unitario)).toBe(5.5)
+      expect(linkCot.moneda).toBe(cot.moneda)
       expect(cot.conceptos[0].unidadMedida.id).toBe(unidad.id)
       expect(Number(cot.conceptos[0].impuestosDetalle[0].importe)).toBe(8.8)
 

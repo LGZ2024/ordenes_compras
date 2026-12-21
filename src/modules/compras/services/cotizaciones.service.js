@@ -14,6 +14,7 @@ import { parseListQuery } from '../../../shared/utils/listQuery.js'
 import { assertEmpresaAsignada, empresaScope } from '../../../shared/utils/empresaAccess.js'
 import { toConflict } from '../../../shared/utils/toConflict.js'
 import { resolverMonedaYTipoCambio } from '../../catalogs/services/monedas.service.js'
+import { asegurarPrecioReferenciaProveedor } from '../../catalogs/services/proveedores.service.js'
 import { ConflictError, NotFoundError, ValidationError } from '../../../shared/utils/CustomError.js'
 
 const round4 = (value) => Number(value.toFixed(4))
@@ -264,6 +265,17 @@ export async function createCotizacion(data, userId) {
             { transaction }
           )
         }
+        await asegurarPrecioReferenciaProveedor(
+          {
+            proveedorId: proveedor.id,
+            tipoConcepto: item.data.tipo_concepto,
+            referenciaId: item.data.producto_id || item.data.servicio_id,
+            precioUnitario: item.data.precio_unitario,
+            moneda,
+            diasEntrega: data.dias_entrega ?? null
+          },
+          transaction
+        )
       }
 
       if (solicitudActual.estado === 'aprobada') {
@@ -486,6 +498,17 @@ export async function updateCotizacion(id, data, userId) {
             { transaction }
           )
         }
+        await asegurarPrecioReferenciaProveedor(
+          {
+            proveedorId: cotizacion.proveedor_id,
+            tipoConcepto: item.data.tipo_concepto,
+            referenciaId: item.data.producto_id || item.data.servicio_id,
+            precioUnitario: item.data.precio_unitario,
+            moneda,
+            diasEntrega: data.dias_entrega ?? cotizacion.dias_entrega ?? null
+          },
+          transaction
+        )
       }
     }
     return getCotizacion(cotizacion.id, userId, transaction)
