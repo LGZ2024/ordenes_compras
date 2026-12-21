@@ -113,10 +113,11 @@
       ? opciones.data
           .map(
             (c) =>
-              `<label style="display:flex;align-items:center;gap:6px;font-weight:400"><input type="checkbox" data-centro-check value="${c.id}"> ${escapeHtml(c.clave)} — ${escapeHtml(c.nombre)}</label>`
+              `<label data-centro-row style="display:flex;flex-direction:row;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid #f1f3f5;cursor:pointer;font-weight:400;margin:0"><input type="checkbox" data-centro-check value="${c.id}" data-label="${escapeHtml(`${c.clave} — ${c.nombre}`)}" style="width:auto"> <span>${escapeHtml(c.clave)} — ${escapeHtml(c.nombre)}</span></label>`
           )
           .join('')
-      : '<span style="color:#6c757d;font-size:0.85rem">Sin centros de costo en esta empresa</span>'
+      : '<span style="color:#6c757d;font-size:0.85rem;padding:8px 10px;display:block">Sin centros de costo en esta empresa</span>'
+    syncCentroBtn()
   }
 
   const centrosSeleccionados = () =>
@@ -128,7 +129,78 @@
     document.querySelectorAll('#presupuesto-centro input[data-centro-check]').forEach((input) => {
       input.disabled = deshabilitado
     })
+    const btn = document.getElementById('presupuesto-centro-btn')
+    if (btn) btn.disabled = deshabilitado
+    if (deshabilitado) document.getElementById('presupuesto-centro-panel').hidden = true
   }
+
+  const syncCentroBtn = () => {
+    const seleccionados = [
+      ...document.querySelectorAll('#presupuesto-centro input[data-centro-check]:checked')
+    ]
+    const texto = document.getElementById('presupuesto-centro-btn-text')
+    if (!texto) return
+    if (seleccionados.length === 0) texto.textContent = 'Sin centros seleccionados'
+    else if (seleccionados.length === 1) texto.textContent = seleccionados[0].dataset.label
+    else texto.textContent = `${seleccionados.length} centros seleccionados`
+    syncRepartoPreview(seleccionados.length)
+  }
+
+  const syncRepartoPreview = (cantidad) => {
+    const preview = document.getElementById('presupuesto-reparto-preview')
+    if (!preview) return
+    const monto = Number(document.getElementById('presupuesto-monto')?.value || 0)
+    const n = cantidad ?? centrosSeleccionados().length
+    if (n === 0) {
+      preview.textContent = ''
+      return
+    }
+    if (n === 1) {
+      preview.textContent = monto > 0 ? `Monto asignado a este centro: ${money(monto)}` : ''
+      return
+    }
+    preview.textContent =
+      monto > 0
+        ? `${money(monto / n)} por centro (${money(monto)} ÷ ${n} centros)`
+        : `${n} centros seleccionados`
+  }
+
+  const panelCentros = document.getElementById('presupuesto-centro-panel')
+  document.getElementById('presupuesto-centro-btn')?.addEventListener('click', (event) => {
+    event.stopPropagation()
+    panelCentros.hidden = !panelCentros.hidden
+    if (!panelCentros.hidden) document.getElementById('presupuesto-centro-buscar')?.focus()
+  })
+  document.addEventListener('click', (event) => {
+    if (!document.getElementById('presupuesto-centro-wrap')?.contains(event.target)) {
+      panelCentros.hidden = true
+    }
+  })
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') panelCentros.hidden = true
+  })
+  document.getElementById('presupuesto-centro-buscar')?.addEventListener('input', (event) => {
+    const termino = event.target.value.trim().toLowerCase()
+    document.querySelectorAll('#presupuesto-centro label[data-centro-row]').forEach((fila) => {
+      fila.style.display = fila.textContent.toLowerCase().includes(termino) ? '' : 'none'
+    })
+  })
+  document.getElementById('presupuesto-centro-todos')?.addEventListener('click', () => {
+    document.querySelectorAll('#presupuesto-centro label[data-centro-row]').forEach((fila) => {
+      if (fila.style.display !== 'none') fila.querySelector('input').checked = true
+    })
+    syncCentroBtn()
+  })
+  document.getElementById('presupuesto-centro-ninguno')?.addEventListener('click', () => {
+    document.querySelectorAll('#presupuesto-centro input[data-centro-check]').forEach((input) => {
+      input.checked = false
+    })
+    syncCentroBtn()
+  })
+  document.getElementById('presupuesto-centro')?.addEventListener('change', () => syncCentroBtn())
+  document
+    .getElementById('presupuesto-monto')
+    ?.addEventListener('input', () => syncRepartoPreview())
 
   const openCreate = async () => {
     form.reset()
@@ -158,6 +230,7 @@
     document.querySelectorAll('#presupuesto-centro input[data-centro-check]').forEach((input) => {
       input.checked = Number(input.value) === Number(row.centro_costo_id)
     })
+    syncCentroBtn()
     setCentrosDeshabilitados(true)
     document.getElementById('presupuesto-anio').value = String(row.anio)
     document.getElementById('presupuesto-mes').value = String(row.mes)

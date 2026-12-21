@@ -56,7 +56,22 @@
           </label>
           <fieldset class="req" style="border:1px solid #ced4da;border-radius:6px;padding:8px 10px">
             <legend style="font-size:0.85rem;font-weight:500">Centro de costo * <span class="help-tip" tabindex="0" aria-label="Ayuda centros de costo" data-tip="Marca uno o varios centros. Si marcas varios, el monto asignado se divide en partes iguales entre ellos.">?</span></legend>
-            <div id="presupuesto-centro" style="max-height:180px;overflow:auto;display:flex;flex-direction:column;gap:4px"></div>
+            <div id="presupuesto-centro-wrap" style="position:relative">
+              <button type="button" id="presupuesto-centro-btn" style="width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid #ced4da;border-radius:6px;background:#fff;font-size:0.9rem;cursor:pointer;text-align:left">
+                <span id="presupuesto-centro-btn-text">Sin centros seleccionados</span><span aria-hidden="true">▾</span>
+              </button>
+              <div id="presupuesto-centro-panel" hidden style="position:absolute;z-index:30;left:0;right:0;top:calc(100% + 4px);background:#fff;border:1px solid #ced4da;border-radius:8px;box-shadow:0 10px 24px rgba(16,24,40,.18);overflow:hidden">
+                <div style="padding:8px;border-bottom:1px solid #e9ecef;display:flex;flex-direction:column;gap:6px">
+                  <input type="search" id="presupuesto-centro-buscar" placeholder="Buscar centro..." autocomplete="off" style="padding:7px 9px;border:1px solid #ced4da;border-radius:6px;font-size:0.88rem;width:100%;box-sizing:border-box">
+                  <div style="display:flex;gap:12px;font-size:0.82rem">
+                    <button type="button" id="presupuesto-centro-todos" style="background:none;border:none;color:#0d6efd;cursor:pointer;padding:0">Seleccionar visibles</button>
+                    <button type="button" id="presupuesto-centro-ninguno" style="background:none;border:none;color:#0d6efd;cursor:pointer;padding:0">Quitar selección</button>
+                  </div>
+                </div>
+                <div id="presupuesto-centro" style="max-height:190px;overflow:auto"></div>
+              </div>
+            </div>
+            <div id="presupuesto-reparto-preview" style="margin-top:6px;font-size:0.82rem;color:#495057"></div>
           </fieldset>
           <label class="req">Grupo
             <input type="text" id="presupuesto-grupo" maxlength="50" placeholder="Ej. A">
