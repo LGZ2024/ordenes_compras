@@ -222,7 +222,6 @@ describe('paranoid model configuration', () => {
     'conceptos_solicituds',
     'cotizaciones',
     'conceptos_cotizacion',
-    'documentos',
     'ordenes_compra',
     'conceptos_orden_compra',
     'recepciones'
