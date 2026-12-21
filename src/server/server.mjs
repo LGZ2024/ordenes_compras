@@ -223,9 +223,9 @@ export const startServer = async (options) => {
       useTempFiles: true,
       tempFileDir: './tmp', // Ruta relativa para compatibilidad Windows
       createParentPath: true,
-      limits: { fileSize: 100 * 1024 * 1024 }, // 100MB límite
+      limits: { fileSize: 10 * 1024 * 1024 }, // 10MB límite (mismo que valida adjuntos)
       abortOnLimit: true,
-      responseOnLimit: 'Archivo demasiado grande (máximo 100MB)'
+      responseOnLimit: 'Archivo demasiado grande (máximo 10MB)'
     })
   )
 

@@ -10,7 +10,7 @@ export function csrfProtection(req, res, next) {
       httpOnly: false,
       sameSite: 'strict',
       secure: process.env.NODE_ENV === 'production',
-      maxAge: 24 * 60 * 60 * 1000
+      maxAge: 8 * 60 * 60 * 1000
     })
     return next()
   }

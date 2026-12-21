@@ -13,6 +13,7 @@ import { unidadesRouter } from '../modules/catalogs/routes/unidades.routes.js'
 import { condicionesRouter } from '../modules/catalogs/routes/condiciones.routes.js'
 import { proveedoresRouter } from '../modules/catalogs/routes/proveedores.routes.js'
 import { regimenesFiscalesRouter } from '../modules/catalogs/routes/regimenesFiscales.routes.js'
+import { temporadasRouter } from '../modules/catalogs/routes/temporadas.routes.js'
 import { productosRouter } from '../modules/catalogs/routes/productos.routes.js'
 import { serviciosRouter } from '../modules/catalogs/routes/servicios.routes.js'
 import { almacenesRouter } from '../modules/catalogs/routes/almacenes.routes.js'
@@ -113,6 +114,7 @@ describeDb('global catalogs HTTP', () => {
     app.use('/api/condiciones-pago', condicionesRouter)
     app.use('/api/proveedores', proveedoresRouter)
     app.use('/api/regimenes-fiscales', regimenesFiscalesRouter)
+    app.use('/api/temporadas', temporadasRouter)
     app.use('/api/empresas', empresasOpcionesRouter)
     app.use('/api/productos', productosRouter)
     app.use('/api/servicios', serviciosRouter)
@@ -733,6 +735,10 @@ describeDb('global catalogs HTTP', () => {
     }
 
     const pagoUser = await makeUser('cat-ops-pago', ['pagos:gestionar'])
+    const tempUser = await makeUser('cat-ops-temp', [
+      'temporadas:gestionar',
+      'solicitudes:gestionar'
+    ])
     const invSolUser = await makeUser('cat-ops-invsol', ['inventario:solicitar'])
     const provUser = await makeUser('cat-ops-prov', ['proveedores:gestionar'])
     const cotUser = await makeUser('cat-ops-cot', ['cotizaciones:gestionar'])
@@ -765,6 +771,7 @@ describeDb('global catalogs HTTP', () => {
     app.use('/api/empresas', empresasOpcionesRouter)
     app.use('/api/centros-costos', centrosRouter)
     app.use('/api/proveedores', proveedoresRouter)
+    app.use('/api/temporadas', temporadasRouter)
     const server = app.listen(0)
     const base = `http://127.0.0.1:${server.address().port}`
 
@@ -831,6 +838,30 @@ describeDb('global catalogs HTTP', () => {
       expect(
         (await fetch(`${base}/api/centros-costos/opciones`, { headers: invSolS })).status
       ).toBe(200)
+      // temporadas: CRUD básico + opciones para solicitudes
+      const tempS = await login(tempUser)
+      const tempCreate = await fetch(`${base}/api/temporadas`, {
+        method: 'POST',
+        headers: { ...tempS, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ temporada: `cat-e2e-${String(suffix).slice(-8)}` })
+      })
+      expect(tempCreate.status).toBe(201)
+      const tempId = (await tempCreate.json()).data.id
+      const tempOps = await fetch(`${base}/api/temporadas/opciones`, { headers: tempS })
+      expect(tempOps.status).toBe(200)
+      expect((await tempOps.json()).data.some((t) => t.id === tempId)).toBe(true)
+      const tempOff = await fetch(`${base}/api/temporadas/${tempId}`, {
+        method: 'DELETE',
+        headers: tempS
+      })
+      // DELETE de temporadas no existe como ruta separada: desactivar vía PATCH activo=false
+      expect([200, 404]).toContain(tempOff.status)
+      const tempPatch = await fetch(`${base}/api/temporadas/${tempId}`, {
+        method: 'PATCH',
+        headers: { ...tempS, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ activo: false })
+      })
+      expect(tempPatch.status).toBe(200)
       // presupuestos consume empresas/opciones y centros/opciones
       expect((await fetch(`${base}/api/empresas/opciones`, { headers: presS })).status).toBe(200)
       expect((await fetch(`${base}/api/centros-costos/opciones`, { headers: presS })).status).toBe(

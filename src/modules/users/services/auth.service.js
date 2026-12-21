@@ -27,7 +27,8 @@ export async function login({ user, password }) {
     id: usuario.id,
     usuario: usuario.usuario,
     rol: usuario.rol.nombre,
-    rol_id: usuario.rol_id
+    rol_id: usuario.rol_id,
+    tv: usuario.token_version ?? 0
   })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()

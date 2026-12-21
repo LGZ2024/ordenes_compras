@@ -2,7 +2,6 @@ import webpack from 'webpack'
 import { fileURLToPath } from 'url'
 import path, { dirname } from 'path'
 import nodeExternals from 'webpack-node-externals'
-import dotenv from 'dotenv'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
@@ -13,8 +12,7 @@ const getNodeTarget = () => {
 
 export default ({ mode }) => {
   const isProduction = mode === 'production'
-  const envPath = path.resolve(process.cwd(), `.env.${mode}`)
-  const envVars = dotenv.config({ path: envPath }).parsed || {}
+  // Sin carga de .env por modo: los secretos nunca se incrustan en el bundle
 
   return {
     target: getNodeTarget(mode),
@@ -87,8 +85,7 @@ export default ({ mode }) => {
     // Mejorar manejo de variables de entorno
     plugins: [
       new webpack.DefinePlugin({
-        ...envVars,
-        NODE_ENV: JSON.stringify(mode)
+        'process.env.NODE_ENV': JSON.stringify(mode)
       })
     ]
   }

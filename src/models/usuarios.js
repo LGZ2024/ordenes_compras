@@ -34,6 +34,11 @@ const usuarioConfig = {
     type: DataTypes.STRING(255),
     allowNull: false
   },
+  token_version: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+    defaultValue: 0
+  },
   activo: {
     type: DataTypes.BOOLEAN,
     allowNull: true,

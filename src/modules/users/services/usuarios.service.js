@@ -143,6 +143,7 @@ export async function updateUsuario(id, data, currentUserId) {
   Object.assign(usuario, fields)
   if (password) {
     usuario.password = password
+    usuario.token_version = (usuario.token_version ?? 0) + 1
   }
   usuario.updated_at = new Date()
 
@@ -167,6 +168,7 @@ export async function resetPassword(id, newPassword) {
   const usuario = await Usuario.findByPk(id)
   if (!usuario) throw new NotFoundError('Usuario no encontrado', { id })
   usuario.password = newPassword
+  usuario.token_version = (usuario.token_version ?? 0) + 1
   usuario.activo = true
   usuario.updated_at = new Date()
   await usuario.save()

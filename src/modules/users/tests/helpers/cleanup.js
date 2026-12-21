@@ -14,6 +14,7 @@ import { Almacen } from '../../../../models/almacenes.js'
 import { CentroCosto } from '../../../../models/centros_costos.js'
 import { Proveedor } from '../../../../models/proveedores.js'
 import { RegimenFiscal } from '../../../../models/regimenes_fiscales.js'
+import { Temporada } from '../../../../models/temporadas.js'
 import { Moneda } from '../../../../models/monedas.js'
 import { UnidadMedida } from '../../../../models/unidades_medidas.js'
 import { ProveedorProducto } from '../../../../models/proveedor_productos.js'
@@ -354,6 +355,7 @@ export async function cleanupFixtures(prefixes) {
     await Model.destroy({ where })
   }
   await Proveedor.destroy({ where: likeAny('razon_social', prefixes), force: true })
+  await Temporada.destroy({ where: likeAny('temporada', prefixes), force: true })
   await Moneda.destroy({ where: likeAny('codigo', prefixes) })
   await UnidadMedida.destroy({ where: likeAny('codigo', prefixes) })
   if (usuarioIds.length) {

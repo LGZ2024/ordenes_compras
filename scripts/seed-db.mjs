@@ -7,6 +7,15 @@ const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
 
 try {
+  if (
+    process.env.NODE_ENV === 'production' &&
+    (!process.env.SEED_ADMIN_PASSWORD || process.env.SEED_ADMIN_PASSWORD.length < 8)
+  ) {
+    console.error(
+      'SEED_ADMIN_PASSWORD es requerido (>= 8 caracteres) para sembrar producción: sin él no se crea el administrador'
+    )
+    process.exit(1)
+  }
   const pattern = join(__dirname, '..', 'src', 'db', 'seeders', '*.mjs').replace(/\\/g, '/')
   const allFiles = (await glob(pattern)).sort()
   // Los *.seed.mjs son datos demo de desarrollo (IDs fijos de una BD local):

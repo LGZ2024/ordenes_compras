@@ -3,6 +3,7 @@ import { envs } from '../src/config/env.mjs'
 const required = [
   ['DB_HOST', envs.DB_CONFIG.host],
   ['DB_USER', envs.DB_CONFIG.user],
+  ['DB_PASSWORD', envs.DB_CONFIG.password],
   ['DB_NAME', envs.DB_CONFIG.database],
   ['PORT', envs.PORT],
   ['SECRET_JWT_KEY', envs.SECRET_JWT_KEY]

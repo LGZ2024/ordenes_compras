@@ -8,6 +8,7 @@ import * as __WEBPACK_EXTERNAL_MODULE_express_fileupload_7aacc68d__ from "expres
 import * as __WEBPACK_EXTERNAL_MODULE_helmet__ from "helmet";
 import * as __WEBPACK_EXTERNAL_MODULE_jose__ from "jose";
 import * as __WEBPACK_EXTERNAL_MODULE_morgan__ from "morgan";
+import * as __WEBPACK_EXTERNAL_MODULE_node_crypto_803ecaf5__ from "node:crypto";
 import * as __WEBPACK_EXTERNAL_MODULE_node_fs_promises_4a3ebc43__ from "node:fs/promises";
 import * as __WEBPACK_EXTERNAL_MODULE_path__ from "path";
 import * as __WEBPACK_EXTERNAL_MODULE_sequelize__ from "sequelize";
@@ -19,7 +20,6 @@ import { default as __WEBPACK_EXTERNAL_MODULE_pdfkit_default__ } from "pdfkit";
 import { AsyncLocalStorage as __WEBPACK_EXTERNAL_MODULE_node_async_hooks_1fa35564_AsyncLocalStorage__ } from "node:async_hooks";
 import { default as __WEBPACK_EXTERNAL_MODULE_cors_default__ } from "cors";
 import { default as __WEBPACK_EXTERNAL_MODULE_express_rate_limit_c965cf1c_default__ } from "express-rate-limit";
-import { randomUUID as __WEBPACK_EXTERNAL_MODULE_node_crypto_803ecaf5_randomUUID__ } from "node:crypto";
 import { dirname as __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_dirname__, join as __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_join__ } from "node:path";
 import { fileTypeFromBuffer as __WEBPACK_EXTERNAL_MODULE_file_type_732db32b_fileTypeFromBuffer__ } from "file-type";
 import { default as __WEBPACK_EXTERNAL_MODULE_winston_default__ } from "winston";
@@ -138,6 +138,17 @@ module.exports = x({ ["default"]: () => (__WEBPACK_EXTERNAL_MODULE_morgan__["def
 
 /***/ },
 
+/***/ 2561
+(module, __unused_webpack_exports, __webpack_require__) {
+
+var x = (y) => {
+	var x = {}; __webpack_require__.d(x, y); return x
+} 
+var y = (x) => (() => (x))
+module.exports = x({ ["default"]: () => (__WEBPACK_EXTERNAL_MODULE_node_crypto_803ecaf5__["default"]), ["randomUUID"]: () => (__WEBPACK_EXTERNAL_MODULE_node_crypto_803ecaf5__.randomUUID) });
+
+/***/ },
+
 /***/ 8298
 (module, __unused_webpack_exports, __webpack_require__) {
 
@@ -253,7 +264,7 @@ _server_server_mjs__WEBPACK_IMPORTED_MODULE_0__ = __webpack_async_dependencies_r
 
 
 
-const env = "production" || 0;
+const env =  false || 'development';
 const config = {
   ..._deploy_config_mjs__WEBPACK_IMPORTED_MODULE_3__/* ["default"] */ .A.common,
   ..._deploy_config_mjs__WEBPACK_IMPORTED_MODULE_3__/* ["default"] */ .A[env]
@@ -342,7 +353,7 @@ const versionAtLeast = (current, minimum) => {
 const envPath = external_path_["default"].resolve(process.cwd(), '.env');
 const validateNodeVersion = () => {
   const currentVersion = process.version;
-  const isDevelopment = "production" === 'development';
+  const isDevelopment = undefined === 'development';
   if (isDevelopment && !versionAtLeast(currentVersion, '21.6.2')) {
     console.warn('⚠️  Advertencia: Desarrollo requiere Node.js v21.6.2, pero se está usando', currentVersion);
     // throw new Error('Desarrollo requiere Node.js v21.6.2')
@@ -355,7 +366,7 @@ const validateNodeVersion = () => {
 
 // Configuración según el entorno
 const getEnvironmentConfig = () => {
-  const isDevelopment = "production" === 'development';
+  const isDevelopment = undefined === 'development';
   return {
     nodeVersion: isDevelopment ? '21.6.2' : '24.0.1',
     pool: {
@@ -388,7 +399,7 @@ loadEnvVars();
 // este es un objeto que guarda nuestas variables de entorno para utilizarlas en nuestro proyecto
 const envs = {
   PORT: parseInt(process.env.PORT),
-  MODE: "production" || 0,
+  MODE:  false || 'development',
   CORS_ORIGINS: (process.env.CORS_ORIGINS ?? ( false ? 0 : '')).split(',').map(origin => origin.trim()).filter(Boolean),
   DB_CONFIG: {
     host: process.env.DB_HOST,
@@ -5697,6 +5708,11 @@ const usuarioConfig = {
     type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.STRING(255),
     allowNull: false
   },
+  token_version: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.INTEGER,
+    allowNull: false,
+    defaultValue: 0
+  },
   activo: {
     type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.BOOLEAN,
     allowNull: true,
@@ -7724,7 +7740,7 @@ __webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependen
 /* harmony import */ var _shared_utils_toConflict_js__WEBPACK_IMPORTED_MODULE_8__ = __webpack_require__(997);
 /* harmony import */ var node_fs_promises__WEBPACK_IMPORTED_MODULE_9__ = __webpack_require__(8298);
 /* harmony import */ var _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_10__ = __webpack_require__(4835);
-/* harmony import */ var _shared_utils_documentosArchivo_js__WEBPACK_IMPORTED_MODULE_11__ = __webpack_require__(2372);
+/* harmony import */ var _shared_utils_documentosArchivo_js__WEBPACK_IMPORTED_MODULE_11__ = __webpack_require__(2125);
 var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_models_proveedores_js__WEBPACK_IMPORTED_MODULE_1__, _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_2__, _models_regimenes_fiscales_js__WEBPACK_IMPORTED_MODULE_3__, _models_proveedor_productos_js__WEBPACK_IMPORTED_MODULE_4__, _models_proveedor_servicios_js__WEBPACK_IMPORTED_MODULE_5__, _regimenesFiscales_service_js__WEBPACK_IMPORTED_MODULE_6__]);
 ([_models_proveedores_js__WEBPACK_IMPORTED_MODULE_1__, _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_2__, _models_regimenes_fiscales_js__WEBPACK_IMPORTED_MODULE_3__, _models_proveedor_productos_js__WEBPACK_IMPORTED_MODULE_4__, _models_proveedor_servicios_js__WEBPACK_IMPORTED_MODULE_5__, _regimenesFiscales_service_js__WEBPACK_IMPORTED_MODULE_6__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
 
@@ -9592,7 +9608,7 @@ __webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependen
 /* harmony import */ var _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(3657);
 /* harmony import */ var _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__(4835);
 /* harmony import */ var _shared_utils_logger_js__WEBPACK_IMPORTED_MODULE_4__ = __webpack_require__(3176);
-/* harmony import */ var _shared_utils_documentosArchivo_js__WEBPACK_IMPORTED_MODULE_5__ = __webpack_require__(2372);
+/* harmony import */ var _shared_utils_documentosArchivo_js__WEBPACK_IMPORTED_MODULE_5__ = __webpack_require__(2125);
 var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_2__]);
 ([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_2__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
 
@@ -10589,7 +10605,7 @@ __webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependen
 /* harmony import */ var _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(5377);
 /* harmony import */ var _models_factura_documentos_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(5671);
 /* harmony import */ var _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(4835);
-/* harmony import */ var _shared_utils_documentosArchivo_js__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__(2372);
+/* harmony import */ var _shared_utils_documentosArchivo_js__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__(2125);
 /* harmony import */ var _adjuntos_service_js__WEBPACK_IMPORTED_MODULE_4__ = __webpack_require__(8180);
 var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_0__, _models_factura_documentos_js__WEBPACK_IMPORTED_MODULE_1__, _adjuntos_service_js__WEBPACK_IMPORTED_MODULE_4__]);
 ([_models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_0__, _models_factura_documentos_js__WEBPACK_IMPORTED_MODULE_1__, _adjuntos_service_js__WEBPACK_IMPORTED_MODULE_4__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
@@ -18166,12 +18182,15 @@ __webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependen
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
 /* harmony export */   Z: () => (/* binding */ authController)
 /* harmony export */ });
-/* harmony import */ var _services_auth_service_js__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(4877);
-/* harmony import */ var _utils_safeUsuario_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(4778);
-/* harmony import */ var _config_env_mjs__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(8754);
-var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_services_auth_service_js__WEBPACK_IMPORTED_MODULE_0__]);
-var __webpack_async_dependencies_result__ = (__webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
-_services_auth_service_js__WEBPACK_IMPORTED_MODULE_0__ = __webpack_async_dependencies_result__[0];
+/* harmony import */ var node_crypto__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(2561);
+/* harmony import */ var _services_auth_service_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(4877);
+/* harmony import */ var _models_usuarios_js__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(516);
+/* harmony import */ var _utils_safeUsuario_js__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__(4778);
+/* harmony import */ var _config_env_mjs__WEBPACK_IMPORTED_MODULE_4__ = __webpack_require__(8754);
+var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_services_auth_service_js__WEBPACK_IMPORTED_MODULE_1__, _models_usuarios_js__WEBPACK_IMPORTED_MODULE_2__]);
+([_services_auth_service_js__WEBPACK_IMPORTED_MODULE_1__, _models_usuarios_js__WEBPACK_IMPORTED_MODULE_2__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+
+
 
 
 
@@ -18181,22 +18200,40 @@ const authController = {
       token,
       usuario,
       rolNombre
-    } = await (0,_services_auth_service_js__WEBPACK_IMPORTED_MODULE_0__/* .login */ .i)(req.body);
+    } = await (0,_services_auth_service_js__WEBPACK_IMPORTED_MODULE_1__/* .login */ .i)(req.body);
     res.cookie('access_token', token, {
       httpOnly: true,
       sameSite: 'strict',
-      secure: _config_env_mjs__WEBPACK_IMPORTED_MODULE_2__/* .envs */ .D.MODE === 'production',
+      secure: _config_env_mjs__WEBPACK_IMPORTED_MODULE_4__/* .envs */ .D.MODE === 'production',
+      path: '/',
+      maxAge: 8 * 60 * 60 * 1000
+    });
+    // Rotar CSRF al autenticar (evita fijación del token pre-login)
+    res.cookie('csrf_token', node_crypto__WEBPACK_IMPORTED_MODULE_0__["default"].randomBytes(32).toString('hex'), {
+      httpOnly: false,
+      sameSite: 'strict',
+      secure: _config_env_mjs__WEBPACK_IMPORTED_MODULE_4__/* .envs */ .D.MODE === 'production',
       path: '/',
       maxAge: 8 * 60 * 60 * 1000
     });
     return res.status(200).json({
       message: 'Inicio de sesión exitoso',
       rol: rolNombre,
-      user: (0,_utils_safeUsuario_js__WEBPACK_IMPORTED_MODULE_1__/* .safeUsuario */ .u)(usuario)
+      user: (0,_utils_safeUsuario_js__WEBPACK_IMPORTED_MODULE_3__/* .safeUsuario */ .u)(usuario)
     });
   },
   async logout(req, res) {
+    if (req.currentUser?.id) {
+      await _models_usuarios_js__WEBPACK_IMPORTED_MODULE_2__/* .Usuario */ .P.increment('token_version', {
+        where: {
+          id: req.currentUser.id
+        }
+      });
+    }
     res.clearCookie('access_token', {
+      path: '/'
+    });
+    res.clearCookie('csrf_token', {
       path: '/'
     });
     return res.status(200).json({
@@ -18310,9 +18347,12 @@ __webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependen
 /* harmony import */ var _validation_auth_schema_js__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(1280);
 /* harmony import */ var _shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__(8926);
 /* harmony import */ var _shared_middleware_rateLimit_js__WEBPACK_IMPORTED_MODULE_4__ = __webpack_require__(9420);
-var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_controllers_auth_controller_js__WEBPACK_IMPORTED_MODULE_1__]);
-var __webpack_async_dependencies_result__ = (__webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
-_controllers_auth_controller_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_async_dependencies_result__[0];
+/* harmony import */ var _shared_middleware_authMiddleware_js__WEBPACK_IMPORTED_MODULE_5__ = __webpack_require__(869);
+/* harmony import */ var _shared_middleware_loadActiveUser_js__WEBPACK_IMPORTED_MODULE_6__ = __webpack_require__(4046);
+var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_controllers_auth_controller_js__WEBPACK_IMPORTED_MODULE_1__, _shared_middleware_loadActiveUser_js__WEBPACK_IMPORTED_MODULE_6__]);
+([_controllers_auth_controller_js__WEBPACK_IMPORTED_MODULE_1__, _shared_middleware_loadActiveUser_js__WEBPACK_IMPORTED_MODULE_6__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+
+
 
 
 
@@ -18320,7 +18360,7 @@ _controllers_auth_controller_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_async_d
 
 const authRouter = (0,express__WEBPACK_IMPORTED_MODULE_0__.Router)();
 authRouter.post('/login', _shared_middleware_rateLimit_js__WEBPACK_IMPORTED_MODULE_4__/* .loginLimiter */ .G1, (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_3__/* .validateSchema */ .i)(_validation_auth_schema_js__WEBPACK_IMPORTED_MODULE_2__/* .loginSchema */ .X), _controllers_auth_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .authController */ .Z.login);
-authRouter.post('/logout', _controllers_auth_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .authController */ .Z.logout);
+authRouter.post('/logout', _shared_middleware_authMiddleware_js__WEBPACK_IMPORTED_MODULE_5__/* .authenticate */ .Q, _shared_middleware_loadActiveUser_js__WEBPACK_IMPORTED_MODULE_6__/* .loadActiveUser */ .o, _controllers_auth_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .authController */ .Z.logout);
 __webpack_async_result__();
 } catch(e) { __webpack_async_result__(e); } });
 
@@ -18461,7 +18501,8 @@ async function login({
     id: usuario.id,
     usuario: usuario.usuario,
     rol: usuario.rol.nombre,
-    rol_id: usuario.rol_id
+    rol_id: usuario.rol_id,
+    tv: usuario.token_version ?? 0
   }).setProtectedHeader({
     alg: 'HS256'
   }).setIssuedAt().setExpirationTime('8h').sign(jwtSecret);
@@ -18768,6 +18809,7 @@ async function updateUsuario(id, data, currentUserId) {
   Object.assign(usuario, fields);
   if (password) {
     usuario.password = password;
+    usuario.token_version = (usuario.token_version ?? 0) + 1;
   }
   usuario.updated_at = new Date();
   try {
@@ -18795,6 +18837,7 @@ async function resetPassword(id, newPassword) {
     id
   });
   usuario.password = newPassword;
+  usuario.token_version = (usuario.token_version ?? 0) + 1;
   usuario.activo = true;
   usuario.updated_at = new Date();
   await usuario.save();
@@ -19176,11 +19219,11 @@ const startServer = async options => {
     // Ruta relativa para compatibilidad Windows
     createParentPath: true,
     limits: {
-      fileSize: 100 * 1024 * 1024
+      fileSize: 10 * 1024 * 1024
     },
-    // 100MB límite
+    // 10MB límite (mismo que valida adjuntos)
     abortOnLimit: true,
-    responseOnLimit: 'Archivo demasiado grande (máximo 100MB)'
+    responseOnLimit: 'Archivo demasiado grande (máximo 10MB)'
   }));
   app.use(express__WEBPACK_IMPORTED_MODULE_0__["default"].json({
     limit: '10mb'
@@ -19512,8 +19555,8 @@ function csrfProtection(req, res, next) {
     res.cookie(CSRF_COOKIE, token, {
       httpOnly: false,
       sameSite: 'strict',
-      secure: "production" === 'production',
-      maxAge: 24 * 60 * 60 * 1000
+      secure: undefined === 'production',
+      maxAge: 8 * 60 * 60 * 1000
     });
     return next();
   }
@@ -19670,6 +19713,12 @@ async function loadActiveUser(req, res, next) {
         message: 'Usuario inactivo'
       });
     }
+    if ((req.user.tv ?? 0) !== (usuario.token_version ?? 0)) {
+      return res.status(401).json({
+        error: 'AUTH_ERROR',
+        message: 'Sesión cerrada'
+      });
+    }
     req.currentUser = usuario;
     req.userRole = usuario.rol.nombre;
     next();
@@ -19749,7 +19798,7 @@ const apiLimiter = __WEBPACK_EXTERNAL_MODULE_express_rate_limit_c965cf1c_default
 const loginLimiter = __WEBPACK_EXTERNAL_MODULE_express_rate_limit_c965cf1c_default__({
   windowMs: 15 * 60 * 1000,
   max:  false ? 0 : 5,
-  skip: () => "production" === 'test',
+  skip: () => undefined === 'test',
   message: {
     error: 'Demasiados intentos de inicio de sesión, intente más tarde',
     message: 'Demasiados intentos de inicio de sesión, intente más tarde'
@@ -19769,7 +19818,7 @@ const loginLimiter = __WEBPACK_EXTERNAL_MODULE_express_rate_limit_c965cf1c_defau
 const createLimiter = __WEBPACK_EXTERNAL_MODULE_express_rate_limit_c965cf1c_default__({
   windowMs: 15 * 60 * 1000,
   max:  false ? 0 : 10,
-  skip: () => "production" === 'test',
+  skip: () => undefined === 'test',
   message: {
     error: 'Demasiados intentos de inicio de sesión, intente más tarde',
     message: 'Demasiados intentos de inicio de sesión, intente más tarde'
@@ -20258,7 +20307,7 @@ const registerAuditHooks = sequelize => {
 
 /***/ },
 
-/***/ 2372
+/***/ 2125
 (__unused_webpack___webpack_module__, __webpack_exports__, __webpack_require__) {
 
 
@@ -20273,8 +20322,8 @@ __webpack_require__.d(__webpack_exports__, {
   Fw: () => (/* binding */ rutaAbsolutaDe)
 });
 
-;// external "node:crypto"
-
+// EXTERNAL MODULE: external "node:crypto"
+var external_node_crypto_ = __webpack_require__(2561);
 // EXTERNAL MODULE: external "node:fs/promises"
 var promises_ = __webpack_require__(8298);
 ;// external "node:path"
@@ -20335,7 +20384,7 @@ function rutaAbsolutaDe(relativa) {
   return __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_join__(paths/* paths */.f.uploads, relativa);
 }
 async function guardarArchivo(carpeta, entidadId, tipo, buffer) {
-  const nombreArchivo = `${__WEBPACK_EXTERNAL_MODULE_node_crypto_803ecaf5_randomUUID__()}.${tipo}`;
+  const nombreArchivo = `${(0,external_node_crypto_.randomUUID)()}.${tipo}`;
   const rutaRelativa = `${carpeta}/${entidadId}/${nombreArchivo}`;
   const rutaAbsoluta = __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_join__(paths/* paths */.f.uploads, rutaRelativa);
   await (0,promises_.mkdir)(__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_dirname__(rutaAbsoluta), {

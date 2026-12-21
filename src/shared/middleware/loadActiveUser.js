@@ -13,6 +13,9 @@ export async function loadActiveUser(req, res, next) {
     if (!usuario || !usuario.activo || !usuario.rol?.activo) {
       return res.status(403).json({ error: 'ACCESO_DENEGADO', message: 'Usuario inactivo' })
     }
+    if ((req.user.tv ?? 0) !== (usuario.token_version ?? 0)) {
+      return res.status(401).json({ error: 'AUTH_ERROR', message: 'Sesión cerrada' })
+    }
     req.currentUser = usuario
     req.userRole = usuario.rol.nombre
     next()

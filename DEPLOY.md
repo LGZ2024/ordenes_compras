@@ -17,6 +17,8 @@ Con `PLESK_MODE=true` la app lee **solo** variables del proceso (Passenger), no 
 | `SECRET_JWT_KEY` | Sí | Mínimo 32 caracteres (si no, la app no arranca): `crypto.randomBytes(64).toString('hex')` |
 | `EMAIL_USER`, `EMAIL_PASSWORD` | Si se usa envío de orden por correo | SMTP del proveedor de correo |
 | `CORS_ORIGINS` | No | Vacío en prod = same-origin |
+| `SEED_ADMIN_PASSWORD` | Sí, en el primer seed | Mínimo 8 caracteres; sin él el seeder omite al admin y en producción el seed aborta (ver `.env.example`) |
+| `SEED_ADMIN_USER`, `SEED_EMPRESA_NOMBRE` | Recomendadas | Usuario admin inicial y empresa semilla |
 
 Verificación previa opcional: `npm run verify:plesk` (falla rápido si falta algo crítico).
 
