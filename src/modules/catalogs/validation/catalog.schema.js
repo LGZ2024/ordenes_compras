@@ -1,13 +1,15 @@
 import { z } from 'zod'
 import { idSchema, requireAtLeastOneKey } from '../../users/validation/common.schema.js'
+import { aMayusculas, capitalizar } from '../../../shared/validation/normalizaTexto.js'
 
 export const createMonedaSchema = z
   .object({
     codigo: z
       .string()
       .trim()
-      .regex(/^[A-Z]{3}$/, 'Debe ser de3 letras mayúsculas'),
-    nombre: z.string().trim().min(1).max(80),
+      .transform(aMayusculas)
+      .pipe(z.string().regex(/^[A-Z]{3}$/, 'Debe ser de3 letras mayúsculas')),
+    nombre: z.string().trim().transform(capitalizar).pipe(z.string().min(1).max(80)),
     simbolo: z.string().trim().max(8).nullable().optional(),
     tipo_cambio_mxn: z.number().gt(0).nullable().optional(),
     decimales: z.number().int().min(0).max(4).optional(),
@@ -23,9 +25,10 @@ export const updateMonedaSchema = z
     codigo: z
       .string()
       .trim()
-      .regex(/^[A-Z]{3}$/, 'Debe ser de3 letras mayúsculas')
+      .transform(aMayusculas)
+      .pipe(z.string().regex(/^[A-Z]{3}$/, 'Debe ser de3 letras mayúsculas'))
       .optional(),
-    nombre: z.string().trim().min(1).max(80).optional(),
+    nombre: z.string().trim().transform(capitalizar).pipe(z.string().min(1).max(80)).optional(),
     simbolo: z.string().trim().max(8).nullable().optional(),
     tipo_cambio_mxn: z.number().gt(0).nullable().optional(),
     decimales: z.number().int().min(0).max(4).optional(),
@@ -38,7 +41,7 @@ export const createRegimenFiscalSchema = z.object({
     .string()
     .trim()
     .regex(/^\d{3}$/, 'Debe ser de 3 dígitos'),
-  nombre: z.string().trim().min(1).max(150),
+  nombre: z.string().trim().transform(capitalizar).pipe(z.string().min(1).max(150)),
   tipo_persona: z.enum(['fisica', 'moral', 'extranjero']),
   activo: z.boolean().optional()
 })
@@ -51,10 +54,15 @@ export const createUnidadMedidaSchema = z.object({
   codigo: z
     .string()
     .trim()
-    .min(1)
-    .max(20)
-    .regex(/^[A-Za-z0-9_-]+$/),
-  nombre: z.string().trim().min(1).max(100),
+    .transform(aMayusculas)
+    .pipe(
+      z
+        .string()
+        .min(1)
+        .max(20)
+        .regex(/^[A-Z0-9_-]+$/)
+    ),
+  nombre: z.string().trim().transform(capitalizar).pipe(z.string().min(1).max(100)),
   activo: z.boolean().optional()
 })
 
@@ -72,7 +80,7 @@ export const updateTemporadaSchema = createTemporadaSchema
   .refine(requireAtLeastOneKey, { message: 'Debe enviar al menos un campo' })
 
 export const createCondicionPagoSchema = z.object({
-  nombre: z.string().trim().min(1).max(100),
+  nombre: z.string().trim().transform(capitalizar).pipe(z.string().min(1).max(100)),
   dias_credito: z.number().int().min(0).nullable().optional(),
   activo: z.boolean().optional()
 })
@@ -82,8 +90,14 @@ export const updateCondicionPagoSchema = createCondicionPagoSchema
   .refine(requireAtLeastOneKey, { message: 'Debe enviar al menos un campo' })
 
 export const createProductoSchema = z.object({
-  sku: z.string().trim().min(1).max(50).nullable().optional(),
-  nombre: z.string().trim().min(1).max(150),
+  sku: z
+    .string()
+    .trim()
+    .transform(aMayusculas)
+    .pipe(z.string().min(1).max(50))
+    .nullable()
+    .optional(),
+  nombre: z.string().trim().transform(capitalizar).pipe(z.string().min(1).max(150)),
   descripcion: z.string().trim().max(2000).nullable().optional(),
   unidad_medida_id: idSchema,
   moneda: z
@@ -101,8 +115,14 @@ export const updateProductoSchema = createProductoSchema
   .refine(requireAtLeastOneKey, { message: 'Debe enviar al menos un campo' })
 
 export const createServicioSchema = z.object({
-  codigo: z.string().trim().min(1).max(50).nullable().optional(),
-  nombre: z.string().trim().min(1).max(150),
+  codigo: z
+    .string()
+    .trim()
+    .transform(aMayusculas)
+    .pipe(z.string().min(1).max(50))
+    .nullable()
+    .optional(),
+  nombre: z.string().trim().transform(capitalizar).pipe(z.string().min(1).max(150)),
   descripcion: z.string().trim().max(2000).nullable().optional(),
   unidad_medida_id: idSchema.nullable().optional(),
   moneda: z
@@ -119,8 +139,8 @@ export const updateServicioSchema = createServicioSchema
 
 export const createAlmacenSchema = z.object({
   empresa_id: idSchema,
-  codigo: z.string().trim().min(1).max(30),
-  nombre: z.string().trim().min(1).max(150),
+  codigo: z.string().trim().transform(aMayusculas).pipe(z.string().min(1).max(30)),
+  nombre: z.string().trim().transform(capitalizar).pipe(z.string().min(1).max(150)),
   activo: z.boolean().optional(),
   es_default: z.boolean().optional()
 })
@@ -132,8 +152,8 @@ export const updateAlmacenSchema = createAlmacenSchema
 
 export const createCentroCostoSchema = z.object({
   empresa_id: idSchema,
-  clave: z.string().trim().min(1).max(30),
-  nombre: z.string().trim().min(1).max(150),
+  clave: z.string().trim().transform(aMayusculas).pipe(z.string().min(1).max(30)),
+  nombre: z.string().trim().transform(capitalizar).pipe(z.string().min(1).max(150)),
   activo: z.boolean().optional()
 })
 
@@ -143,8 +163,14 @@ export const updateCentroCostoSchema = createCentroCostoSchema
   .refine(requireAtLeastOneKey, { message: 'Debe enviar al menos un campo' })
 
 export const createProveedorSchema = z.object({
-  razon_social: z.string().trim().min(1).max(200),
-  nombre_comercial: z.string().trim().max(200).nullable().optional(),
+  razon_social: z.string().trim().transform(aMayusculas).pipe(z.string().min(1).max(200)),
+  nombre_comercial: z
+    .string()
+    .trim()
+    .transform(capitalizar)
+    .pipe(z.string().max(200))
+    .nullable()
+    .optional(),
   rfc: z
     .string()
     .trim()
@@ -152,12 +178,18 @@ export const createProveedorSchema = z.object({
     .pipe(z.string().regex(/^[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}$/, 'El RFC no tiene formato válido'))
     .nullable()
     .optional(),
-  contacto: z.string().trim().max(150).nullable().optional(),
+  contacto: z
+    .string()
+    .trim()
+    .transform(capitalizar)
+    .pipe(z.string().max(150))
+    .nullable()
+    .optional(),
   telefono: z.string().trim().max(30).nullable().optional(),
   correo: z.string().trim().email().max(150).nullable().optional(),
   direccion: z.string().trim().max(250).nullable().optional(),
-  ciudad: z.string().trim().max(100).nullable().optional(),
-  estado: z.string().trim().max(100).nullable().optional(),
+  ciudad: z.string().trim().transform(capitalizar).pipe(z.string().max(100)).nullable().optional(),
+  estado: z.string().trim().transform(capitalizar).pipe(z.string().max(100)).nullable().optional(),
   condicion_pago_id: idSchema.nullable().optional(),
   cuenta_bancaria: z.string().trim().max(50).nullable().optional(),
   regimen_fiscal_id: idSchema.nullable().optional(),

@@ -108,7 +108,7 @@ describeDb('empresas HTTP', () => {
         body: JSON.stringify({ nombre: `EmpMod Edit ${suffix}` })
       })
       expect(patch.status).toBe(200)
-      expect((await patch.json()).data.nombre).toBe(`EmpMod Edit ${suffix}`)
+      expect((await patch.json()).data.nombre).toBe(`Empmod Edit ${suffix}`)
 
       await UsuarioEmpresa.create({ usuario_id: admin.id, empresa_id: empresa.id })
       const delBloqueado = await fetch(`${base}/api/empresas/${empresa.id}`, {

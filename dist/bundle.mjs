@@ -8543,11 +8543,13 @@ __webpack_async_result__();
 /* harmony export */ });
 /* harmony import */ var zod__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(2971);
 /* harmony import */ var _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(2457);
+/* harmony import */ var _shared_validation_normalizaTexto_js__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(4827);
+
 
 
 const createMonedaSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
-  codigo: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().regex(/^[A-Z]{3}$/, 'Debe ser de3 letras mayúsculas'),
-  nombre: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().min(1).max(80),
+  codigo: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().transform(_shared_validation_normalizaTexto_js__WEBPACK_IMPORTED_MODULE_2__/* .aMayusculas */ .Z).pipe(zod__WEBPACK_IMPORTED_MODULE_0__.z.string().regex(/^[A-Z]{3}$/, 'Debe ser de3 letras mayúsculas')),
+  nombre: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().transform(_shared_validation_normalizaTexto_js__WEBPACK_IMPORTED_MODULE_2__/* .capitalizar */ .H).pipe(zod__WEBPACK_IMPORTED_MODULE_0__.z.string().min(1).max(80)),
   simbolo: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(8).nullable().optional(),
   tipo_cambio_mxn: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().gt(0).nullable().optional(),
   decimales: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().int().min(0).max(4).optional(),
@@ -8557,8 +8559,8 @@ const createMonedaSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   path: ['tipo_cambio_mxn']
 });
 const updateMonedaSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
-  codigo: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().regex(/^[A-Z]{3}$/, 'Debe ser de3 letras mayúsculas').optional(),
-  nombre: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().min(1).max(80).optional(),
+  codigo: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().transform(_shared_validation_normalizaTexto_js__WEBPACK_IMPORTED_MODULE_2__/* .aMayusculas */ .Z).pipe(zod__WEBPACK_IMPORTED_MODULE_0__.z.string().regex(/^[A-Z]{3}$/, 'Debe ser de3 letras mayúsculas')).optional(),
+  nombre: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().transform(_shared_validation_normalizaTexto_js__WEBPACK_IMPORTED_MODULE_2__/* .capitalizar */ .H).pipe(zod__WEBPACK_IMPORTED_MODULE_0__.z.string().min(1).max(80)).optional(),
   simbolo: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(8).nullable().optional(),
   tipo_cambio_mxn: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().gt(0).nullable().optional(),
   decimales: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().int().min(0).max(4).optional(),
@@ -8568,7 +8570,7 @@ const updateMonedaSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
 });
 const createRegimenFiscalSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   codigo: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().regex(/^\d{3}$/, 'Debe ser de 3 dígitos'),
-  nombre: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().min(1).max(150),
+  nombre: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().transform(_shared_validation_normalizaTexto_js__WEBPACK_IMPORTED_MODULE_2__/* .capitalizar */ .H).pipe(zod__WEBPACK_IMPORTED_MODULE_0__.z.string().min(1).max(150)),
   tipo_persona: zod__WEBPACK_IMPORTED_MODULE_0__.z.enum(['fisica', 'moral', 'extranjero']),
   activo: zod__WEBPACK_IMPORTED_MODULE_0__.z.boolean().optional()
 });
@@ -8576,8 +8578,8 @@ const updateRegimenFiscalSchema = createRegimenFiscalSchema.partial().refine(_us
   message: 'Debe enviar al menos un campo'
 });
 const createUnidadMedidaSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
-  codigo: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().min(1).max(20).regex(/^[A-Za-z0-9_-]+$/),
-  nombre: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().min(1).max(100),
+  codigo: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().transform(_shared_validation_normalizaTexto_js__WEBPACK_IMPORTED_MODULE_2__/* .aMayusculas */ .Z).pipe(zod__WEBPACK_IMPORTED_MODULE_0__.z.string().min(1).max(20).regex(/^[A-Z0-9_-]+$/)),
+  nombre: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().transform(_shared_validation_normalizaTexto_js__WEBPACK_IMPORTED_MODULE_2__/* .capitalizar */ .H).pipe(zod__WEBPACK_IMPORTED_MODULE_0__.z.string().min(1).max(100)),
   activo: zod__WEBPACK_IMPORTED_MODULE_0__.z.boolean().optional()
 });
 const updateUnidadMedidaSchema = createUnidadMedidaSchema.partial().refine(_users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .requireAtLeastOneKey */ .P$, {
@@ -8591,7 +8593,7 @@ const updateTemporadaSchema = createTemporadaSchema.partial().refine(_users_vali
   message: 'Debe enviar al menos un campo'
 });
 const createCondicionPagoSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
-  nombre: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().min(1).max(100),
+  nombre: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().transform(_shared_validation_normalizaTexto_js__WEBPACK_IMPORTED_MODULE_2__/* .capitalizar */ .H).pipe(zod__WEBPACK_IMPORTED_MODULE_0__.z.string().min(1).max(100)),
   dias_credito: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().int().min(0).nullable().optional(),
   activo: zod__WEBPACK_IMPORTED_MODULE_0__.z.boolean().optional()
 });
@@ -8599,8 +8601,8 @@ const updateCondicionPagoSchema = createCondicionPagoSchema.partial().refine(_us
   message: 'Debe enviar al menos un campo'
 });
 const createProductoSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
-  sku: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().min(1).max(50).nullable().optional(),
-  nombre: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().min(1).max(150),
+  sku: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().transform(_shared_validation_normalizaTexto_js__WEBPACK_IMPORTED_MODULE_2__/* .aMayusculas */ .Z).pipe(zod__WEBPACK_IMPORTED_MODULE_0__.z.string().min(1).max(50)).nullable().optional(),
+  nombre: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().transform(_shared_validation_normalizaTexto_js__WEBPACK_IMPORTED_MODULE_2__/* .capitalizar */ .H).pipe(zod__WEBPACK_IMPORTED_MODULE_0__.z.string().min(1).max(150)),
   descripcion: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(2000).nullable().optional(),
   unidad_medida_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
   moneda: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().regex(/^[A-Z]{3}$/).optional(),
@@ -8612,8 +8614,8 @@ const updateProductoSchema = createProductoSchema.partial().refine(_users_valida
   message: 'Debe enviar al menos un campo'
 });
 const createServicioSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
-  codigo: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().min(1).max(50).nullable().optional(),
-  nombre: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().min(1).max(150),
+  codigo: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().transform(_shared_validation_normalizaTexto_js__WEBPACK_IMPORTED_MODULE_2__/* .aMayusculas */ .Z).pipe(zod__WEBPACK_IMPORTED_MODULE_0__.z.string().min(1).max(50)).nullable().optional(),
+  nombre: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().transform(_shared_validation_normalizaTexto_js__WEBPACK_IMPORTED_MODULE_2__/* .capitalizar */ .H).pipe(zod__WEBPACK_IMPORTED_MODULE_0__.z.string().min(1).max(150)),
   descripcion: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(2000).nullable().optional(),
   unidad_medida_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY.nullable().optional(),
   moneda: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().regex(/^[A-Z]{3}$/).optional(),
@@ -8624,8 +8626,8 @@ const updateServicioSchema = createServicioSchema.partial().refine(_users_valida
 });
 const createAlmacenSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   empresa_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
-  codigo: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().min(1).max(30),
-  nombre: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().min(1).max(150),
+  codigo: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().transform(_shared_validation_normalizaTexto_js__WEBPACK_IMPORTED_MODULE_2__/* .aMayusculas */ .Z).pipe(zod__WEBPACK_IMPORTED_MODULE_0__.z.string().min(1).max(30)),
+  nombre: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().transform(_shared_validation_normalizaTexto_js__WEBPACK_IMPORTED_MODULE_2__/* .capitalizar */ .H).pipe(zod__WEBPACK_IMPORTED_MODULE_0__.z.string().min(1).max(150)),
   activo: zod__WEBPACK_IMPORTED_MODULE_0__.z.boolean().optional(),
   es_default: zod__WEBPACK_IMPORTED_MODULE_0__.z.boolean().optional()
 });
@@ -8636,8 +8638,8 @@ const updateAlmacenSchema = createAlmacenSchema.omit({
 });
 const createCentroCostoSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   empresa_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
-  clave: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().min(1).max(30),
-  nombre: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().min(1).max(150),
+  clave: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().transform(_shared_validation_normalizaTexto_js__WEBPACK_IMPORTED_MODULE_2__/* .aMayusculas */ .Z).pipe(zod__WEBPACK_IMPORTED_MODULE_0__.z.string().min(1).max(30)),
+  nombre: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().transform(_shared_validation_normalizaTexto_js__WEBPACK_IMPORTED_MODULE_2__/* .capitalizar */ .H).pipe(zod__WEBPACK_IMPORTED_MODULE_0__.z.string().min(1).max(150)),
   activo: zod__WEBPACK_IMPORTED_MODULE_0__.z.boolean().optional()
 });
 const updateCentroCostoSchema = createCentroCostoSchema.omit({
@@ -8646,15 +8648,15 @@ const updateCentroCostoSchema = createCentroCostoSchema.omit({
   message: 'Debe enviar al menos un campo'
 });
 const createProveedorSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
-  razon_social: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().min(1).max(200),
-  nombre_comercial: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(200).nullable().optional(),
+  razon_social: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().transform(_shared_validation_normalizaTexto_js__WEBPACK_IMPORTED_MODULE_2__/* .aMayusculas */ .Z).pipe(zod__WEBPACK_IMPORTED_MODULE_0__.z.string().min(1).max(200)),
+  nombre_comercial: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().transform(_shared_validation_normalizaTexto_js__WEBPACK_IMPORTED_MODULE_2__/* .capitalizar */ .H).pipe(zod__WEBPACK_IMPORTED_MODULE_0__.z.string().max(200)).nullable().optional(),
   rfc: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().transform(v => v.toUpperCase()).pipe(zod__WEBPACK_IMPORTED_MODULE_0__.z.string().regex(/^[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}$/, 'El RFC no tiene formato válido')).nullable().optional(),
-  contacto: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(150).nullable().optional(),
+  contacto: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().transform(_shared_validation_normalizaTexto_js__WEBPACK_IMPORTED_MODULE_2__/* .capitalizar */ .H).pipe(zod__WEBPACK_IMPORTED_MODULE_0__.z.string().max(150)).nullable().optional(),
   telefono: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(30).nullable().optional(),
   correo: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().email().max(150).nullable().optional(),
   direccion: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(250).nullable().optional(),
-  ciudad: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(100).nullable().optional(),
-  estado: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(100).nullable().optional(),
+  ciudad: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().transform(_shared_validation_normalizaTexto_js__WEBPACK_IMPORTED_MODULE_2__/* .capitalizar */ .H).pipe(zod__WEBPACK_IMPORTED_MODULE_0__.z.string().max(100)).nullable().optional(),
+  estado: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().transform(_shared_validation_normalizaTexto_js__WEBPACK_IMPORTED_MODULE_2__/* .capitalizar */ .H).pipe(zod__WEBPACK_IMPORTED_MODULE_0__.z.string().max(100)).nullable().optional(),
   condicion_pago_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY.nullable().optional(),
   cuenta_bancaria: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(50).nullable().optional(),
   regimen_fiscal_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY.nullable().optional(),
@@ -19302,11 +19304,13 @@ function requireAtLeastOneKey(data) {
 /* harmony export */ });
 /* harmony import */ var zod__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(2971);
 /* harmony import */ var _common_schema_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(2457);
+/* harmony import */ var _shared_validation_normalizaTexto_js__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(4827);
+
 
 
 const createEmpresaSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
-  nombre: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().min(1).max(150),
-  razon_social: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(200).nullable().optional(),
+  nombre: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().transform(_shared_validation_normalizaTexto_js__WEBPACK_IMPORTED_MODULE_2__/* .capitalizar */ .H).pipe(zod__WEBPACK_IMPORTED_MODULE_0__.z.string().min(1).max(150)),
+  razon_social: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().transform(_shared_validation_normalizaTexto_js__WEBPACK_IMPORTED_MODULE_2__/* .aMayusculas */ .Z).pipe(zod__WEBPACK_IMPORTED_MODULE_0__.z.string().max(200)).nullable().optional(),
   rfc: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().transform(v => v.toUpperCase()).pipe(zod__WEBPACK_IMPORTED_MODULE_0__.z.string().regex(/^[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}$/, 'El RFC no tiene formato válido')).nullable().optional(),
   regimen_fiscal_id: _common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY.nullable().optional(),
   activo: zod__WEBPACK_IMPORTED_MODULE_0__.z.boolean().optional()
@@ -21350,6 +21354,22 @@ const fechaIsoSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().regex(
   const date = new Date(`${value}T00:00:00.000Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }, 'Fecha inválida');
+
+/***/ },
+
+/***/ 4827
+(__unused_webpack___webpack_module__, __webpack_exports__, __webpack_require__) {
+
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   H: () => (/* binding */ capitalizar),
+/* harmony export */   Z: () => (/* binding */ aMayusculas)
+/* harmony export */ });
+// Normalización de campos de texto en formularios (schemas Zod):
+// - aMayusculas: códigos, claves, RFC, razón social (todo en mayúsculas).
+// - capitalizar: nombres propios/descriptivos (primera letra de cada palabra
+//   en mayúscula, el resto en minúscula; conserva acentos y espacios múltiples).
+const aMayusculas = valor => String(valor).toUpperCase();
+const capitalizar = valor => String(valor).toLowerCase().replace(/(^|\s)(\S)/g, (_match, espacio, letra) => `${espacio}${letra.toUpperCase()}`);
 
 /***/ }
 

@@ -1,9 +1,16 @@
 import { z } from 'zod'
 import { idSchema, requireAtLeastOneKey } from './common.schema.js'
+import { aMayusculas, capitalizar } from '../../../shared/validation/normalizaTexto.js'
 
 export const createEmpresaSchema = z.object({
-  nombre: z.string().trim().min(1).max(150),
-  razon_social: z.string().trim().max(200).nullable().optional(),
+  nombre: z.string().trim().transform(capitalizar).pipe(z.string().min(1).max(150)),
+  razon_social: z
+    .string()
+    .trim()
+    .transform(aMayusculas)
+    .pipe(z.string().max(200))
+    .nullable()
+    .optional(),
   rfc: z
     .string()
     .trim()
