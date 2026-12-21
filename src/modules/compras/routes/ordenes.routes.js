@@ -10,7 +10,6 @@ import {
   createOrdenSchema,
   createOrdenDirectaSchema,
   updateOrdenSchema,
-  asignarAprobacionesSchema,
   decidirAprobacionSchema
 } from '../validation/orden.schema.js'
 
@@ -81,17 +80,8 @@ ordenesRouter.delete(
 )
 
 // ============ Aprobaciones y transiciones ============
-ordenesRouter.put(
-  '/:id/aprobadores',
-  requirePermission('ordenes:gestionar'),
-  validateSchema(asignarAprobacionesSchema),
-  ordenesController.asignarAprobadores
-)
-ordenesRouter.post(
-  '/:id/enviar-aprobacion',
-  requirePermission('ordenes:gestionar'),
-  ordenesController.enviarAprobacion
-)
+// Sin legacy asignar-aprobadores/enviar-aprobacion: el creador es aprobador nivel 1 al crear
+// y la decisión se registra directo desde borrador.
 ordenesRouter.post(
   '/:id/aprobaciones/:nivel/decidir',
   requirePermission('ordenes:aprobar'),

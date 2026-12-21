@@ -8843,12 +8843,6 @@ const ordenesController = {
     await (0,_services_ordenes_service_js__WEBPACK_IMPORTED_MODULE_0__/* .deleteOrden */ .aV)(req.params.id, req.currentUser.id);
     return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_2__/* .removed */ .rq)(res, 'Orden eliminada correctamente');
   },
-  async asignarAprobadores(req, res) {
-    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_2__/* .updated */ .C2)(res, await (0,_services_ordenes_service_js__WEBPACK_IMPORTED_MODULE_0__/* .asignarAprobaciones */ .K4)(req.params.id, req.body, req.currentUser.id), 'Aprobadores asignados');
-  },
-  async enviarAprobacion(req, res) {
-    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_2__/* .updated */ .C2)(res, await (0,_services_ordenes_service_js__WEBPACK_IMPORTED_MODULE_0__/* .enviarAprobacion */ .Mg)(req.params.id, req.currentUser.id), 'Orden enviada a aprobacion');
-  },
   async decidir(req, res) {
     return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_2__/* .updated */ .C2)(res, await (0,_services_ordenes_service_js__WEBPACK_IMPORTED_MODULE_0__/* .decidirAprobacion */ .zo)(req.params.id, Number(req.params.nivel), req.body, req.currentUser.id), 'Decision registrada');
   },
@@ -9264,8 +9258,8 @@ ordenesRouter.get('/:id/documentos/:documentoId/descargar', (0,_shared_middlewar
 ordenesRouter.delete('/:id/documentos/:documentoId', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('ordenes:gestionar'), _controllers_orden_documentos_controller_js__WEBPACK_IMPORTED_MODULE_2__/* .ordenDocumentosController */ .a.eliminar);
 
 // ============ Aprobaciones y transiciones ============
-ordenesRouter.put('/:id/aprobadores', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('ordenes:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_7__/* .validateSchema */ .i)(_validation_orden_schema_js__WEBPACK_IMPORTED_MODULE_8__/* .asignarAprobacionesSchema */ .jc), _controllers_ordenes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .ordenesController */ .z.asignarAprobadores);
-ordenesRouter.post('/:id/enviar-aprobacion', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('ordenes:gestionar'), _controllers_ordenes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .ordenesController */ .z.enviarAprobacion);
+// Sin legacy asignar-aprobadores/enviar-aprobacion: el creador es aprobador nivel 1 al crear
+// y la decisión se registra directo desde borrador.
 ordenesRouter.post('/:id/aprobaciones/:nivel/decidir', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('ordenes:aprobar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_7__/* .validateSchema */ .i)(_validation_orden_schema_js__WEBPACK_IMPORTED_MODULE_8__/* .decidirAprobacionSchema */ .wF), _controllers_ordenes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .ordenesController */ .z.decidir);
 ordenesRouter.post('/:id/enviar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('ordenes:gestionar'), _controllers_ordenes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .ordenesController */ .z.enviar);
 ordenesRouter.post('/:id/completar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('ordenes:gestionar'), _controllers_ordenes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .ordenesController */ .z.completar);
@@ -11732,9 +11726,7 @@ __webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependen
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
 /* harmony export */   Hm: () => (/* binding */ ordenesAprobadoresOpciones),
 /* harmony export */   IM: () => (/* binding */ enviarOrdenProveedor),
-/* harmony export */   K4: () => (/* binding */ asignarAprobaciones),
 /* harmony export */   L3: () => (/* binding */ ordenesOpcionesSolicitudes),
-/* harmony export */   Mg: () => (/* binding */ enviarAprobacion),
 /* harmony export */   P2: () => (/* binding */ listOrdenes),
 /* harmony export */   SQ: () => (/* binding */ cancelarOrden),
 /* harmony export */   Wy: () => (/* binding */ completarOrden),
@@ -12608,124 +12600,6 @@ const compromisoPresupuestal = async (orden, userId, transaction) => {
     }
   }
 };
-async function asignarAprobaciones(ordenId, data, userId) {
-  return _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
-    const orden = await _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_2__/* .OrdenCompra */ .r.findByPk(ordenId, {
-      include: [{
-        model: _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_10__/* .SolicitudCompra */ .P,
-        as: 'solicitud',
-        attributes: ['id', 'empresa_id']
-      }],
-      transaction,
-      lock: transaction.LOCK.UPDATE
-    });
-    if (!orden) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_26__/* .NotFoundError */ .m_('Orden no encontrada', {
-      id: ordenId
-    });
-    await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_24__/* .assertEmpresaAsignada */ .Ky)(orden.solicitud.empresa_id, userId);
-    if (orden.estado !== 'borrador') {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_26__/* .ConflictError */ .fK('Solo se pueden asignar aprobadores en borrador');
-    }
-    const niveles = data.aprobadores.map(a => a.nivel).sort((a, b) => a - b);
-    const consecutivos = new Set(niveles).size === niveles.length && niveles.every((nivel, i) => nivel === i + 1);
-    if (!consecutivos) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_26__/* .ValidationError */ .yI('Los niveles de aprobacion deben ser consecutivos desde el1');
-    }
-    for (const a of data.aprobadores) {
-      const [candidato] = await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.query(`SELECT u.id FROM usuarios u
-         JOIN usuario_empresas ue ON ue.usuario_id = u.id AND ue.empresa_id = :empresa
-         JOIN rol_permisos rp ON rp.rol_id = u.rol_id
-         JOIN permisos p ON p.id = rp.permiso_id AND p.nombre = 'ordenes:aprobar'
-         WHERE u.id = :id AND u.activo = true`, {
-        replacements: {
-          empresa: orden.solicitud.empresa_id,
-          id: a.aprobador_id
-        },
-        transaction
-      });
-      if (!candidato.length) {
-        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_26__/* .ValidationError */ .yI('El aprobador debe ser usuario activo de la empresa con permiso de aprobacion');
-      }
-    }
-    await _models_orden_aprobaciones_js__WEBPACK_IMPORTED_MODULE_3__/* .OrdenAprobacion */ .p.destroy({
-      where: {
-        orden_compra_id: orden.id
-      },
-      transaction
-    });
-    await _models_orden_aprobaciones_js__WEBPACK_IMPORTED_MODULE_3__/* .OrdenAprobacion */ .p.bulkCreate(data.aprobadores.map(a => ({
-      orden_compra_id: orden.id,
-      aprobador_id: a.aprobador_id,
-      nivel: a.nivel,
-      estado: 'pendiente'
-    })), {
-      transaction
-    });
-    return getOrden(orden.id, userId, transaction);
-  });
-}
-async function enviarAprobacion(ordenId, userId) {
-  return _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
-    const orden = await _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_2__/* .OrdenCompra */ .r.findByPk(ordenId, {
-      include: ordenInclude,
-      transaction,
-      lock: transaction.LOCK.UPDATE
-    });
-    if (!orden) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_26__/* .NotFoundError */ .m_('Orden no encontrada', {
-      id: ordenId
-    });
-    await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_24__/* .assertEmpresaAsignada */ .Ky)(orden.solicitud.empresa_id, userId);
-    if (orden.estado !== 'borrador') {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_26__/* .ConflictError */ .fK('Solo se puede enviar a aprobacion una orden en borrador');
-    }
-    const conceptos = await _models_conceptos_orden_compra_js__WEBPACK_IMPORTED_MODULE_4__/* .ConceptoOrdenCompra */ .C.count({
-      where: {
-        orden_compra_id: orden.id
-      },
-      transaction
-    });
-    if (!conceptos) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_26__/* .ValidationError */ .yI('La orden requiere al menos un concepto para solicitar aprobacion');
-    }
-    let aprobaciones = await _models_orden_aprobaciones_js__WEBPACK_IMPORTED_MODULE_3__/* .OrdenAprobacion */ .p.findAll({
-      where: {
-        orden_compra_id: orden.id
-      },
-      order: [['nivel', 'ASC']],
-      transaction
-    });
-    if (!aprobaciones.length) {
-      // Órdenes viejas sin niveles: el creador/el que envía queda como aprobador
-      await _models_orden_aprobaciones_js__WEBPACK_IMPORTED_MODULE_3__/* .OrdenAprobacion */ .p.create({
-        orden_compra_id: orden.id,
-        aprobador_id: orden.elaborado_por || userId,
-        nivel: 1,
-        estado: 'pendiente'
-      }, {
-        transaction
-      });
-      aprobaciones = await _models_orden_aprobaciones_js__WEBPACK_IMPORTED_MODULE_3__/* .OrdenAprobacion */ .p.findAll({
-        where: {
-          orden_compra_id: orden.id
-        },
-        order: [['nivel', 'ASC']],
-        transaction
-      });
-    }
-    const nivelesOk = aprobaciones.length > 0 && aprobaciones.every((a, i) => a.estado === 'pendiente' && a.nivel === i + 1);
-    if (!nivelesOk) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_26__/* .ValidationError */ .yI('La orden requiere niveles de aprobacion consecutivos y pendientes');
-    }
-    const anterior = orden.estado;
-    orden.estado = 'pendiente_aprobacion';
-    orden.updated_at = new Date();
-    await orden.save({
-      transaction
-    });
-    await writeHistorialOrden('orden_compra', orden.id, anterior, 'pendiente_aprobacion', userId, 'Enviada a aprobacion', transaction);
-    return getOrden(orden.id, userId, transaction);
-  });
-}
 async function decidirAprobacion(ordenId, nivel, data, userId) {
   return _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
     const orden = await _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_2__/* .OrdenCompra */ .r.findByPk(ordenId, {
@@ -15832,7 +15706,6 @@ const motivoSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
 /* harmony export */   _l: () => (/* binding */ createOrdenDirectaSchema),
 /* harmony export */   cW: () => (/* binding */ aprobadoresOpcionesSchema),
 /* harmony export */   ht: () => (/* binding */ updateOrdenSchema),
-/* harmony export */   jc: () => (/* binding */ asignarAprobacionesSchema),
 /* harmony export */   wF: () => (/* binding */ decidirAprobacionSchema)
 /* harmony export */ });
 /* harmony import */ var zod__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(2971);
@@ -15874,12 +15747,6 @@ const updateOrdenSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
 const aprobadoresOpcionesSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   // query params llegan como string → coerce
   empresa_id: zod__WEBPACK_IMPORTED_MODULE_0__.z.coerce.number().int().positive()
-});
-const asignarAprobacionesSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
-  aprobadores: zod__WEBPACK_IMPORTED_MODULE_0__.z.array(zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
-    aprobador_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
-    nivel: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().int().min(1)
-  })).min(1)
 });
 const decidirAprobacionSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   estado: zod__WEBPACK_IMPORTED_MODULE_0__.z.enum(['aprobada', 'rechazada']),

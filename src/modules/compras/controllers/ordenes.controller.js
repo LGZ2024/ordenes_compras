@@ -1,12 +1,10 @@
 import {
-  asignarAprobaciones,
   cancelarOrden,
   completarOrden,
   createOrden,
   createOrdenDesdeSolicitudDirecta,
   decidirAprobacion,
   deleteOrden,
-  enviarAprobacion,
   enviarOrden,
   enviarOrdenProveedor,
   getOrden,
@@ -56,22 +54,6 @@ export const ordenesController = {
   async remove(req, res) {
     await deleteOrden(req.params.id, req.currentUser.id)
     return removed(res, 'Orden eliminada correctamente')
-  },
-
-  async asignarAprobadores(req, res) {
-    return updated(
-      res,
-      await asignarAprobaciones(req.params.id, req.body, req.currentUser.id),
-      'Aprobadores asignados'
-    )
-  },
-
-  async enviarAprobacion(req, res) {
-    return updated(
-      res,
-      await enviarAprobacion(req.params.id, req.currentUser.id),
-      'Orden enviada a aprobacion'
-    )
   },
 
   async decidir(req, res) {

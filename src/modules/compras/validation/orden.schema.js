@@ -55,17 +55,6 @@ export const aprobadoresOpcionesSchema = z.object({
   empresa_id: z.coerce.number().int().positive()
 })
 
-export const asignarAprobacionesSchema = z.object({
-  aprobadores: z
-    .array(
-      z.object({
-        aprobador_id: idSchema,
-        nivel: z.number().int().min(1)
-      })
-    )
-    .min(1)
-})
-
 export const decidirAprobacionSchema = z
   .object({
     estado: z.enum(['aprobada', 'rechazada']),

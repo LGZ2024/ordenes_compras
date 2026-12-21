@@ -1088,58 +1088,23 @@ describeDb('ordenes HTTP', () => {
 
       const { sol, orden } = await preparar(S)
 
-      // ============ asignación de aprobadores ============
-      // niveles inválidos ->400
-      const nivel0 = await asignar(S, orden.id, [{ aprobador_id: admin.id, nivel: 0 }])
-      expect(nivel0.status).toBe(400)
-      const hueco = await asignar(S, orden.id, [
-        { aprobador_id: admin.id, nivel: 1 },
-        { aprobador_id: apr1.id, nivel: 3 }
-      ])
-      expect(hueco.status).toBe(400)
-      // aprobador sin permiso ->400
-      const sinPermiso = await makeUser('ord-a4-np', ['ordenes:gestionar'], [empresa.id])
-      const sinPermisoRes = await asignar(S, orden.id, [{ aprobador_id: sinPermiso.id, nivel: 1 }])
-      expect(sinPermisoRes.status).toBe(400)
-      // aprobador de otra empresa ->400
-      const empresaB = await Empresa.create({ nombre: `Ord Emp A4B ${suffix}` })
-      const externo = await makeUser('ord-a4-ext', ['ordenes:aprobar'], [empresaB.id])
-      const externoRes = await asignar(S, orden.id, [{ aprobador_id: externo.id, nivel: 1 }])
-      expect(externoRes.status).toBe(400)
-
-      // asignación válida ->200,2 niveles pendientes
-      const ok = await asignar(S, orden.id, [
-        { aprobador_id: admin.id, nivel: 1 },
-        { aprobador_id: apr1.id, nivel: 2 }
-      ])
-      expect(ok.status).toBe(200)
-      const det = (await ok.json()).data
-      expect(det.aprobaciones).toHaveLength(2)
-      expect(det.aprobaciones.every((a) => a.estado === 'pendiente')).toBe(true)
-
-      // ============ enviar a aprobación ============
-      const enviar = await fetch(`${base}/api/ordenes/${orden.id}/enviar-aprobacion`, {
+      // ============ legacy retirado: sin asignar aprobadores ni enviar a aprobación ============
+      // el creador ya es aprobador nivel 1 al crear la orden
+      const legadoPut = await asignar(S, orden.id, [{ aprobador_id: admin.id, nivel: 1 }])
+      expect(legadoPut.status).toBe(404)
+      const legadoPost = await fetch(`${base}/api/ordenes/${orden.id}/enviar-aprobacion`, {
         method: 'POST',
         headers: S
       })
-      expect(enviar.status).toBe(200)
-      expect((await enviar.json()).data.estado).toBe('pendiente_aprobacion')
-
-      // enviar dos veces ->409
-      const enviarOtra = await fetch(`${base}/api/ordenes/${orden.id}/enviar-aprobacion`, {
-        method: 'POST',
-        headers: S
-      })
-      expect(enviarOtra.status).toBe(409)
+      expect(legadoPost.status).toBe(404)
+      const det0 = (await (await fetch(`${base}/api/ordenes/${orden.id}`, { headers: S })).json())
+        .data
+      expect(det0.estado).toBe('borrador')
+      expect(det0.aprobaciones).toHaveLength(1)
+      expect(Number(det0.aprobaciones[0].aprobador_id)).toBe(admin.id)
+      expect(det0.aprobaciones[0].estado).toBe('pendiente')
 
       // ============ decisiones ============
-      // nivel2 primero ->409
-      const primero2 = await fetch(`${base}/api/ordenes/${orden.id}/aprobaciones/2/decidir`, {
-        method: 'POST',
-        headers: S1,
-        body: JSON.stringify({ estado: 'aprobada' })
-      })
-      expect(primero2.status).toBe(409)
       // actor no asignado (con permiso) ->403
       const wrongActor = await fetch(`${base}/api/ordenes/${orden.id}/aprobaciones/1/decidir`, {
         method: 'POST',
@@ -1167,25 +1132,19 @@ describeDb('ordenes HTTP', () => {
       expect(rechSinComentario.status).toBe(400)
 
       // ============ generación: excedente primero (presupuesto monto60) ============
+      // aprobar nivel1 (creador) excede presupuesto ->400 con rollback completo
       const nivel1 = await fetch(`${base}/api/ordenes/${orden.id}/aprobaciones/1/decidir`, {
         method: 'POST',
         headers: S,
         body: JSON.stringify({ estado: 'aprobada' })
       })
-      expect(nivel1.status).toBe(200)
-
-      const excede = await fetch(`${base}/api/ordenes/${orden.id}/aprobaciones/2/decidir`, {
-        method: 'POST',
-        headers: S1,
-        body: JSON.stringify({ estado: 'aprobada' })
-      })
-      expect(excede.status).toBe(400)
-      // rollback: orden sigue pendiente, nivel2 pendiente, reserva intacta
+      expect(nivel1.status).toBe(400)
+      // rollback: orden sigue en borrador, nivel1 pendiente, reserva intacta
       const trasExcede = (
         await (await fetch(`${base}/api/ordenes/${orden.id}`, { headers: S })).json()
       ).data
-      expect(trasExcede.estado).toBe('pendiente_aprobacion')
-      expect(trasExcede.aprobaciones[1].estado).toBe('pendiente')
+      expect(trasExcede.estado).toBe('borrador')
+      expect(trasExcede.aprobaciones[0].estado).toBe('pendiente')
       const [[reservado]] = await sequelize.query(
         `SELECT monto_reservado FROM presupuestos_centro_costo WHERE id = ${presu.id}`
       )
@@ -1200,14 +1159,14 @@ describeDb('ordenes HTTP', () => {
       expect(ampliar.status).toBe(200)
 
       const [dec1, dec2] = await Promise.all([
-        fetch(`${base}/api/ordenes/${orden.id}/aprobaciones/2/decidir`, {
+        fetch(`${base}/api/ordenes/${orden.id}/aprobaciones/1/decidir`, {
           method: 'POST',
-          headers: S1,
+          headers: S,
           body: JSON.stringify({ estado: 'aprobada' })
         }),
-        fetch(`${base}/api/ordenes/${orden.id}/aprobaciones/2/decidir`, {
+        fetch(`${base}/api/ordenes/${orden.id}/aprobaciones/1/decidir`, {
           method: 'POST',
-          headers: S1,
+          headers: S,
           body: JSON.stringify({ estado: 'aprobada' })
         })
       ])
@@ -1318,14 +1277,8 @@ describeDb('ordenes HTTP', () => {
       })
       expect(delB.status).toBe(409) // ya cancelada (estado != borrador)
 
-      // enviar + cancelar desde pendiente
+      // cancelar desde borrador con aprobación pendiente
       const { orden: ordenC } = await preparar(S)
-      await asignar(S, ordenC.id, [{ aprobador_id: admin.id, nivel: 1 }])
-      const enviarC = await fetch(`${base}/api/ordenes/${ordenC.id}/enviar-aprobacion`, {
-        method: 'POST',
-        headers: S
-      })
-      expect(enviarC.status).toBe(200)
       const cancelarC = await fetch(`${base}/api/ordenes/${ordenC.id}/cancelar`, {
         method: 'POST',
         headers: S

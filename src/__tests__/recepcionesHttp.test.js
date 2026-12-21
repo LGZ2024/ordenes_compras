@@ -25,6 +25,7 @@ import { Proveedor } from '../models/proveedores.js'
 import { Producto } from '../models/productos.js'
 import { UnidadMedida } from '../models/unidades_medidas.js'
 import { CondicionPago } from '../models/condiciones_pago.js'
+import { Temporada } from '../models/temporadas.js'
 import { Almacen } from '../models/almacenes.js'
 
 const describeDb = process.env.RUN_DB_TESTS === '1' ? describe : describe.skip
@@ -77,6 +78,10 @@ describeDb('recepciones HTTP', () => {
     })
     const proveedor = await Proveedor.create({ razon_social: `Rcp Prov ${suffix}` })
     const [cond] = await CondicionPago.findOrCreate({ where: { nombre: 'Rcp Cond Términos' } })
+    const [temporada] = await Temporada.findOrCreate({
+      where: { temporada: `Rcp Temp ${suffix}` },
+      defaults: { temporada: `Rcp Temp ${suffix}` }
+    })
 
     const PERMS = [
       'recepciones:gestionar',
@@ -154,6 +159,7 @@ describeDb('recepciones HTTP', () => {
         body: JSON.stringify({
           empresa_id: empresa.id,
           centro_costo_id: centro.id,
+          temporada_id: temporada.id,
           tipo: 'material',
           descripcion: `Rcp E2E sol ${n} ${suffix}`,
           justificacion: 'recepciones test',
@@ -226,23 +232,6 @@ describeDb('recepciones HTTP', () => {
       expect(createRes.status).toBe(201)
       const orden = (await createRes.json()).data
 
-      expect(
-        (
-          await fetch(`${base}/api/ordenes/${orden.id}/aprobadores`, {
-            method: 'PUT',
-            headers: S,
-            body: JSON.stringify({ aprobadores: [{ aprobador_id: admin.id, nivel: 1 }] })
-          })
-        ).status
-      ).toBe(200)
-      expect(
-        (
-          await fetch(`${base}/api/ordenes/${orden.id}/enviar-aprobacion`, {
-            method: 'POST',
-            headers: S
-          })
-        ).status
-      ).toBe(200)
       const decRes = await fetch(`${base}/api/ordenes/${orden.id}/aprobaciones/1/decidir`, {
         method: 'POST',
         headers: S,
@@ -463,6 +452,10 @@ describeDb('recepciones HTTP', () => {
     })
     const proveedor = await Proveedor.create({ razon_social: `Rcp Prov G ${suffix}` })
     const [cond] = await CondicionPago.findOrCreate({ where: { nombre: 'Rcp Cond Términos' } })
+    const [temporada] = await Temporada.findOrCreate({
+      where: { temporada: `Rcp Temp ${suffix}` },
+      defaults: { temporada: `Rcp Temp ${suffix}` }
+    })
 
     const PERMS = [
       'recepciones:gestionar',
@@ -530,6 +523,7 @@ describeDb('recepciones HTTP', () => {
         body: JSON.stringify({
           empresa_id: empresa.id,
           centro_costo_id: centro.id,
+          temporada_id: temporada.id,
           tipo: 'material',
           descripcion: `Rcp E2E G ${n} ${suffix}`,
           justificacion: 'recepciones test',
@@ -601,23 +595,6 @@ describeDb('recepciones HTTP', () => {
       })
       expect(createRes.status).toBe(201)
       const orden = (await createRes.json()).data
-      expect(
-        (
-          await fetch(`${base}/api/ordenes/${orden.id}/aprobadores`, {
-            method: 'PUT',
-            headers: S,
-            body: JSON.stringify({ aprobadores: [{ aprobador_id: admin.id, nivel: 1 }] })
-          })
-        ).status
-      ).toBe(200)
-      expect(
-        (
-          await fetch(`${base}/api/ordenes/${orden.id}/enviar-aprobacion`, {
-            method: 'POST',
-            headers: S
-          })
-        ).status
-      ).toBe(200)
       expect(
         (
           await fetch(`${base}/api/ordenes/${orden.id}/aprobaciones/1/decidir`, {

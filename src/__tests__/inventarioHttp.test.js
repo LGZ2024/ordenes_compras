@@ -278,23 +278,6 @@ describeDb('inventario entradas desde recepcion', () => {
       const orden = (await createRes.json()).data
       expect(
         (
-          await fetch(`${base}/api/ordenes/${orden.id}/aprobadores`, {
-            method: 'PUT',
-            headers: S,
-            body: JSON.stringify({ aprobadores: [{ aprobador_id: admin.id, nivel: 1 }] })
-          })
-        ).status
-      ).toBe(200)
-      expect(
-        (
-          await fetch(`${base}/api/ordenes/${orden.id}/enviar-aprobacion`, {
-            method: 'POST',
-            headers: S
-          })
-        ).status
-      ).toBe(200)
-      expect(
-        (
           await fetch(`${base}/api/ordenes/${orden.id}/aprobaciones/1/decidir`, {
             method: 'POST',
             headers: S,
