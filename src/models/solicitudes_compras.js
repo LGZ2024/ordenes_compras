@@ -64,10 +64,6 @@ const solicitudesComprasConfig = {
     type: DataTypes.TEXT,
     allowNull: false
   },
-  justificacion: {
-    type: DataTypes.TEXT,
-    allowNull: false
-  },
   fecha_requerida: {
     type: DataTypes.DATEONLY,
     allowNull: true

@@ -337,7 +337,6 @@ export async function createSolicitud(data, userId) {
             temporada_id: data.temporada_id,
             tipo: data.tipo,
             descripcion: data.descripcion,
-            justificacion: data.justificacion ?? '',
             estado: 'pendiente_revision'
           },
           { transaction }
@@ -447,7 +446,6 @@ export async function updateSolicitud(id, data, userId) {
     actual.moneda = monedaDirecta
     actual.tipo_cambio_mxn = tipoCambioDirecta
     actual.temporada_id = temporadaId
-    if (actual.justificacion == null) actual.justificacion = ''
     actual.updated_at = new Date()
     await actual.save({ transaction })
 

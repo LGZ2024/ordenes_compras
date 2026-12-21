@@ -541,7 +541,6 @@
     document.getElementById('solicitud-fecha').value = datos.fecha_solicitud
     document.getElementById('solicitud-requerida').value = datos.fecha_requerida || ''
     document.getElementById('solicitud-descripcion').value = datos.descripcion
-    document.getElementById('solicitud-justificacion').value = datos.justificacion
     document.getElementById('solicitud-tipo').value = datos.tipo
     const titulo = document.querySelector('#solicitud-dialog .dlg-header h3')
     if (titulo) titulo.textContent = 'Editar solicitud de compra'
@@ -609,7 +608,6 @@
       fecha_solicitud: document.getElementById('solicitud-fecha').value,
       fecha_requerida: document.getElementById('solicitud-requerida').value || null,
       descripcion: document.getElementById('solicitud-descripcion').value,
-      justificacion: document.getElementById('solicitud-justificacion').value,
       conceptos
     }
 
@@ -660,7 +658,6 @@
       <p><strong>Fecha:</strong> ${escapeHtml(sol.data.fecha_solicitud)}</p>
       <p><strong>Fecha requerida:</strong> ${escapeHtml(sol.data.fecha_requerida || '—')}</p>
       <p class="full"><strong>Descripción:</strong> ${escapeHtml(sol.data.descripcion)}</p>
-      <p class="full"><strong>Justificación:</strong> ${escapeHtml(sol.data.justificacion)}</p>
       ${sol.data.motivo_rechazo ? `<p class="full"><strong>Motivo de rechazo:</strong> ${escapeHtml(sol.data.motivo_rechazo)}</p>` : ''}`
 
     document.querySelector('#detalle-conceptos tbody').innerHTML = (sol.data.conceptos || [])

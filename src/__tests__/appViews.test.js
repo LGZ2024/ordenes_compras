@@ -103,7 +103,7 @@ describe('view sources', () => {
     expect(js).toContain('data-con-reparto')
     expect(js).toContain('opt.dataset.descripcion')
     expect(js).toContain('getRepartoDeCard')
-    expect(html).not.toContain('id="solicitud-justificacion" required')
+    expect(html).not.toContain('solicitud-justificacion')
     expect(js).toContain('data-con-impuestos')
     expect(js).toContain(`esDirecta ? '' : ' style="display:none"'`)
     expect(js).toContain('renderRepartoLectura')

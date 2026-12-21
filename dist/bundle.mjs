@@ -5240,10 +5240,6 @@ const solicitudesComprasConfig = {
     type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.TEXT,
     allowNull: false
   },
-  justificacion: {
-    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.TEXT,
-    allowNull: false
-  },
   fecha_requerida: {
     type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.DATEONLY,
     allowNull: true
@@ -15051,7 +15047,6 @@ async function createSolicitud(data, userId) {
           temporada_id: data.temporada_id,
           tipo: data.tipo,
           descripcion: data.descripcion,
-          justificacion: data.justificacion ?? '',
           estado: 'pendiente_revision'
         }, {
           transaction
@@ -15147,7 +15142,6 @@ async function updateSolicitud(id, data, userId) {
     actual.moneda = monedaDirecta;
     actual.tipo_cambio_mxn = tipoCambioDirecta;
     actual.temporada_id = temporadaId;
-    if (actual.justificacion == null) actual.justificacion = '';
     actual.updated_at = new Date();
     await actual.save({
       transaction
@@ -15961,7 +15955,6 @@ const createSolicitudSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   tipo_cambio_mxn: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().gt(0).nullable().optional(),
   tipo: zod__WEBPACK_IMPORTED_MODULE_0__.z.enum(['material', 'servicio']),
   descripcion: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().min(1),
-  justificacion: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(2000).nullable().optional(),
   fecha_solicitud: _shared_validation_date_schema_js__WEBPACK_IMPORTED_MODULE_2__/* .fechaIsoSchema */ .g,
   fecha_requerida: _shared_validation_date_schema_js__WEBPACK_IMPORTED_MODULE_2__/* .fechaIsoSchema */ .g.nullable().optional(),
   conceptos: zod__WEBPACK_IMPORTED_MODULE_0__.z.array(conceptoSchema).min(1),
@@ -15979,7 +15972,6 @@ const updateSolicitudSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   tipo_cambio_mxn: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().gt(0).nullable().optional(),
   tipo: zod__WEBPACK_IMPORTED_MODULE_0__.z.enum(['material', 'servicio']).optional(),
   descripcion: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().min(1).optional(),
-  justificacion: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(2000).nullable().optional(),
   fecha_solicitud: _shared_validation_date_schema_js__WEBPACK_IMPORTED_MODULE_2__/* .fechaIsoSchema */ .g.optional(),
   fecha_requerida: _shared_validation_date_schema_js__WEBPACK_IMPORTED_MODULE_2__/* .fechaIsoSchema */ .g.nullable().optional(),
   conceptos: zod__WEBPACK_IMPORTED_MODULE_0__.z.array(conceptoSchema).min(1).optional(),
