@@ -59,6 +59,9 @@
         #orden-dialog .orden-totales-bar span { display: block; font-size: 0.72rem; color: #6c757d; }
         #orden-dialog .orden-totales-bar strong { font-size: 1rem; color: #1a2744; }
         #orden-dialog .orden-totales-bar .tot-neto { color: #0d6efd; }
+        #orden-dialog .concepto-impuesto-fila { display: grid; grid-template-columns: 110px 130px 110px 100px auto; gap: 8px; align-items: center; margin-bottom: 6px; }
+        #orden-dialog .concepto-impuesto-fila input, #orden-dialog .concepto-impuesto-fila select { width: 100%; min-width: 0; box-sizing: border-box; padding: 6px 8px; border: 1px solid #ced4da; border-radius: 4px; font-size: 0.85rem; }
+        #orden-dialog .concepto-impuestos { font-size: 0.85rem; color: #495057; }
         @media (max-width: 640px) { #orden-dialog .orden-info-grid, #orden-dialog .orden-totales-bar { grid-template-columns: 1fr 1fr; } }
       </style><form id="orden-form" method="dialog"><div class="dlg-header"><h3>Nueva orden</h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
           <p class="leyenda-campos">* Campo obligatorio</p>

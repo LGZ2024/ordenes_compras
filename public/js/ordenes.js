@@ -234,24 +234,14 @@
         <div><span>Proveedor</span><strong>${escapeHtml(opcion.proveedor?.razon_social || '')}</strong></div>
         <div><span>Fecha</span><strong id="orden-info-fecha">${escapeHtml(document.getElementById('orden-fecha').value || '—')}</strong></div>
         <div><span>Entrega</span><strong id="orden-info-entrega">${escapeHtml(document.getElementById('orden-entrega').value || '—')}</strong></div>
-        <div><span>Moneda</span><strong>${escapeHtml(monedaPreview)}</strong></div>
+        ${opcion.es_directa ? '' : `<div><span>Moneda</span><strong>${escapeHtml(monedaPreview)}</strong></div>`}
         <div><span>Temporada</span><strong>${escapeHtml(opcion.temporada || '—')}</strong></div>
-        <div><span>Método de pago</span><strong>${escapeHtml(
+        ${
           opcion.es_directa
-            ? opcion.metodo_pago === 'transferencia'
-              ? 'Transferencia'
-              : opcion.metodo_pago === 'deposito'
-                ? 'Depósito'
-                : opcion.metodo_pago === 'contado'
-                  ? 'Contado'
-                  : '—'
-            : '—'
-        )}</strong></div>
-        <div><span>Condición de pago</span><strong>${escapeHtml(
-          opcion.es_directa
-            ? opcion.condicion_pago || '—'
-            : opcion.cotizacion?.condicion_pago || '—'
-        )}</strong></div>
+            ? ''
+            : `<div><span>Método de pago</span><strong>—</strong></div>
+        <div><span>Condición de pago</span><strong>${escapeHtml(opcion.cotizacion?.condicion_pago || '—')}</strong></div>`
+        }
       </div>
       <div class="orden-totales-bar">
         <div><span>Subtotal</span><strong>${money(totSub, monedaPreview, decPreview)}</strong></div>
