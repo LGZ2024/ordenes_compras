@@ -16,6 +16,12 @@
           <option value="">Todos los almacenes</option>
         </select>
         <input type="search" id="inventario-search" placeholder="Buscar producto..." autocomplete="off">
+        <select id="inventario-size" class="pag-size" aria-label="Registros por página">
+          <option value="10" selected>10</option>
+          <option value="25">25</option>
+          <option value="50">50</option>
+          <option value="100">100</option>
+        </select>
         <% if ((locals.viewPermisos || []).includes('inventario:gestionar')) { %>
           <button type="button" id="inventario-nuevo-mov">Nuevo movimiento</button>
         <% } %>
@@ -38,6 +44,7 @@
         <table class="data-table" id="inventario-table">
           <thead>
             <tr>
+              <th>SKU</th>
               <th>Producto</th>
               <th>Almacén</th>
               <th>Existencia</th>
@@ -54,7 +61,7 @@
 
       <div class="pagination">
         <button type="button" id="inventario-prev">Anterior</button>
-        <span id="inventario-page">1</span>
+        <span class="pag-info" id="inventario-page">Página 1 de 1 · 0 registros</span>
         <button type="button" id="inventario-next">Siguiente</button>
       </div>
       </section>
@@ -66,6 +73,7 @@
             <tr>
               <th>Fecha</th>
               <th>Tipo</th>
+              <th>SKU</th>
               <th>Producto</th>
               <th>Almacén</th>
               <th>Centro costo</th>
@@ -78,10 +86,70 @@
           <tbody></tbody>
         </table>
       </div>
+      <div class="pagination">
+        <button type="button" id="invmov-prev">Anterior</button>
+        <span class="pag-info" id="invmov-page">Página 1 de 1 · 0 registros</span>
+        <select id="invmov-size" class="pag-size" aria-label="Registros por página">
+          <option value="10" selected>10</option>
+          <option value="25">25</option>
+          <option value="50">50</option>
+          <option value="100">100</option>
+        </select>
+        <button type="button" id="invmov-next">Siguiente</button>
+      </div>
       </section>
 
-      <dialog id="movimiento-dialog" class="dlg"><form id="movimiento-form" method="dialog"><div class="dlg-header"><div><h3>Nuevo movimiento</h3><p class="orden-dialog-sub" style="margin:2px 0 0;font-size:0.8rem;color:#b9c4d6;">Directo, sin solicitud de inventario.</p></div><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
+      <dialog id="movimiento-dialog" class="dlg"><style>
+        #movimiento-dialog { width: min(760px, 95vw); max-width: min(760px, 95vw); }
+        #movimiento-dialog .dlg-body { padding: 20px 24px; max-height: 70vh; overflow-y: auto; }
+        #movimiento-dialog .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 20px; }
+        #movimiento-dialog .form-grid .full { grid-column: 1 / -1; }
+        #movimiento-dialog label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; font-weight: 500; color: #495057; }
+        #movimiento-dialog select,
+        #movimiento-dialog input[type="number"],
+        #movimiento-dialog input[type="text"] {
+          padding: 8px 10px; border: 1px solid #ced4da; border-radius: 6px; font-size: 0.9rem; width: 100%; box-sizing: border-box; background: #fff;
+        }
+        #movimiento-dialog select:focus,
+        #movimiento-dialog input:focus { outline: 2px solid #4a90d9; border-color: transparent; }
+        #movimiento-dialog select:disabled,
+        #movimiento-dialog input:disabled { background-color: #e9ecef; color: #6c757d; }
+        #movimiento-dialog fieldset { border: 1px solid #dee2e6; border-radius: 8px; padding: 14px; margin: 16px 0 0 0; }
+        #movimiento-dialog fieldset legend { font-weight: 600; font-size: 0.9rem; color: #1a2744; padding: 0 8px; }
+        #movimiento-dialog .conceptos-header {
+          display: grid; grid-template-columns: 1fr 130px 130px 70px;
+          gap: 8px; margin-bottom: 8px; font-size: 0.75rem; font-weight: 600; color: #6c757d; text-transform: uppercase; letter-spacing: 0.5px;
+          padding: 0 4px;
+        }
+        #movimiento-dialog .concepto-card { border: 1px solid #e9ecef; border-radius: 8px; padding: 8px; background: #f8f9fa; }
+        #movimiento-dialog .accion-fila {
+          display: grid; grid-template-columns: 1fr 130px 130px 70px;
+          gap: 8px; align-items: center;
+        }
+        #movimiento-dialog .accion-fila button[data-quitar-mov] {
+          background: #dc3545; color: #fff; border: none; border-radius: 4px; padding: 6px 10px; cursor: pointer; font-size: 0.8rem;
+        }
+        #movimiento-dialog .accion-fila button[data-quitar-mov]:hover { background: #c82333; }
+        #movimiento-dialog .accion-fila button[data-quitar-mov]:disabled { background: #e9ecef; color: #6c757d; cursor: not-allowed; }
+        #movimiento-dialog #mov-agregar-prod {
+          background: #e7f1ff; color: #0d6efd; border: 1px dashed #0d6efd; border-radius: 6px; padding: 8px 16px; cursor: pointer; font-size: 0.85rem; font-weight: 500; width: 100%;
+        }
+        #movimiento-dialog #mov-agregar-prod:hover { background: #d0e4ff; }
+        #movimiento-dialog .accion-fila select,
+        #movimiento-dialog .accion-fila input { padding: 6px 8px; border: 1px solid #ced4da; border-radius: 4px; font-size: 0.85rem; width: 100%; box-sizing: border-box; }
+        #movimiento-dialog .accion-fila select:disabled,
+        #movimiento-dialog .accion-fila input:disabled { background-color: #e9ecef; color: #6c757d; }
+        @media (max-width: 640px) {
+          #movimiento-dialog { width: 96vw; max-width: 96vw; }
+          #movimiento-dialog .dlg-body { padding: 14px; }
+          #movimiento-dialog .form-grid { grid-template-columns: 1fr; }
+          #movimiento-dialog .conceptos-header { display: none; }
+          #movimiento-dialog .accion-fila { grid-template-columns: 1fr 1fr; }
+          #movimiento-dialog .accion-fila > select { grid-column: 1 / -1; }
+        }
+      </style><form id="movimiento-form" method="dialog"><div class="dlg-header"><div><h3>Nuevo movimiento</h3><p class="orden-dialog-sub" style="margin:2px 0 0;font-size:0.8rem;color:#b9c4d6;">Directo, sin solicitud de inventario.</p></div><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
           <p class="leyenda-campos">* Campo obligatorio</p>
+          <div class="form-grid">
           <label class="req">Tipo de movimiento
             <select id="mov-tipo" required>
               <option value="entrada">Entrada</option>
@@ -92,9 +160,6 @@
               <option value="traspaso">Traspaso entre almacenes</option>
             </select>
           </label>
-          <label class="req">Producto
-            <select id="mov-producto" required></select>
-          </label>
           <label class="req">Almacén origen
             <select id="mov-origen" required></select>
           </label>
@@ -104,13 +169,15 @@
           <label class="req" id="mov-centro-wrap" style="display: none">Centro de costo
             <select id="mov-centro"></select>
           </label>
-          <label class="req">Cantidad
-            <input type="number" id="mov-cantidad" min="0.01" step="0.01" required>
-          </label>
-          <label class="opt" id="mov-costo-wrap">Costo unitario (MXN)
-            <input type="number" id="mov-costo" min="0" step="0.0001">
-          </label>
-          <label class="opt">Comentario
+          </div>
+          <fieldset>
+            <legend>Producto</legend>
+            <div class="conceptos-header"><span>Producto *</span><span>Cantidad *</span><span id="mov-costo-head">Costo unit. (MXN)</span><span></span></div>
+            <div id="mov-detalles"></div>
+            <button type="button" id="mov-agregar-prod">+ Agregar producto</button>
+            <p class="adjuntos-ayuda">Solo productos con existencia en el almacén origen.</p>
+          </fieldset>
+          <label class="opt full">Comentario
             <input type="text" id="mov-comentario" maxlength="500">
           </label>
         </div><div class="dlg-footer">
@@ -119,10 +186,25 @@
           </div></form>
       </dialog>
 
+      <style>
+        #ajuste-dialog .form-grid, #salida-dialog .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 20px; }
+        #ajuste-dialog label, #salida-dialog label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; font-weight: 500; color: #495057; }
+        #ajuste-dialog select, #ajuste-dialog input[type="number"], #ajuste-dialog input[type="text"],
+        #salida-dialog select, #salida-dialog input[type="number"], #salida-dialog input[type="text"] {
+          padding: 8px 10px; border: 1px solid #ced4da; border-radius: 6px; font-size: 0.9rem; width: 100%; box-sizing: border-box; background: #fff;
+        }
+        #ajuste-dialog select:focus, #ajuste-dialog input:focus,
+        #salida-dialog select:focus, #salida-dialog input:focus { outline: 2px solid #4a90d9; border-color: transparent; }
+        @media (max-width: 640px) {
+          #ajuste-dialog .form-grid, #salida-dialog .form-grid { grid-template-columns: 1fr; }
+        }
+      </style>
+
       <dialog id="ajuste-dialog" class="dlg dlg-sm"><form id="ajuste-form" method="dialog"><div class="dlg-header"><h3 id="ajuste-titulo">Ajuste de inventario</h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
+          <p class="leyenda-campos">* Campo obligatorio</p>
           <input type="hidden" id="ajuste-almacen">
           <input type="hidden" id="ajuste-producto">
-          
+          <div class="form-grid">
           <label class="req">Tipo
             <select id="ajuste-tipo" required>
               <option value="ajuste_positivo">Ajuste positivo</option>
@@ -138,7 +220,7 @@
           <label class="opt">Comentario
             <input type="text" id="ajuste-comentario" maxlength="500">
           </label>
-          
+          </div>
         </div><div class="dlg-footer">
             <button type="button" id="ajuste-cancelar">Cancelar</button>
             <button type="submit">Registrar ajuste</button>
@@ -146,9 +228,10 @@
       </dialog>
 
       <dialog id="salida-dialog" class="dlg dlg-sm"><form id="salida-form" method="dialog"><div class="dlg-header"><h3 id="salida-titulo">Salida de inventario</h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
+          <p class="leyenda-campos">* Campo obligatorio</p>
           <input type="hidden" id="salida-almacen">
           <input type="hidden" id="salida-producto">
-          
+          <div class="form-grid">
           <label class="req">Centro de costo
             <select id="salida-centro" required>
               <option value="">Seleccionar...</option>
@@ -160,7 +243,7 @@
           <label class="opt">Comentario
             <input type="text" id="salida-comentario" maxlength="500">
           </label>
-          
+          </div>
         </div><div class="dlg-footer">
             <button type="button" id="salida-cancelar">Cancelar</button>
             <button type="submit">Registrar salida</button>

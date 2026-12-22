@@ -13,6 +13,12 @@
       <div class="view-toolbar">
         <select id="pagos-empresa" aria-label="Empresa"></select>
         <input type="search" id="pagos-search" placeholder="Buscar folio..." autocomplete="off">
+        <select id="pagos-size" class="pag-size" aria-label="Registros por página">
+          <option value="10" selected>10</option>
+          <option value="25">25</option>
+          <option value="50">50</option>
+          <option value="100">100</option>
+        </select>
         <select id="pagos-estado" aria-label="Estado">
           <option value="">Todos los estados</option>
           <option value="borrador">Borrador</option>
@@ -41,7 +47,7 @@
 
       <div class="pagination">
         <button type="button" id="pagos-prev">Anterior</button>
-        <span id="pagos-page">1</span>
+        <span class="pag-info" id="pagos-page">Página 1 de 1 · 0 registros</span>
         <button type="button" id="pagos-next">Siguiente</button>
       </div>
 

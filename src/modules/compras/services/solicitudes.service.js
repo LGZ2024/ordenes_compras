@@ -23,6 +23,7 @@ import { parseListQuery } from '../../../shared/utils/listQuery.js'
 import { assertEmpresaAsignada, empresaScope } from '../../../shared/utils/empresaAccess.js'
 import { toConflict } from '../../../shared/utils/toConflict.js'
 import { ConflictError, NotFoundError, ValidationError } from '../../../shared/utils/CustomError.js'
+import { assertCantidadesPorUnidad } from '../../../shared/utils/cantidadPorUnidad.js'
 
 const solicitudInclude = [
   { model: Usuario, as: 'solicitante', attributes: ['id', 'usuario', 'nombre_completo'] },
@@ -198,6 +199,7 @@ const assertCatalogoPropio = async (conceptos, _empresaId) => {
       throw new ValidationError('El servicio no esta activo o no existe')
     }
   }
+  await assertCantidadesPorUnidad(conceptos)
 }
 
 const nextFolio = async (transaction) => {

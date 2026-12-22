@@ -17,7 +17,11 @@
     enviarHabilitado: false
   }
   const tbody = document.querySelector('#facturas-table tbody')
-  const pageLabel = document.getElementById('facturas-page')
+  document.getElementById('facturas-size')?.addEventListener('change', (event) => {
+    state.limit = Number(event.target.value)
+    state.page = 1
+    load()
+  })
   const dialog = document.getElementById('factura-dialog')
   const form = document.getElementById('factura-form')
   const facturasViewEl = document.querySelector('[data-view="facturas-view"]')
@@ -157,7 +161,14 @@
       state.page = maxPage
       return load()
     }
-    pageLabel.textContent = String(response.page || state.page)
+    window.paginacion.actualizar({
+      infoId: 'facturas-page',
+      prevId: 'facturas-prev',
+      nextId: 'facturas-next',
+      page: response.page || state.page,
+      total: response.total,
+      limit: state.limit
+    })
     tbody.innerHTML = rows
       .map(
         (f) => `
@@ -326,7 +337,7 @@
         return `<div class="factura-linea" ${sinPendiente ? 'data-sin-pendiente="1"' : ''} ${soloLectura ? 'data-solo-lectura="1"' : ''} ${existente ? 'data-detalle="1"' : ''}>
           <div class="accion-fila" data-factura-linea data-concepto="${c.id}" data-max="${c.cantidad}">
             <input type="text" value="${escapeHtml(c.descripcion)}" disabled>
-            <input type="number" data-cantidad min="0" step="0.0001" max="${existente ? c.cantidad : pendiente}" value="${existente ? existente.cantidad : pendiente}" ${soloLectura ? 'disabled' : ''}>
+            <input type="number" data-cantidad min="0" step="${c.permite_decimales === false ? '1' : '0.01'}" max="${existente ? c.cantidad : pendiente}" value="${existente ? existente.cantidad : pendiente}" ${soloLectura ? 'disabled' : ''}>
             <input type="number" data-precio min="0.0001" step="0.0001" value="${existente ? existente.precio_unitario : c.precio_unitario || 0}" ${soloLectura ? 'disabled' : ''}>
             <span data-linea-importe>—</span>
             <span data-linea-iva title="${escapeHtml(impuestoTxt || 'Sin impuesto')}">—</span>
@@ -454,6 +465,9 @@
     document.getElementById('factura-emision-tipo').value = r.emision_tipo || 'normal'
     ensureRegimenSeleccionado('factura-regimen-emisor', r.regimenFiscalEmisor)
     ensureRegimenSeleccionado('factura-regimen-receptor', r.regimenFiscalReceptor)
+    document.getElementById('factura-moneda').value = r.moneda || ''
+    document.getElementById('factura-tc').value =
+      Number(r.tipo_cambio_mxn) > 0 ? Number(r.tipo_cambio_mxn).toFixed(4) : ''
 
     const select = document.getElementById('factura-orden')
     select.disabled = true
@@ -477,6 +491,7 @@
         cantidad_pendiente: c.cantidad_pendiente,
         cantidad_recibida: c.cantidad_recibida,
         distribuciones: c.distribuciones || [],
+        permite_decimales: c.conceptoOrden?.unidadMedida?.permite_decimales ?? true,
         precio_unitario: c.precio_unitario,
         impuestosDetalle: c.impuestosDetalle || []
       }))
@@ -594,9 +609,16 @@
     }
   }
 
+  const aplicarMonedaFactura = (opcion) => {
+    document.getElementById('factura-moneda').value = opcion?.moneda || ''
+    const tc = Number(opcion?.tipo_cambio_mxn)
+    document.getElementById('factura-tc').value = tc > 0 ? tc.toFixed(4) : ''
+  }
+
   document.getElementById('factura-orden').addEventListener('change', (event) => {
     state.opcion = state.opciones.find((o) => String(o.id) === event.target.value) || null
     renderLineas(state.opcion)
+    aplicarMonedaFactura(state.opcion)
     // Régimen por defecto: emisor = proveedor, receptor = empresa (editables en el select)
     aplicarRegimenesDesdeOrden(state.opcion)
   })

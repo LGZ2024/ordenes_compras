@@ -9,7 +9,11 @@
     detalle: null
   }
   const tbody = document.querySelector('#pagos-table tbody')
-  const pageLabel = document.getElementById('pagos-page')
+  document.getElementById('pagos-size')?.addEventListener('change', (event) => {
+    state.limit = Number(event.target.value)
+    state.page = 1
+    load()
+  })
   const empresaSelect = document.getElementById('pagos-empresa')
   const dialog = document.getElementById('pago-dialog')
   const form = document.getElementById('pago-form')
@@ -64,7 +68,14 @@
     await decimalesListos
     if (!state.empresaId) {
       tbody.innerHTML = ''
-      pageLabel.textContent = '1'
+      window.paginacion.actualizar({
+        infoId: 'pagos-page',
+        prevId: 'pagos-prev',
+        nextId: 'pagos-next',
+        page: 1,
+        total: 0,
+        limit: state.limit
+      })
       state.total = 0
       return
     }
@@ -82,7 +93,14 @@
       state.page = maxPage
       return load()
     }
-    pageLabel.textContent = data.page
+    window.paginacion.actualizar({
+      infoId: 'pagos-page',
+      prevId: 'pagos-prev',
+      nextId: 'pagos-next',
+      page: data.page,
+      total: data.total,
+      limit: state.limit
+    })
     tbody.innerHTML = data.data
       .map(
         (row) => `

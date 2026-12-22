@@ -63,6 +63,7 @@ export const createUnidadMedidaSchema = z.object({
         .regex(/^[A-Z0-9_-]+$/)
     ),
   nombre: z.string().trim().transform(capitalizar).pipe(z.string().min(1).max(100)),
+  permite_decimales: z.boolean().optional(),
   activo: z.boolean().optional()
 })
 

@@ -22,6 +22,11 @@ const unidadesMedidaConfig = {
     allowNull: true,
     defaultValue: true
   },
+  permite_decimales: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: true
+  },
   created_at: {
     type: DataTypes.DATE,
     allowNull: true,

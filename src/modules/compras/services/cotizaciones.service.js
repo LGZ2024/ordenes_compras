@@ -24,6 +24,7 @@ const assertCondicionActivaSiExiste = async (condicionPagoId) => {
   }
 }
 import { ConflictError, NotFoundError, ValidationError } from '../../../shared/utils/CustomError.js'
+import { assertCantidadesPorUnidad } from '../../../shared/utils/cantidadPorUnidad.js'
 
 const round4 = (value) => Number(value.toFixed(4))
 
@@ -208,6 +209,7 @@ export async function getCotizacion(id, userId, transaction) {
 export async function createCotizacion(data, userId) {
   const solicitud = await assertSolicitudCotizable(data.solicitud_id, userId)
   await assertCitasValidas(solicitud.id, data.conceptos)
+  await assertCantidadesPorUnidad(data.conceptos)
   const proveedor = await Proveedor.findByPk(data.proveedor_id)
   if (!proveedor) throw new NotFoundError('Proveedor no encontrado', { id: data.proveedor_id })
   if (!proveedor.activo) throw new ValidationError('El proveedor está inactivo')
@@ -482,6 +484,7 @@ export async function updateCotizacion(id, data, userId) {
     }
     if (data.conceptos) {
       await assertCitasValidas(cotizacion.solicitud_id, data.conceptos)
+      await assertCantidadesPorUnidad(data.conceptos, { transaction })
     }
 
     if (data.condicion_pago_id !== undefined) {

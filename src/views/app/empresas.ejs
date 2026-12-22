@@ -12,6 +12,12 @@
 
       <div class="view-toolbar">
         <input type="search" id="empresas-search" placeholder="Buscar empresa..." autocomplete="off">
+        <select id="empresas-size" class="pag-size" aria-label="Registros por página">
+          <option value="10" selected>10</option>
+          <option value="25">25</option>
+          <option value="50">50</option>
+          <option value="100">100</option>
+        </select>
         <select id="empresas-activo">
           <option value="">Todas</option>
           <option value="true">Activas</option>
@@ -39,7 +45,7 @@
 
       <div class="pagination">
         <button type="button" id="empresas-prev">Anterior</button>
-        <span id="empresas-page">1</span>
+        <span class="pag-info" id="empresas-page">Página 1 de 1 · 0 registros</span>
         <button type="button" id="empresas-next">Siguiente</button>
       </div>
 

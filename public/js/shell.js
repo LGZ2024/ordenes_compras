@@ -1,4 +1,24 @@
 ;(function () {
+  // Toasts por encima de modales: un <dialog> abierto vive en el top layer y
+  // cualquier z-index de body queda debajo de su backdrop. Si hay un diálogo
+  // abierto, el toast se inserta dentro de él (queda en el mismo top layer).
+  if (typeof window.Toastify === 'function') {
+    const ToastifyOriginal = window.Toastify
+    window.Toastify = function (options = {}) {
+      try {
+        const abiertos = [...document.querySelectorAll('dialog[open]')]
+        const dialog = abiertos[abiertos.length - 1]
+        // Toastify acepta el elemento destino en `selector` (HTMLElement o id)
+        if (dialog && !options.selector) {
+          options = { ...options, selector: dialog }
+        }
+      } catch {
+        /* sin dialog disponible: el toast va a body como siempre */
+      }
+      return ToastifyOriginal(options)
+    }
+  }
+
   const collapseBtn = document.getElementById('btn-collapse')
   const logoutBtn = document.getElementById('btn-logout')
 

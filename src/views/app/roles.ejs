@@ -12,6 +12,12 @@
 
       <div class="view-toolbar">
         <input type="search" id="roles-search" placeholder="Buscar rol..." autocomplete="off">
+        <select id="roles-size" class="pag-size" aria-label="Registros por página">
+          <option value="10" selected>10</option>
+          <option value="25">25</option>
+          <option value="50">50</option>
+          <option value="100">100</option>
+        </select>
         <button type="button" id="roles-nuevo">Nuevo rol</button>
       </div>
 
@@ -33,7 +39,7 @@
 
       <div class="pagination">
         <button type="button" id="roles-prev">Anterior</button>
-        <span id="roles-page">1</span>
+        <span class="pag-info" id="roles-page">Página 1 de 1 · 0 registros</span>
         <button type="button" id="roles-next">Siguiente</button>
       </div>
 

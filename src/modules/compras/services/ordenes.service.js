@@ -30,6 +30,7 @@ import {
   NotFoundError,
   ValidationError
 } from '../../../shared/utils/CustomError.js'
+import { assertCantidadPorUnidad } from '../../../shared/utils/cantidadPorUnidad.js'
 import logger from '../../../shared/utils/logger.js'
 import { enviarCorreo } from '../../../emails/index.js'
 import { generarOrdenPdf } from '../../../emails/ordenCompraPdf.js'
@@ -97,7 +98,11 @@ const ordenInclude = [
     as: 'conceptos',
     include: [
       { model: ConceptoOrdenImpuesto, as: 'impuestosDetalle' },
-      { model: UnidadMedida, as: 'unidadMedida', attributes: ['id', 'codigo', 'nombre'] }
+      {
+        model: UnidadMedida,
+        as: 'unidadMedida',
+        attributes: ['id', 'codigo', 'nombre', 'permite_decimales']
+      }
     ]
   },
   {
@@ -220,6 +225,10 @@ const buildConceptosOrden = async (
     if (!(Number(item.cantidad) > 0 && Number(item.cantidad) <= Number(cc.cantidad))) {
       throw new ValidationError('La cantidad no puede exceder la cantidad cotizada')
     }
+    const unidadItem = cc.unidad_medida_id
+      ? await UnidadMedida.findByPk(cc.unidad_medida_id, { transaction })
+      : null
+    assertCantidadPorUnidad({ nombre: cc.descripcion, unidadMedida: unidadItem }, item.cantidad)
 
     // Redondeo half-up a4 dec exacto (paridad ROUND de MySQL): el producto se
     // computa en enteros (cant2dec × precio4dec = unidades de1e-6) y se redondea

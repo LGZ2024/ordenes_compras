@@ -12,6 +12,12 @@
 
       <div class="view-toolbar">
         <input type="search" id="temporadas-search" placeholder="Buscar temporada..." autocomplete="off">
+        <select id="temporadas-size" class="pag-size" aria-label="Registros por página">
+          <option value="10" selected>10</option>
+          <option value="25">25</option>
+          <option value="50">50</option>
+          <option value="100">100</option>
+        </select>
         <select id="temporadas-activo">
           <option value="">Todas</option>
           <option value="true">Activas</option>
@@ -36,7 +42,7 @@
 
       <div class="pagination">
         <button type="button" id="temporadas-prev">Anterior</button>
-        <span id="temporadas-page">1</span>
+        <span class="pag-info" id="temporadas-page">Página 1 de 1 · 0 registros</span>
         <button type="button" id="temporadas-next">Siguiente</button>
       </div>
 

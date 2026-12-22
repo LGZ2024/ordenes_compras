@@ -12,6 +12,12 @@
 
       <div class="view-toolbar">
         <input type="search" id="productos-search" placeholder="Buscar producto..." autocomplete="off">
+        <select id="productos-size" class="pag-size" aria-label="Registros por página">
+          <option value="10" selected>10</option>
+          <option value="25">25</option>
+          <option value="50">50</option>
+          <option value="100">100</option>
+        </select>
         <select id="productos-activo">
           <option value="">Todos</option>
           <option value="true">Activos</option>
@@ -40,7 +46,7 @@
 
       <div class="pagination">
         <button type="button" id="productos-prev">Anterior</button>
-        <span id="productos-page">1</span>
+        <span class="pag-info" id="productos-page">Página 1 de 1 · 0 registros</span>
         <button type="button" id="productos-next">Siguiente</button>
       </div>
 

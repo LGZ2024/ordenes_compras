@@ -14,7 +14,11 @@
   const canSolicitar = main?.dataset.canSolicitar === 'true'
   const canGestionar = main?.dataset.canGestionar === 'true'
   const tbody = document.querySelector('#solinv-table tbody')
-  const pageLabel = document.getElementById('solinv-page')
+  document.getElementById('solinv-size')?.addEventListener('change', (event) => {
+    state.limit = Number(event.target.value)
+    state.page = 1
+    load()
+  })
   const empresaSelect = document.getElementById('solinv-empresa')
   const dialog = document.getElementById('solinv-dialog')
   const form = document.getElementById('solinv-form')
@@ -72,17 +76,11 @@
   }
 
   const load = async () => {
-    if (!state.empresaId) {
-      tbody.innerHTML = ''
-      pageLabel.textContent = '1'
-      state.total = 0
-      return
-    }
     const params = new URLSearchParams({
       page: state.page,
-      limit: state.limit,
-      empresa_id: state.empresaId
+      limit: state.limit
     })
+    if (state.empresaId) params.set('empresa_id', state.empresaId)
     if (state.search) params.set('search', state.search)
     if (state.estado) params.set('estado', state.estado)
     if (state.tipo) params.set('tipo', state.tipo)
@@ -93,7 +91,14 @@
       state.page = maxPage
       return load()
     }
-    pageLabel.textContent = data.page
+    window.paginacion.actualizar({
+      infoId: 'solinv-page',
+      prevId: 'solinv-prev',
+      nextId: 'solinv-next',
+      page: data.page,
+      total: data.total,
+      limit: state.limit
+    })
     tbody.innerHTML = data.data
       .map(
         (row) => `
@@ -119,16 +124,25 @@
   }
 
   let almacenDefaultId = null
+  const almacenesPorId = new Map()
   const loadAlmacenes = async () => {
     const origen = document.getElementById('solinv-origen')
     const destino = document.getElementById('solinv-destino')
-    if (!state.empresaId) return
     const empresaData = await readJson(
-      await window.apiFetch(`/api/almacenes/opciones?empresa_id=${state.empresaId}`)
+      await window.apiFetch(
+        state.empresaId
+          ? `/api/almacenes/opciones?empresa_id=${state.empresaId}`
+          : '/api/almacenes/opciones'
+      )
     )
     const todosData = await readJson(await window.apiFetch('/api/almacenes/opciones'))
+    almacenesPorId.clear()
+    for (const a of todosData.data) almacenesPorId.set(Number(a.id), a)
     const optsEmpresa = empresaData.data
-      .map((a) => `<option value="${a.id}">${escapeHtml(`${a.codigo} — ${a.nombre}`)}</option>`)
+      .map(
+        (a) =>
+          `<option value="${a.id}">${escapeHtml(`${a.codigo} — ${a.nombre}${state.empresaId || !a.empresa ? '' : ` (${a.empresa.nombre})`}`)}</option>`
+      )
       .join('')
     origen.innerHTML = '<option value="">Seleccionar...</option>' + optsEmpresa
     // Destino de traspaso: almacenes de todas las empresas del usuario (con su empresa en la etiqueta)
@@ -144,11 +158,15 @@
     if (predeterminado) origen.value = String(predeterminado.id)
   }
 
-  const loadCentros = async () => {
+  const loadCentros = async (empresaIdOverride) => {
     const centro = document.getElementById('solinv-centro')
-    if (!state.empresaId) return
+    const empresaId = empresaIdOverride ?? state.empresaId
     const data = await readJson(
-      await window.apiFetch(`/api/centros-costos/opciones?empresa_id=${state.empresaId}`)
+      await window.apiFetch(
+        empresaId
+          ? `/api/centros-costos/opciones?empresa_id=${empresaId}`
+          : '/api/centros-costos/opciones'
+      )
     )
     centro.innerHTML =
       '<option value="">Seleccionar...</option>' +
@@ -158,14 +176,46 @@
   }
 
   const loadProductos = async () => {
-    if (!state.empresaId) {
-      state.productos = []
-      return
-    }
     const data = await readJson(
-      await window.apiFetch(`/api/productos/opciones?empresa_id=${state.empresaId}`)
+      await window.apiFetch(
+        state.empresaId
+          ? `/api/productos/opciones?empresa_id=${state.empresaId}`
+          : '/api/productos/opciones'
+      )
     )
     state.productos = data.data
+    document
+      .querySelectorAll('#solinv-detalles [data-prod-input]')
+      .forEach((input) => enlazarFilaSolinv(input))
+  }
+
+  const labelProdSolinv = (p) => {
+    const code = p.sku || ''
+    return code ? `${code} — ${p.nombre}` : p.nombre
+  }
+
+  const itemsSolinv = () =>
+    state.productos
+      .filter((p) => p.controla_inventario)
+      .map((p) => ({
+        id: p.id,
+        label: labelProdSolinv(p),
+        permiteDecimales: p.unidadMedida?.permite_decimales
+      }))
+
+  let solRefSeq = 0
+
+  const enlazarFilaSolinv = (input) => {
+    const list = input.closest('.accion-fila')?.querySelector('datalist[data-prod-list]')
+    const prevId = window.comboCatalogo.idDe(input)
+    window.comboCatalogo.fijar(input, list, itemsSolinv(), prevId, (item, inp) => {
+      const cantInput = inp.closest('.accion-fila')?.querySelector('[data-cant]')
+      if (cantInput && item) {
+        const entera = item.permiteDecimales === false
+        cantInput.step = entera ? '1' : '0.01'
+        cantInput.min = entera ? '1' : '0.01'
+      }
+    })
   }
 
   const productoLabel = (p) => {
@@ -177,20 +227,16 @@
   const addDetalleRow = () => {
     const cont = document.getElementById('solinv-detalles')
     const div = document.createElement('div')
-    div.className = 'accion-fila'
+    div.className = 'concepto-card'
     div.innerHTML = `
-      <select data-prod required>
-        <option value="">Seleccionar...</option>
-        ${state.productos
-          .map(
-            (p) =>
-              `<option value="${p.id}"${p.controla_inventario ? '' : ' disabled'}>${productoLabel(p)}</option>`
-          )
-          .join('')}
-      </select>
+      <div class="accion-fila">
+      <input type="text" data-prod-input list="sol-ref-list-${++solRefSeq}" placeholder="Buscar producto..." autocomplete="off" required aria-label="Producto">
+      <datalist data-prod-list id="sol-ref-list-${solRefSeq}"></datalist>
       <input type="number" data-cant min="0.01" step="0.01" placeholder="Cantidad" required>
-      <button type="button" data-quitar>Quitar</button>`
+      <button type="button" data-quitar>Quitar</button>
+      </div>`
     cont.appendChild(div)
+    enlazarFilaSolinv(div.querySelector('[data-prod-input]'))
   }
 
   const aplicarTipoCrear = () => {
@@ -222,20 +268,22 @@
     event.preventDefault()
     const rows = [...document.querySelectorAll('#solinv-detalles .accion-fila')]
     const detalles = rows.map((row) => ({
-      producto_id: Number(row.querySelector('[data-prod]').value),
+      producto_id: window.comboCatalogo.idDe(row.querySelector('[data-prod-input]')),
       cantidad_solicitada: Number(row.querySelector('[data-cant]').value)
     }))
     if (!detalles.length || detalles.some((d) => !d.producto_id || !(d.cantidad_solicitada > 0))) {
-      toast('Completa producto y cantidad en cada renglón', false)
+      toast('Selecciona un producto de la lista y completa la cantidad en cada renglón', false)
       return
     }
     const tipo = document.getElementById('solinv-tipo-crear').value
     const destinoVal = document.getElementById('solinv-destino').value
     const centroVal = document.getElementById('solinv-centro').value
+    const origenIdVal = Number(document.getElementById('solinv-origen').value)
     const payload = {
-      empresa_id: state.empresaId,
+      // Sin empresa en el filtro, la empresa se deriva del almacén origen elegido
+      empresa_id: state.empresaId ?? almacenesPorId.get(origenIdVal)?.empresa_id ?? null,
       tipo,
-      almacen_origen_id: Number(document.getElementById('solinv-origen').value),
+      almacen_origen_id: origenIdVal,
       almacen_destino_id: tipo === 'traspaso' && destinoVal ? Number(destinoVal) : null,
       centro_costo_id: tipo === 'consumo_interno' && centroVal ? Number(centroVal) : null,
       comentario: document.getElementById('solinv-comentario').value.trim() || null,
@@ -254,10 +302,21 @@
   })
 
   document.getElementById('solinv-tipo-crear').addEventListener('change', aplicarTipoCrear)
+  document.getElementById('solinv-origen')?.addEventListener('change', (event) => {
+    // Sin empresa en el filtro ("Todas"), los centros se recargan de la empresa del almacén elegido
+    if (state.empresaId) return
+    const almacen = almacenesPorId.get(Number(event.target.value))
+    if (almacen?.empresa_id) {
+      loadCentros(almacen.empresa_id).catch((error) => toast(error.message, false))
+    }
+  })
   document.getElementById('solinv-agregar-prod').addEventListener('click', addDetalleRow)
+
   document.getElementById('solinv-detalles').addEventListener('click', (event) => {
     if (event.target.matches('[data-quitar]')) {
-      event.target.closest('.accion-fila')?.remove()
+      const tarjeta = event.target.closest('.concepto-card')
+      const fila = event.target.closest('.accion-fila')
+      ;(tarjeta || fila)?.remove()
     }
   })
   document.getElementById('solinv-cancelar').addEventListener('click', () => dialog.close())
@@ -367,9 +426,12 @@
     cont.innerHTML = (state.detalle.detalles || [])
       .map(
         (d, i) => `
-      <label>${productoLabel(d.producto || {})}
-        <input type="number" data-det="${d.id}" min="0" step="0.01" value="${valores[i]}" required>
-      </label>`
+      <div class="concepto-card">
+        <div class="accion-fila">
+          <span>${productoLabel(d.producto || {})}</span>
+          <input type="number" data-det="${d.id}" min="0" step="${d.producto?.unidadMedida?.permite_decimales === false ? '1' : '0.01'}" value="${valores[i]}" required aria-label="Cantidad de ${productoLabel(d.producto || {})}">
+        </div>
+      </div>`
       )
       .join('')
     document.getElementById(dialogId).showModal()
@@ -472,13 +534,11 @@
     .apiFetch('/api/empresas/opciones')
     .then(readJson)
     .then(async (data) => {
-      empresaSelect.innerHTML = data.data
-        .map((e) => `<option value="${e.id}">${escapeHtml(e.nombre)}</option>`)
-        .join('')
-      if (data.data.length) {
-        state.empresaId = data.data[0].id
-        empresaSelect.value = String(data.data[0].id)
-      }
+      empresaSelect.innerHTML =
+        '<option value="">Todas las empresas</option>' +
+        data.data.map((e) => `<option value="${e.id}">${escapeHtml(e.nombre)}</option>`).join('')
+      state.empresaId = null
+      empresaSelect.value = ''
       await loadAlmacenes()
       await loadCentros()
       await loadProductos()

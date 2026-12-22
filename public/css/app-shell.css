@@ -447,6 +447,32 @@ html[data-sidebar='collapsed'] .nav-label {
   color: var(--muted);
 }
 
+.pagination button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pagination .pag-info {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pag-size {
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.95rem;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.pag-size:focus {
+  outline: 2px solid #4a90d9;
+  outline-offset: 1px;
+}
+
 /* --- Diálogo --- */
 
 dialog {

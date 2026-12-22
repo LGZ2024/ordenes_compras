@@ -11,7 +11,11 @@
   const priceReferences = { producto: new Map(), servicio: new Map() }
   let priceReferencesRequest = 0
   const tbody = document.querySelector('#cotizaciones-table tbody')
-  const pageLabel = document.getElementById('cotizaciones-page')
+  document.getElementById('cotizaciones-size')?.addEventListener('change', (event) => {
+    state.limit = Number(event.target.value)
+    state.page = 1
+    load()
+  })
   const dialog = document.getElementById('cotizacion-dialog')
   const form = document.getElementById('cotizacion-form')
   const detalle = document.getElementById('cotizacion-detalle')
@@ -79,7 +83,14 @@
       state.page = maxPage
       return load()
     }
-    pageLabel.textContent = data.page
+    window.paginacion.actualizar({
+      infoId: 'cotizaciones-page',
+      prevId: 'cotizaciones-prev',
+      nextId: 'cotizaciones-next',
+      page: data.page,
+      total: data.total,
+      limit: state.limit
+    })
     tbody.innerHTML = data.data
       .map(
         (row) => `
@@ -125,16 +136,19 @@
     const badge = div.querySelector('[data-sustituto]')
     if (!badge) return
     const solRef = div.querySelector('.accion-fila').dataset.solRefId
-    const actual = div.querySelector('[data-con-ref]').value
-    badge.hidden = !solRef || !actual || actual === String(solRef)
+    const actual = window.comboCatalogo.idDe(div.querySelector('[data-con-ref-input]'))
+    badge.hidden = !solRef || !actual || String(actual) === String(solRef)
   }
+
+  let refListSeqCot = 0
 
   const buildRefOptions = (div, inicial = null) => {
     const row = div.querySelector('.accion-fila')
     const tipo = div.querySelector('[data-con-tipo]').value
-    const select = div.querySelector('[data-con-ref]')
+    const input = div.querySelector('[data-con-ref-input]')
+    const list = div.querySelector('datalist[data-con-ref-list]')
     const catalogo = refCatalogs[tipo] || new Map()
-    const actual = inicial ?? select.value
+    const actual = inicial ?? window.comboCatalogo.idDe(input)
     const candidatos = new Map()
 
     for (const ref of proveedorRefs[tipo]) {
@@ -142,7 +156,8 @@
       const id = Number(ref.producto_id ?? ref.servicio_id)
       candidatos.set(id, {
         label: refLabel(id, tipo, ref.producto || ref.servicio),
-        unidad: catalogo.get(id)?.unidad_medida_id ?? ''
+        unidad: catalogo.get(id)?.unidad_medida_id ?? '',
+        permiteDecimales: catalogo.get(id)?.unidadMedida?.permite_decimales
       })
     }
     for (const raw of [row.dataset.solRefId, actual]) {
@@ -151,24 +166,28 @@
       if (candidatos.has(id)) continue
       candidatos.set(id, {
         label: refLabel(id, tipo),
-        unidad: catalogo.get(id)?.unidad_medida_id ?? ''
+        unidad: catalogo.get(id)?.unidad_medida_id ?? '',
+        permiteDecimales: catalogo.get(id)?.unidadMedida?.permite_decimales
       })
     }
 
-    select.innerHTML =
-      '<option value="">Seleccionar...</option>' +
-      [...candidatos.entries()]
-        .sort(([a], [b]) => a - b)
-        .map(
-          ([id, info]) =>
-            `<option value="${id}" data-unidad="${info.unidad ?? ''}">${escapeHtml(info.label)}</option>`
-        )
-        .join('')
-
+    const items = [...candidatos.entries()]
+      .sort(([a], [b]) => a - b)
+      .map(([id, info]) => ({ id, ...info }))
     const deseado = actual || row.dataset.solRefId || ''
-    if (deseado && [...select.options].some((option) => option.value === String(deseado))) {
-      select.value = String(deseado)
-    }
+    window.comboCatalogo.fijar(input, list, items, deseado || null, (item) => {
+      if (item) {
+        row.dataset.unidadId = item.unidad || row.dataset.unidadId || ''
+        const cantInput = div.querySelector('[data-con-cantidad]')
+        if (cantInput) {
+          const entera = item.permiteDecimales === false
+          cantInput.step = entera ? '1' : '0.01'
+          cantInput.min = entera ? '1' : '0.01'
+        }
+      }
+      updateSustitutoBadge(div)
+      renderPriceSuggestion(div)
+    })
     updateSustitutoBadge(div)
   }
 
@@ -191,7 +210,8 @@
           </select>
         </label>
         <label class="req con-ref"><span>Producto / Servicio <span class="help-tip" tabindex="0" aria-label="Ayuda Producto o servicio" data-tip="El que cotizas; debe coincidir con el del renglón de la solicitud.">?</span></span>
-          <select data-con-ref required disabled></select>
+          <input type="text" data-con-ref-input list="cot-ref-list-${++refListSeqCot}" placeholder="Buscar producto o servicio..." autocomplete="off" required disabled>
+          <datalist data-con-ref-list id="cot-ref-list-${refListSeqCot}"></datalist>
         </label>
         <label class="req con-desc"><span>Descripción <span class="help-tip" tabindex="0" aria-label="Ayuda Descripción" data-tip="Texto del renglón solicitado. No se edita.">?</span></span>
           <input type="text" data-con-descripcion placeholder="Descripción" value="${escapeHtml(fila.descripcion || '')}" required readonly>
@@ -211,7 +231,7 @@
     const tipoSelect = div.querySelector('[data-con-tipo]')
     const filaConcepto = div.querySelector('.accion-fila')
     tipoSelect.disabled = true
-    div.querySelector('[data-con-ref]').disabled = true
+    div.querySelector('[data-con-ref-input]').disabled = true
     div.querySelector('[data-con-descripcion]').disabled = true
     filaConcepto.dataset.solId = fila.concepto_solicitud_id ?? ''
     filaConcepto.dataset.unidadId = fila.unidad_medida_id ?? ''
@@ -220,14 +240,6 @@
     const refInicial = fila.tipo_concepto === 'servicio' ? fila.servicio_id : fila.producto_id
     filaConcepto.dataset.solRefId = fila.solRefId ?? refInicial ?? ''
 
-    div.querySelector('[data-con-ref]').addEventListener('change', (event) => {
-      const opt = event.target.selectedOptions[0]
-      if (opt) {
-        filaConcepto.dataset.unidadId = opt.dataset.unidad || filaConcepto.dataset.unidadId || ''
-      }
-      updateSustitutoBadge(div)
-      renderPriceSuggestion(div)
-    })
     div.addEventListener('input', recalcTotales)
     const priceInput = div.querySelector('[data-con-precio]')
     priceInput.addEventListener('input', () => {
@@ -237,7 +249,16 @@
     })
     ensureRefCatalog(tipoSelect.value)
       .then(() => buildRefOptions(div, refInicial ? String(refInicial) : null))
-      .then(() => renderPriceSuggestion(div))
+      .then(() => {
+        const itemSel = window.comboCatalogo.resolver(div.querySelector('[data-con-ref-input]'))
+        const cantInput = div.querySelector('[data-con-cantidad]')
+        if (cantInput && itemSel) {
+          const entera = itemSel.permiteDecimales === false
+          cantInput.step = entera ? '1' : '0.01'
+          cantInput.min = entera ? '1' : '0.01'
+        }
+        renderPriceSuggestion(div)
+      })
       .catch((error) => toast(error.message, false))
   }
 
@@ -269,7 +290,7 @@
     }
 
     const tipo = row.querySelector('[data-con-tipo]').value
-    const refId = Number(row.querySelector('[data-con-ref]').value)
+    const refId = window.comboCatalogo.idDe(row.querySelector('[data-con-ref-input]'))
     if (!refId) return
 
     const reference = priceReferences[tipo].get(refId)
@@ -321,7 +342,7 @@
     proveedorRefs = { producto: [], servicio: [] }
     refreshPriceSuggestions()
     refreshRefOptions()
-    const proveedorId = document.getElementById('cotizacion-proveedor').value
+    const proveedorId = window.comboCatalogo.idDe(document.getElementById('cotizacion-proveedor'))
     if (!proveedorId) {
       refreshPriceSuggestions()
       return
@@ -429,10 +450,10 @@
             `<option value="${s.id}">${escapeHtml(s.folio)} — ${escapeHtml(s.empresa ? s.empresa.nombre : '')}</option>`
         )
         .join('')
-    const provSelect = document.getElementById('cotizacion-proveedor')
-    provSelect.innerHTML = proveedores.data
-      .map((p) => `<option value="${p.id}">${escapeHtml(p.razon_social)}</option>`)
-      .join('')
+    const provInput = document.getElementById('cotizacion-proveedor')
+    const provList = document.getElementById('cotizacion-proveedor-list')
+    const provItems = proveedores.data.map((p) => ({ id: p.id, label: p.razon_social }))
+    window.comboCatalogo.enlazar(provInput, provList, provItems)
     solSelect._opciones = solicitudes.data
 
     if (editando) {
@@ -443,20 +464,23 @@
       )
       solSelect.value = String(cot.solicitud?.id ?? '')
       solSelect.disabled = true
-      ensureOption(
-        provSelect,
-        cot.proveedor?.id,
-        cot.proveedor?.razon_social || `Proveedor #${cot.proveedor?.id}`
-      )
-      provSelect.value = String(cot.proveedor?.id ?? '')
-      provSelect.disabled = true
+      if (cot.proveedor?.id && !provItems.some((p) => String(p.id) === String(cot.proveedor.id))) {
+        provItems.push({
+          id: cot.proveedor.id,
+          label: cot.proveedor.razon_social || `Proveedor #${cot.proveedor.id}`
+        })
+      }
+      window.comboCatalogo.fijar(provInput, provList, provItems, cot.proveedor?.id ?? null)
+      provInput.disabled = true
       document.getElementById('cotizacion-renglones').style.display = 'none'
       document.getElementById('cotizacion-numero').value = cot.numero_cotizacion || ''
       document.getElementById('cotizacion-vigencia').value = cot.fecha_vigencia || ''
       document.getElementById('cotizacion-dias').value = cot.dias_entrega ?? ''
     } else {
       solSelect.disabled = false
-      provSelect.disabled = false
+      provInput.disabled = false
+      provInput.value = ''
+      window.comboCatalogo.resolver(provInput)
       document.getElementById('cotizacion-renglones').style.display = ''
     }
 
@@ -499,7 +523,7 @@
     const conceptos = [...document.querySelectorAll('#cotizacion-conceptos .accion-fila')].map(
       (row) => {
         const tipo = row.querySelector('[data-con-tipo]').value
-        const refId = Number(row.querySelector('[data-con-ref]').value)
+        const refId = window.comboCatalogo.idDe(row.querySelector('[data-con-ref-input]'))
         return {
           concepto_solicitud_id: row.dataset.solId ? Number(row.dataset.solId) : null,
           unidad_medida_id: row.dataset.unidadId ? Number(row.dataset.unidadId) : null,
@@ -513,9 +537,20 @@
         }
       }
     )
+    if (conceptos.some((c) => !c.producto_id && !c.servicio_id)) {
+      toast('Selecciona un producto o servicio de la lista en cada renglón', false)
+      return
+    }
+    const proveedorIdCombo = window.comboCatalogo.idDe(
+      document.getElementById('cotizacion-proveedor')
+    )
+    if (!proveedorIdCombo) {
+      toast('Selecciona un proveedor de la lista', false)
+      return
+    }
     const payload = {
       solicitud_id: Number(document.getElementById('cotizacion-solicitud').value),
-      proveedor_id: Number(document.getElementById('cotizacion-proveedor').value),
+      proveedor_id: proveedorIdCombo,
       numero_cotizacion: document.getElementById('cotizacion-numero').value || null,
       fecha_cotizacion: document.getElementById('cotizacion-fecha').value,
       fecha_vigencia: document.getElementById('cotizacion-vigencia').value || null,

@@ -1,7 +1,11 @@
 ;(function () {
   const state = { page: 1, limit: 10, search: '', activo: '', total: 0 }
   const tbody = document.querySelector('#empresas-table tbody')
-  const pageLabel = document.getElementById('empresas-page')
+  document.getElementById('empresas-size')?.addEventListener('change', (event) => {
+    state.limit = Number(event.target.value)
+    state.page = 1
+    load()
+  })
   const dialog = document.getElementById('empresa-dialog')
   const form = document.getElementById('empresa-form')
 
@@ -41,7 +45,14 @@
       state.page = maxPage
       return load()
     }
-    pageLabel.textContent = data.page
+    window.paginacion.actualizar({
+      infoId: 'empresas-page',
+      prevId: 'empresas-prev',
+      nextId: 'empresas-next',
+      page: data.page,
+      total: data.total,
+      limit: state.limit
+    })
     tbody.innerHTML = data.data
       .map(
         (row) => `

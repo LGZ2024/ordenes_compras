@@ -452,10 +452,16 @@ describeDb('global catalogs HTTP', () => {
       const uniNueva = await fetch(`${base}/api/unidades-medida`, {
         method: 'POST',
         headers: adminS.headers,
-        body: JSON.stringify({ codigo: `QI${suffix % 10000}`, nombre: `Unidad Inactiva ${suffix}` })
+        body: JSON.stringify({
+          codigo: `QI${suffix % 10000}`,
+          nombre: `Unidad Inactiva ${suffix}`,
+          permite_decimales: false
+        })
       })
       expect(uniNueva.status).toBe(201)
-      const uniId = (await uniNueva.json()).data.id
+      const uniNuevaData = (await uniNueva.json()).data
+      expect(uniNuevaData.permite_decimales).toBe(false)
+      const uniId = uniNuevaData.id
       const uniOff = await fetch(`${base}/api/unidades-medida/${uniId}`, {
         method: 'PATCH',
         headers: adminS.headers,

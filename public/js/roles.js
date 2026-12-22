@@ -1,7 +1,11 @@
 ;(function () {
   const state = { page: 1, limit: 10, search: '', total: 0 }
   const tbody = document.querySelector('#roles-table tbody')
-  const pageLabel = document.getElementById('roles-page')
+  document.getElementById('roles-size')?.addEventListener('change', (event) => {
+    state.limit = Number(event.target.value)
+    state.page = 1
+    load()
+  })
   const dialog = document.getElementById('rol-dialog')
   const form = document.getElementById('rol-form')
   let opcionesPermisos = []
@@ -36,7 +40,14 @@
       state.page = maxPage
       return load()
     }
-    pageLabel.textContent = data.page
+    window.paginacion.actualizar({
+      infoId: 'roles-page',
+      prevId: 'roles-prev',
+      nextId: 'roles-next',
+      page: data.page,
+      total: data.total,
+      limit: state.limit
+    })
     tbody.innerHTML = data.data
       .map(
         (row) => `

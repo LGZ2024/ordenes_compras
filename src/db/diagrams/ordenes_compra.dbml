@@ -675,6 +675,7 @@ Table unidades_medida {
   codigo varchar(20) [not null, unique]
   nombre varchar(100) [not null, unique]
   activo boolean
+  permite_decimales boolean [not null]
   created_at timestamp
   updated_at timestamp
 }

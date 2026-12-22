@@ -8,6 +8,7 @@ import {
   ajusteSchema,
   entradaSchema,
   mermaSchema,
+  movimientoDirectoSchema,
   salidaSchema,
   traspasoDirectoSchema
 } from '../validation/inventario.schema.js'
@@ -50,6 +51,12 @@ inventarioRouter.post(
   requirePermission('inventario:gestionar'),
   validateSchema(mermaSchema),
   inventarioController.merma
+)
+inventarioRouter.post(
+  '/movimientos-directos',
+  requirePermission('inventario:gestionar'),
+  validateSchema(movimientoDirectoSchema),
+  inventarioController.movimientoDirecto
 )
 inventarioRouter.post(
   '/traspasos-directos',

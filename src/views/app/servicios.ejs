@@ -12,6 +12,12 @@
 
       <div class="view-toolbar">
         <input type="search" id="servicios-search" placeholder="Buscar servicio..." autocomplete="off">
+        <select id="servicios-size" class="pag-size" aria-label="Registros por página">
+          <option value="10" selected>10</option>
+          <option value="25">25</option>
+          <option value="50">50</option>
+          <option value="100">100</option>
+        </select>
         <select id="servicios-activo">
           <option value="">Todos</option>
           <option value="true">Activos</option>
@@ -39,7 +45,7 @@
 
       <div class="pagination">
         <button type="button" id="servicios-prev">Anterior</button>
-        <span id="servicios-page">1</span>
+        <span class="pag-info" id="servicios-page">Página 1 de 1 · 0 registros</span>
         <button type="button" id="servicios-next">Siguiente</button>
       </div>
 

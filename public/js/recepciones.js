@@ -11,7 +11,11 @@
     detalle: null
   }
   const tbody = document.querySelector('#recepciones-table tbody')
-  const pageLabel = document.getElementById('recepciones-page')
+  document.getElementById('recepciones-size')?.addEventListener('change', (event) => {
+    state.limit = Number(event.target.value)
+    state.page = 1
+    load()
+  })
   const dialog = document.getElementById('recepcion-dialog')
   const form = document.getElementById('recepcion-form')
   const detalle = document.getElementById('recepcion-detalle')
@@ -60,7 +64,14 @@
       state.page = maxPage
       return load()
     }
-    pageLabel.textContent = data.page
+    window.paginacion.actualizar({
+      infoId: 'recepciones-page',
+      prevId: 'recepciones-prev',
+      nextId: 'recepciones-next',
+      page: data.page,
+      total: data.total,
+      limit: state.limit
+    })
     tbody.innerHTML = data.data
       .map(
         (row) => `
@@ -129,8 +140,8 @@
         <input type="text" value="${escapeHtml(c.descripcion)}" disabled>
         <input type="text" value="${c.cantidad}" disabled>
         <input type="text" value="${c.pendiente}" disabled title="Pendiente">
-        <input type="number" data-rc-cantidad min="0" step="0.01" max="${c.pendiente}" placeholder="Recibida">
-        <input type="number" data-rc-rechazada min="0" step="0.01" value="0" placeholder="Rechazada">
+        <input type="number" data-rc-cantidad min="0" step="${c.unidadMedida?.permite_decimales === false ? '1' : '0.01'}" max="${c.pendiente}" placeholder="Recibida">
+        <input type="number" data-rc-rechazada min="0" step="${c.unidadMedida?.permite_decimales === false ? '1' : '0.01'}" value="0" placeholder="Rechazada">
       </div>`
       )
       .join('')

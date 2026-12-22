@@ -16,6 +16,7 @@ import { assertEmpresaAsignada, empresaScope } from '../../../shared/utils/empre
 import { ConflictError, NotFoundError, ValidationError } from '../../../shared/utils/CustomError.js'
 import { descontarExistenciaEnTx } from './inventario.service.js'
 import { sumarExistencia } from './existencias.service.js'
+import { assertCantidadPorUnidad } from '../../../shared/utils/cantidadPorUnidad.js'
 
 const usuarioAttrs = ['id', 'usuario', 'nombre_completo']
 const headerInclude = [
@@ -39,7 +40,11 @@ const detailInclude = [
         as: 'producto',
         attributes: ['id', 'sku', 'nombre', 'unidad_medida_id'],
         include: [
-          { model: UnidadMedida, as: 'unidadMedida', attributes: ['id', 'codigo', 'nombre'] }
+          {
+            model: UnidadMedida,
+            as: 'unidadMedida',
+            attributes: ['id', 'codigo', 'nombre', 'permite_decimales']
+          }
         ]
       },
       {
@@ -208,10 +213,21 @@ export async function createSolicitudInventario(data, userId) {
       activo: true,
       controla_inventario: true
     },
-    attributes: ['id']
+    attributes: ['id', 'nombre'],
+    include: [
+      {
+        model: UnidadMedida,
+        as: 'unidadMedida',
+        attributes: ['permite_decimales', 'nombre']
+      }
+    ]
   })
   if (productos.length !== productoIds.length) {
     throw new ValidationError('Todo producto debe ser inventariable y activo')
+  }
+  const productoPorId = new Map(productos.map((p) => [p.id, p]))
+  for (const detalle of data.detalles) {
+    assertCantidadPorUnidad(productoPorId.get(detalle.producto_id), detalle.cantidad_solicitada)
   }
 
   for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -351,6 +367,13 @@ const cargarDetalles = async (solicitudId, transaction) =>
 const cargarProductos = async (detalles, transaction) => {
   const productos = await Producto.findAll({
     where: { id: detalles.map((d) => d.producto_id) },
+    include: [
+      {
+        model: UnidadMedida,
+        as: 'unidadMedida',
+        attributes: ['permite_decimales', 'nombre']
+      }
+    ],
     transaction
   })
   return new Map(productos.map((p) => [p.id, p]))
@@ -387,6 +410,7 @@ export async function despacharSolicitudInventario(id, body, userId) {
 
     for (const { detalle, cantidad } of lineas) {
       const producto = productos.get(detalle.producto_id)
+      assertCantidadPorUnidad(producto, cantidad)
       if (solicitud.tipo === 'ajuste') {
         // Conteo físico: cantidad indicada = existencia deseada; delta contra existencia actual
         const existencia = await InventarioExistencia.findOne({
@@ -500,7 +524,9 @@ export async function recibirSolicitudInventario(id, body, userId) {
         cantidad: pedido.has(detalle.id) ? pedido.get(detalle.id) : 0
       }
     })
-    for (const { cantidad, cantidadSurtida } of lineas) {
+    const productosRecibir = await cargarProductos(detalles, transaction)
+    for (const { detalle, cantidad, cantidadSurtida } of lineas) {
+      assertCantidadPorUnidad(productosRecibir.get(detalle.producto_id), cantidad)
       if (!(cantidad >= 0)) {
         throw new ValidationError('La cantidad recibida no puede ser negativa')
       }

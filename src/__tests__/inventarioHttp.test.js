@@ -758,6 +758,73 @@ describeDb('inventario entradas desde recepcion', () => {
         where: { almacen_id: almacen.id, producto_id: productoControl.id }
       })
       expect(Number(ex.cantidad_existente)).toBe(6)
+
+      // --- Lote multi-producto: todos los renglones en una transacción ---
+      const productoLote = await Producto.create({
+        nombre: `Inv Prod lote ${suffix}`,
+        clasificacion: 'P',
+        unidad_medida_id: unidad.id,
+        controla_inventario: true
+      })
+      const loteEntrada = await postMovDirecto('movimientos-directos', {
+        tipo: 'entrada',
+        almacen_origen_id: almacen.id,
+        comentario: 'carga lote',
+        detalles: [
+          { producto_id: productoControl.id, cantidad: 1 },
+          { producto_id: productoLote.id, cantidad: 2, costo_unitario_mxn: 5 }
+        ]
+      })
+      expect(loteEntrada.status).toBe(201)
+      expect(Number((await loteEntrada.json()).data.cantidad_detalles)).toBe(2)
+      ex = await InventarioExistencia.findOne({
+        where: { almacen_id: almacen.id, producto_id: productoControl.id }
+      })
+      expect(Number(ex.cantidad_existente)).toBe(7)
+      const exLote = await InventarioExistencia.findOne({
+        where: { almacen_id: almacen.id, producto_id: productoLote.id }
+      })
+      expect(Number(exLote.cantidad_existente)).toBe(2)
+      expect(Number(exLote.costo_promedio_mxn)).toBe(5)
+
+      // lote con cantidad fraccionaria en unidad entera (Pieza) -> 400 con mensaje claro
+      const unidadPieza = await UnidadMedida.findOne({ where: { codigo: 'PZ' } })
+      await productoLote.update({ unidad_medida_id: unidadPieza.id })
+      const loteFraccion = await postMovDirecto('movimientos-directos', {
+        tipo: 'entrada',
+        almacen_origen_id: almacen.id,
+        detalles: [{ producto_id: productoLote.id, cantidad: 1.5 }]
+      })
+      expect(loteFraccion.status).toBe(400)
+      expect((await loteFraccion.json()).message).toContain('cantidades enteras')
+
+      // lote con producto repetido -> 400
+      const loteDuplicado = await postMovDirecto('movimientos-directos', {
+        tipo: 'entrada',
+        almacen_origen_id: almacen.id,
+        detalles: [
+          { producto_id: productoControl.id, cantidad: 1 },
+          { producto_id: productoControl.id, cantidad: 1 }
+        ]
+      })
+      expect(loteDuplicado.status).toBe(400)
+
+      // lote salida sin centro de costo -> 400
+      const loteSalidaSinCentro = await postMovDirecto('movimientos-directos', {
+        tipo: 'salida',
+        almacen_origen_id: almacen.id,
+        detalles: [{ producto_id: productoControl.id, cantidad: 1 }]
+      })
+      expect(loteSalidaSinCentro.status).toBe(400)
+
+      // lote traspaso al mismo almacén -> 400
+      const loteTraspasoMismo = await postMovDirecto('movimientos-directos', {
+        tipo: 'traspaso',
+        almacen_origen_id: almacen.id,
+        almacen_destino_id: almacen.id,
+        detalles: [{ producto_id: productoControl.id, cantidad: 1 }]
+      })
+      expect(loteTraspasoMismo.status).toBe(400)
     } finally {
       server.close()
     }

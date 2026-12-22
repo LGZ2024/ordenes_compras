@@ -1,7 +1,11 @@
 ;(function () {
   const state = { page: 1, limit: 10, search: '', activo: '', tipo: '', total: 0 }
   const tbody = document.querySelector('#regimenes-table tbody')
-  const pageLabel = document.getElementById('regimenes-page')
+  document.getElementById('regimenes-size')?.addEventListener('change', (event) => {
+    state.limit = Number(event.target.value)
+    state.page = 1
+    load()
+  })
   const dialog = document.getElementById('regimen-dialog')
   const form = document.getElementById('regimen-form')
 
@@ -39,7 +43,14 @@
       state.page = maxPage
       return load()
     }
-    pageLabel.textContent = data.page
+    window.paginacion.actualizar({
+      infoId: 'regimenes-page',
+      prevId: 'regimenes-prev',
+      nextId: 'regimenes-next',
+      page: data.page,
+      total: data.total,
+      limit: state.limit
+    })
     tbody.innerHTML = data.data
       .map(
         (row) => `

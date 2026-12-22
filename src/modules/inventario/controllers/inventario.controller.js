@@ -4,6 +4,7 @@ import {
   registrarAjuste,
   registrarEntrada,
   registrarMerma,
+  registrarMovimientoDirectoLote,
   registrarSalida,
   registrarTraspasoDirecto
 } from '../services/inventario.service.js'
@@ -49,6 +50,14 @@ export const inventarioController = {
       res,
       await registrarMerma(req.body, req.currentUser.id),
       'Merma registrada exitosamente'
+    )
+  },
+
+  async movimientoDirecto(req, res) {
+    return created(
+      res,
+      await registrarMovimientoDirectoLote(req.body, req.currentUser.id),
+      'Movimiento registrado exitosamente'
     )
   },
 

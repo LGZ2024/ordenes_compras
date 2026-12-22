@@ -1,7 +1,11 @@
 ;(function () {
   const state = { page: 1, limit: 10, total: 0, empresaId: '', anio: '' }
   const tbody = document.querySelector('#presupuestos-table tbody')
-  const pageLabel = document.getElementById('presupuestos-page')
+  document.getElementById('presupuestos-size')?.addEventListener('change', (event) => {
+    state.limit = Number(event.target.value)
+    state.page = 1
+    load()
+  })
   const dialog = document.getElementById('presupuesto-dialog')
   const form = document.getElementById('presupuesto-form')
   const movimientosDialog = document.getElementById('movimientos-dialog')
@@ -65,7 +69,14 @@
       state.page = maxPage
       return load()
     }
-    pageLabel.textContent = data.page
+    window.paginacion.actualizar({
+      infoId: 'presupuestos-page',
+      prevId: 'presupuestos-prev',
+      nextId: 'presupuestos-next',
+      page: data.page,
+      total: data.total,
+      limit: state.limit
+    })
     tbody.innerHTML = data.data
       .map(
         (row) => `

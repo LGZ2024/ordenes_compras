@@ -1,7 +1,11 @@
 ;(function () {
   const state = { page: 1, limit: 10, search: '', activo: '', total: 0 }
   const tbody = document.querySelector('#unidades-table tbody')
-  const pageLabel = document.getElementById('unidades-page')
+  document.getElementById('unidades-size')?.addEventListener('change', (event) => {
+    state.limit = Number(event.target.value)
+    state.page = 1
+    load()
+  })
   const dialog = document.getElementById('unidad-dialog')
   const form = document.getElementById('unidad-form')
 
@@ -36,13 +40,21 @@
       state.page = maxPage
       return load()
     }
-    pageLabel.textContent = data.page
+    window.paginacion.actualizar({
+      infoId: 'unidades-page',
+      prevId: 'unidades-prev',
+      nextId: 'unidades-next',
+      page: data.page,
+      total: data.total,
+      limit: state.limit
+    })
     tbody.innerHTML = data.data
       .map(
         (row) => `
       <tr>
         <td>${escapeHtml(row.codigo)}</td>
         <td>${escapeHtml(row.nombre)}</td>
+        <td>${row.permite_decimales === false ? 'Entera' : 'Decimal'}</td>
         <td>${row.activo ? 'Sí' : 'No'}</td>
         <td>
           <button type="button" data-edit="${row.id}">Editar</button>
@@ -66,6 +78,8 @@
     document.getElementById('unidad-codigo').value = unidad.data.codigo
     document.getElementById('unidad-nombre').value = unidad.data.nombre
     document.getElementById('unidad-activo').checked = unidad.data.activo
+    document.getElementById('unidad-permite-decimales').checked =
+      unidad.data.permite_decimales !== false
     dialog.showModal()
   }
 
@@ -75,6 +89,7 @@
     const payload = {
       codigo: document.getElementById('unidad-codigo').value,
       nombre: document.getElementById('unidad-nombre').value,
+      permite_decimales: document.getElementById('unidad-permite-decimales').checked,
       activo: document.getElementById('unidad-activo').checked
     }
 

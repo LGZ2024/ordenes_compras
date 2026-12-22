@@ -15,6 +15,12 @@
       <div class="view-toolbar">
         <select id="solinv-empresa" aria-label="Empresa"></select>
         <input type="search" id="solinv-search" placeholder="Buscar folio..." autocomplete="off">
+        <select id="solinv-size" class="pag-size" aria-label="Registros por página">
+          <option value="10" selected>10</option>
+          <option value="25">25</option>
+          <option value="50">50</option>
+          <option value="100">100</option>
+        </select>
         <select id="solinv-estado" aria-label="Estado">
           <option value="">Todos los estados</option>
           <option value="pendiente_aprobacion">Pendiente</option>
@@ -55,11 +61,51 @@
 
       <div class="pagination">
         <button type="button" id="solinv-prev">Anterior</button>
-        <span id="solinv-page">1</span>
+        <span class="pag-info" id="solinv-page">Página 1 de 1 · 0 registros</span>
         <button type="button" id="solinv-next">Siguiente</button>
       </div>
 
-      <dialog id="solinv-dialog" class="dlg"><form id="solinv-form" method="dialog"><div class="dlg-header"><h3>Nueva solicitud interna</h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
+      <dialog id="solinv-dialog" class="dlg"><style>
+        #solinv-dialog fieldset { border: 1px solid #dee2e6; border-radius: 8px; padding: 14px; margin: 16px 0 0 0; }
+        #solinv-dialog fieldset legend { font-weight: 600; font-size: 0.9rem; color: #1a2744; padding: 0 8px; }
+        #solinv-dialog .conceptos-header {
+          display: grid; grid-template-columns: 1fr 130px 70px;
+          gap: 8px; margin-bottom: 8px; font-size: 0.75rem; font-weight: 600; color: #6c757d; text-transform: uppercase; letter-spacing: 0.5px;
+          padding: 0 4px;
+        }
+        #solinv-dialog .concepto-card { border: 1px solid #e9ecef; border-radius: 8px; padding: 8px; margin-bottom: 10px; background: #f8f9fa; }
+        #solinv-dialog .accion-fila {
+          display: grid; grid-template-columns: 1fr 130px 70px;
+          gap: 8px; align-items: center;
+        }
+        #solinv-dialog .accion-fila select,
+        #solinv-dialog .accion-fila input { padding: 6px 8px; border: 1px solid #ced4da; border-radius: 4px; font-size: 0.85rem; width: 100%; box-sizing: border-box; }
+        #solinv-dialog .accion-fila button[data-quitar] {
+          background: #dc3545; color: #fff; border: none; border-radius: 4px; padding: 6px 10px; cursor: pointer; font-size: 0.8rem;
+        }
+        #solinv-dialog .accion-fila button[data-quitar]:hover { background: #c82333; }
+        #solinv-dialog #solinv-agregar-prod {
+          background: #e7f1ff; color: #0d6efd; border: 1px dashed #0d6efd; border-radius: 6px; padding: 8px 16px; cursor: pointer; font-size: 0.85rem; font-weight: 500; width: 100%;
+        }
+        #solinv-dialog #solinv-agregar-prod:hover { background: #d0e4ff; }
+        #despacho-dialog .conceptos-header, #recepcion-inv-dialog .conceptos-header {
+          display: grid; grid-template-columns: 1fr 130px;
+          gap: 8px; margin-bottom: 8px; font-size: 0.75rem; font-weight: 600; color: #6c757d; text-transform: uppercase; letter-spacing: 0.5px;
+          padding: 0 4px;
+        }
+        #despacho-dialog .concepto-card, #recepcion-inv-dialog .concepto-card { border: 1px solid #e9ecef; border-radius: 8px; padding: 8px; margin-bottom: 10px; background: #f8f9fa; }
+        #despacho-dialog .accion-fila, #recepcion-inv-dialog .accion-fila {
+          display: grid; grid-template-columns: 1fr 130px;
+          gap: 8px; align-items: center;
+        }
+        #despacho-dialog .accion-fila input, #recepcion-inv-dialog .accion-fila input { padding: 6px 8px; border: 1px solid #ced4da; border-radius: 4px; font-size: 0.85rem; width: 100%; box-sizing: border-box; }
+        @media (max-width: 640px) {
+          #solinv-dialog .conceptos-header { display: none; }
+          #solinv-dialog .accion-fila { grid-template-columns: 1fr 1fr; }
+          #solinv-dialog .accion-fila > select { grid-column: 1 / -1; }
+          #despacho-dialog .conceptos-header, #recepcion-inv-dialog .conceptos-header { display: none; }
+        }
+      </style><form id="solinv-form" method="dialog"><div class="dlg-header"><h3>Nueva solicitud interna</h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
           
           <p class="leyenda-campos">* Campo obligatorio</p>
           <label class="req">Tipo
@@ -84,8 +130,9 @@
           </label>
           <fieldset>
             <legend>Productos</legend>
+            <div class="conceptos-header"><span>Producto *</span><span>Cantidad *</span><span></span></div>
             <div id="solinv-detalles"></div>
-            <button type="button" id="solinv-agregar-prod">Agregar producto</button>
+            <button type="button" id="solinv-agregar-prod">+ Agregar producto</button>
           </fieldset>
           
         </div><div class="dlg-footer">
@@ -123,6 +170,7 @@
 
       <dialog id="despacho-dialog" class="dlg"><form id="despacho-form" method="dialog"><div class="dlg-header"><h3>Despachar (surtido)</h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
           
+          <div class="conceptos-header"><span>Producto</span><span>Cantidad *</span></div>
           <div id="despacho-filas"></div>
           
         </div><div class="dlg-footer">
@@ -133,6 +181,7 @@
 
       <dialog id="recepcion-inv-dialog" class="dlg"><form id="recepcion-inv-form" method="dialog"><div class="dlg-header"><h3>Recibir traspaso</h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
           
+          <div class="conceptos-header"><span>Producto</span><span>Cantidad *</span></div>
           <div id="recepcion-inv-filas"></div>
           
         </div><div class="dlg-footer">

@@ -12,6 +12,12 @@
 
       <div class="view-toolbar">
         <input type="search" id="ordenes-search" placeholder="Buscar folio..." autocomplete="off">
+        <select id="ordenes-size" class="pag-size" aria-label="Registros por página">
+          <option value="10" selected>10</option>
+          <option value="25">25</option>
+          <option value="50">50</option>
+          <option value="100">100</option>
+        </select>
         <select id="ordenes-estado">
           <option value="">Todos los estados</option>
           <option value="borrador">Borrador</option>
@@ -47,7 +53,7 @@
 
       <div class="pagination">
         <button type="button" id="ordenes-prev">Anterior</button>
-        <span id="ordenes-page">1</span>
+        <span class="pag-info" id="ordenes-page">Página 1 de 1 · 0 registros</span>
         <button type="button" id="ordenes-next">Siguiente</button>
       </div>
 

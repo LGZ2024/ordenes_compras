@@ -1,7 +1,11 @@
 ;(function () {
   const state = { page: 1, limit: 10, search: '', activo: '', total: 0, empresaId: null }
   const tbody = document.querySelector('#centros-table tbody')
-  const pageLabel = document.getElementById('centros-page')
+  document.getElementById('centros-size')?.addEventListener('change', (event) => {
+    state.limit = Number(event.target.value)
+    state.page = 1
+    load()
+  })
   const empresaSelect = document.getElementById('centros-empresa')
   const dialog = document.getElementById('centro-dialog')
   const form = document.getElementById('centro-form')
@@ -29,7 +33,14 @@
   const load = async () => {
     if (!state.empresaId) {
       tbody.innerHTML = ''
-      pageLabel.textContent = '1'
+      window.paginacion.actualizar({
+        infoId: 'centros-page',
+        prevId: 'centros-prev',
+        nextId: 'centros-next',
+        page: 1,
+        total: 0,
+        limit: state.limit
+      })
       state.total = 0
       return
     }
@@ -47,7 +58,14 @@
       state.page = maxPage
       return load()
     }
-    pageLabel.textContent = data.page
+    window.paginacion.actualizar({
+      infoId: 'centros-page',
+      prevId: 'centros-prev',
+      nextId: 'centros-next',
+      page: data.page,
+      total: data.total,
+      limit: state.limit
+    })
     tbody.innerHTML = data.data
       .map(
         (row) => `

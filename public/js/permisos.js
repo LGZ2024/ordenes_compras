@@ -1,7 +1,11 @@
 ;(function () {
   const state = { page: 1, limit: 10, search: '', total: 0 }
   const tbody = document.querySelector('#permisos-table tbody')
-  const pageLabel = document.getElementById('permisos-page')
+  document.getElementById('permisos-size')?.addEventListener('change', (event) => {
+    state.limit = Number(event.target.value)
+    state.page = 1
+    load()
+  })
   const dialog = document.getElementById('permiso-dialog')
   const form = document.getElementById('permiso-form')
   let catalogo = { modulos: [], acciones: [] }
@@ -36,7 +40,14 @@
       state.page = maxPage
       return load()
     }
-    pageLabel.textContent = data.page
+    window.paginacion.actualizar({
+      infoId: 'permisos-page',
+      prevId: 'permisos-prev',
+      nextId: 'permisos-next',
+      page: data.page,
+      total: data.total,
+      limit: state.limit
+    })
     tbody.innerHTML = data.data
       .map((row) => {
         const acciones = (row.permisoAcciones || [])

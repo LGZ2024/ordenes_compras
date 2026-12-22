@@ -12,6 +12,12 @@
 
       <div class="view-toolbar">
         <input type="search" id="unidades-search" placeholder="Buscar unidad..." autocomplete="off">
+        <select id="unidades-size" class="pag-size" aria-label="Registros por página">
+          <option value="10" selected>10</option>
+          <option value="25">25</option>
+          <option value="50">50</option>
+          <option value="100">100</option>
+        </select>
         <select id="unidades-activo">
           <option value="">Todas</option>
           <option value="true">Activas</option>
@@ -26,6 +32,7 @@
             <tr>
               <th>Código</th>
               <th>Nombre</th>
+              <th>Cantidad</th>
               <th>Activo</th>
               <th>Acciones</th>
             </tr>
@@ -37,7 +44,7 @@
 
       <div class="pagination">
         <button type="button" id="unidades-prev">Anterior</button>
-        <span id="unidades-page">1</span>
+        <span class="pag-info" id="unidades-page">Página 1 de 1 · 0 registros</span>
         <button type="button" id="unidades-next">Siguiente</button>
       </div>
 
@@ -51,6 +58,7 @@
             <input type="text" id="unidad-nombre" required maxlength="100">
           </label>
           <label class="checkbox opt"><input type="checkbox" id="unidad-activo" checked> Activa</label>
+          <label class="checkbox opt"><input type="checkbox" id="unidad-permite-decimales" checked> Permite decimales</label>
           
         </div><div class="dlg-footer">
             <button type="button" id="unidad-cancelar">Cancelar</button>

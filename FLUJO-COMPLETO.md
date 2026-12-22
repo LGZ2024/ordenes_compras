@@ -775,27 +775,116 @@ Moneda distinta de MXN exige tipo de cambio.
 
 ### 10.1 Entradas y existencias
 
-Ver §8.4: la recepción es la única entrada. Existencias por (almacén,
-producto); movimientos de libro: `entrada`, `salida`, `ajuste_positivo`,
-`ajuste_negativo`, `devolucion_proveedor`.
+Las existencias viven en `inventario_existencias`, una fila por
+(almacén, producto) con `cantidad_existente` y `costo_promedio_mxn`. Todo
+movimiento de stock queda registrado en `movimientos_inventario` (tipos:
+`entrada`, `salida`, `ajuste_positivo`, `ajuste_negativo`, `merma`,
+`devolucion_proveedor`), con usuario, costo unitario aplicado y, cuando
+aplica, centro de costo y liga a la recepción o al detalle de solicitud.
+
+El stock puede entrar por tres vías:
+
+1. **Recepción de compra** (§8.4): automática en la misma transacción, al
+   costo `precio_unitario × tipo_cambio_mxn` de la orden.
+2. **Solicitud interna** (§10.3): al despachar/recibir según el tipo.
+3. **Movimiento directo** (§10.5): manual desde el módulo de Inventario,
+   sin solicitud previa.
 
 ### 10.2 Salidas y ajustes
 
-Pantalla `/app/inventario`; API `/api/inventario` (`inventario:gestionar`):
-`GET /existencias`, `GET /movimientos`, `POST /salidas`,
-`POST /ajustes`. Salidas y ajustes negativos descuentan con chequeo de saldo
-(no se puede bajar de cero); son la vía de corrección cuando una recepción ya
-   posteó inventario y ya no puede corregirse editando la recepción.
+Pantalla `/app/inventario` (pestañas Existencias y Movimientos); API
+`/api/inventario` (`inventario:gestionar`): `GET /existencias`,
+`GET /movimientos`, `POST /salidas`, `POST /ajustes`. Salidas y ajustes
+negativos descuentan con chequeo de saldo (no se puede bajar de cero); son
+la vía de corrección cuando una recepción ya posteó inventario y ya no
+puede corregirse editando la recepción. La **salida** (consumo) exige
+centro de costo y lo estampa en el movimiento; los demás tipos de
+movimiento no llevan centro (el centro solo va en salida/consumo).
 
 ### 10.3 Rama interna: solicitudes de almacén
 
 Flujo aparte del de compras (no pasa por cotización ni orden): el usuario con
-`inventario:solicitar` crea una solicitud de almacén (`POST /`), y
+`inventario:solicitar` crea una solicitud (`POST /`), y
 `inventario:gestionar` la opera con `POST /:id/aprobar`, `POST /:id/rechazar`,
 `POST /:id/despachar`, `POST /:id/recibir` y `POST /:id/cancelar`; el modelo
 admite cierre total o `completada_parcial`. Pantalla
 `/app/inventario-solicitudes`; API `/api/inventario/solicitudes`
 (`src/modules/inventario/routes/solicitudes-inventario.routes.js`).
+
+Tipos y su efecto al despachar (un solo despacho por solicitud; lo omitido
+al despachar/recibir cuenta como 0):
+
+| Tipo | Almacén destino | Centro de costo | Efecto |
+|---|---|---|---|
+| `consumo_interno` | — | Obligatorio | Sale del origen (`salida` con el centro) y cierra |
+| `traspaso` | Obligatorio, ≠ origen (puede ser de otra empresa) | — | Sale del origen → `en_transito`; al recibir, entra al destino conservando el costo de salida |
+| `ajuste` | — | — | Conteo físico: la cantidad indicada es la existencia deseada; delta + genera `ajuste_positivo`, delta − genera `ajuste_negativo` |
+| `merma` | — | — | Sale del origen como `merma` y cierra |
+
+Estados: `pendiente_aprobacion` → (`aprobada` | `rechazada` | `cancelada`)
+→ despachar → `completada` / `completada_parcial` (o `en_transito` en
+traspaso) → recibir → `completada` / `completada_parcial`. Cancelar solo
+procede en pendiente/aprobada y sin movimientos. Al aprobar y al despachar
+se revalidan almacenes, centro y productos activos.
+
+### 10.4 Costo promedio ponderado (costo prom. MXN)
+
+Cada fila (almacén, producto) tiene **un solo** costo promedio; no hay capas
+FIFO. Al sumar entradas, el promedio se recalcula en el mismo upsert
+(`src/modules/inventario/services/existencias.service.js`):
+
+```
+nuevo_promedio = (existencia × promedio_actual + cantidad_que_entra × costo_que_entra)
+                 / (existencia + cantidad_que_entra)
+```
+
+Ejemplo: entran 10 @ $100 → saldo 10, prom. $100; entran 10 @ $120 →
+saldo 20, prom. **$110**; sale 1 → saldo 19, prom. sigue $110 (la salida se
+valúa al promedio vigente y no lo altera); entran 5 @ $90 → saldo 24,
+prom. (19×110 + 5×90)/24 = **$105.8333**. El **valor** mostrado en la tabla
+es `cantidad_existente × costo_promedio_mxn`.
+
+Casos borde:
+
+- Entrada **sin costo** capturado: el movimiento y la suma usan el promedio
+  vigente de la fila; si no había fila previa, el costo queda en $0 hasta
+  que entre una entrada con costo.
+- Si el saldo llega a **cero**, la siguiente entrada con costo reinicia el
+  promedio a ese costo (el término de la existencia previa vale 0).
+- **Traspaso**: la entrada al destino conserva el costo de salida del origen
+  y se promedia contra lo que el destino ya tenga (cada almacén lleva su
+  propio promedio por producto).
+- Recepción de compra: el costo de entrada es
+  `precio_unitario × tipo_cambio_mxn` de la orden (§8.4), en MXN siempre.
+
+### 10.5 Movimientos directos (sin solicitud)
+
+Desde el módulo de Inventario (`inventario:gestionar`), botón **Nuevo
+movimiento**: se elige tipo, almacén origen y uno o varios productos
+(solo los que tienen existencia > 0 en ese almacén, con buscador), cada uno
+con cantidad (y costo unitario en entrada/ajuste positivo). Tipos:
+`entrada`, `salida` (con centro de costo obligatorio), `merma`,
+`ajuste_positivo`, `ajuste_negativo` y `traspaso` (destino distinto al
+origen, salidas y entradas en una sola operación). El lote completo se
+registra en **una transacción**: si un renglón falla, no se aplica ninguno.
+Endpoints individuales equivalentes: `POST /entradas`, `POST /mermas`,
+`POST /salidas`, `POST /ajustes`, `POST /traspasos-directos` y el lote
+`POST /movimientos-directos`; las filas Ajuste/Salida de la tabla de
+existencias usan los individuales. Por renglón, la salida por renglón de
+existencia registra el ajuste/salida sin pasar por solicitud.
+
+### 10.6 Cantidades enteras vs. decimales (por unidad de medida)
+
+La unidad de medida define si la cantidad admite fracción: el campo
+`unidades_medida.permite_decimales` (Pieza y Caja nacen **enteras**; KG, LT,
+M, TON, etc. permiten decimales) se configura en el catálogo de Unidades.
+El backend lo valida en solicitud, cotización, orden, recepción, factura,
+solicitudes de inventario y movimientos directos, con mensaje claro
+(«"Producto" se maneja en cantidades enteras (unidad: pieza): captura un
+número entero»); en la solicitud, la unidad elegida en el renglón manda
+sobre la del producto. En los formularios el `step` del campo Cantidad se
+ajusta (`1` entero / `0.01` decimal) según la unidad del producto o del
+renglón. Los documentos ya creados no se revalidan.
 
 ---
 

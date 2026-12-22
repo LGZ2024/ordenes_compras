@@ -12,6 +12,7 @@ import { parseListQuery } from '../../../shared/utils/listQuery.js'
 import { assertEmpresaAsignada, empresaScope } from '../../../shared/utils/empresaAccess.js'
 import { ConflictError, NotFoundError, ValidationError } from '../../../shared/utils/CustomError.js'
 import { sumarExistencia } from './existencias.service.js'
+import { assertCantidadPorUnidad } from '../../../shared/utils/cantidadPorUnidad.js'
 
 const almacenInclude = (empresaIds) => ({
   model: Almacen,
@@ -26,7 +27,13 @@ const productoInclude = {
   model: Producto,
   as: 'producto',
   attributes: ['id', 'sku', 'nombre', 'unidad_medida_id'],
-  include: [{ model: UnidadMedida, as: 'unidadMedida', attributes: ['id', 'codigo', 'nombre'] }]
+  include: [
+    {
+      model: UnidadMedida,
+      as: 'unidadMedida',
+      attributes: ['id', 'codigo', 'nombre', 'permite_decimales']
+    }
+  ]
 }
 
 const movimientoInclude = (empresaIds) => [
@@ -112,8 +119,18 @@ const resolverAlmacenProducto = async (data, userId, transaction) => {
   if (!almacen.activo) throw new ValidationError('El almacén está inactivo')
   await assertEmpresaAsignada(almacen.empresa_id, userId)
 
-  const producto = await Producto.findByPk(data.producto_id, { transaction })
+  const producto = await Producto.findByPk(data.producto_id, {
+    include: [
+      {
+        model: UnidadMedida,
+        as: 'unidadMedida',
+        attributes: ['permite_decimales', 'nombre']
+      }
+    ],
+    transaction
+  })
   if (!producto) throw new NotFoundError('Producto no encontrado', { id: data.producto_id })
+  assertCantidadPorUnidad(producto, data.cantidad)
   return { almacen, producto }
 }
 
@@ -369,6 +386,172 @@ export async function registrarTraspasoDirecto(data, userId) {
       salida: salida.toJSON(),
       entrada: entrada.toJSON(),
       almacen_destino_id: almacenDestino.id
+    }
+  })
+}
+
+// Lote multi-producto (sin solicitud): todos los renglones en una sola transacción
+export async function registrarMovimientoDirectoLote(data, userId) {
+  const productoIds = data.detalles.map((d) => d.producto_id)
+  if (new Set(productoIds).size !== productoIds.length) {
+    throw new ValidationError('No se puede repetir un producto en el movimiento')
+  }
+  return sequelize.transaction(async (transaction) => {
+    const almacenOrigen = await Almacen.findByPk(data.almacen_origen_id, { transaction })
+    if (!almacenOrigen) {
+      throw new NotFoundError('Almacén no encontrado', { id: data.almacen_origen_id })
+    }
+    if (!almacenOrigen.activo) throw new ValidationError('El almacén está inactivo')
+    await assertEmpresaAsignada(almacenOrigen.empresa_id, userId)
+
+    let almacenDestino = null
+    if (data.tipo === 'traspaso') {
+      almacenDestino = await Almacen.findByPk(data.almacen_destino_id, { transaction })
+      if (!almacenDestino?.activo) {
+        throw new ValidationError('El almacén destino no existe o está inactivo')
+      }
+      if (almacenDestino.id === almacenOrigen.id) {
+        throw new ValidationError('El almacén destino debe ser distinto del origen')
+      }
+    }
+    const centro =
+      data.tipo === 'salida'
+        ? await validarCentroCosto(data.centro_costo_id, almacenOrigen.empresa_id, transaction)
+        : null
+
+    const productos = await Producto.findAll({
+      where: { id: productoIds },
+      include: [
+        {
+          model: UnidadMedida,
+          as: 'unidadMedida',
+          attributes: ['permite_decimales', 'nombre']
+        }
+      ],
+      transaction
+    })
+    const productoPorId = new Map(productos.map((p) => [p.id, p]))
+    for (const detalle of data.detalles) {
+      const producto = productoPorId.get(detalle.producto_id)
+      if (!producto) {
+        throw new NotFoundError('Producto no encontrado', { id: detalle.producto_id })
+      }
+      assertProductoInventariable(producto)
+      assertCantidadPorUnidad(producto, detalle.cantidad)
+    }
+
+    const movimientoIds = []
+    for (const detalle of data.detalles) {
+      const producto = productoPorId.get(detalle.producto_id)
+      const cantidad = Math.round(Number(detalle.cantidad) * 100) / 100
+      const costoD = detalle.costo_unitario_mxn != null ? Number(detalle.costo_unitario_mxn) : null
+      let movimiento
+
+      if (data.tipo === 'entrada') {
+        const existencia = await InventarioExistencia.findOne({
+          where: { almacen_id: almacenOrigen.id, producto_id: producto.id },
+          lock: transaction.LOCK.UPDATE,
+          transaction
+        })
+        const costoMovimiento =
+          costoD ??
+          (existencia?.costo_promedio_mxn != null ? Number(existencia.costo_promedio_mxn) : null)
+        movimiento = await MovimientoInventario.create(
+          {
+            almacen_id: almacenOrigen.id,
+            producto_id: producto.id,
+            tipo: 'entrada',
+            cantidad,
+            costo_unitario_mxn: costoMovimiento,
+            comentario: data.comentario ?? null,
+            usuario_id: userId
+          },
+          { transaction }
+        )
+        await sumarExistencia(almacenOrigen.id, producto.id, cantidad, transaction, costoMovimiento)
+      } else if (data.tipo === 'salida') {
+        movimiento = await descontarExistenciaEnTx(transaction, {
+          almacen: almacenOrigen,
+          producto,
+          cantidad,
+          tipo: 'salida',
+          usuarioId: userId,
+          comentario: data.comentario ?? null,
+          centroCostoId: centro.id
+        })
+      } else if (data.tipo === 'merma') {
+        movimiento = await descontarExistenciaEnTx(transaction, {
+          almacen: almacenOrigen,
+          producto,
+          cantidad,
+          tipo: 'merma',
+          usuarioId: userId,
+          comentario: data.comentario ?? null,
+          centroCostoId: null
+        })
+      } else if (data.tipo === 'ajuste_positivo') {
+        movimiento = await MovimientoInventario.create(
+          {
+            almacen_id: almacenOrigen.id,
+            producto_id: producto.id,
+            tipo: 'ajuste_positivo',
+            cantidad,
+            costo_unitario_mxn: costoD,
+            comentario: data.comentario ?? null,
+            usuario_id: userId
+          },
+          { transaction }
+        )
+        await sumarExistencia(almacenOrigen.id, producto.id, cantidad, transaction, costoD)
+      } else if (data.tipo === 'ajuste_negativo') {
+        movimiento = await descontarExistenciaEnTx(transaction, {
+          almacen: almacenOrigen,
+          producto,
+          cantidad,
+          tipo: 'ajuste_negativo',
+          usuarioId: userId,
+          comentario: data.comentario ?? null,
+          centroCostoId: null
+        })
+      } else {
+        // traspaso: salida en origen + entrada en destino al costo de la salida
+        const salida = await descontarExistenciaEnTx(transaction, {
+          almacen: almacenOrigen,
+          producto,
+          cantidad,
+          tipo: 'salida',
+          usuarioId: userId,
+          comentario: data.comentario ?? null,
+          centroCostoId: null
+        })
+        movimiento = await MovimientoInventario.create(
+          {
+            almacen_id: almacenDestino.id,
+            producto_id: producto.id,
+            tipo: 'entrada',
+            cantidad,
+            costo_unitario_mxn: salida.costo_unitario_mxn,
+            comentario: data.comentario ?? null,
+            usuario_id: userId
+          },
+          { transaction }
+        )
+        await sumarExistencia(
+          almacenDestino.id,
+          producto.id,
+          cantidad,
+          transaction,
+          salida.costo_unitario_mxn != null ? Number(salida.costo_unitario_mxn) : null
+        )
+        movimientoIds.push(salida.id)
+      }
+      movimientoIds.push(movimiento.id)
+    }
+
+    return {
+      tipo: data.tipo,
+      cantidad_detalles: data.detalles.length,
+      movimiento_ids: movimientoIds
     }
   })
 }

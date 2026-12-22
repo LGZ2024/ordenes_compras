@@ -13,6 +13,12 @@
       <div class="view-toolbar">
         <select id="centros-empresa" aria-label="Empresa"></select>
         <input type="search" id="centros-search" placeholder="Buscar centro..." autocomplete="off">
+        <select id="centros-size" class="pag-size" aria-label="Registros por página">
+          <option value="10" selected>10</option>
+          <option value="25">25</option>
+          <option value="50">50</option>
+          <option value="100">100</option>
+        </select>
         <select id="centros-activo">
           <option value="">Todos</option>
           <option value="true">Activos</option>
@@ -39,7 +45,7 @@
 
       <div class="pagination">
         <button type="button" id="centros-prev">Anterior</button>
-        <span id="centros-page">1</span>
+        <span class="pag-info" id="centros-page">Página 1 de 1 · 0 registros</span>
         <button type="button" id="centros-next">Siguiente</button>
       </div>
 

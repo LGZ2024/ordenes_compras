@@ -1,7 +1,11 @@
 ;(function () {
   const state = { page: 1, limit: 10, search: '', activo: '', total: 0 }
   const tbody = document.querySelector('#proveedores-table tbody')
-  const pageLabel = document.getElementById('proveedores-page')
+  document.getElementById('proveedores-size')?.addEventListener('change', (event) => {
+    state.limit = Number(event.target.value)
+    state.page = 1
+    load()
+  })
   const dialog = document.getElementById('proveedor-dialog')
   const form = document.getElementById('proveedor-form')
 
@@ -41,7 +45,14 @@
       state.page = maxPage
       return load()
     }
-    pageLabel.textContent = data.page
+    window.paginacion.actualizar({
+      infoId: 'proveedores-page',
+      prevId: 'proveedores-prev',
+      nextId: 'proveedores-next',
+      page: data.page,
+      total: data.total,
+      limit: state.limit
+    })
     tbody.innerHTML = data.data
       .map(
         (row) => `

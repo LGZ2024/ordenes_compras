@@ -12,6 +12,12 @@
 
       <div class="view-toolbar">
         <input type="search" id="solicitudes-search" placeholder="Buscar folio o descripción..." autocomplete="off">
+        <select id="solicitudes-size" class="pag-size" aria-label="Registros por página">
+          <option value="10" selected>10</option>
+          <option value="25">25</option>
+          <option value="50">50</option>
+          <option value="100">100</option>
+        </select>
         <select id="solicitudes-estado">
           <option value="">Todos los estados</option>
           <option value="pendiente_revision">Pendiente de revisión</option>
@@ -48,7 +54,7 @@
 
       <div class="pagination">
         <button type="button" id="solicitudes-prev">Anterior</button>
-        <span id="solicitudes-page">1</span>
+        <span class="pag-info" id="solicitudes-page">Página 1 de 1 · 0 registros</span>
         <button type="button" id="solicitudes-next">Siguiente</button>
       </div>
 
@@ -172,7 +178,8 @@
                 </select>
               </label>
               <label class="opt" id="solicitud-proveedor-field" style="display: none">Proveedor
-                <select id="solicitud-proveedor"></select>
+                <input type="text" id="solicitud-proveedor" list="solicitud-proveedor-list" placeholder="Escribe para buscar..." autocomplete="off">
+                <datalist id="solicitud-proveedor-list"></datalist>
               </label>
               <label class="opt" id="solicitud-metodo-field" style="display: none">Método de pago
                 <select id="solicitud-metodo">

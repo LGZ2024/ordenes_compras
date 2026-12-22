@@ -31,6 +31,8 @@ import { CentroCosto } from '../../../models/centros_costos.js'
 import { Empresa } from '../../../models/empresas.js'
 import { RegimenFiscal } from '../../../models/regimenes_fiscales.js'
 import { CondicionPago } from '../../../models/condiciones_pago.js'
+import { UnidadMedida } from '../../../models/unidades_medidas.js'
+import { assertCantidadPorUnidad } from '../../../shared/utils/cantidadPorUnidad.js'
 
 const assertRegimenExiste = async (regimenId) => {
   if (regimenId == null) return
@@ -80,7 +82,14 @@ const facturaInclude = [
       {
         model: ConceptoOrdenCompra,
         as: 'conceptoOrden',
-        attributes: ['id', 'descripcion', 'cantidad', 'concepto_cotizacion_id']
+        attributes: ['id', 'descripcion', 'cantidad', 'concepto_cotizacion_id', 'unidad_medida_id'],
+        include: [
+          {
+            model: UnidadMedida,
+            as: 'unidadMedida',
+            attributes: ['permite_decimales']
+          }
+        ]
       }
     ]
   },
@@ -172,12 +181,25 @@ const crearLineasCalculadas = async (orden, lineas, transaction) => {
     throw new ValidationError('Los conceptos deben pertenecer a la orden')
   }
   const porId = new Map(conceptosOrden.map((concepto) => [concepto.id, concepto]))
+  const unidadesPorId = new Map()
+  const unidadIds = [...new Set(conceptosOrden.map((c) => c.unidad_medida_id).filter(Boolean))]
+  if (unidadIds.length) {
+    const unidades = await UnidadMedida.findAll({ where: { id: unidadIds }, transaction })
+    for (const unidad of unidades) unidadesPorId.set(unidad.id, unidad)
+  }
   const [recibidoPorConcepto, comprometidoPorConcepto] = await Promise.all([
     recibidoPorConceptoOrden(ids, transaction),
     comprometidoPorConceptoOrden(ids, transaction)
   ])
   return lineas.map((linea) => {
     const conceptoOrden = porId.get(linea.concepto_orden_id)
+    assertCantidadPorUnidad(
+      {
+        nombre: conceptoOrden.descripcion,
+        unidadMedida: unidadesPorId.get(conceptoOrden.unidad_medida_id) || null
+      },
+      linea.cantidad
+    )
     if (Number(linea.cantidad) > Number(conceptoOrden.cantidad)) {
       throw new ValidationError('La cantidad facturada excede la cantidad ordenada')
     }
@@ -497,6 +519,11 @@ export async function opcionesOrdenes(userId) {
         attributes: ['id', 'descripcion', 'cantidad', 'precio_unitario', 'concepto_cotizacion_id'],
         include: [
           {
+            model: UnidadMedida,
+            as: 'unidadMedida',
+            attributes: ['permite_decimales']
+          },
+          {
             model: ConceptoOrdenImpuesto,
             as: 'impuestosDetalle',
             attributes: [
@@ -542,6 +569,7 @@ export async function opcionesOrdenes(userId) {
         )
       ),
       precio_unitario: Number(concepto.precio_unitario),
+      permite_decimales: concepto.unidadMedida?.permite_decimales !== false,
       distribuciones: distPorCot.get(concepto.concepto_cotizacion_id) || [],
       impuestosDetalle: (concepto.impuestosDetalle || []).map((impuesto) => ({
         id: impuesto.id,

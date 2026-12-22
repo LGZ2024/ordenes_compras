@@ -1159,6 +1159,7 @@ CREATE TABLE `unidades_medida` (
   `codigo` varchar(20) NOT NULL,
   `nombre` varchar(100) NOT NULL,
   `activo` tinyint(1) DEFAULT 1,
+  `permite_decimales` tinyint(1) NOT NULL DEFAULT 1,
   `created_at` datetime DEFAULT NULL,
   `updated_at` datetime DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),

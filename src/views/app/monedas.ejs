@@ -12,6 +12,12 @@
 
       <div class="view-toolbar">
         <input type="search" id="monedas-search" placeholder="Buscar moneda..." autocomplete="off">
+        <select id="monedas-size" class="pag-size" aria-label="Registros por página">
+          <option value="10" selected>10</option>
+          <option value="25">25</option>
+          <option value="50">50</option>
+          <option value="100">100</option>
+        </select>
         <select id="monedas-activo">
           <option value="">Todas</option>
           <option value="true">Activas</option>
@@ -40,7 +46,7 @@
 
       <div class="pagination">
         <button type="button" id="monedas-prev">Anterior</button>
-        <span id="monedas-page">1</span>
+        <span class="pag-info" id="monedas-page">Página 1 de 1 · 0 registros</span>
         <button type="button" id="monedas-next">Siguiente</button>
       </div>
 

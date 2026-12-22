@@ -65,6 +65,6 @@ export async function unidadesOpciones() {
   return UnidadMedida.findAll({
     where: { activo: true },
     order: [['codigo', 'ASC']],
-    attributes: ['id', 'codigo', 'nombre']
+    attributes: ['id', 'codigo', 'nombre', 'permite_decimales']
   })
 }

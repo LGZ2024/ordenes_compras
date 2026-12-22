@@ -1,7 +1,11 @@
 ;(function () {
   const state = { page: 1, limit: 10, search: '', activo: '', total: 0 }
   const tbody = document.querySelector('#condiciones-table tbody')
-  const pageLabel = document.getElementById('condiciones-page')
+  document.getElementById('condiciones-size')?.addEventListener('change', (event) => {
+    state.limit = Number(event.target.value)
+    state.page = 1
+    load()
+  })
   const dialog = document.getElementById('condicion-dialog')
   const form = document.getElementById('condicion-form')
 
@@ -36,7 +40,14 @@
       state.page = maxPage
       return load()
     }
-    pageLabel.textContent = data.page
+    window.paginacion.actualizar({
+      infoId: 'condiciones-page',
+      prevId: 'condiciones-prev',
+      nextId: 'condiciones-next',
+      page: data.page,
+      total: data.total,
+      limit: state.limit
+    })
     tbody.innerHTML = data.data
       .map(
         (row) => `

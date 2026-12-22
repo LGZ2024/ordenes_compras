@@ -10,7 +10,11 @@
     preview: null
   }
   const tbody = document.querySelector('#ordenes-table tbody')
-  const pageLabel = document.getElementById('ordenes-page')
+  document.getElementById('ordenes-size')?.addEventListener('change', (event) => {
+    state.limit = Number(event.target.value)
+    state.page = 1
+    load()
+  })
   const dialog = document.getElementById('orden-dialog')
   const form = document.getElementById('orden-form')
   const detalle = document.getElementById('orden-detalle')
@@ -242,7 +246,14 @@
       state.page = maxPage
       return load()
     }
-    pageLabel.textContent = data.page
+    window.paginacion.actualizar({
+      infoId: 'ordenes-page',
+      prevId: 'ordenes-prev',
+      nextId: 'ordenes-next',
+      page: data.page,
+      total: data.total,
+      limit: state.limit
+    })
     tbody.innerHTML = data.data
       .map(
         (row) => `
@@ -541,6 +552,10 @@
         ${campo('Fecha', escapeHtml(o.fecha_orden || '—'))}
         ${campo('Entrega', escapeHtml(o.fecha_entrega || '—'))}
         ${campo('Moneda', escapeHtml(o.moneda))}
+        ${campo(
+          'Tipo de cambio',
+          Number(o.tipo_cambio_mxn) > 0 ? Number(o.tipo_cambio_mxn).toFixed(4) : '—'
+        )}
         ${campo('Temporada', escapeHtml(o.solicitud?.temporada?.temporada || '—'))}
         ${campo('Método de pago', escapeHtml(metodoPagoLabel))}
         ${campo('Condición de pago', escapeHtml(condicionPagoLabel))}

@@ -1,7 +1,11 @@
 ;(function () {
   const state = { page: 1, limit: 10, search: '', estado: '', total: 0, detalleId: null }
   const tbody = document.querySelector('#solicitudes-table tbody')
-  const pageLabel = document.getElementById('solicitudes-page')
+  document.getElementById('solicitudes-size')?.addEventListener('change', (event) => {
+    state.limit = Number(event.target.value)
+    state.page = 1
+    load()
+  })
   const dialog = document.getElementById('solicitud-dialog')
   const form = document.getElementById('solicitud-form')
   const detalle = document.getElementById('solicitud-detalle')
@@ -54,7 +58,14 @@
       state.page = maxPage
       return load()
     }
-    pageLabel.textContent = data.page
+    window.paginacion.actualizar({
+      infoId: 'solicitudes-page',
+      prevId: 'solicitudes-prev',
+      nextId: 'solicitudes-next',
+      page: data.page,
+      total: data.total,
+      limit: state.limit
+    })
     tbody.innerHTML = data.data
       .map(
         (row) => `
@@ -79,11 +90,17 @@
       .join('')
   }
 
+  let refListSeq = 0
+
   const fillRefOptions = async (row, tipo) => {
-    const select = row.querySelector('[data-con-ref]')
+    const card = row.closest('.concepto-card') || row
+    const input = row.querySelector('[data-con-ref-input]')
+    const list = row.querySelector('datalist[data-con-ref-list]')
     const empresaId = document.getElementById('solicitud-empresa')?.value
     if (!empresaId) {
-      select.innerHTML = '<option value="">Selecciona una empresa primero</option>'
+      window.comboCatalogo.enlazar(input, list, [])
+      input.value = ''
+      input.placeholder = 'Selecciona una empresa primero'
       return
     }
     const endpoint =
@@ -91,19 +108,51 @@
         ? `/api/productos/opciones?empresa_id=${empresaId}`
         : `/api/servicios/opciones?empresa_id=${empresaId}`
     const opciones = await readJson(await window.apiFetch(endpoint))
-    const prev = select.value
-    select.innerHTML =
-      '<option value="">Seleccionar...</option>' +
-      opciones.data
-        .map((item) => {
-          const code = item.sku || item.codigo || ''
-          return `<option value="${item.id}" data-descripcion="${escapeHtml(item.descripcion || '')}" data-nombre="${escapeHtml(item.nombre || '')}">${escapeHtml(code ? `${code} — ${item.nombre}` : item.nombre)}</option>`
-        })
-        .join('')
-    if (prev && [...select.options].some((o) => o.value === prev)) select.value = prev
+    const prevId = window.comboCatalogo.idDe(input)
+    const items = opciones.data.map((item) => {
+      const code = item.sku || item.codigo || ''
+      return {
+        id: item.id,
+        label: code ? `${code} — ${item.nombre}` : item.nombre,
+        descripcion: item.descripcion || '',
+        nombre: item.nombre || '',
+        unidad: item.unidad_medida_id || '',
+        permiteDecimales: item.unidadMedida?.permite_decimales
+      }
+    })
+    window.comboCatalogo.fijar(input, list, items, prevId, (item) => {
+      if (!item) return
+      const desc = (item.descripcion || '').trim() || (item.nombre || '').trim()
+      if (desc) card.querySelector('[data-con-descripcion]').value = desc
+      sincronizarUnidadDesdeProducto(card)
+    })
   }
 
   const getTipoGeneral = () => document.getElementById('solicitud-tipo').value
+
+  const aplicarStepPorUnidadConcepto = (div) => {
+    const unidadOpt = div.querySelector('[data-con-unidad]')?.selectedOptions[0]
+    const cantInput = div.querySelector('[data-con-cantidad]')
+    if (cantInput) {
+      const entera = unidadOpt?.dataset.permiteDecimales === 'false'
+      cantInput.step = entera ? '1' : '0.01'
+      cantInput.min = entera ? '1' : '0.01'
+    }
+  }
+
+  // Si el producto tiene unidad configurada y el renglón aún no tiene, se auto-selecciona;
+  // si no tiene, el usuario la configura ahí mismo en el select de unidad del renglón.
+  const sincronizarUnidadDesdeProducto = (div) => {
+    const unidadSel = div.querySelector('[data-con-unidad]')
+    if (unidadSel && !unidadSel.value) {
+      const itemRef = window.comboCatalogo.resolver(div.querySelector('[data-con-ref-input]'))
+      const unidadId = itemRef?.unidad || ''
+      if (unidadId && [...unidadSel.options].some((o) => o.value === String(unidadId))) {
+        unidadSel.value = String(unidadId)
+      }
+    }
+    aplicarStepPorUnidadConcepto(div)
+  }
 
   const tipoConceptoOptions = () => {
     const tipo = getTipoGeneral()
@@ -139,7 +188,8 @@
         <select data-con-tipo>
           ${tipoConceptoOptions()}
         </select>
-        <select data-con-ref required></select>
+        <input type="text" data-con-ref-input list="sol-ref-list-${++refListSeq}" placeholder="Buscar producto o servicio..." autocomplete="off" required>
+        <datalist data-con-ref-list id="sol-ref-list-${refListSeq}"></datalist>
         <input type="text" data-con-descripcion placeholder="Descripción" value="${escapeHtml(fila.descripcion || '')}" required>
         <input type="number" data-con-cantidad placeholder="Cant." min="0.01" step="0.01" value="${fila.cantidad ?? ''}" required>
         <input type="number" data-con-precio placeholder="${esDirecta ? 'Precio *' : 'Precio est.'}" min="0" step="0.0001" value="${fila.precio_estimado || 0}" ${esDirecta ? 'required' : ''}>
@@ -190,17 +240,17 @@
       fillRefOptions(div, tipoSelect.value).catch((error) => toast(error.message, false))
     })
 
-    div.querySelector('[data-con-ref]').addEventListener('change', (event) => {
-      const opt = event.target.selectedOptions[0]
-      if (!opt?.value) return
-      const desc = (opt.dataset.descripcion || '').trim() || (opt.dataset.nombre || '').trim()
-      if (desc) div.querySelector('[data-con-descripcion]').value = desc
+    div.querySelector('[data-con-unidad]').addEventListener('change', () => {
+      aplicarStepPorUnidadConcepto(div)
     })
 
     Promise.all([
       fillRefOptions(div, tipoSelect.value).then(() => {
         const refId = fila.tipo_concepto === 'servicio' ? fila.servicio_id : fila.producto_id
-        if (refId) div.querySelector('[data-con-ref]').value = String(refId)
+        const refInput = div.querySelector('[data-con-ref-input]')
+        const refList = div.querySelector('datalist[data-con-ref-list]')
+        if (refId) window.comboCatalogo.fijar(refInput, refList, refInput._comboItems || [], refId)
+        sincronizarUnidadDesdeProducto(div)
       }),
       window
         .apiFetch('/api/unidades-medida/opciones')
@@ -209,11 +259,15 @@
           div.querySelector('[data-con-unidad]').innerHTML =
             '<option value="">Sin unidad</option>' +
             opciones.data
-              .map((u) => `<option value="${u.id}">${escapeHtml(u.nombre)}</option>`)
+              .map(
+                (u) =>
+                  `<option value="${u.id}" data-permite-decimales="${u.permite_decimales === false ? 'false' : 'true'}">${escapeHtml(u.nombre)}</option>`
+              )
               .join('')
           if (fila.unidad_medida_id) {
             div.querySelector('[data-con-unidad]').value = String(fila.unidad_medida_id)
           }
+          sincronizarUnidadDesdeProducto(div)
         })
     ]).catch((error) => toast(error.message, false))
   }
@@ -379,14 +433,11 @@
 
   const fillProveedores = async (selectedId) => {
     const opciones = await readJson(await window.apiFetch('/api/proveedores/opciones'))
-    const select = document.getElementById('solicitud-proveedor')
-    select.innerHTML =
-      '<option value="">Seleccionar proveedor...</option>' +
-      opciones.data
-        .map((p) => `<option value="${p.id}">${escapeHtml(p.razon_social)}</option>`)
-        .join('')
-    if (selectedId) select.value = String(selectedId)
-    return select.value
+    const input = document.getElementById('solicitud-proveedor')
+    const list = document.getElementById('solicitud-proveedor-list')
+    const items = opciones.data.map((p) => ({ id: p.id, label: p.razon_social }))
+    window.comboCatalogo.fijar(input, list, items, selectedId || null)
+    return window.comboCatalogo.idDe(input)
   }
 
   const syncFlujoSolicitud = () => {
@@ -543,7 +594,7 @@
     const conceptos = [...document.querySelectorAll('#solicitud-conceptos .accion-fila')].map(
       (row) => {
         const tipo = row.querySelector('[data-con-tipo]').value
-        const refId = Number(row.querySelector('[data-con-ref]').value)
+        const refId = window.comboCatalogo.idDe(row.querySelector('[data-con-ref-input]'))
         const unidad = row.querySelector('[data-con-unidad]').value
         const precio = row.querySelector('[data-con-precio]').value
         return {
@@ -559,8 +610,17 @@
         }
       }
     )
+    if (conceptos.some((c) => !c.producto_id && !c.servicio_id)) {
+      toast('Selecciona un producto o servicio de la lista en cada renglón', false)
+      return
+    }
     const esDirecta = document.getElementById('solicitud-flujo').value === 'directa'
-    const proveedorValor = document.getElementById('solicitud-proveedor').value
+    const proveedorInput = document.getElementById('solicitud-proveedor')
+    const proveedorValor = window.comboCatalogo.idDe(proveedorInput)
+    if (esDirecta && proveedorInput.value.trim() && !proveedorValor) {
+      toast('Selecciona un proveedor de la lista', false)
+      return
+    }
     const payload = {
       empresa_id: Number(document.getElementById('solicitud-empresa').value),
       temporada_id: Number(document.getElementById('solicitud-temporada').value),

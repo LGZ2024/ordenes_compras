@@ -15,6 +15,8 @@ import { HistorialEstado } from '../../../models/historial_estados.js'
 import { parseListQuery } from '../../../shared/utils/listQuery.js'
 import { assertEmpresaAsignada, empresaScope } from '../../../shared/utils/empresaAccess.js'
 import { ConflictError, NotFoundError, ValidationError } from '../../../shared/utils/CustomError.js'
+import { UnidadMedida } from '../../../models/unidades_medidas.js'
+import { assertCantidadPorUnidad } from '../../../shared/utils/cantidadPorUnidad.js'
 
 const writeHistorialRecepcion = (
   entidad,
@@ -273,6 +275,24 @@ const validarLineas = async (orden, lineas, excludeId, transaction) => {
   })
   if (conceptos.length !== new Set(ids).size) {
     throw new ValidationError('Los conceptos deben pertenecer a la orden')
+  }
+  const unidadesPorId = new Map()
+  const unidadIds = [...new Set(conceptos.map((c) => c.unidad_medida_id).filter(Boolean))]
+  if (unidadIds.length) {
+    const unidades = await UnidadMedida.findAll({
+      where: { id: unidadIds },
+      transaction
+    })
+    for (const unidad of unidades) unidadesPorId.set(unidad.id, unidad)
+  }
+  for (const linea of lineas) {
+    const conceptoU = conceptos.find((c) => c.id === linea.concepto_orden_id)
+    const refUnidad = {
+      nombre: conceptoU?.descripcion,
+      unidadMedida: unidadesPorId.get(conceptoU?.unidad_medida_id) || null
+    }
+    assertCantidadPorUnidad(refUnidad, linea.cantidad_recibida)
+    assertCantidadPorUnidad(refUnidad, linea.cantidad_rechazada || 0)
   }
   for (const linea of lineas) {
     const concepto = conceptos.find((c) => c.id === linea.concepto_orden_id)
@@ -593,7 +613,14 @@ export async function recepcionesOpcionesOrdenes(query, userId) {
       {
         model: ConceptoOrdenCompra,
         as: 'conceptos',
-        attributes: ['id', 'descripcion', 'cantidad', 'tipo_concepto', 'producto_id']
+        attributes: ['id', 'descripcion', 'cantidad', 'tipo_concepto', 'producto_id'],
+        include: [
+          {
+            model: UnidadMedida,
+            as: 'unidadMedida',
+            attributes: ['permite_decimales']
+          }
+        ]
       }
     ]
   })

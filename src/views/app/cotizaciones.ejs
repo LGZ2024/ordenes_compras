@@ -12,6 +12,12 @@
 
       <div class="view-toolbar">
         <input type="search" id="cotizaciones-search" placeholder="Buscar número o proveedor..." autocomplete="off">
+        <select id="cotizaciones-size" class="pag-size" aria-label="Registros por página">
+          <option value="10" selected>10</option>
+          <option value="25">25</option>
+          <option value="50">50</option>
+          <option value="100">100</option>
+        </select>
         <select id="cotizaciones-estado">
           <option value="">Todos los estados</option>
           <option value="borrador">Borrador</option>
@@ -43,7 +49,7 @@
 
       <div class="pagination">
         <button type="button" id="cotizaciones-prev">Anterior</button>
-        <span id="cotizaciones-page">1</span>
+        <span class="pag-info" id="cotizaciones-page">Página 1 de 1 · 0 registros</span>
         <button type="button" id="cotizaciones-next">Siguiente</button>
       </div>
 
@@ -167,7 +173,8 @@
                 <select id="cotizacion-solicitud" required></select>
               </label>
               <label class="req">Proveedor
-                <select id="cotizacion-proveedor" required></select>
+                <input type="text" id="cotizacion-proveedor" list="cotizacion-proveedor-list" placeholder="Escribe para buscar..." autocomplete="off" required>
+                <datalist id="cotizacion-proveedor-list"></datalist>
               </label>
             </div>
             <div id="cotizacion-renglones" class="renglones-preview"></div>

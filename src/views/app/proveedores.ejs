@@ -12,6 +12,12 @@
 
       <div class="view-toolbar">
         <input type="search" id="proveedores-search" placeholder="Buscar proveedor..." autocomplete="off">
+        <select id="proveedores-size" class="pag-size" aria-label="Registros por página">
+          <option value="10" selected>10</option>
+          <option value="25">25</option>
+          <option value="50">50</option>
+          <option value="100">100</option>
+        </select>
         <select id="proveedores-activo">
           <option value="">Todos</option>
           <option value="true">Activos</option>
@@ -43,7 +49,7 @@
 
       <div class="pagination">
         <button type="button" id="proveedores-prev">Anterior</button>
-        <span id="proveedores-page">1</span>
+        <span class="pag-info" id="proveedores-page">Página 1 de 1 · 0 registros</span>
         <button type="button" id="proveedores-next">Siguiente</button>
       </div>
 

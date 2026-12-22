@@ -12,6 +12,12 @@
 
       <div class="view-toolbar">
         <input type="search" id="regimenes-search" placeholder="Buscar por código o nombre..." autocomplete="off">
+        <select id="regimenes-size" class="pag-size" aria-label="Registros por página">
+          <option value="10" selected>10</option>
+          <option value="25">25</option>
+          <option value="50">50</option>
+          <option value="100">100</option>
+        </select>
         <select id="regimenes-tipo">
           <option value="">Todos los tipos</option>
           <option value="fisica">Personas físicas</option>
@@ -44,7 +50,7 @@
 
       <div class="pagination">
         <button type="button" id="regimenes-prev">Anterior</button>
-        <span id="regimenes-page">1</span>
+        <span class="pag-info" id="regimenes-page">Página 1 de 1 · 0 registros</span>
         <button type="button" id="regimenes-next">Siguiente</button>
       </div>
 

@@ -15,6 +15,12 @@
           <option value="">Todas las empresas</option>
         </select>
         <input type="number" id="presupuestos-anio" placeholder="Año" min="2000" step="1">
+        <select id="presupuestos-size" class="pag-size" aria-label="Registros por página">
+          <option value="10" selected>10</option>
+          <option value="25">25</option>
+          <option value="50">50</option>
+          <option value="100">100</option>
+        </select>
         <% if ((locals.viewPermisos || []).includes('presupuestos:gestionar')) { %>
           <button type="button" id="presupuestos-nueva">Nuevo presupuesto</button>
         <% } %>
@@ -44,7 +50,7 @@
 
       <div class="pagination">
         <button type="button" id="presupuestos-prev">Anterior</button>
-        <span id="presupuestos-page">1</span>
+        <span class="pag-info" id="presupuestos-page">Página 1 de 1 · 0 registros</span>
         <button type="button" id="presupuestos-next">Siguiente</button>
       </div>
 
