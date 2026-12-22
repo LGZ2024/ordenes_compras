@@ -19,6 +19,20 @@
     }
   }
 
+  // Si el modal se cierra con un toast adentro (éxito/error), se mueve al body
+  // para que siga visible hasta expirar en vez de perderse con el diálogo.
+  document.addEventListener(
+    'close',
+    (event) => {
+      const dialog = event.target
+      if (!(dialog instanceof HTMLDialogElement)) return
+      dialog.querySelectorAll('.toastify').forEach((toast) => {
+        document.body.appendChild(toast)
+      })
+    },
+    true
+  )
+
   const collapseBtn = document.getElementById('btn-collapse')
   const logoutBtn = document.getElementById('btn-logout')
 

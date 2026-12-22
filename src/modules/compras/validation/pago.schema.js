@@ -2,7 +2,6 @@ import { z } from 'zod'
 import { idSchema, requireAtLeastOneKey } from '../../users/validation/common.schema.js'
 import { fechaIsoSchema } from '../../../shared/validation/date.schema.js'
 
-const metodoSchema = z.enum(['transferencia', 'cheque', 'efectivo', 'tarjeta', 'otro'])
 const montoSchema = z.number().positive().max(999999999999.9999)
 
 export const createPagoSchema = z.object({
@@ -16,7 +15,7 @@ export const createPagoSchema = z.object({
     .regex(/^[A-Z]{3}$/)
     .optional(),
   tipo_cambio_mxn: z.number().positive().nullable().optional(),
-  metodo: metodoSchema,
+  metodo_pago_id: idSchema,
   referencia_bancaria: z.string().trim().max(100).nullable().optional()
 })
 
@@ -24,7 +23,7 @@ export const updatePagoSchema = z
   .object({
     fecha_pago: fechaIsoSchema.optional(),
     monto: montoSchema.optional(),
-    metodo: metodoSchema.optional(),
+    metodo_pago_id: idSchema.optional(),
     referencia_bancaria: z.string().trim().max(100).nullable().optional()
   })
   .refine(requireAtLeastOneKey, { message: 'Debe enviar al menos un campo' })

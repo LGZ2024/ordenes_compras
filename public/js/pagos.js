@@ -109,6 +109,7 @@
         <td>${escapeHtml(row.proveedor ? row.proveedor.razon_social : '')}</td>
         <td>${escapeHtml(row.fecha_pago ? new Date(row.fecha_pago).toLocaleDateString('es-MX') : '')}</td>
         <td>${money(row.monto, row.moneda, row.decimales_moneda)}</td>
+        <td>${escapeHtml(row.metodoPago?.nombre || '—')}</td>
         <td>${escapeHtml(ESTADOS[row.estado] || row.estado)}</td>
         <td><button type="button" data-ver="${row.id}">Ver</button></td>
       </tr>`
@@ -138,7 +139,15 @@
   const loadProveedoresMonedas = async () => {
     const provPromise = window.apiFetch('/api/proveedores/opciones')
     const monPromise = window.apiFetch('/api/monedas/opciones')
-    const [proveedores, monedas] = await Promise.all([readJson(provPromise), readJson(monPromise)])
+    const metPromise = window.apiFetch('/api/metodos-pago/opciones')
+    const [proveedores, monedas, metodos] = await Promise.all([
+      provPromise.then(readJson),
+      monPromise.then(readJson),
+      metPromise.then(readJson)
+    ])
+    document.getElementById('pago-metodo').innerHTML =
+      '<option value="">Seleccionar...</option>' +
+      metodos.data.map((m) => `<option value="${m.id}">${escapeHtml(m.nombre)}</option>`).join('')
     document.getElementById('pago-proveedor').innerHTML =
       '<option value="">Seleccionar...</option>' +
       proveedores.data
@@ -156,10 +165,91 @@
     syncTcWrap()
   }
 
+  const campoDetallePago = (etiqueta, valor) =>
+    `<div class="detalle-campo"><span class="etiqueta">${etiqueta}</span><span class="valor">${escapeHtml(valor)}</span></div>`
+
+  const fechaCortaPago = (v) => {
+    if (!v) return '—'
+    const [y, m, d] = String(v).slice(0, 10).split('-')
+    return y && m && d ? `${d}/${m}/${y}` : String(v)
+  }
+
+  const pintarPreviewFactura = (contId, f) => {
+    const cont = document.getElementById(contId)
+    if (!cont) return
+    if (!f) {
+      cont.innerHTML = ''
+      cont.hidden = true
+      return
+    }
+    cont.hidden = false
+    const monedaF = f.moneda || f.ordenCompra?.moneda || 'MXN'
+    const tcF = Number(f.tipo_cambio_mxn ?? f.ordenCompra?.tipo_cambio_mxn)
+    cont.innerHTML =
+      `<div class="detalle-grid">` +
+      campoDetallePago('Factura', `${f.serie || ''}-${f.folio || ''}`) +
+      campoDetallePago('Orden', f.ordenCompra?.folio || '—') +
+      campoDetallePago('Método de pago', f.ordenCompra?.metodoPago?.nombre || '—') +
+      campoDetallePago('Condición de pago', f.ordenCompra?.condicionPago?.nombre || '—') +
+      (f.ordenCompra?.condicionPago?.dias_credito != null
+        ? campoDetallePago('Días de crédito', `${f.ordenCompra.condicionPago.dias_credito} días`)
+        : '') +
+      campoDetallePago(
+        'Régimen fiscal proveedor',
+        f.regimenFiscalEmisor
+          ? `${f.regimenFiscalEmisor.codigo} — ${f.regimenFiscalEmisor.nombre}`
+          : '—'
+      ) +
+      campoDetallePago('Moneda', monedaF) +
+      (monedaF !== 'MXN' && tcF > 0 ? campoDetallePago('Tipo de cambio', tcF.toFixed(4)) : '') +
+      campoDetallePago('Emisión', fechaCortaPago(f.fecha_emision)) +
+      campoDetallePago('Vencimiento', fechaCortaPago(f.fecha_vencimiento)) +
+      campoDetallePago('Total', money(f.total, f.moneda, f.decimales_moneda)) +
+      campoDetallePago('Saldo', money(f.saldo, f.moneda, f.decimales_moneda)) +
+      `</div>`
+  }
+
+  const subirArchivoPago = async (pagoId, file) => {
+    const formData = new FormData()
+    formData.append('archivo', file)
+    return readJson(
+      await window.apiFetch(`/api/pagos/${pagoId}/documentos`, { method: 'POST', body: formData })
+    )
+  }
+
+  const fillFacturasAlta = async () => {
+    pintarPreviewFactura('pago-factura-preview', null)
+    const select = document.getElementById('pago-factura-aplicar')
+    const proveedorId = document.getElementById('pago-proveedor').value
+    const moneda = document.getElementById('pago-moneda').value || 'MXN'
+    if (!proveedorId || !state.empresaId) {
+      select.innerHTML = '<option value="">Selecciona proveedor y moneda primero</option>'
+      return
+    }
+    const data = await readJson(
+      await window.apiFetch(
+        `/api/pagos/facturas-disponibles?empresa_id=${state.empresaId}&proveedor_id=${proveedorId}&moneda=${moneda}`
+      )
+    )
+    state.facturasAlta = data.data
+    select.innerHTML =
+      '<option value="">Sin aplicar todavía</option>' +
+      data.data
+        .map(
+          (f) =>
+            `<option value="${f.id}">${escapeHtml(`${f.serie}-${f.folio}${f.ordenCompra?.folio ? ` — ${f.ordenCompra.folio}` : ''} — saldo ${f.saldo}`)}</option>`
+        )
+        .join('')
+  }
+
   const openCreate = async () => {
     form.reset()
+    document.getElementById('pago-monto').readOnly = false
+    document.getElementById('pago-seleccionado-alta').textContent = 'Sin archivos seleccionados'
+    pintarPreviewFactura('pago-factura-preview', null)
     document.getElementById('pago-fecha').value = new Date().toISOString().slice(0, 10)
     await loadProveedoresMonedas()
+    await fillFacturasAlta().catch(() => {})
     dialog.showModal()
   }
 
@@ -174,12 +264,62 @@
       monto: Number(document.getElementById('pago-monto').value),
       moneda,
       tipo_cambio_mxn: moneda === 'MXN' ? null : tcVal ? Number(tcVal) : null,
-      metodo: document.getElementById('pago-metodo').value,
+      metodo_pago_id: Number(document.getElementById('pago-metodo').value),
       referencia_bancaria: document.getElementById('pago-referencia').value.trim() || null
     }
     try {
-      await readJson(await window.apiFetch('/api/pagos', { method: 'POST', body: payload }))
-      toast('Pago creado')
+      const creada = await readJson(
+        await window.apiFetch('/api/pagos', { method: 'POST', body: payload })
+      )
+      const pagoId = creada.data?.id
+      const facturaAplicarId = document.getElementById('pago-factura-aplicar').value
+      let aplicoCompleto = false
+      if (facturaAplicarId && pagoId) {
+        const montoAplicar =
+          Number(document.getElementById('pago-monto-aplicar').value) || payload.monto
+        try {
+          await readJson(
+            await window.apiFetch(`/api/pagos/${pagoId}/aplicar`, {
+              method: 'POST',
+              body: { factura_id: facturaAplicarId, monto_aplicado: montoAplicar }
+            })
+          )
+          aplicoCompleto =
+            Math.round(Number(montoAplicar) * 100) >= Math.round(Number(payload.monto) * 100)
+        } catch (errorAplicar) {
+          toast(`Pago creado, pero no se aplicó la factura: ${errorAplicar.message}`, false)
+          dialog.close()
+          await load()
+          await pintarDetalle(pagoId)
+          return
+        }
+      }
+      // Comprobantes capturados en el alta: se suben al crear, en un solo paso
+      const archivosAlta = [...(document.getElementById('pago-archivo-alta')?.files || [])]
+      if (pagoId && archivosAlta.length) {
+        const fallidos = []
+        for (const archivo of archivosAlta) {
+          try {
+            await subirArchivoPago(pagoId, archivo)
+          } catch {
+            fallidos.push(archivo.name)
+          }
+        }
+        if (fallidos.length) {
+          toast(`Pago creado, pero no se adjuntaron: ${fallidos.join(', ')}`, false)
+          dialog.close()
+          await load()
+          await pintarDetalle(pagoId)
+          return
+        }
+      }
+      // Con la factura aplicada al 100% ya no hay paso de borrador: se procesa directo
+      if (aplicoCompleto && pagoId) {
+        await readJson(await window.apiFetch(`/api/pagos/${pagoId}/procesar`, { method: 'POST' }))
+        toast('Pago procesado')
+      } else {
+        toast('Pago creado')
+      }
       dialog.close()
       await load()
     } catch (error) {
@@ -188,6 +328,12 @@
   })
 
   document.getElementById('pago-moneda').addEventListener('change', syncTcWrap)
+  document
+    .getElementById('pago-moneda')
+    ?.addEventListener('change', () => fillFacturasAlta().catch(() => {}))
+  document
+    .getElementById('pago-proveedor')
+    ?.addEventListener('change', () => fillFacturasAlta().catch(() => {}))
   document.getElementById('pago-cancelar').addEventListener('click', () => dialog.close())
   document.getElementById('pagos-nuevo').addEventListener('click', () => {
     if (!state.empresaId) {
@@ -203,17 +349,29 @@
     state.detalle = r
     document.getElementById('pago-detalle-folio').textContent =
       `${r.folio} — ${ESTADOS[r.estado] || r.estado}`
-    const campo = (etiqueta, valor) => `<p><strong>${etiqueta}:</strong> ${escapeHtml(valor)}</p>`
     document.getElementById('pago-detalle-info').innerHTML =
-      campo('Proveedor', r.proveedor ? r.proveedor.razon_social : '—') +
-      campo('Fecha', r.fecha_pago ? new Date(r.fecha_pago).toLocaleDateString('es-MX') : '—') +
-      campo('Monto', money(r.monto, r.moneda, r.decimales_moneda)) +
-      campo('Método', r.metodo) +
-      campo('Referencia', r.referencia_bancaria || '—') +
-      campo('Saldo por aplicar', money(r.saldo_por_aplicar, r.moneda, r.decimales_moneda)) +
-      campo('Creado por', r.creadoPor ? r.creadoPor.nombre_completo : '—') +
-      (r.procesadoPor ? campo('Procesado por', r.procesadoPor.nombre_completo) : '') +
-      (r.motivo_cancelacion ? campo('Motivo cancelación', r.motivo_cancelacion) : '')
+      `<div class="detalle-grid">` +
+      campoDetallePago('Proveedor', r.proveedor ? r.proveedor.razon_social : '—') +
+      campoDetallePago(
+        'Fecha',
+        r.fecha_pago ? new Date(r.fecha_pago).toLocaleDateString('es-MX') : '—'
+      ) +
+      campoDetallePago('Monto', money(r.monto, r.moneda, r.decimales_moneda)) +
+      campoDetallePago('Moneda', r.moneda || '—') +
+      campoDetallePago(
+        'Tipo de cambio',
+        Number(r.tipo_cambio_mxn) > 0 ? Number(r.tipo_cambio_mxn).toFixed(4) : '—'
+      ) +
+      campoDetallePago('Método', r.metodoPago?.nombre || '—') +
+      campoDetallePago('Referencia', r.referencia_bancaria || '—') +
+      campoDetallePago(
+        'Saldo por aplicar',
+        money(r.saldo_por_aplicar, r.moneda, r.decimales_moneda)
+      ) +
+      campoDetallePago('Creado por', r.creadoPor ? r.creadoPor.nombre_completo : '—') +
+      (r.procesadoPor ? campoDetallePago('Procesado por', r.procesadoPor.nombre_completo) : '') +
+      (r.motivo_cancelacion ? campoDetallePago('Motivo cancelación', r.motivo_cancelacion) : '') +
+      `</div>`
 
     const esBorrador = r.estado === 'borrador'
     document.querySelector('#pago-aplicaciones-tabla tbody').innerHTML = (r.aplicaciones || [])
@@ -221,6 +379,8 @@
         (a) => `
       <tr>
         <td>${escapeHtml(a.factura ? `${a.factura.serie}-${a.factura.folio}` : '—')}</td>
+        <td>${escapeHtml(a.factura?.ordenCompra?.folio || '—')}</td>
+        <td>${a.factura ? fechaCortaPago(a.factura.fecha_vencimiento) : '—'}</td>
         <td>${a.factura ? money(a.factura.total, a.factura.moneda, a.factura.decimales_moneda) : '—'}</td>
         <td>${money(a.monto_aplicado, r.moneda, r.decimales_moneda)}</td>
         <td>${esBorrador ? `<button type="button" data-quitar="${a.id}">Quitar</button>` : ''}</td>
@@ -239,7 +399,8 @@
         <span class="adjunto-badge adjunto-badge-${d.tipo}">${escapeHtml(d.tipo.toUpperCase())}</span>
         <span class="adjunto-nombre" title="${escapeHtml(d.nombre_original)}">${escapeHtml(d.nombre_original)}</span>
         <span class="adjunto-fecha">${escapeHtml(d.created_at ? new Date(d.created_at).toLocaleDateString('es-MX') : '')}</span>
-        <a class="adjunto-btn" href="/api/pagos/${r.id}/documentos/${d.id}/descargar" target="_blank" rel="noopener">Descargar</a>
+        <a class="adjunto-btn" href="/api/pagos/${r.id}/documentos/${d.id}/descargar?inline=1" target="_blank" rel="noopener">Ver</a>
+        <a class="adjunto-btn" href="/api/pagos/${r.id}/documentos/${d.id}/descargar?inline=0" target="_blank" rel="noopener">Descargar</a>
         ${esBorrador ? `<button type="button" class="adjunto-btn adjunto-btn-danger" data-quitar-pago-doc="${d.id}">Quitar</button>` : ''}
       </div>`
           )
@@ -250,27 +411,87 @@
     document.getElementById('pago-cancelar-pago').style.display =
       r.estado === 'borrador' || r.estado === 'procesado' ? '' : 'none'
     const aplicarForm = document.getElementById('aplicar-form')
-    aplicarForm.style.display = esBorrador ? '' : 'none'
+    aplicarForm.style.display = esBorrador && Number(r.saldo_por_aplicar) > 0 ? '' : 'none'
     if (esBorrador) await loadDisponibles(r)
     if (!detalle.open) detalle.showModal()
   }
 
   const loadDisponibles = async (pago) => {
+    pintarPreviewFactura('aplicar-factura-preview', null)
     const select = document.getElementById('aplicar-factura')
     const data = await readJson(
       await window.apiFetch(
         `/api/pagos/facturas-disponibles?empresa_id=${pago.empresa_id}&proveedor_id=${pago.proveedor_id}&moneda=${pago.moneda}`
       )
     )
+    const aplicadasIds = new Set(
+      (pago.aplicaciones || []).map((a) => a.factura?.id).filter(Boolean)
+    )
+    state.disponiblesPago = data.data.filter((f) => !aplicadasIds.has(f.id))
     select.innerHTML =
       '<option value="">Seleccionar...</option>' +
-      data.data
+      state.disponiblesPago
         .map(
           (f) =>
-            `<option value="${f.id}">${escapeHtml(`${f.serie}-${f.folio}`)} — saldo ${escapeHtml(String(f.saldo))}</option>`
+            `<option value="${f.id}">${escapeHtml(`${f.serie}-${f.folio}${f.ordenCompra?.folio ? ` — ${f.ordenCompra.folio}` : ''} — saldo ${f.saldo}`)}</option>`
         )
         .join('')
   }
+
+  document.getElementById('pago-factura-aplicar')?.addEventListener('change', (event) => {
+    const f = (state.facturasAlta || []).find((x) => String(x.id) === event.target.value)
+    pintarPreviewFactura('pago-factura-preview', f || null)
+    // Método sugerido: el de la orden (editable: es el instrumento real del pago)
+    const metodoOrdenId = f?.ordenCompra?.metodo_pago_id
+    const metodoSel = document.getElementById('pago-metodo')
+    if (
+      metodoOrdenId &&
+      metodoSel &&
+      [...metodoSel.options].some((o) => o.value === String(metodoOrdenId))
+    ) {
+      metodoSel.value = String(metodoOrdenId)
+    }
+    const montoPagoInput = document.getElementById('pago-monto')
+    const montoAplicarInput = document.getElementById('pago-monto-aplicar')
+    if (f) {
+      const saldo = Number(f.saldo) || 0
+      const montoPago = Number(montoPagoInput.value)
+      if (!montoAplicarInput.value) {
+        const sugerido = montoPago > 0 ? Math.min(montoPago, saldo) : saldo
+        montoAplicarInput.value = sugerido ? String(sugerido) : ''
+      }
+      if (montoAplicarInput.value) montoPagoInput.value = montoAplicarInput.value
+      montoPagoInput.readOnly = true
+    } else {
+      montoPagoInput.readOnly = false
+    }
+  })
+  document.getElementById('pago-monto-aplicar')?.addEventListener('input', (event) => {
+    if (document.getElementById('pago-factura-aplicar')?.value) {
+      document.getElementById('pago-monto').value = event.target.value
+    }
+  })
+  document.getElementById('pago-monto')?.addEventListener('input', (event) => {
+    const facSel = document.getElementById('pago-factura-aplicar')
+    const montoAplicarInput = document.getElementById('pago-monto-aplicar')
+    if (!facSel?.value || montoAplicarInput.value) return
+    const f = (state.facturasAlta || []).find((x) => String(x.id) === facSel.value)
+    if (!f) return
+    const monto = Number(event.target.value)
+    montoAplicarInput.value = String(
+      monto > 0 ? Math.min(monto, Number(f.saldo) || 0) : Number(f.saldo) || 0
+    )
+  })
+  document.getElementById('aplicar-factura')?.addEventListener('change', (event) => {
+    const f = (state.disponiblesPago || []).find((x) => String(x.id) === event.target.value)
+    pintarPreviewFactura('aplicar-factura-preview', f || null)
+    if (f) {
+      const saldoPago = Number(state.detalle?.saldo_por_aplicar) || Number(f.saldo) || 0
+      document.getElementById('aplicar-monto').value = String(
+        Math.min(Number(f.saldo) || 0, saldoPago)
+      )
+    }
+  })
 
   document.getElementById('aplicar-form').addEventListener('submit', async (event) => {
     event.preventDefault()
@@ -319,6 +540,15 @@
     })
   }
   setupDropzonePago()
+
+  document.getElementById('pago-archivo-alta')?.addEventListener('change', (event) => {
+    const archivos = [...(event.target.files || [])]
+    document.getElementById('pago-seleccionado-alta').textContent = !archivos.length
+      ? 'Sin archivos seleccionados'
+      : archivos.length === 1
+        ? archivos[0].name
+        : `${archivos.length} archivos seleccionados`
+  })
 
   document.getElementById('pago-subir').addEventListener('click', async () => {
     const id = state.detalle?.id
@@ -441,6 +671,37 @@
       load().catch((error) => toast(error.message, false))
     }
   })
+
+  // Entrada desde Facturas ("Pagar"): precarga proveedor/moneda/monto-saldo y factura a aplicar
+  const pagarFacturaId = new URLSearchParams(window.location.search).get('pagar_factura')
+  if (pagarFacturaId) {
+    ;(async () => {
+      const res = await readJson(await window.apiFetch(`/api/facturas/${pagarFacturaId}`))
+      const f = res.data
+      await openCreate()
+      document.getElementById('pago-proveedor').value = String(f.proveedor_id || '')
+      const monSel = document.getElementById('pago-moneda')
+      if (f.moneda && [...monSel.options].some((o) => o.value === f.moneda)) {
+        monSel.value = f.moneda
+      }
+      syncTcWrap()
+      const metodoSelPre = document.getElementById('pago-metodo')
+      const metodoOrdenIdPre = f.ordenCompra?.metodo_pago_id
+      if (
+        metodoOrdenIdPre &&
+        metodoSelPre &&
+        [...metodoSelPre.options].some((o) => o.value === String(metodoOrdenIdPre))
+      ) {
+        metodoSelPre.value = String(metodoOrdenIdPre)
+      }
+      await fillFacturasAlta()
+      document.getElementById('pago-factura-aplicar').value = f.id
+      pintarPreviewFactura('pago-factura-preview', f)
+      document.getElementById('pago-monto').value = f.saldo ?? ''
+      document.getElementById('pago-monto-aplicar').value = f.saldo ?? ''
+      document.getElementById('pago-monto').readOnly = true
+    })().catch((error) => toast(error.message, false))
+  }
 
   window
     .apiFetch('/api/empresas/opciones')

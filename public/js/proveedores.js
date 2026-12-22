@@ -68,7 +68,7 @@
         )}</td>
         <td>${
           row.anexo_nombre
-            ? `<button type="button" data-anexo-ver="${row.id}" title="Ver/descargar anexo">${escapeHtml(row.anexo_nombre)}</button> <button type="button" data-anexo-subir="${row.id}">Cambiar</button> <button type="button" data-anexo-quitar="${row.id}">Quitar</button>`
+            ? `<button type="button" data-anexo-ver="${row.id}" title="Ver anexo">${escapeHtml(row.anexo_nombre)}</button> <button type="button" data-anexo-descargar="${row.id}">Descargar</button> <button type="button" data-anexo-subir="${row.id}">Cambiar</button> <button type="button" data-anexo-quitar="${row.id}">Quitar</button>`
             : `<button type="button" data-anexo-subir="${row.id}">Subir anexo</button>`
         }</td>
         <td>${row.activo ? 'Sí' : 'No'}</td>
@@ -216,10 +216,16 @@
 
   tbody.addEventListener('click', (event) => {
     const anexoVer = event.target.closest('[data-anexo-ver]')
+    const anexoDescargar = event.target.closest('[data-anexo-descargar]')
     const anexoSubir = event.target.closest('[data-anexo-subir]')
     const anexoQuitar = event.target.closest('[data-anexo-quitar]')
     if (anexoVer) {
-      window.open(`/api/proveedores/${anexoVer.dataset.anexoVer}/anexo/descargar`)
+      window.open(`/api/proveedores/${anexoVer.dataset.anexoVer}/anexo/descargar?inline=1`)
+    }
+    if (anexoDescargar) {
+      window.open(
+        `/api/proveedores/${anexoDescargar.dataset.anexoDescargar}/anexo/descargar?inline=0`
+      )
     }
     if (anexoSubir) {
       anexoProveedorId = Number(anexoSubir.dataset.anexoSubir)

@@ -33,6 +33,7 @@ import { rolesRouter } from '../modules/roles/routes/roles.routes.js'
 import { permisosRouter } from '../modules/roles/routes/permisos.routes.js'
 import { monedasRouter } from '../modules/catalogs/routes/monedas.routes.js'
 import { unidadesRouter } from '../modules/catalogs/routes/unidades.routes.js'
+import { metodosPagoRouter } from '../modules/catalogs/routes/metodosPago.routes.js'
 import { condicionesRouter } from '../modules/catalogs/routes/condiciones.routes.js'
 import { temporadasRouter } from '../modules/catalogs/routes/temporadas.routes.js'
 import { regimenesFiscalesRouter } from '../modules/catalogs/routes/regimenesFiscales.routes.js'
@@ -242,6 +243,7 @@ export const startServer = async (options) => {
   app.use('/api/permisos', permisosRouter)
   app.use('/api/monedas', monedasRouter)
   app.use('/api/unidades-medida', unidadesRouter)
+  app.use('/api/metodos-pago', metodosPagoRouter)
   app.use('/api/condiciones-pago', condicionesRouter)
   app.use('/api/temporadas', temporadasRouter)
   app.use('/api/regimenes-fiscales', regimenesFiscalesRouter)

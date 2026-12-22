@@ -38,7 +38,7 @@ const detailInclude = [
       {
         model: Producto,
         as: 'producto',
-        attributes: ['id', 'sku', 'nombre', 'unidad_medida_id'],
+        attributes: ['id', 'sku', 'nombre', 'unidad_medida_id', 'controla_inventario'],
         include: [
           {
             model: UnidadMedida,

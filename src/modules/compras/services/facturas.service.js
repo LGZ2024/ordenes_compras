@@ -31,6 +31,7 @@ import { CentroCosto } from '../../../models/centros_costos.js'
 import { Empresa } from '../../../models/empresas.js'
 import { RegimenFiscal } from '../../../models/regimenes_fiscales.js'
 import { CondicionPago } from '../../../models/condiciones_pago.js'
+import { MetodoPago } from '../../../models/metodos_pago.js'
 import { UnidadMedida } from '../../../models/unidades_medidas.js'
 import { assertCantidadPorUnidad } from '../../../shared/utils/cantidadPorUnidad.js'
 
@@ -67,7 +68,20 @@ const facturaInclude = [
   {
     model: OrdenCompra,
     as: 'ordenCompra',
-    attributes: ['id', 'folio', 'estado', 'moneda', 'tipo_cambio_mxn', 'facturacion_cerrada_en']
+    attributes: [
+      'id',
+      'folio',
+      'estado',
+      'moneda',
+      'tipo_cambio_mxn',
+      'metodo_pago_id',
+      'condicion_pago_id',
+      'facturacion_cerrada_en'
+    ],
+    include: [
+      { model: CondicionPago, as: 'condicionPago', attributes: ['id', 'nombre', 'dias_credito'] },
+      { model: MetodoPago, as: 'metodoPago', attributes: ['id', 'nombre'] }
+    ]
   },
   {
     model: Usuario,
@@ -478,8 +492,19 @@ export async function opcionesOrdenes(userId) {
       estado: { [Op.in]: ['generada', 'enviada', 'completada'] },
       facturacion_cerrada_en: null
     },
-    attributes: ['id', 'folio', 'estado', 'moneda', 'tipo_cambio_mxn', 'fecha_orden'],
+    attributes: [
+      'id',
+      'folio',
+      'estado',
+      'moneda',
+      'tipo_cambio_mxn',
+      'metodo_pago_id',
+      'condicion_pago_id',
+      'fecha_orden'
+    ],
     include: [
+      { model: CondicionPago, as: 'condicionPago', attributes: ['id', 'nombre', 'dias_credito'] },
+      { model: MetodoPago, as: 'metodoPago', attributes: ['id', 'nombre'] },
       {
         model: SolicitudCompra,
         as: 'solicitud',
@@ -553,6 +578,10 @@ export async function opcionesOrdenes(userId) {
     estado: orden.estado,
     moneda: orden.moneda,
     tipo_cambio_mxn: Number(orden.tipo_cambio_mxn),
+    metodo_pago_id: orden.metodo_pago_id || null,
+    metodo_pago_nombre: orden.metodoPago?.nombre || null,
+    condicion_pago: orden.condicionPago?.nombre || null,
+    condicion_dias_credito: orden.condicionPago?.dias_credito ?? null,
     fecha_orden: orden.fecha_orden,
     solicitud: orden.solicitud,
     proveedor: orden.proveedor,

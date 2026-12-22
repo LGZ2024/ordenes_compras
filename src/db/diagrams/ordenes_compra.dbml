@@ -312,6 +312,14 @@ Table modulos {
   updated_at timestamp
 }
 
+Table metodos_pago {
+  id integer [pk]
+  nombre varchar(100) [not null, unique]
+  activo boolean
+  created_at timestamp
+  updated_at timestamp
+}
+
 Table monedas {
   codigo char(3) [pk]
   nombre varchar(80) [not null]
@@ -389,7 +397,7 @@ Table ordenes_compra {
   decimales_moneda integer
   tipo_cambio_mxn decimal(18,8) [not null]
   condicion_pago_id integer
-  metodo_pago varchar(255) [note: 'enum: transferencia,deposito,contado']
+  metodo_pago_id integer
   fecha_entrega date
   facturacion_cerrada_en timestamp
   facturacion_cerrada_por integer
@@ -426,7 +434,7 @@ Table pagos {
   moneda char(3) [not null]
   decimales_moneda integer
   tipo_cambio_mxn decimal(18,8) [not null]
-  metodo varchar(255) [not null, note: 'enum: transferencia,cheque,efectivo,tarjeta,otro']
+  metodo_pago_id integer [not null]
   referencia_bancaria varchar(100)
   estado varchar(255) [not null, note: 'enum: borrador,procesado,cancelado']
   fecha_procesado timestamp
@@ -619,7 +627,7 @@ Table solicitudes_compra {
   requiere_cotizacion boolean [not null]
   proveedor_id integer
   temporada_id integer
-  metodo_pago varchar(255) [note: 'enum: transferencia,deposito,contado']
+  metodo_pago_id integer
   condicion_pago_id integer
   moneda char(3)
   decimales_moneda integer

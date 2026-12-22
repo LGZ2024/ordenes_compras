@@ -25,7 +25,7 @@ export const ordenDocumentosController = {
       req.params.documentoId,
       req.currentUser.id
     )
-    return enviarDescarga(res, descarga)
+    return enviarDescarga(res, descarga, { inline: req.query.inline !== '0' })
   },
 
   async eliminar(req, res) {

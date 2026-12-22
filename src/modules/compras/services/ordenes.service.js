@@ -13,6 +13,7 @@ import { ConceptoSolicitud } from '../../../models/conceptos_solicituds.js'
 import { ConceptoSolicitudImpuesto } from '../../../models/conceptos_solicitud_impuestos.js'
 import { Temporada } from '../../../models/temporadas.js'
 import { DistribucionCentroCosto } from '../../../models/distribuciones_centro_costo.js'
+import { CentroCosto } from '../../../models/centros_costos.js'
 import { HistorialEstado } from '../../../models/historial_estados.js'
 import { Proveedor } from '../../../models/proveedores.js'
 import { Empresa } from '../../../models/empresas.js'
@@ -31,6 +32,8 @@ import {
   ValidationError
 } from '../../../shared/utils/CustomError.js'
 import { assertCantidadPorUnidad } from '../../../shared/utils/cantidadPorUnidad.js'
+import { MetodoPago } from '../../../models/metodos_pago.js'
+import { assertMetodoPagoActivo } from '../../catalogs/services/metodosPago.service.js'
 import logger from '../../../shared/utils/logger.js'
 import { enviarCorreo } from '../../../emails/index.js'
 import { generarOrdenPdf } from '../../../emails/ordenCompraPdf.js'
@@ -55,13 +58,14 @@ const ordenInclude = [
       'fecha_requerida',
       'fecha_solicitud',
       'temporada_id',
-      'metodo_pago',
+      'metodo_pago_id',
       'condicion_pago_id',
       'requiere_cotizacion'
     ],
     include: [
       { model: Temporada, as: 'temporada', attributes: ['id', 'temporada'] },
-      { model: CondicionPago, as: 'condicionPago', attributes: ['id', 'nombre'] }
+      { model: CondicionPago, as: 'condicionPago', attributes: ['id', 'nombre'] },
+      { model: MetodoPago, as: 'metodoPago', attributes: ['id', 'nombre'] }
     ]
   },
   {
@@ -91,6 +95,11 @@ const ordenInclude = [
   {
     model: CondicionPago,
     as: 'condicionPago',
+    attributes: ['id', 'nombre']
+  },
+  {
+    model: MetodoPago,
+    as: 'metodoPago',
     attributes: ['id', 'nombre']
   },
   {
@@ -198,6 +207,38 @@ export async function getOrden(id, userId, transaction) {
     transaction
   })
   const [conEstatus] = await adjuntarEstatusFactura([orden.toJSON()])
+  // Reparto por centro de costo (vía concepto de cotización → concepto de solicitud)
+  const ccIds = [
+    ...new Set((conEstatus.conceptos || []).map((c) => c.concepto_cotizacion_id).filter(Boolean))
+  ]
+  if (ccIds.length) {
+    const ccs = await ConceptoCotizacion.findAll({
+      where: { id: ccIds },
+      attributes: ['id', 'concepto_solicitud_id'],
+      transaction
+    })
+    const solPorCc = new Map(ccs.map((cc) => [cc.id, cc.concepto_solicitud_id]))
+    const solIds = [...new Set(ccs.map((cc) => cc.concepto_solicitud_id).filter(Boolean))]
+    const dists = solIds.length
+      ? await DistribucionCentroCosto.findAll({
+          where: { concepto_solicitud_id: solIds },
+          include: [
+            { model: CentroCosto, as: 'centroCosto', attributes: ['id', 'clave', 'nombre'] }
+          ],
+          transaction
+        })
+      : []
+    const distPorSol = new Map()
+    for (const d of dists) {
+      const lista = distPorSol.get(d.concepto_solicitud_id) || []
+      lista.push(d.toJSON())
+      distPorSol.set(d.concepto_solicitud_id, lista)
+    }
+    conEstatus.conceptos = (conEstatus.conceptos || []).map((c) => ({
+      ...c,
+      distribuciones: distPorSol.get(solPorCc.get(c.concepto_cotizacion_id)) || []
+    }))
+  }
   return { ...conEstatus, historial }
 }
 
@@ -408,7 +449,8 @@ export async function createOrden(data, userId) {
           decimalesFinal = resuelta.decimales
           tipoCambioFinal = resuelta.tipo_cambio_mxn
         }
-        const metodoFinal = data.metodo_pago ?? solicitud.metodo_pago ?? null
+        const metodoFinal = data.metodo_pago_id ?? solicitud.metodo_pago_id ?? null
+        await assertMetodoPagoActivo(metodoFinal, transaction)
 
         const folio = await nextFolioOrden(transaction)
         const orden = await OrdenCompra.create(
@@ -426,7 +468,7 @@ export async function createOrden(data, userId) {
             decimales_moneda: decimalesFinal,
             tipo_cambio_mxn: tipoCambioFinal,
             condicion_pago_id: condicionFinalId,
-            metodo_pago: metodoFinal,
+            metodo_pago_id: metodoFinal,
             fecha_entrega: data.fecha_entrega ?? null,
             estado: 'borrador',
             elaborado_por: userId
@@ -697,7 +739,7 @@ export async function createOrdenDesdeSolicitudDirecta(data, userId) {
       cotizacion_id: cotizacionInterna.id,
       fecha_orden: data.fecha_orden,
       fecha_entrega: data.fecha_entrega ?? null,
-      metodo_pago: data.metodo_pago,
+      metodo_pago_id: data.metodo_pago_id,
       condicion_pago_id: data.condicion_pago_id,
       moneda: data.moneda,
       conceptos: conceptosCotizacion.map((c) => ({
@@ -707,8 +749,11 @@ export async function createOrdenDesdeSolicitudDirecta(data, userId) {
     },
     userId
   )
-  await OrdenCompra.update({ metodo_pago: data.metodo_pago }, { where: { id: ordenCreada.id } })
-  return { ...ordenCreada, metodo_pago: data.metodo_pago }
+  await OrdenCompra.update(
+    { metodo_pago_id: data.metodo_pago_id },
+    { where: { id: ordenCreada.id } }
+  )
+  return { ...ordenCreada, metodo_pago_id: data.metodo_pago_id }
 }
 
 export async function listOrdenes(query, userId) {
@@ -1214,11 +1259,6 @@ const construirDatosOrden = async (orden) => {
     ? await Usuario.findByPk(orden.elaborado_por, { attributes: ['id', 'nombre_completo'] })
     : null
   const aprobacionAprobada = (orden.aprobaciones || []).find((a) => a.estado === 'aprobada')
-  const etiquetasMetodo = {
-    transferencia: 'Transferencia',
-    deposito: 'Depósito',
-    contado: 'Contado'
-  }
   return {
     folio: orden.folio,
     estado: orden.estado,
@@ -1238,11 +1278,7 @@ const construirDatosOrden = async (orden) => {
     proveedor: orden.proveedor.razon_social,
     proveedorDetalle: orden.proveedor,
     condicion: condicion?.nombre || orden.solicitud?.condicionPago?.nombre || null,
-    metodoPago: orden.metodo_pago
-      ? etiquetasMetodo[orden.metodo_pago] || orden.metodo_pago
-      : orden.solicitud?.metodo_pago
-        ? etiquetasMetodo[orden.solicitud.metodo_pago] || orden.solicitud.metodo_pago
-        : null,
+    metodoPago: orden.metodoPago?.nombre || orden.solicitud?.metodoPago?.nombre || null,
     temporada: orden.solicitud?.temporada?.temporada || null,
     cotizacionNumero: orden.cotizacion?.numero_cotizacion || null,
     cotizacionVigencia: orden.cotizacion?.fecha_vigencia || null,
@@ -1280,7 +1316,7 @@ export async function enviarOrdenProveedor(ordenId, userId) {
   }
   if (
     orden.solicitud?.requiere_cotizacion === false &&
-    (!orden.metodo_pago || !orden.condicion_pago_id || !orden.moneda)
+    (!orden.metodo_pago_id || !orden.condicion_pago_id || !orden.moneda)
   ) {
     throw new ValidationError(
       'La orden directa requiere método de pago, condición de pago y moneda antes de enviarse al proveedor'
@@ -1428,12 +1464,13 @@ export async function ordenesOpcionesSolicitudes(userId) {
       'proveedor_id',
       'fecha_solicitud',
       'temporada_id',
-      'metodo_pago',
+      'metodo_pago_id',
       'condicion_pago_id'
     ],
     include: [
       { model: Temporada, as: 'temporada', attributes: ['id', 'temporada'] },
-      { model: CondicionPago, as: 'condicionPago', attributes: ['id', 'nombre'] }
+      { model: CondicionPago, as: 'condicionPago', attributes: ['id', 'nombre'] },
+      { model: MetodoPago, as: 'metodoPago', attributes: ['id', 'nombre'] }
     ],
     order: [['id', 'DESC']]
   })
@@ -1519,7 +1556,8 @@ export async function ordenesOpcionesSolicitudes(userId) {
       empresa_id: solicitud.empresa_id,
       proveedor: quote.proveedor,
       temporada: solicitud.temporada?.temporada || null,
-      metodo_pago: solicitud.metodo_pago || null,
+      metodo_pago_id: solicitud.metodo_pago_id || null,
+      metodo_pago_nombre: solicitud.metodoPago?.nombre || null,
       condicion_pago: solicitud.condicionPago?.nombre || null,
       fecha: quote.fecha_cotizacion || solicitud.fecha_solicitud,
       cotizacion: {
@@ -1589,7 +1627,8 @@ export async function ordenesOpcionesSolicitudes(userId) {
         empresa_id: s.empresa_id,
         proveedor: proveedorPorId.get(s.proveedor_id) || null,
         temporada: s.temporada?.temporada || null,
-        metodo_pago: s.metodo_pago || null,
+        metodo_pago_id: s.metodo_pago_id || null,
+        metodo_pago_nombre: s.metodoPago?.nombre || null,
         condicion_pago: s.condicionPago?.nombre || null,
         fecha: s.fecha_solicitud,
         moneda: conceptosPorSolicitud.get(s.id)?.[0]?.moneda_estimacion || 'MXN',

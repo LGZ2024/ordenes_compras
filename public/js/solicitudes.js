@@ -432,7 +432,21 @@
   }
 
   const fillProveedores = async (selectedId) => {
-    const opciones = await readJson(await window.apiFetch('/api/proveedores/opciones'))
+    const [opciones, metodosRes] = await Promise.all([
+      window.apiFetch('/api/proveedores/opciones').then(readJson),
+      window
+        .apiFetch('/api/metodos-pago/opciones')
+        .then(readJson)
+        .catch(() => ({ data: [] }))
+    ])
+    const metodoSelect = document.getElementById('solicitud-metodo')
+    if (metodoSelect) {
+      metodoSelect.innerHTML =
+        '<option value="">Seleccionar método...</option>' +
+        metodosRes.data
+          .map((m) => `<option value="${m.id}">${escapeHtml(m.nombre)}</option>`)
+          .join('')
+    }
     const input = document.getElementById('solicitud-proveedor')
     const list = document.getElementById('solicitud-proveedor-list')
     const items = opciones.data.map((p) => ({ id: p.id, label: p.razon_social }))
@@ -580,7 +594,7 @@
     await fillTemporadas(datos.temporada_id || undefined)
     await fillCondiciones(datos.condicion_pago_id || undefined)
     await fillMonedas(datos.moneda || undefined)
-    document.getElementById('solicitud-metodo').value = datos.metodo_pago || ''
+    document.getElementById('solicitud-metodo').value = datos.metodo_pago_id || ''
     await fillProveedores(datos.proveedor_id || undefined)
     await loadCentrosDistribucion(empresaId)
     for (const concepto of datos.conceptos || []) addConceptoRow(concepto)
@@ -627,7 +641,7 @@
       centro_costo_id: conceptos[0]?.distribuciones?.[0]?.centro_costo_id ?? null,
       requiere_cotizacion: !esDirecta,
       proveedor_id: esDirecta && proveedorValor ? Number(proveedorValor) : null,
-      metodo_pago: null,
+      metodo_pago_id: null,
       condicion_pago_id: null,
       moneda: null,
       tipo_cambio_mxn: null,
@@ -680,7 +694,7 @@
       <p><strong>Flujo:</strong> ${sol.data.requiere_cotizacion === false ? 'Directa sin cotización' : 'Con cotización'}</p>
       ${sol.data.proveedor ? `<p><strong>Proveedor:</strong> ${escapeHtml(sol.data.proveedor.razon_social || '')}</p>` : ''}
       <p><strong>Temporada:</strong> ${escapeHtml(sol.data.temporada ? sol.data.temporada.temporada : '—')}</p>
-      ${sol.data.metodo_pago ? `<p><strong>Método de pago:</strong> ${escapeHtml(sol.data.metodo_pago === 'transferencia' ? 'Transferencia' : sol.data.metodo_pago === 'deposito' ? 'Depósito' : 'Contado')}</p>` : ''}
+      ${sol.data.metodoPago ? `<p><strong>Método de pago:</strong> ${escapeHtml(sol.data.metodoPago.nombre || '')}</p>` : ''}
       ${sol.data.condicionPago ? `<p><strong>Condición de pago:</strong> ${escapeHtml(sol.data.condicionPago.nombre || '')}</p>` : ''}
       <p><strong>Fecha:</strong> ${escapeHtml(sol.data.fecha_solicitud)}</p>
       <p><strong>Fecha requerida:</strong> ${escapeHtml(sol.data.fecha_requerida || '—')}</p>

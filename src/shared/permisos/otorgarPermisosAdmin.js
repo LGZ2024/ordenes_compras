@@ -20,6 +20,7 @@ export const CATALOGO_PERMISOS = [
   { permiso: 'almacenes:gestionar', descripcion: 'Gestionar almacenes' },
   { permiso: 'centros_costos:gestionar', descripcion: 'Gestionar centros de costo' },
   { permiso: 'condiciones_pago:gestionar', descripcion: 'Gestionar condiciones de pago' },
+  { permiso: 'metodos_pago:gestionar', descripcion: 'Gestionar métodos de pago' },
   { permiso: 'monedas:gestionar', descripcion: 'Gestionar monedas' },
   { permiso: 'temporadas:gestionar', descripcion: 'Gestionar temporadas' },
   { permiso: 'regimenes:gestionar', descripcion: 'Gestionar regímenes fiscales' },

@@ -4,15 +4,20 @@ import { Pago } from '../../../models/pagos.js'
 import { AplicacionPago } from '../../../models/aplicaciones_pago.js'
 import { PagoDocumento } from '../../../models/pago_documentos.js'
 import { FacturaProveedor } from '../../../models/facturas_proveedor.js'
+import { OrdenCompra } from '../../../models/ordenes_compra.js'
 import { Empresa } from '../../../models/empresas.js'
 import { Proveedor } from '../../../models/proveedores.js'
 import { Usuario } from '../../../models/usuarios.js'
 import { HistorialEstado } from '../../../models/historial_estados.js'
+import { CondicionPago } from '../../../models/condiciones_pago.js'
+import { RegimenFiscal } from '../../../models/regimenes_fiscales.js'
 import { parseListQuery } from '../../../shared/utils/listQuery.js'
 import { toConflict } from '../../../shared/utils/toConflict.js'
 import { assertEmpresaAsignada, empresaScope } from '../../../shared/utils/empresaAccess.js'
 import { ConflictError, NotFoundError, ValidationError } from '../../../shared/utils/CustomError.js'
 import { resolverMonedaYTipoCambio } from '../../catalogs/services/monedas.service.js'
+import { MetodoPago } from '../../../models/metodos_pago.js'
+import { assertMetodoPagoActivo } from '../../catalogs/services/metodosPago.service.js'
 
 const usuarioAttrs = ['id', 'usuario', 'nombre_completo']
 const pagoIncludeBase = [
@@ -20,7 +25,8 @@ const pagoIncludeBase = [
   { model: Proveedor, as: 'proveedor', attributes: ['id', 'razon_social', 'cuenta_bancaria'] },
   { model: Usuario, as: 'procesadoPor', attributes: usuarioAttrs },
   { model: Usuario, as: 'canceladoPor', attributes: usuarioAttrs },
-  { model: Usuario, as: 'creadoPor', attributes: usuarioAttrs }
+  { model: Usuario, as: 'creadoPor', attributes: usuarioAttrs },
+  { model: MetodoPago, as: 'metodoPago', attributes: ['id', 'nombre'] }
 ]
 const pagoInclude = [
   ...pagoIncludeBase,
@@ -37,9 +43,36 @@ const pagoInclude = [
           'folio',
           'total',
           'moneda',
+          'decimales_moneda',
           'estado',
           'fecha_emision',
           'fecha_vencimiento'
+        ],
+        include: [
+          {
+            model: OrdenCompra,
+            as: 'ordenCompra',
+            attributes: [
+              'id',
+              'folio',
+              'metodo_pago_id',
+              'moneda',
+              'tipo_cambio_mxn',
+              'condicion_pago_id'
+            ],
+            include: [
+              {
+                model: CondicionPago,
+                as: 'condicionPago',
+                attributes: ['id', 'nombre', 'dias_credito']
+              }
+            ]
+          },
+          {
+            model: RegimenFiscal,
+            as: 'regimenFiscalEmisor',
+            attributes: ['id', 'codigo', 'nombre']
+          }
         ]
       },
       { model: Usuario, as: 'creador', attributes: usuarioAttrs }
@@ -165,6 +198,7 @@ export async function createPago(data, userId) {
   await assertEmpresaAsignada(data.empresa_id, userId)
   const proveedor = await Proveedor.findByPk(data.proveedor_id)
   if (!proveedor) throw new NotFoundError('Proveedor no encontrado', { id: data.proveedor_id })
+  await assertMetodoPagoActivo(data.metodo_pago_id)
 
   const { tipo_cambio_mxn: tipoCambio, decimales: decimalesMoneda } =
     await resolverMonedaYTipoCambio(data.moneda || 'MXN')
@@ -186,7 +220,7 @@ export async function createPago(data, userId) {
             moneda,
             decimales_moneda: decimalesMoneda,
             tipo_cambio_mxn: tipoCambio,
-            metodo: data.metodo,
+            metodo_pago_id: data.metodo_pago_id,
             referencia_bancaria: data.referencia_bancaria ?? null,
             estado: 'borrador',
             created_by: userId
@@ -216,7 +250,10 @@ export async function updatePago(id, data, userId) {
         throw new ConflictError('El monto no puede ser menor al total aplicado')
       }
     }
-    for (const campo of ['fecha_pago', 'monto', 'metodo', 'referencia_bancaria']) {
+    if (data.metodo_pago_id !== undefined) {
+      await assertMetodoPagoActivo(data.metodo_pago_id, transaction)
+    }
+    for (const campo of ['fecha_pago', 'monto', 'metodo_pago_id', 'referencia_bancaria']) {
       if (data[campo] !== undefined) pago[campo] = data[campo]
     }
     pago.updated_at = new Date()
@@ -346,6 +383,31 @@ export async function listFacturasDisponibles(query, userId) {
     },
     order: [['fecha_vencimiento', 'ASC']],
     include: [
+      {
+        model: OrdenCompra,
+        as: 'ordenCompra',
+        attributes: [
+          'id',
+          'folio',
+          'metodo_pago_id',
+          'moneda',
+          'tipo_cambio_mxn',
+          'condicion_pago_id'
+        ],
+        include: [
+          {
+            model: CondicionPago,
+            as: 'condicionPago',
+            attributes: ['id', 'nombre', 'dias_credito']
+          },
+          { model: MetodoPago, as: 'metodoPago', attributes: ['id', 'nombre'] }
+        ]
+      },
+      {
+        model: RegimenFiscal,
+        as: 'regimenFiscalEmisor',
+        attributes: ['id', 'codigo', 'nombre']
+      },
       {
         model: AplicacionPago,
         as: 'aplicacionesPago',

@@ -36,6 +36,7 @@
               <th>Proveedor</th>
               <th>Fecha</th>
               <th>Monto</th>
+              <th>Método</th>
               <th>Estado</th>
               <th>Acciones</th>
             </tr>
@@ -71,31 +72,57 @@
           </label>
           <label class="req">Método
             <select id="pago-metodo" required>
-              <option value="transferencia">Transferencia</option>
-              <option value="cheque">Cheque</option>
-              <option value="efectivo">Efectivo</option>
-              <option value="tarjeta">Tarjeta</option>
-              <option value="otro">Otro</option>
+              <option value="">Seleccionar método...</option>
             </select>
           </label>
           <label class="opt">Referencia bancaria
             <input type="text" id="pago-referencia" maxlength="100">
           </label>
+          <label class="opt">Factura a aplicar
+            <select id="pago-factura-aplicar">
+              <option value="">Sin aplicar todavía</option>
+            </select>
+          </label>
+          <label class="opt">Monto a aplicar
+            <input type="number" id="pago-monto-aplicar" min="0.0001" step="0.0001" placeholder="Monto del pago">
+          </label>
+          <div id="pago-factura-preview" class="factura-preview" hidden></div>
+          <fieldset>
+            <legend>Comprobantes del pago</legend>
+            <p class="adjuntos-ayuda">Estado de cuenta o imagen/PDF de la transferencia (máx. 10 MB). Se suben al crear el pago.</p>
+            <div id="pago-subir-wrap-alta" class="adjunto-dropzone">
+              <i class="fa fa-cloud-upload" aria-hidden="true"></i>
+              <span class="adjunto-drop-text">PDF, XML o imagen (máx. 10 MB)</span>
+              <label class="adjunto-btn adjunto-elegir" for="pago-archivo-alta">Seleccionar archivos</label>
+              <input type="file" id="pago-archivo-alta" class="adjunto-input-hidden" multiple accept=".pdf,.xml,.png,.jpg,.jpeg,application/pdf,text/xml,application/xml,image/png,image/jpeg">
+              <span class="adjunto-seleccionado" id="pago-seleccionado-alta">Sin archivos seleccionados</span>
+            </div>
+          </fieldset>
           
         </div><div class="dlg-footer">
-            <button type="button" id="pago-cancelar">Cancelar</button>
+            <button class="btn-secundario" type="button" id="pago-cancelar">Cancelar</button>
             <button type="submit">Crear pago</button>
           </div></form>
       </dialog>
 
       <style>
+        #pago-detalle .detalle-grid, #pago-dialog .detalle-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px 18px; }
+        #pago-detalle .detalle-campo, #pago-dialog .detalle-campo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+        #pago-detalle .detalle-campo .etiqueta, #pago-dialog .detalle-campo .etiqueta { font-size: 0.7rem; font-weight: 600; color: #6c757d; text-transform: uppercase; letter-spacing: 0.4px; }
+        #pago-detalle .detalle-campo .valor, #pago-dialog .detalle-campo .valor { font-size: 0.92rem; color: #212529; font-weight: 500; word-break: break-word; }
+        #pago-detalle h4 { margin: 18px 0 8px; font-size: 0.92rem; color: #1a2744; }
+        .factura-preview { margin-top: 10px; background: #f8fafc; border: 1px solid #e6ebf2; border-radius: 10px; padding: 10px 14px; }
+        .factura-preview .detalle-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px 16px; }
+        .factura-preview .detalle-campo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+        .factura-preview .detalle-campo .etiqueta { font-size: 0.7rem; font-weight: 600; color: #6c757d; text-transform: uppercase; letter-spacing: 0.4px; }
+        .factura-preview .detalle-campo .valor { font-size: 0.9rem; color: #1a2744; font-weight: 600; word-break: break-word; }
         #pago-documentos { font-size: 0.88rem; color: #495057; }
         #pago-documentos p { margin: 4px 0; font-size: 0.88rem; }
         #pago-documentos .accion-fila {
           display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px;
         }
-        #pago-subir-wrap { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
-        #pago-subir-wrap input[type="file"] { flex: 1; min-width: 0; }
+        #pago-subir-wrap, #pago-subir-wrap-alta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+        #pago-subir-wrap input[type="file"], #pago-subir-wrap-alta input[type="file"] { flex: 1; min-width: 0; }
       </style>
 
       <dialog id="pago-detalle" class="dlg">
@@ -110,6 +137,8 @@
             <thead>
               <tr>
                 <th>Factura</th>
+                <th>Orden</th>
+                <th>Vencimiento</th>
                 <th>Total factura</th>
                 <th>Aplicado</th>
                 <th></th>
@@ -135,15 +164,16 @@
             <label class="req">Monto a aplicar
               <input type="number" id="aplicar-monto" min="0.0001" step="0.0001" required>
             </label>
+            <div id="aplicar-factura-preview" class="factura-preview" hidden></div>
             <div class="dialog-actions">
               <button type="submit">Aplicar</button>
             </div>
           </form>
         </div>
         <div class="dlg-footer">
-          <button type="button" id="pago-procesar">Procesar pago</button>
-          <button type="button" id="pago-cancelar-pago">Cancelar pago</button>
-          <button type="button" id="pago-cerrar">Cerrar</button>
+          <button class="btn-primario" type="button" id="pago-procesar">Procesar pago</button>
+          <button class="btn-peligro" type="button" id="pago-cancelar-pago">Cancelar pago</button>
+          <button class="btn-secundario" type="button" id="pago-cerrar">Cerrar</button>
         </div>
       </dialog>
     </main>

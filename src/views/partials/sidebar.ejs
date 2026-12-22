@@ -6,7 +6,7 @@
     <% const currentPath = locals.current || '' %>
     <% const permisos = locals.viewPermisos || [] %>
     <% const seccionSistema = ['usuarios:gestionar', 'roles:gestionar', 'permisos:gestionar'] %>
-    <% const seccionCatalogos = ['empresas:gestionar', 'proveedores:gestionar', 'productos:gestionar', 'servicios:gestionar', 'unidades_medida:gestionar', 'almacenes:gestionar', 'centros_costos:gestionar', 'condiciones_pago:gestionar', 'monedas:gestionar', 'temporadas:gestionar', 'regimenes:gestionar'] %>
+    <% const seccionCatalogos = ['empresas:gestionar', 'proveedores:gestionar', 'productos:gestionar', 'servicios:gestionar', 'unidades_medida:gestionar', 'almacenes:gestionar', 'centros_costos:gestionar', 'condiciones_pago:gestionar', 'metodos_pago:gestionar', 'monedas:gestionar', 'temporadas:gestionar', 'regimenes:gestionar'] %>
     <% if (seccionSistema.some((p) => permisos.includes(p))) { %>
       <li class="nav-section">Sistema</li>
     <% } %>
@@ -45,6 +45,9 @@
     <% } %>
     <% if (permisos.includes('condiciones_pago:gestionar')) { %>
       <li<%- currentPath === '/app/condiciones-pago' ? ' class="active"' : '' %>><a href="/app/condiciones-pago" title="Condiciones de pago" aria-label="Condiciones de pago"><i class="fa fa-credit-card" aria-hidden="true"></i><span class="nav-label">Condiciones de pago</span></a></li>
+    <% } %>
+    <% if (permisos.includes('metodos_pago:gestionar')) { %>
+      <li<%- currentPath === '/app/metodos-pago' ? ' class="active"' : '' %>><a href="/app/metodos-pago" title="Métodos de pago" aria-label="Métodos de pago"><i class="fa fa-exchange" aria-hidden="true"></i><span class="nav-label">Métodos de pago</span></a></li>
     <% } %>
     <% if (permisos.includes('monedas:gestionar')) { %>
       <li<%- currentPath === '/app/monedas' ? ' class="active"' : '' %>><a href="/app/monedas" title="Monedas" aria-label="Monedas"><i class="fa fa-money" aria-hidden="true"></i><span class="nav-label">Monedas</span></a></li>

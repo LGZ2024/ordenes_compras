@@ -24,6 +24,8 @@ import { assertEmpresaAsignada, empresaScope } from '../../../shared/utils/empre
 import { toConflict } from '../../../shared/utils/toConflict.js'
 import { ConflictError, NotFoundError, ValidationError } from '../../../shared/utils/CustomError.js'
 import { assertCantidadesPorUnidad } from '../../../shared/utils/cantidadPorUnidad.js'
+import { MetodoPago } from '../../../models/metodos_pago.js'
+import { assertMetodoPagoActivo } from '../../catalogs/services/metodosPago.service.js'
 
 const solicitudInclude = [
   { model: Usuario, as: 'solicitante', attributes: ['id', 'usuario', 'nombre_completo'] },
@@ -31,7 +33,8 @@ const solicitudInclude = [
   { model: CentroCosto, as: 'centroCosto', attributes: ['id', 'clave', 'nombre'] },
   { model: Proveedor, as: 'proveedor', attributes: ['id', 'razon_social'] },
   { model: Temporada, as: 'temporada', attributes: ['id', 'temporada'] },
-  { model: CondicionPago, as: 'condicionPago', attributes: ['id', 'nombre', 'dias_credito'] }
+  { model: CondicionPago, as: 'condicionPago', attributes: ['id', 'nombre', 'dias_credito'] },
+  { model: MetodoPago, as: 'metodoPago', attributes: ['id', 'nombre'] }
 ]
 
 const detailInclude = [
@@ -300,7 +303,8 @@ export async function createSolicitud(data, userId) {
   }
   const requiereCotizacion = data.requiere_cotizacion !== false
   const proveedorId = requiereCotizacion ? null : (data.proveedor_id ?? null)
-  const metodoPago = requiereCotizacion ? null : (data.metodo_pago ?? null)
+  const metodoPago = requiereCotizacion ? null : (data.metodo_pago_id ?? null)
+  if (metodoPago != null) await assertMetodoPagoActivo(metodoPago)
   const condicionPagoId = requiereCotizacion ? null : (data.condicion_pago_id ?? null)
   await assertTemporadaActiva(data.temporada_id)
   let monedaDirecta = null
@@ -333,7 +337,7 @@ export async function createSolicitud(data, userId) {
             centro_costo_id: data.centro_costo_id,
             requiere_cotizacion: requiereCotizacion,
             proveedor_id: proveedorId,
-            metodo_pago: metodoPago,
+            metodo_pago_id: metodoPago,
             condicion_pago_id: condicionPagoId,
             moneda: monedaDirecta,
             decimales_moneda: decimalesDirecta,
@@ -441,7 +445,10 @@ export async function updateSolicitud(id, data, userId) {
   }
   const temporadaId = data.temporada_id ?? solicitud.temporada_id ?? null
   await assertTemporadaActiva(temporadaId)
-  const metodoPago = requiereCotizacion ? null : (data.metodo_pago ?? solicitud.metodo_pago ?? null)
+  const metodoPago = requiereCotizacion
+    ? null
+    : (data.metodo_pago_id ?? solicitud.metodo_pago_id ?? null)
+  if (metodoPago != null) await assertMetodoPagoActivo(metodoPago)
   const condicionPagoId = requiereCotizacion
     ? null
     : (data.condicion_pago_id ?? solicitud.condicion_pago_id ?? null)
@@ -494,7 +501,7 @@ export async function updateSolicitud(id, data, userId) {
     Object.assign(actual, fields)
     actual.requiere_cotizacion = requiereCotizacion
     actual.proveedor_id = proveedorId
-    actual.metodo_pago = metodoPago
+    actual.metodo_pago_id = metodoPago
     actual.condicion_pago_id = condicionPagoId
     actual.moneda = monedaDirecta
     actual.decimales_moneda = decimalesDirecta

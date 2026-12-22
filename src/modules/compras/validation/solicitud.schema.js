@@ -111,7 +111,7 @@ export const createSolicitudSchema = z
     temporada_id: idSchema,
     requiere_cotizacion: z.boolean().optional().default(true),
     proveedor_id: idSchema.nullable().optional(),
-    metodo_pago: z.enum(['transferencia', 'deposito', 'contado']).nullable().optional(),
+    metodo_pago_id: idSchema.nullable().optional(),
     condicion_pago_id: idSchema.nullable().optional(),
     moneda: z
       .string()
@@ -136,7 +136,7 @@ export const updateSolicitudSchema = z
     temporada_id: idSchema.nullable().optional(),
     requiere_cotizacion: z.boolean().optional(),
     proveedor_id: idSchema.nullable().optional(),
-    metodo_pago: z.enum(['transferencia', 'deposito', 'contado']).nullable().optional(),
+    metodo_pago_id: idSchema.nullable().optional(),
     condicion_pago_id: idSchema.nullable().optional(),
     moneda: z
       .string()

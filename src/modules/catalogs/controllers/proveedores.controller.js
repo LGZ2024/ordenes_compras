@@ -55,7 +55,9 @@ export const proveedoresController = {
   },
 
   async descargarAnexo(req, res) {
-    return enviarDescarga(res, await obtenerAnexoProveedor(req.params.id))
+    return enviarDescarga(res, await obtenerAnexoProveedor(req.params.id), {
+      inline: req.query.inline !== '0'
+    })
   },
 
   async eliminarAnexo(req, res) {

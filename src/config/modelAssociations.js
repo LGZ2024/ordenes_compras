@@ -13,6 +13,7 @@ import { Servicio } from '../models/servicios.js'
 import { Almacen } from '../models/almacenes.js'
 import { CentroCosto } from '../models/centros_costos.js'
 import { CondicionPago } from '../models/condiciones_pago.js'
+import { MetodoPago } from '../models/metodos_pago.js'
 import { UnidadMedida } from '../models/unidades_medidas.js'
 import { ProveedorProducto } from '../models/proveedor_productos.js'
 import { ProveedorServicio } from '../models/proveedor_servicios.js'
@@ -123,6 +124,8 @@ export function setupAssociations() {
     foreignKey: 'condicion_pago_id',
     as: 'condicionPago'
   })
+  SolicitudCompra.belongsTo(MetodoPago, { foreignKey: 'metodo_pago_id', as: 'metodoPago' })
+  MetodoPago.hasMany(SolicitudCompra, { foreignKey: 'metodo_pago_id', as: 'solicitudes' })
   SolicitudCompra.hasMany(ConceptoSolicitud, { foreignKey: 'solicitud_id', as: 'conceptos' })
   SolicitudCompra.hasMany(SolicitudAprobacion, { foreignKey: 'solicitud_id', as: 'aprobaciones' })
   ConceptoSolicitud.belongsTo(SolicitudCompra, { foreignKey: 'solicitud_id', as: 'solicitud' })
@@ -209,6 +212,8 @@ export function setupAssociations() {
     foreignKey: 'condicion_pago_id',
     as: 'condicionPago'
   })
+  OrdenCompra.belongsTo(MetodoPago, { foreignKey: 'metodo_pago_id', as: 'metodoPago' })
+  MetodoPago.hasMany(OrdenCompra, { foreignKey: 'metodo_pago_id', as: 'ordenes' })
   OrdenCompra.hasMany(OrdenAprobacion, { foreignKey: 'orden_compra_id', as: 'aprobaciones' })
   OrdenCompra.hasMany(ConceptoOrdenCompra, { foreignKey: 'orden_compra_id', as: 'conceptos' })
 
@@ -351,6 +356,8 @@ export function setupAssociations() {
   })
 
   // Pagos / cuentas por pagar
+  Pago.belongsTo(MetodoPago, { foreignKey: 'metodo_pago_id', as: 'metodoPago' })
+  MetodoPago.hasMany(Pago, { foreignKey: 'metodo_pago_id', as: 'pagos' })
   Pago.belongsTo(Empresa, { foreignKey: 'empresa_id', as: 'empresa' })
   Pago.belongsTo(Proveedor, { foreignKey: 'proveedor_id', as: 'proveedor' })
   Pago.belongsTo(Usuario, { foreignKey: 'procesado_por', as: 'procesadoPor' })

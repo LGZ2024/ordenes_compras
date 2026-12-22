@@ -103,6 +103,23 @@ export async function listMovimientos(query, userId) {
 
   if (scope.vacio) return { rows: [], count: 0, page, limit }
 
+  if (query.search) {
+    const term = `%${query.search}%`
+    const encontrados = await Producto.findAll({
+      where: { [Op.or]: [{ nombre: { [Op.like]: term } }, { sku: { [Op.like]: term } }] },
+      attributes: ['id']
+    })
+    const ids = encontrados.map((p) => p.id)
+    if (where.producto_id !== undefined) {
+      where.producto_id = ids.includes(Number(where.producto_id)) ? where.producto_id : []
+    } else {
+      where.producto_id = ids
+    }
+    if (!ids.length && where.producto_id !== undefined && where.producto_id.length === 0) {
+      return { rows: [], count: 0, page, limit }
+    }
+  }
+
   const { rows, count } = await MovimientoInventario.findAndCountAll({
     where,
     order,

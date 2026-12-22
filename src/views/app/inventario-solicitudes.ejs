@@ -136,18 +136,30 @@
           </fieldset>
           
         </div><div class="dlg-footer">
-            <button type="button" id="solinv-cancelar">Cancelar</button>
+            <button class="btn-secundario" type="button" id="solinv-cancelar">Cancelar</button>
             <button type="submit">Crear solicitud</button>
           </div></form>
       </dialog>
 
-      <dialog id="solinv-detalle" class="dlg"><div class="dlg-header"><h3 id="solinv-detalle-folio"></h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
-        
+      <dialog id="solinv-detalle" class="dlg"><style>
+        #solinv-detalle .detalle-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px 18px; }
+        #solinv-detalle .detalle-campo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+        #solinv-detalle .detalle-campo.full { grid-column: 1 / -1; }
+        #solinv-detalle .detalle-campo .etiqueta { font-size: 0.7rem; font-weight: 600; color: #6c757d; text-transform: uppercase; letter-spacing: 0.4px; }
+        #solinv-detalle .detalle-campo .valor { font-size: 0.92rem; color: #212529; font-weight: 500; word-break: break-word; }
+        #solinv-detalle h4 { margin: 18px 0 8px; font-size: 0.92rem; color: #1a2744; }
+        #solinv-detalle .tabla-scroll { overflow-x: auto; }
+        #solinv-detalle #solinv-historial { list-style: none; margin: 0; padding: 0 0 0 12px; border-left: 2px solid #e3e8f0; color: #495057; font-size: 0.85rem; display: flex; flex-direction: column; gap: 6px; }
+        #solinv-detalle #solinv-historial strong { color: #1a2744; }
+      </style><div class="dlg-header"><h3 id="solinv-detalle-folio"></h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
+
         <div id="solinv-detalle-info"></div>
         <h4>Detalles</h4>
+        <div class="tabla-scroll">
         <table class="data-table" id="solinv-detalle-tabla">
           <thead>
             <tr>
+              <th>SKU</th>
               <th>Producto</th>
               <th>Solicitada</th>
               <th>Surtida</th>
@@ -156,16 +168,17 @@
           </thead>
           <tbody></tbody>
         </table>
+        </div>
         <h4>Historial</h4>
         <ul id="solinv-historial"></ul>
         
       </div><div class="dlg-footer">
-          <button type="button" id="solinv-aprobar">Aprobar</button>
-          <button type="button" id="solinv-rechazar">Rechazar</button>
+          <button class="btn-primario" type="button" id="solinv-aprobar">Aprobar</button>
+          <button class="btn-peligro-outline" type="button" id="solinv-rechazar">Rechazar</button>
           <button type="button" id="solinv-despachar">Despachar</button>
           <button type="button" id="solinv-recibir">Recibir</button>
-          <button type="button" id="solinv-cancelar-sol">Cancelar solicitud</button>
-          <button type="button" id="solinv-cerrar">Cerrar</button>
+          <button class="btn-peligro" type="button" id="solinv-cancelar-sol">Cancelar solicitud</button>
+          <button class="btn-secundario" type="button" id="solinv-cerrar">Cerrar</button>
         </div></dialog>
 
       <dialog id="despacho-dialog" class="dlg"><form id="despacho-form" method="dialog"><div class="dlg-header"><h3>Despachar (surtido)</h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
@@ -174,7 +187,7 @@
           <div id="despacho-filas"></div>
           
         </div><div class="dlg-footer">
-            <button type="button" id="despacho-cancelar">Cancelar</button>
+            <button class="btn-secundario" type="button" id="despacho-cancelar">Cancelar</button>
             <button type="submit">Registrar despacho</button>
           </div></form>
       </dialog>
@@ -185,7 +198,7 @@
           <div id="recepcion-inv-filas"></div>
           
         </div><div class="dlg-footer">
-            <button type="button" id="recepcion-inv-cancelar">Cancelar</button>
+            <button class="btn-secundario" type="button" id="recepcion-inv-cancelar">Cancelar</button>
             <button type="submit">Registrar recepción</button>
           </div></form>
       </dialog>

@@ -27,7 +27,7 @@ export const createOrdenSchema = z.object({
   cotizacion_id: idSchema,
   fecha_orden: fecha,
   fecha_entrega: fecha.nullable().optional(),
-  metodo_pago: z.enum(['transferencia', 'deposito', 'contado']).nullable().optional(),
+  metodo_pago_id: idSchema.nullable().optional(),
   condicion_pago_id: idSchema.nullable().optional(),
   moneda: z
     .string()
@@ -52,7 +52,7 @@ export const createOrdenDirectaSchema = z.object({
   solicitud_id: idSchema,
   fecha_orden: fecha,
   fecha_entrega: fecha.nullable().optional(),
-  metodo_pago: z.enum(['transferencia', 'deposito', 'contado']),
+  metodo_pago_id: idSchema,
   condicion_pago_id: idSchema,
   moneda: z
     .string()

@@ -183,6 +183,12 @@
               <label class="opt">Tipo de cambio
                 <input type="text" id="factura-tc" class="form-control" readonly placeholder="—">
               </label>
+              <label class="opt">Método de pago (orden)
+                <input type="text" id="factura-metodo" class="form-control" readonly placeholder="Se asigna al elegir la orden">
+              </label>
+              <label class="opt">Condición de pago (orden)
+                <input type="text" id="factura-condicion" class="form-control" readonly placeholder="Se asigna al elegir la orden">
+              </label>
               <label class="req"><span>Serie CFDI <span class="help-tip help-tip-start" tabindex="0" aria-label="Ayuda Serie CFDI" data-tip="En el XML: atributo Serie del nodo Comprobante. En el PDF viene impreso antes del folio.">?</span></span>
                 <input type="text" id="factura-serie" class="form-control" required maxlength="20">
               </label>
@@ -245,7 +251,7 @@
           </div>
         </form>
         <div class="dlg-footer">
-          <button type="button" id="factura-cancelar">Cerrar</button>
+          <button class="btn-secundario" type="button" id="factura-cancelar">Cerrar</button>
           <button type="button" id="factura-editar" hidden>Editar</button>
           <button type="button" id="factura-guardar" hidden>Guardar</button>
           <div id="factura-acciones"></div>

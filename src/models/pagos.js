@@ -40,8 +40,8 @@ const modelConfig = {
     type: DataTypes.DECIMAL(18, 8),
     allowNull: false
   },
-  metodo: {
-    type: DataTypes.ENUM('transferencia', 'cheque', 'efectivo', 'tarjeta', 'otro'),
+  metodo_pago_id: {
+    type: DataTypes.INTEGER,
     allowNull: false
   },
   referencia_bancaria: {

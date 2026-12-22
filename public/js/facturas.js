@@ -180,7 +180,7 @@
         <td>${money(f.aplicado, f.moneda, f.decimales_moneda)}</td>
         <td>${money(f.saldo, f.moneda, f.decimales_moneda)}</td>
         <td>${escapeHtml(ESTADOS[f.estado] || f.estado)}</td>
-        <td><button type="button" data-ver="${escapeHtml(f.id)}">Ver</button></td>
+        <td><button type="button" data-ver="${escapeHtml(f.id)}">Ver</button>${canManage && f.estado === 'aprobada' && Number(f.saldo) > 0 ? ` <button type="button" data-pagar="${escapeHtml(f.id)}">Pagar</button>` : ''}</td>
       </tr>`
       )
       .join('')
@@ -438,7 +438,8 @@
         <span class="adjunto-badge adjunto-badge-${d.tipo}">${escapeHtml(d.tipo.toUpperCase())}</span>
         <span class="adjunto-nombre" title="${escapeHtml(d.nombre_original)}">${escapeHtml(d.nombre_original)}</span>
         <span class="adjunto-fecha">${escapeHtml(d.created_at ? new Date(d.created_at).toLocaleDateString('es-MX') : '')}</span>
-        <a class="adjunto-btn" href="/api/facturas/${r.id}/documentos/${d.id}/descargar" target="_blank" rel="noopener">Descargar</a>
+        <a class="adjunto-btn" href="/api/facturas/${r.id}/documentos/${d.id}/descargar?inline=1" target="_blank" rel="noopener">Ver</a>
+        <a class="adjunto-btn" href="/api/facturas/${r.id}/documentos/${d.id}/descargar?inline=0" target="_blank" rel="noopener">Descargar</a>
         ${puedeQuitar ? `<button type="button" class="adjunto-btn adjunto-btn-danger" data-quitar-doc="${d.id}">Quitar</button>` : ''}
       </div>`
       )
@@ -468,6 +469,12 @@
     document.getElementById('factura-moneda').value = r.moneda || ''
     document.getElementById('factura-tc').value =
       Number(r.tipo_cambio_mxn) > 0 ? Number(r.tipo_cambio_mxn).toFixed(4) : ''
+    document.getElementById('factura-metodo').value = r.ordenCompra?.metodoPago?.nombre || ''
+    document.getElementById('factura-condicion').value =
+      (r.ordenCompra?.condicionPago?.nombre || '') +
+      (r.ordenCompra?.condicionPago?.dias_credito != null
+        ? ` · ${r.ordenCompra.condicionPago.dias_credito} días`
+        : '')
 
     const select = document.getElementById('factura-orden')
     select.disabled = true
@@ -515,13 +522,21 @@
       canApprove ||
       (r.created_by != null && currentUserId != null && Number(r.created_by) === currentUserId)
     if (puedeDecidir && r.estado === 'pendiente_revision') {
-      acciones.push('<button type="button" data-factura-action="/aprobar">Aprobar</button>')
-      acciones.push('<button type="button" data-factura-action="/rechazar">Rechazar</button>')
+      acciones.push(
+        '<button type="button" class="btn-primario" data-factura-action="/aprobar">Aprobar</button>'
+      )
+      acciones.push(
+        '<button type="button" class="btn-peligro-outline" data-factura-action="/rechazar">Rechazar</button>'
+      )
     } else if (puedeDecidir && r.estado === 'borrador') {
-      acciones.push('<button type="button" data-factura-action="/aprobar">Aprobar</button>')
+      acciones.push(
+        '<button type="button" class="btn-primario" data-factura-action="/aprobar">Aprobar</button>'
+      )
     }
     if (canManage && ['borrador', 'pendiente_revision', 'rechazada'].includes(r.estado)) {
-      acciones.push('<button type="button" data-factura-action="/cancelar">Cancelar</button>')
+      acciones.push(
+        '<button type="button" class="btn-peligro" data-factura-action="/cancelar">Cancelar</button>'
+      )
     }
     document.getElementById('factura-acciones').innerHTML = acciones.join('')
     renderDocumentos(r)
@@ -613,6 +628,10 @@
     document.getElementById('factura-moneda').value = opcion?.moneda || ''
     const tc = Number(opcion?.tipo_cambio_mxn)
     document.getElementById('factura-tc').value = tc > 0 ? tc.toFixed(4) : ''
+    document.getElementById('factura-metodo').value = opcion?.metodo_pago_nombre || ''
+    document.getElementById('factura-condicion').value =
+      (opcion?.condicion_pago || '') +
+      (opcion?.condicion_dias_credito != null ? ` · ${opcion.condicion_dias_credito} días` : '')
   }
 
   document.getElementById('factura-orden').addEventListener('change', (event) => {
@@ -623,6 +642,11 @@
     aplicarRegimenesDesdeOrden(state.opcion)
   })
   tbody.addEventListener('click', (event) => {
+    const pagarBtn = event.target.closest('[data-pagar]')
+    if (pagarBtn) {
+      window.location.href = `/app/pagos?pagar_factura=${encodeURIComponent(pagarBtn.dataset.pagar)}`
+      return
+    }
     const button = event.target.closest('[data-ver]')
     if (button) {
       state.enviarHabilitado = false

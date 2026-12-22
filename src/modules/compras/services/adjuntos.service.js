@@ -141,11 +141,16 @@ export function crearServicioAdjuntos(config) {
   return { subir, descargar, eliminar }
 }
 
-// Respuesta de descarga: inline (PDF legible en navegador) + nosniff
-export function enviarDescarga(res, { rutaAbsoluta, nombreDescarga, mime }) {
+// Respuesta de descarga: inline (PDF legible en navegador) por defecto;
+// con ?inline=0 se fuerza attachment (descarga). Siempre nosniff.
+export function enviarDescarga(
+  res,
+  { rutaAbsoluta, nombreDescarga, mime },
+  { inline = true } = {}
+) {
   const nombreAscii = nombreDescarga.replace(/[^\x20-\x7E"]/g, '_').replaceAll('"', '')
   res.set('Content-Type', mime)
-  res.set('Content-Disposition', `inline; filename="${nombreAscii}"`)
+  res.set('Content-Disposition', `${inline ? 'inline' : 'attachment'}; filename="${nombreAscii}"`)
   res.set('X-Content-Type-Options', 'nosniff')
   return res.sendFile(rutaAbsoluta)
 }

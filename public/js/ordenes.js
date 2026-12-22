@@ -46,12 +46,6 @@
     rechazada: 'Rechazada'
   }
 
-  const METODO_PAGO_LABEL = {
-    transferencia: 'Transferencia',
-    deposito: 'Depósito',
-    contado: 'Contado'
-  }
-
   const escapeHtml = (value) =>
     String(value ?? '')
       .replaceAll('&', '&amp;')
@@ -98,6 +92,17 @@
   const fillDirectaCampos = async (preferida = {}) => {
     const conds = await readJson(await window.apiFetch('/api/condiciones-pago/opciones'))
     const mons = await readJson(await window.apiFetch('/api/monedas/opciones'))
+    const metodos = await readJson(await window.apiFetch('/api/metodos-pago/opciones'))
+    const metodoSelect = document.getElementById('orden-directa-metodo')
+    if (metodoSelect) {
+      const actualMetodo = metodoSelect.value
+      metodoSelect.innerHTML =
+        '<option value="">Seleccionar método...</option>' +
+        metodos.data.map((m) => `<option value="${m.id}">${escapeHtml(m.nombre)}</option>`).join('')
+      if (actualMetodo && [...metodoSelect.options].some((o) => o.value === actualMetodo)) {
+        metodoSelect.value = actualMetodo
+      }
+    }
     const condSelect = document.getElementById('orden-directa-condicion')
     if (condSelect) {
       condSelect.innerHTML =
@@ -261,6 +266,7 @@
         <td>${escapeHtml(row.folio)}</td>
         <td>${escapeHtml(row.solicitud ? row.solicitud.folio : '')}</td>
         <td>${escapeHtml(row.proveedor ? row.proveedor.razon_social : '')}</td>
+        <td>${escapeHtml(row.metodoPago?.nombre || row.solicitud?.metodoPago?.nombre || '—')}</td>
         <td>${money(row.total, row.moneda, row.decimales_moneda)}</td>
         <td>${escapeHtml(ESTADOS[row.estado] || row.estado)}</td>
         <td>${escapeHtml(ESTADOS_FACTURA[row.factura_estatus] || 'Pendiente de factura')}</td>
@@ -348,9 +354,6 @@
           <label class="req">Método de pago <span class="orden-req">*</span>
             <select id="orden-directa-metodo" required>
               <option value="">Seleccionar método...</option>
-              <option value="transferencia">Transferencia</option>
-              <option value="deposito">Depósito</option>
-              <option value="contado">Contado</option>
             </select>
           </label>
           <label class="req">Condición de pago <span class="orden-req">*</span>
@@ -461,7 +464,7 @@
       return
     }
     const camposDirecta = {
-      metodo_pago: metodo,
+      metodo_pago_id: Number(metodo),
       condicion_pago_id: Number(condicion),
       moneda
     }
@@ -514,7 +517,8 @@
         <span class="adjunto-badge adjunto-badge-${d.tipo}">${escapeHtml(d.tipo.toUpperCase())}</span>
         <span class="adjunto-nombre" title="${escapeHtml(d.nombre_original)}">${escapeHtml(d.nombre_original)}</span>
         <span class="adjunto-fecha">${escapeHtml(d.created_at ? new Date(d.created_at).toLocaleDateString('es-MX') : '')}</span>
-        <a class="adjunto-btn" href="/api/ordenes/${o.id}/documentos/${d.id}/descargar" target="_blank" rel="noopener">Descargar</a>
+        <a class="adjunto-btn" href="/api/ordenes/${o.id}/documentos/${d.id}/descargar?inline=1" target="_blank" rel="noopener">Ver</a>
+        <a class="adjunto-btn" href="/api/ordenes/${o.id}/documentos/${d.id}/descargar?inline=0" target="_blank" rel="noopener">Descargar</a>
         ${puedeQuitar ? `<button type="button" class="adjunto-btn adjunto-btn-danger" data-quitar-ord-doc="${d.id}">Quitar</button>` : ''}
       </div>`
       )
@@ -530,8 +534,7 @@
     document.getElementById('orden-detalle').dataset.ordenId = String(o.id)
     const campo = (etiqueta, valor) =>
       `<div class="detalle-campo"><span class="etiqueta">${etiqueta}</span><span class="valor">${valor}</span></div>`
-    const metodoCodigo = o.metodo_pago || o.solicitud?.metodo_pago
-    const metodoPagoLabel = metodoCodigo ? METODO_PAGO_LABEL[metodoCodigo] || metodoCodigo : '—'
+    const metodoPagoLabel = o.metodoPago?.nombre || o.solicitud?.metodoPago?.nombre || '—'
     const condicionPagoLabel =
       o.condicionPago?.nombre ||
       o.solicitud?.condicionPago?.nombre ||
@@ -578,6 +581,33 @@
       </tr>`
       )
       .join('')
+    const filasRepartoOrd = []
+    const porCentroOrd = new Map()
+    for (const c of o.conceptos || []) {
+      for (const d of c.distribuciones || []) {
+        const monto = round4Preview((Number(c.total) * Number(d.porcentaje || 0)) / 100)
+        const centroLabel = d.centroCosto
+          ? `${d.centroCosto.clave} — ${d.centroCosto.nombre}`
+          : `Centro #${d.centro_costo_id}`
+        filasRepartoOrd.push({
+          descripcion: c.descripcion,
+          centroLabel,
+          porcentaje: d.porcentaje,
+          monto
+        })
+        porCentroOrd.set(centroLabel, round4Preview((porCentroOrd.get(centroLabel) || 0) + monto))
+      }
+    }
+    document.getElementById('detalle-ord-reparto').innerHTML = filasRepartoOrd.length
+      ? `<div class="tabla-scroll"><table class="data-table"><thead><tr><th>Concepto</th><th>Centro de costo</th><th>%</th><th>Monto</th></tr></thead><tbody>${filasRepartoOrd
+          .map(
+            (r) =>
+              `<tr><td>${escapeHtml(r.descripcion)}</td><td>${escapeHtml(r.centroLabel)}</td><td>${r.porcentaje}%</td><td>${money(r.monto, o.moneda, o.decimales_moneda)}</td></tr>`
+          )
+          .join(
+            ''
+          )}</tbody></table></div><p class="adjuntos-ayuda" style="text-align:right">Reparto por centro: ${[...porCentroOrd.entries()].map(([clave, monto]) => `${escapeHtml(clave)} ${money(monto, o.moneda, o.decimales_moneda)}`).join(' · ')}</p>`
+      : '<p class="adjuntos-ayuda">Sin reparto por centro de costo</p>'
 
     const aprobaciones = o.aprobaciones || []
     document.getElementById('detalle-aprobaciones').innerHTML = aprobaciones

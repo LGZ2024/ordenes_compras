@@ -38,6 +38,7 @@ export function registerViewRoutes(app) {
   viewRoute('/app/almacenes', 'almacenes:gestionar', 'app/almacenes')
   viewRoute('/app/centros-costos', 'centros_costos:gestionar', 'app/centros-costos')
   viewRoute('/app/condiciones-pago', 'condiciones_pago:gestionar', 'app/condiciones-pago')
+  viewRoute('/app/metodos-pago', 'metodos_pago:gestionar', 'app/metodos-pago')
   viewRoute('/app/monedas', 'monedas:gestionar', 'app/monedas')
   viewRoute('/app/temporadas', 'temporadas:gestionar', 'app/temporadas')
   viewRoute('/app/regimenes-fiscales', 'regimenes:gestionar', 'app/regimenes-fiscales')

@@ -17,7 +17,9 @@
   const movTbody = document.querySelector('#inventario-movimientos-table tbody')
   document.getElementById('inventario-size')?.addEventListener('change', (event) => {
     state.limit = Number(event.target.value)
+    state.movLimit = Number(event.target.value)
     state.page = 1
+    state.movPage = 1
     load()
   })
   const empresaSelect = document.getElementById('inventario-empresa')
@@ -69,6 +71,7 @@
     const params = new URLSearchParams({ page: state.movPage, limit: state.movLimit })
     if (state.empresaId) params.set('empresa_id', state.empresaId)
     if (state.almacenId) params.set('almacen_id', state.almacenId)
+    if (state.search) params.set('search', state.search)
     const data = await readJson(await window.apiFetch(`/api/inventario/movimientos?${params}`))
     movTbody.innerHTML = data.data
       .map(
@@ -107,12 +110,6 @@
     state.movPage += 1
     loadMovimientos().catch((error) => toast(error.message, false))
   })
-  document.getElementById('invmov-size')?.addEventListener('change', (event) => {
-    state.movLimit = Number(event.target.value)
-    state.movPage = 1
-    loadMovimientos().catch((error) => toast(error.message, false))
-  })
-
   const load = async () => {
     const params = new URLSearchParams({
       page: state.page,
@@ -237,10 +234,15 @@
     document.getElementById('salida-titulo').textContent =
       `Salida — ${etiquetaFila(almacenId, productoId)}`
     const centroSelect = document.getElementById('salida-centro')
+    const filaExistencia = (state.filas || []).find(
+      (f) =>
+        String(f.almacen_id) === String(almacenId) && String(f.producto_id) === String(productoId)
+    )
+    const empresaAlmacen = filaExistencia?.almacen?.empresa_id || state.empresaId
     const data = await readJson(
       await window.apiFetch(
-        state.empresaId
-          ? `/api/centros-costos/opciones?empresa_id=${state.empresaId}`
+        empresaAlmacen
+          ? `/api/centros-costos/opciones?empresa_id=${empresaAlmacen}`
           : '/api/centros-costos/opciones'
       )
     )
@@ -405,21 +407,40 @@
     }
   }
 
+  const almacenesMovPorId = new Map()
+
+  const loadCentrosMov = async (empresaId) => {
+    const centroSelect = document.getElementById('mov-centro')
+    if (!empresaId) {
+      centroSelect.innerHTML = '<option value="">Selecciona almacén origen primero</option>'
+      centroSelect.disabled = true
+      return
+    }
+    const data = await readJson(
+      await window.apiFetch(`/api/centros-costos/opciones?empresa_id=${empresaId}`)
+    )
+    const actual = centroSelect.value
+    centroSelect.innerHTML =
+      '<option value="">Seleccionar...</option>' +
+      data.data
+        .map((c) => `<option value="${c.id}">${escapeHtml(`${c.clave} — ${c.nombre}`)}</option>`)
+        .join('')
+    if ([...centroSelect.options].some((o) => o.value === actual)) centroSelect.value = actual
+    centroSelect.disabled = false
+  }
+
   const loadMovimientoOpciones = async () => {
     const fetchJson = async (url) => readJson(await window.apiFetch(url))
-    const [almsEmp, almsAll, centros] = await Promise.all([
+    const [almsEmp, almsAll] = await Promise.all([
       fetchJson(
         state.empresaId
           ? `/api/almacenes/opciones?empresa_id=${state.empresaId}`
           : '/api/almacenes/opciones'
       ),
-      fetchJson('/api/almacenes/opciones'),
-      fetchJson(
-        state.empresaId
-          ? `/api/centros-costos/opciones?empresa_id=${state.empresaId}`
-          : '/api/centros-costos/opciones'
-      )
+      fetchJson('/api/almacenes/opciones')
     ])
+    almacenesMovPorId.clear()
+    for (const a of almsAll.data) almacenesMovPorId.set(Number(a.id), a)
     document.getElementById('mov-origen').innerHTML =
       '<option value="">Seleccionar...</option>' +
       almsEmp.data
@@ -437,11 +458,7 @@
         )
         .join('')
     await loadMovimientoProductos()
-    document.getElementById('mov-centro').innerHTML =
-      '<option value="">Seleccionar...</option>' +
-      centros.data
-        .map((c) => `<option value="${c.id}">${escapeHtml(`${c.clave} — ${c.nombre}`)}</option>`)
-        .join('')
+    await loadCentrosMov(state.empresaId)
   }
 
   const aplicarTipoMov = () => {
@@ -471,13 +488,21 @@
     if (state.almacenId) {
       document.getElementById('mov-origen').value = String(state.almacenId)
     }
+    await loadCentrosMov(
+      almacenesMovPorId.get(Number(document.getElementById('mov-origen').value))?.empresa_id ||
+        state.empresaId
+    ).catch(() => {})
     await loadMovimientoProductos().catch(() => {})
     movDialog.showModal()
   }
 
   document.getElementById('mov-tipo')?.addEventListener('change', aplicarTipoMov)
-  document.getElementById('mov-origen')?.addEventListener('change', () => {
+  document.getElementById('mov-origen')?.addEventListener('change', (event) => {
     loadMovimientoProductos().catch((error) => toast(error.message, false))
+    const almacen = almacenesMovPorId.get(Number(event.target.value))
+    loadCentrosMov(almacen?.empresa_id || state.empresaId).catch((error) =>
+      toast(error.message, false)
+    )
   })
   document.getElementById('mov-agregar-prod')?.addEventListener('click', addMovimientoRow)
   document.getElementById('mov-detalles')?.addEventListener('click', (event) => {

@@ -71,6 +71,15 @@ export const updateUnidadMedidaSchema = createUnidadMedidaSchema
   .partial()
   .refine(requireAtLeastOneKey, { message: 'Debe enviar al menos un campo' })
 
+export const createMetodoPagoSchema = z.object({
+  nombre: z.string().trim().transform(capitalizar).pipe(z.string().min(1).max(100)),
+  activo: z.boolean().optional()
+})
+
+export const updateMetodoPagoSchema = createMetodoPagoSchema
+  .partial()
+  .refine(requireAtLeastOneKey, { message: 'Debe enviar al menos un campo' })
+
 export const createTemporadaSchema = z.object({
   temporada: z.string().trim().min(1).max(20),
   activo: z.boolean().optional()

@@ -201,7 +201,7 @@
           </div>
 
           <div class="dlg-footer">
-            <button type="button" id="recepcion-cancelar">Cancelar</button>
+            <button class="btn-secundario" type="button" id="recepcion-cancelar">Cancelar</button>
             <button type="submit">Guardar</button>
           </div>
         </form>
@@ -237,12 +237,12 @@
 
         <div class="dlg-footer">
           <% if ((locals.viewPermisos || []).includes('ordenes:gestionar')) { %>
-            <button type="button" id="rc-completar" style="display: none">Completar orden</button>
+            <button class="btn-primario" type="button" id="rc-completar" style="display: none">Completar orden</button>
           <% } %>
           <button type="button" id="rc-editar" style="display: none">Editar</button>
-          <button type="button" id="rc-guardar" style="display: none">Guardar</button>
-          <button type="button" id="rc-eliminar" style="display: none">Eliminar</button>
-          <button type="button" id="detalle-rc-cerrar">Cerrar</button>
+          <button class="btn-primario" type="button" id="rc-guardar" style="display: none">Guardar</button>
+          <button class="btn-peligro" type="button" id="rc-eliminar" style="display: none">Eliminar</button>
+          <button class="btn-secundario" type="button" id="detalle-rc-cerrar">Cerrar</button>
         </div>
       </dialog>
     </main>

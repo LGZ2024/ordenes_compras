@@ -40,6 +40,7 @@
               <th>Folio</th>
               <th>Solicitud</th>
               <th>Proveedor</th>
+              <th>Método</th>
               <th>Total</th>
                 <th>Estado</th>
                 <th>Factura</th>
@@ -116,7 +117,7 @@
 
           
         </div><div class="dlg-footer">
-            <button type="button" id="orden-cancelar">Cancelar</button>
+            <button class="btn-secundario" type="button" id="orden-cancelar">Cancelar</button>
             <button type="submit">Guardar</button>
           </div></form>
       </dialog>
@@ -209,7 +210,7 @@
         </style>
         <div class="dlg-header">
           <h3 id="detalle-ord-folio"></h3>
-          <button type="button" class="dlg-close" id="detalle-ord-cerrar" aria-label="Cerrar">&times;</button>
+          <button type="button" class="dlg-close btn-secundario" id="detalle-ord-cerrar" aria-label="Cerrar">&times;</button>
         </div>
         <div class="dlg-body">
           <div id="detalle-ord-info"></div>
@@ -230,6 +231,9 @@
               <tbody></tbody>
             </table>
           </div>
+
+          <h4>Reparto por centro de costo</h4>
+          <div id="detalle-ord-reparto"></div>
 
           <div id="aprobaciones-seccion">
             <h4>Aprobaciones</h4>
@@ -266,14 +270,14 @@
           <% if ((locals.viewPermisos || []).includes('recepciones:gestionar')) { %>
             <button type="button" id="ord-recepcion" style="display: none">Registrar recepcion</button>
           <% } %>
-          <button type="button" id="ord-enviar-proveedor" style="display: none">Enviar al proveedor</button>
+          <button class="btn-primario" type="button" id="ord-enviar-proveedor" style="display: none">Enviar al proveedor</button>
           <button type="button" id="ord-descargar-pdf">Descargar PDF</button>
           <% if ((locals.viewPermisos || []).includes('facturas:gestionar')) { %>
-            <button type="button" id="ord-facturar-cerrar" style="display: none" data-facturas-gestione="true">
+            <button class="btn-secundario" type="button" id="ord-facturar-cerrar" style="display: none" data-facturas-gestione="true">
               Cerrar facturación
             </button>
           <% } %>
-          <button type="button" id="ord-cancelar" style="display: none">Cancelar</button>
+          <button class="btn-secundario" type="button" id="ord-cancelar" style="display: none">Cancelar</button>
         </div>
       </dialog>
     </main>

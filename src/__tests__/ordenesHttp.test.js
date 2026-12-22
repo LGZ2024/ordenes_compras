@@ -25,6 +25,7 @@ import { Temporada } from '../models/temporadas.js'
 import { UnidadMedida } from '../models/unidades_medidas.js'
 import { OrdenCompra } from '../models/ordenes_compra.js'
 import { CondicionPago } from '../models/condiciones_pago.js'
+import { MetodoPago } from '../models/metodos_pago.js'
 
 const describeDb = process.env.RUN_DB_TESTS === '1' ? describe : describe.skip
 
@@ -79,6 +80,7 @@ describeDb('ordenes HTTP', () => {
       defaults: { temporada: '2026-2027', activo: true }
     })
     const [cond] = await CondicionPago.findOrCreate({ where: { nombre: 'Ord Cond Términos' } })
+    const metodoEfectivo = await MetodoPago.findOne({ where: { nombre: 'Efectivo' } })
 
     const PERMS = [
       'ordenes:gestionar',
@@ -702,7 +704,7 @@ describeDb('ordenes HTTP', () => {
           centro_costo_id: centro.id,
           requiere_cotizacion: false,
           proveedor_id: proveedor.id,
-          metodo_pago: 'contado',
+          metodo_pago_id: metodoEfectivo.id,
           moneda: 'MXN',
           condicion_pago_id: cond.id,
           tipo: 'material',
@@ -743,7 +745,7 @@ describeDb('ordenes HTTP', () => {
       expect(opcionDirecta).toBeTruthy()
       expect(opcionDirecta.es_directa).toBe(true)
       expect(opcionDirecta.temporada).toBe('2026-2027')
-      expect(opcionDirecta.metodo_pago).toBe('contado')
+      expect(opcionDirecta.metodo_pago_nombre).toBe('Efectivo')
       expect(opcionDirecta.condicion_pago).toBeTruthy()
       expect(opcionDirecta.conceptos[0].impuestosDetalle).toHaveLength(1)
       const ordenDirectaRes = await fetch(`${base}/api/ordenes/desde-solicitud`, {
@@ -752,7 +754,7 @@ describeDb('ordenes HTTP', () => {
         body: JSON.stringify({
           solicitud_id: solDirectaId,
           fecha_orden: '2026-12-12',
-          metodo_pago: 'contado',
+          metodo_pago_id: metodoEfectivo.id,
           condicion_pago_id: cond.id,
           moneda: 'MXN'
         })
@@ -762,21 +764,24 @@ describeDb('ordenes HTTP', () => {
       expect(ordenDirecta.cotizacion_id).toBeTruthy()
       expect(Number(ordenDirecta.total)).toBe(232)
       expect(ordenDirecta.condicion_pago_id).toBe(cond.id)
-      expect(ordenDirecta.metodo_pago).toBe('contado')
+      expect(Number(ordenDirecta.metodo_pago_id)).toBe(metodoEfectivo.id)
       const aprobarOrdenDirecta = await fetch(
         `${base}/api/ordenes/${ordenDirecta.id}/aprobaciones/1/decidir`,
         { method: 'POST', headers: S, body: JSON.stringify({ estado: 'aprobada' }) }
       )
       expect(aprobarOrdenDirecta.status).toBe(200)
       // Gate pre-envío: sin método de pago la orden directa no puede enviarse al proveedor
-      await OrdenCompra.update({ metodo_pago: null }, { where: { id: ordenDirecta.id } })
+      await OrdenCompra.update({ metodo_pago_id: null }, { where: { id: ordenDirecta.id } })
       const gateEnvio = await fetch(`${base}/api/ordenes/${ordenDirecta.id}/enviar-proveedor`, {
         method: 'POST',
         headers: S
       })
       expect(gateEnvio.status).toBe(400)
       expect((await gateEnvio.json()).message).toContain('método de pago')
-      await OrdenCompra.update({ metodo_pago: 'contado' }, { where: { id: ordenDirecta.id } })
+      await OrdenCompra.update(
+        { metodo_pago_id: metodoEfectivo.id },
+        { where: { id: ordenDirecta.id } }
+      )
       expect((await aprobarOrdenDirecta.json()).data.estado).toBe('generada')
       const ordenDirecta2 = await fetch(`${base}/api/ordenes/desde-solicitud`, {
         method: 'POST',
@@ -784,7 +789,7 @@ describeDb('ordenes HTTP', () => {
         body: JSON.stringify({
           solicitud_id: solDirectaId,
           fecha_orden: '2026-12-12',
-          metodo_pago: 'contado',
+          metodo_pago_id: metodoEfectivo.id,
           condicion_pago_id: cond.id,
           moneda: 'MXN'
         })

@@ -1612,20 +1612,90 @@ dialog.dlg .dlg-footer {
 }
 
 dialog.dlg .dlg-footer button {
-  padding: 10px 24px;
-  border-radius: 6px;
+  padding: 9px 20px;
+  border: 1px solid #ced4da;
+  border-radius: 8px;
+  background: #fff;
+  color: #212529;
   font-size: 0.9rem;
   cursor: pointer;
   font-weight: 500;
+  font-family: inherit;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
 }
 
-dialog.dlg .dlg-footer button[type='submit'] {
+dialog.dlg .dlg-footer button:hover {
+  background: #f1f3f5;
+}
+
+dialog.dlg .dlg-footer button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+dialog.dlg .dlg-footer button[type='submit'],
+dialog.dlg .dlg-footer .btn-primario {
   background: #0d6efd;
-  border: 1px solid #0d6efd;
+  border-color: #0d6efd;
   color: #fff;
 }
 
-dialog.dlg .dlg-footer button[type='submit']:hover {
+dialog.dlg .dlg-footer button[type='submit']:hover,
+dialog.dlg .dlg-footer .btn-primario:hover {
+  background: #0b5ed7;
+}
+
+dialog.dlg .dlg-footer .btn-peligro {
+  background: #dc3545;
+  border-color: #dc3545;
+  color: #fff;
+}
+
+dialog.dlg .dlg-footer .btn-peligro:hover {
+  background: #c82333;
+}
+
+dialog.dlg .dlg-footer .btn-peligro-outline {
+  background: #fff;
+  border-color: #dc3545;
+  color: #b02a37;
+}
+
+dialog.dlg .dlg-footer .btn-peligro-outline:hover {
+  background: #fdecec;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+
+.dialog-actions button {
+  padding: 9px 20px;
+  border: 1px solid #ced4da;
+  border-radius: 8px;
+  background: #fff;
+  color: #212529;
+  font-size: 0.9rem;
+  cursor: pointer;
+  font-weight: 500;
+  font-family: inherit;
+}
+
+.dialog-actions button[type='submit'],
+.dialog-actions .btn-primario {
+  background: #0d6efd;
+  border-color: #0d6efd;
+  color: #fff;
+}
+
+.dialog-actions button[type='submit']:hover,
+.dialog-actions .btn-primario:hover {
   background: #0b5ed7;
 }
 

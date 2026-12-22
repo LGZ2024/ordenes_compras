@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <%- include('../partials/head') %>
+</head>
+<body>
+  <%- include('../partials/topbar') %>
+  <div class="app-shell">
+    <%- include('../partials/sidebar') %>
+    <main class="app-content" data-view="metodos-pago-view">
+      <h1>Métodos de pago</h1>
+
+      <div class="view-toolbar">
+        <input type="search" id="metodos-search" placeholder="Buscar método de pago..." autocomplete="off">
+        <select id="metodos-size" class="pag-size" aria-label="Registros por página">
+          <option value="10" selected>10</option>
+          <option value="25">25</option>
+          <option value="50">50</option>
+          <option value="100">100</option>
+        </select>
+        <select id="metodos-activo">
+          <option value="">Todas</option>
+          <option value="true">Activos</option>
+          <option value="false">Inactivos</option>
+        </select>
+        <button type="button" id="metodos-nueva">Nuevo método</button>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table" id="metodos-table">
+          <thead>
+            <tr>
+              <th>Nombre</th>
+              <th>Activo</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <div class="empty-state" aria-hidden="true">Sin registros</div>
+      </div>
+
+      <div class="pagination">
+        <button type="button" id="metodos-prev">Anterior</button>
+        <span class="pag-info" id="metodos-page">Página 1 de 1 · 0 registros</span>
+        <button type="button" id="metodos-next">Siguiente</button>
+      </div>
+
+      <dialog id="metodo-dialog" class="dlg dlg-sm"><form id="metodo-form" method="dialog"><div class="dlg-header"><h3>Método de pago</h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
+          <p class="leyenda-campos">* Campo obligatorio</p>
+          <input type="hidden" id="metodo-id">
+          <label class="req">Nombre
+            <input type="text" id="metodo-nombre" required maxlength="100" placeholder="Transferencia">
+          </label>
+          <label class="checkbox opt"><input type="checkbox" id="metodo-activo" checked> Activo</label>
+
+        </div><div class="dlg-footer">
+            <button class="btn-secundario" type="button" id="metodo-cancelar">Cancelar</button>
+            <button type="submit">Guardar</button>
+          </div></form>
+      </dialog>
+    </main>
+  </div>
+  <%- include('../partials/bottom-scripts') %>
+  <script src="/js/metodos-pago.js"></script>
+</body>
+</html>

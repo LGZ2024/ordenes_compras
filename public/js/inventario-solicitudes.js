@@ -337,8 +337,10 @@
     state.detalle = r
     document.getElementById('solinv-detalle-folio').textContent =
       `${r.folio} — ${ESTADOS[r.estado] || r.estado}`
-    const campo = (etiqueta, valor) => `<p><strong>${etiqueta}:</strong> ${escapeHtml(valor)}</p>`
+    const campo = (etiqueta, valor, full = false) =>
+      `<div class="detalle-campo${full ? ' full' : ''}"><span class="etiqueta">${etiqueta}</span><span class="valor">${escapeHtml(valor)}</span></div>`
     document.getElementById('solinv-detalle-info').innerHTML =
+      `<div class="detalle-grid">` +
       campo('Tipo', TIPOS[r.tipo] || r.tipo) +
       campo(
         'Almacén origen',
@@ -357,15 +359,17 @@
       campo('Decidió', r.decididoPor ? r.decididoPor.nombre_completo : '—') +
       campo('Despachó', r.despachadoPor ? r.despachadoPor.nombre_completo : '—') +
       campo('Recibió', r.recibidoPor ? r.recibidoPor.nombre_completo : '—') +
-      campo('Comentario', r.comentario || '—') +
-      (r.motivo_rechazo ? campo('Motivo rechazo', r.motivo_rechazo) : '') +
-      (r.motivo_cancelacion ? campo('Motivo cancelación', r.motivo_cancelacion) : '')
+      campo('Comentario', r.comentario || '—', true) +
+      (r.motivo_rechazo ? campo('Motivo rechazo', r.motivo_rechazo, true) : '') +
+      (r.motivo_cancelacion ? campo('Motivo cancelación', r.motivo_cancelacion, true) : '') +
+      `</div>`
 
     document.querySelector('#solinv-detalle-tabla tbody').innerHTML = (r.detalles || [])
       .map(
         (d) => `
       <tr>
-        <td>${productoLabel(d.producto || {})}</td>
+        <td>${escapeHtml(d.producto?.sku || '—')}</td>
+        <td>${escapeHtml(d.producto?.nombre || '—')}</td>
         <td>${d.cantidad_solicitada}</td>
         <td>${sumaEtapa(d, 'surtido')}</td>
         <td>${sumaEtapa(d, 'recepcion_traspaso')}</td>

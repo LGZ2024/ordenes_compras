@@ -21,6 +21,7 @@ import { Producto } from '../models/productos.js'
 import { Proveedor } from '../models/proveedores.js'
 import { Temporada } from '../models/temporadas.js'
 import { CondicionPago } from '../models/condiciones_pago.js'
+import { MetodoPago } from '../models/metodos_pago.js'
 import { Moneda } from '../models/monedas.js'
 import { ProveedorProducto } from '../models/proveedor_productos.js'
 
@@ -338,6 +339,10 @@ describeDb('solicitudes HTTP', () => {
         where: { nombre: 'Contado' },
         defaults: { nombre: 'Contado', dias_credito: 0, activo: true }
       })
+      const metodoTransferencia = await MetodoPago.findOne({
+        where: { nombre: 'Transferencia' }
+      })
+      const metodoEfectivo = await MetodoPago.findOne({ where: { nombre: 'Efectivo' } })
       const [monedaUsd] = await Moneda.findOrCreate({
         where: { codigo: 'TSL' },
         defaults: {
@@ -358,7 +363,7 @@ describeDb('solicitudes HTTP', () => {
           descripcion: `Sol E2E directa impuesto ${suffix}`,
           requiere_cotizacion: false,
           proveedor_id: proveedorSol.id,
-          metodo_pago: 'transferencia',
+          metodo_pago_id: metodoTransferencia.id,
           moneda: 'TSL',
           condicion_pago_id: condicionSol.id,
           conceptos: [
@@ -402,7 +407,7 @@ describeDb('solicitudes HTTP', () => {
           descripcion: `Sol E2E directa actualiza precio ${suffix}`,
           requiere_cotizacion: false,
           proveedor_id: proveedorSol.id,
-          metodo_pago: 'contado',
+          metodo_pago_id: metodoEfectivo.id,
           moneda: 'MXN',
           condicion_pago_id: condicionSol.id,
           conceptos: [
@@ -444,7 +449,7 @@ describeDb('solicitudes HTTP', () => {
       })
       expect(directaMinima.status).toBe(201)
       const directaMinimaData = (await directaMinima.json()).data
-      expect(directaMinimaData.metodo_pago).toBeNull()
+      expect(directaMinimaData.metodo_pago_id).toBeNull()
       expect(directaMinimaData.condicion_pago_id).toBeNull()
       expect(directaMinimaData.moneda).toBeNull()
       const centroFlujo = await CentroCosto.create({
@@ -508,7 +513,7 @@ describeDb('solicitudes HTTP', () => {
         body: JSON.stringify({
           requiere_cotizacion: false,
           proveedor_id: proveedorSol.id,
-          metodo_pago: 'transferencia',
+          metodo_pago_id: metodoTransferencia.id,
           condicion_pago_id: condicionSol.id,
           moneda: 'MXN'
         })

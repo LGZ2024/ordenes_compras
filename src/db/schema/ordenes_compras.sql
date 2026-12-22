@@ -548,6 +548,17 @@ CREATE TABLE `modulos` (
   UNIQUE KEY `nombre` (`nombre`)
 ) ENGINE=InnoDB AUTO_INCREMENT=217 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+DROP TABLE IF EXISTS `metodos_pago`;
+CREATE TABLE `metodos_pago` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `nombre` varchar(100) NOT NULL,
+  `activo` tinyint(1) DEFAULT 1,
+  `created_at` datetime DEFAULT NULL,
+  `updated_at` datetime DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `nombre` (`nombre`)
+) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 DROP TABLE IF EXISTS `monedas`;
 CREATE TABLE `monedas` (
   `codigo` char(3) NOT NULL,
@@ -735,7 +746,7 @@ CREATE TABLE `pagos` (
   `moneda` char(3) NOT NULL,
   `decimales_moneda` tinyint(4) DEFAULT NULL,
   `tipo_cambio_mxn` decimal(18,8) NOT NULL,
-  `metodo` enum('transferencia','cheque','efectivo','tarjeta','otro') NOT NULL,
+  `metodo_pago_id` int(11) NOT NULL,
   `referencia_bancaria` varchar(100) DEFAULT NULL,
   `estado` enum('borrador','procesado','cancelado') NOT NULL DEFAULT 'borrador',
   `fecha_procesado` datetime DEFAULT NULL,
@@ -1042,7 +1053,7 @@ CREATE TABLE `solicitudes_compra` (
   `requiere_cotizacion` tinyint(1) NOT NULL DEFAULT 1,
   `proveedor_id` int(11) DEFAULT NULL,
   `temporada_id` int(11) DEFAULT NULL,
-  `metodo_pago` enum('transferencia','deposito','contado') DEFAULT NULL,
+  `metodo_pago_id` int(11) DEFAULT NULL,
   `condicion_pago_id` int(11) DEFAULT NULL,
   `moneda` char(3) DEFAULT NULL,
   `decimales_moneda` tinyint(4) DEFAULT NULL,

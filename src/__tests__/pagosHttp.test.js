@@ -16,6 +16,7 @@ import { Empresa } from '../models/empresas.js'
 import { UsuarioEmpresa } from '../models/usuario_empresas.js'
 import { Proveedor } from '../models/proveedores.js'
 import { Moneda } from '../models/monedas.js'
+import { MetodoPago } from '../models/metodos_pago.js'
 import { Pago } from '../models/pagos.js'
 import { FacturaProveedor } from '../models/facturas_proveedor.js'
 
@@ -47,6 +48,7 @@ describeDb('pagos HTTP', () => {
       monedaUsd.tipo_cambio_mxn = 17.5
       await monedaUsd.save()
     }
+    const metodoTransferencia = await MetodoPago.findOne({ where: { nombre: 'Transferencia' } })
 
     const crearFactura = async ({
       total,
@@ -139,7 +141,7 @@ describeDb('pagos HTTP', () => {
       proveedor_id: proveedor.id,
       fecha_pago: '2026-12-15',
       monto: 100,
-      metodo: 'transferencia',
+      metodo_pago_id: metodoTransferencia.id,
       referencia_bancaria: 'REF-1',
       ...overrides
     })
