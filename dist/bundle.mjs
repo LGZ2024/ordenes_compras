@@ -178,7 +178,7 @@ var x = (y) => {
 	var x = {}; __webpack_require__.d(x, y); return x
 } 
 var y = (x) => (() => (x))
-module.exports = x({ ["DataTypes"]: () => (__WEBPACK_EXTERNAL_MODULE_sequelize__.DataTypes), ["Op"]: () => (__WEBPACK_EXTERNAL_MODULE_sequelize__.Op), ["Sequelize"]: () => (__WEBPACK_EXTERNAL_MODULE_sequelize__.Sequelize) });
+module.exports = x({ ["DataTypes"]: () => (__WEBPACK_EXTERNAL_MODULE_sequelize__.DataTypes), ["Op"]: () => (__WEBPACK_EXTERNAL_MODULE_sequelize__.Op), ["Sequelize"]: () => (__WEBPACK_EXTERNAL_MODULE_sequelize__.Sequelize), ["Transaction"]: () => (__WEBPACK_EXTERNAL_MODULE_sequelize__.Transaction) });
 
 /***/ },
 
@@ -264,7 +264,7 @@ _server_server_mjs__WEBPACK_IMPORTED_MODULE_0__ = __webpack_async_dependencies_r
 
 
 
-const env = "production" || 0;
+const env = process.env.NODE_ENV || 'development';
 const config = {
   ..._deploy_config_mjs__WEBPACK_IMPORTED_MODULE_3__/* ["default"] */ .A.common,
   ..._deploy_config_mjs__WEBPACK_IMPORTED_MODULE_3__/* ["default"] */ .A[env]
@@ -353,7 +353,7 @@ const versionAtLeast = (current, minimum) => {
 const envPath = external_path_["default"].resolve(process.cwd(), '.env');
 const validateNodeVersion = () => {
   const currentVersion = process.version;
-  const isDevelopment = "production" === 'development';
+  const isDevelopment = process.env.NODE_ENV === 'development';
   if (isDevelopment && !versionAtLeast(currentVersion, '21.6.2')) {
     console.warn('⚠️  Advertencia: Desarrollo requiere Node.js v21.6.2, pero se está usando', currentVersion);
     // throw new Error('Desarrollo requiere Node.js v21.6.2')
@@ -366,7 +366,7 @@ const validateNodeVersion = () => {
 
 // Configuración según el entorno
 const getEnvironmentConfig = () => {
-  const isDevelopment = "production" === 'development';
+  const isDevelopment = process.env.NODE_ENV === 'development';
   return {
     nodeVersion: isDevelopment ? '21.6.2' : '24.0.1',
     pool: {
@@ -380,8 +380,7 @@ const getEnvironmentConfig = () => {
 
 // En src/config/env.mjs
 const loadEnvVars = () => {
-  if (false) // removed by dead control flow
-{}
+  if (process.env.NODE_ENV === 'test') return;
   const isPleskMode = process.env.PLESK_MODE === 'true';
   if (!isPleskMode) {
     external_dotenv_["default"].config({
@@ -399,8 +398,8 @@ loadEnvVars();
 // este es un objeto que guarda nuestas variables de entorno para utilizarlas en nuestro proyecto
 const envs = {
   PORT: parseInt(process.env.PORT),
-  MODE: "production" || 0,
-  CORS_ORIGINS: (process.env.CORS_ORIGINS ?? ( false ? 0 : '')).split(',').map(origin => origin.trim()).filter(Boolean),
+  MODE: process.env.NODE_ENV || 'development',
+  CORS_ORIGINS: (process.env.CORS_ORIGINS ?? (process.env.NODE_ENV === 'development' ? 'http://localhost:3000,http://127.0.0.1:3000' : '')).split(',').map(origin => origin.trim()).filter(Boolean),
   DB_CONFIG: {
     host: process.env.DB_HOST,
     user: process.env.DB_USER,
@@ -1377,14 +1376,18 @@ var logger = __webpack_require__(3176);
 // EXTERNAL MODULE: ./src/shared/utils/CustomError.js
 var CustomError = __webpack_require__(4835);
 ;// ./src/emails/templates/ordenCompra.template.js
-const money = (value, moneda) => Number(value ?? 0).toLocaleString('es-MX', {
+const money = (value, moneda, decimalesMoneda) => Number(value ?? 0).toLocaleString('es-MX', {
   style: 'currency',
-  currency: moneda
+  currency: moneda,
+  ...(decimalesMoneda != null ? {
+    minimumFractionDigits: decimalesMoneda,
+    maximumFractionDigits: decimalesMoneda
+  } : {})
 });
 const escapeHtml = value => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const ordenCompraTemplate = ({
   folio,
-  data
+  data = {}
 }) => ({
   from: '"Grupo LG" <mezclas.rancho@portalrancho.com.mx>',
   subject: `Orden de Compra ${escapeHtml(folio)}`,
@@ -1419,21 +1422,21 @@ const ordenCompraTemplate = ({
                 </tr>
             </thead>
             <tbody>
-                ${data.conceptos.map(c => `
+                ${(Array.isArray(data.conceptos) ? data.conceptos : []).map(c => `
                 <tr style="border-bottom: 1px solid #e0e0e0;">
                     <td style="padding: 8px;">${escapeHtml(c.descripcion)}</td>
                     <td style="padding: 8px; text-align: right;">${c.cantidad}</td>
-                    <td style="padding: 8px; text-align: right;">${money(c.precioUnitario, data.moneda)}</td>
-                    <td style="padding: 8px; text-align: right;">${money(c.total, data.moneda)}</td>
+                    <td style="padding: 8px; text-align: right;">${money(c.precioUnitario, data.moneda, data.decimalesMoneda)}</td>
+                    <td style="padding: 8px; text-align: right;">${money(c.total, data.moneda, data.decimalesMoneda)}</td>
                 </tr>`).join('')}
             </tbody>
         </table>
 
         <div style="text-align: right; margin-top: 16px; font-size: 14px;">
-            <p style="margin: 4px 0;"><strong>Subtotal:</strong> ${money(data.subtotal, data.moneda)}</p>
-            <p style="margin: 4px 0;"><strong>Impuestos:</strong> ${money(data.impuestos, data.moneda)}</p>
-            <p style="margin: 4px 0;"><strong>Retenciones:</strong> ${money(data.retenciones, data.moneda)}</p>
-            <p style="margin: 8px 0 0; font-size: 16px;"><strong>Total:</strong> <b>${money(data.total, data.moneda)}</b></p>
+            <p style="margin: 4px 0;"><strong>Subtotal:</strong> ${money(data.subtotal, data.moneda, data.decimalesMoneda)}</p>
+            <p style="margin: 4px 0;"><strong>Impuestos:</strong> ${money(data.impuestos, data.moneda, data.decimalesMoneda)}</p>
+            <p style="margin: 4px 0;"><strong>Retenciones:</strong> ${money(data.retenciones, data.moneda, data.decimalesMoneda)}</p>
+            <p style="margin: 8px 0 0; font-size: 16px;"><strong>Total:</strong> <b>${money(data.total, data.moneda, data.decimalesMoneda)}</b></p>
         </div>
 
         <p style="margin-top: 20px;">El documento en PDF va adjunto a este correo.</p>
@@ -1474,8 +1477,13 @@ const createTransporter = () => {
   });
   return transporter;
 };
+let transporterUnico = null;
+const obtenerTransporter = () => {
+  if (!transporterUnico) transporterUnico = createTransporter();
+  return transporterUnico;
+};
 const sendMail = async message => {
-  const transporter = createTransporter();
+  const transporter = obtenerTransporter();
   try {
     const info = await transporter.sendMail(message);
     logger/* default */.A.info('Correo enviado:', {
@@ -1577,9 +1585,13 @@ __webpack_require__.d(__webpack_exports__, {
 
 ;// ./src/emails/ordenCompraPdf.js
 
-const money = (value, moneda) => Number(value ?? 0).toLocaleString('es-MX', {
+const money = (value, moneda, decimalesMoneda) => Number(value ?? 0).toLocaleString('es-MX', {
   style: 'currency',
-  currency: moneda
+  currency: moneda,
+  ...(decimalesMoneda != null ? {
+    minimumFractionDigits: decimalesMoneda,
+    maximumFractionDigits: decimalesMoneda
+  } : {})
 });
 const COLUMNAS = [{
   titulo: 'Descripción',
@@ -1613,7 +1625,8 @@ const generarOrdenPdf = orden => new Promise((resolve, reject) => {
   doc.on('end', () => resolve(Buffer.concat(chunks)));
   doc.on('error', reject);
   const {
-    moneda
+    moneda,
+    decimalesMoneda
   } = orden;
   const margenInferior = () => doc.page.maxY();
   doc.fontSize(18).font('Helvetica-Bold').text(`Orden de Compra ${orden.folio}`, {
@@ -1650,7 +1663,7 @@ const generarOrdenPdf = orden => new Promise((resolve, reject) => {
   doc.text(`Fecha de entrega: ${orden.fechaEntrega || '—'}`);
   if (orden.fechaRequerida) doc.text(`Fecha requerida: ${orden.fechaRequerida}`);
   if (orden.temporada) doc.text(`Temporada: ${orden.temporada}`);
-  doc.text(`Moneda: ${orden.moneda}${Number(orden.tipoCambio) > 1 ? ` · Tipo de cambio ${orden.tipoCambio}` : ''}`);
+  doc.text(`Moneda: ${orden.moneda}${orden.moneda !== 'MXN' && Number(orden.tipoCambio) > 0 ? ` · Tipo de cambio ${orden.tipoCambio}` : ''}`);
   if (orden.condicion) doc.text(`Condición de pago: ${orden.condicion}`);
   if (orden.metodoPago) doc.text(`Método de pago: ${orden.metodoPago}`);
   if (orden.cotizacionNumero) {
@@ -1677,22 +1690,26 @@ const generarOrdenPdf = orden => new Promise((resolve, reject) => {
       y = encabezadoTabla(doc.page.margins.top);
       doc.font('Helvetica').fontSize(10);
     }
-    doc.text(concepto.unidad ? `${concepto.descripcion} (${concepto.unidad})` : concepto.descripcion, 40, y, {
+    const descripcionFila = concepto.unidad ? `${concepto.descripcion} (${concepto.unidad})` : concepto.descripcion;
+    doc.text(descripcionFila, 40, y, {
       width: 200
     });
     doc.text(String(concepto.cantidad), 245, y, {
       width: 50
     });
-    doc.text(money(concepto.precioUnitario, moneda), 300, y, {
+    doc.text(money(concepto.precioUnitario, moneda, decimalesMoneda), 300, y, {
       width: 75
     });
-    doc.text(money(concepto.impuestos ?? 0, moneda), 380, y, {
+    doc.text(money(concepto.impuestos ?? 0, moneda, decimalesMoneda), 380, y, {
       width: 80
     });
-    doc.text(money(concepto.total, moneda), 465, y, {
+    doc.text(money(concepto.total, moneda, decimalesMoneda), 465, y, {
       width: 85
     });
-    y += 18;
+    // Avanzar según la altura real si la descripción se parte en varias líneas
+    y += Math.max(18, doc.heightOfString(descripcionFila, {
+      width: 200
+    }) + 2);
   }
   if (y > margenInferior() - 110) {
     doc.addPage();
@@ -1700,19 +1717,19 @@ const generarOrdenPdf = orden => new Promise((resolve, reject) => {
   }
   y += 10;
   doc.font('Helvetica-Bold').fontSize(10);
-  doc.text(`Subtotal: ${money(orden.subtotal, moneda)}`, 340, y, {
+  doc.text(`Subtotal: ${money(orden.subtotal, moneda, decimalesMoneda)}`, 340, y, {
     width: 210,
     align: 'right'
   });
-  doc.text(`Impuestos: ${money(orden.impuestos, moneda)}`, 340, y += 16, {
+  doc.text(`Impuestos: ${money(orden.impuestos, moneda, decimalesMoneda)}`, 340, y += 16, {
     width: 210,
     align: 'right'
   });
-  doc.text(`Retenciones: ${money(orden.retenciones, moneda)}`, 340, y += 16, {
+  doc.text(`Retenciones: ${money(orden.retenciones, moneda, decimalesMoneda)}`, 340, y += 16, {
     width: 210,
     align: 'right'
   });
-  doc.fontSize(12).text(`Total: ${money(orden.total, moneda)}`, 340, y += 20, {
+  doc.fontSize(12).text(`Total: ${money(orden.total, moneda, decimalesMoneda)}`, 340, y += 20, {
     width: 210,
     align: 'right'
   });
@@ -2320,6 +2337,11 @@ const modelConfig = {
     type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.ENUM('traslado', 'retencion'),
     allowNull: false,
     defaultValue: 'traslado'
+  },
+  tipo_factor: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.ENUM('tasa', 'cuota', 'exento'),
+    allowNull: false,
+    defaultValue: 'tasa'
   },
   tasa_o_cuota: {
     type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.DECIMAL(10, 4),
@@ -3721,7 +3743,7 @@ const modelConfig = {
     allowNull: false
   },
   tipo: {
-    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.ENUM('entrada', 'salida', 'ajuste_positivo', 'ajuste_negativo', 'devolucion_proveedor', 'merma'),
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.ENUM('entrada', 'salida', 'ajuste_positivo', 'ajuste_negativo', 'merma'),
     allowNull: false
   },
   cantidad: {
@@ -6512,7 +6534,7 @@ var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_con
 
 const condicionesRouter = (0,express__WEBPACK_IMPORTED_MODULE_0__.Router)();
 condicionesRouter.use(_shared_middleware_authMiddleware_js__WEBPACK_IMPORTED_MODULE_2__/* .authenticate */ .Q, _shared_middleware_loadActiveUser_js__WEBPACK_IMPORTED_MODULE_3__/* .loadActiveUser */ .o);
-condicionesRouter.get('/opciones', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requireAnyPermission */ .H)(['proveedores:gestionar', 'cotizaciones:gestionar', 'solicitudes:gestionar']), _controllers_condiciones_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .condicionesController */ .B.opciones);
+condicionesRouter.get('/opciones', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requireAnyPermission */ .H)(['proveedores:gestionar', 'cotizaciones:gestionar', 'solicitudes:gestionar', 'ordenes:gestionar']), _controllers_condiciones_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .condicionesController */ .B.opciones);
 condicionesRouter.get('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('condiciones_pago:gestionar'), _controllers_condiciones_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .condicionesController */ .B.list);
 condicionesRouter.get('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('condiciones_pago:gestionar'), _controllers_condiciones_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .condicionesController */ .B.getOne);
 condicionesRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('condiciones_pago:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .createCondicionPagoSchema */ .Pe), _controllers_condiciones_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .condicionesController */ .B.create);
@@ -6619,7 +6641,7 @@ var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_con
 
 const monedasRouter = (0,express__WEBPACK_IMPORTED_MODULE_0__.Router)();
 monedasRouter.use(_shared_middleware_authMiddleware_js__WEBPACK_IMPORTED_MODULE_2__/* .authenticate */ .Q, _shared_middleware_loadActiveUser_js__WEBPACK_IMPORTED_MODULE_3__/* .loadActiveUser */ .o);
-monedasRouter.get('/opciones', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requireAnyPermission */ .H)(['productos:gestionar', 'servicios:gestionar', 'proveedores:gestionar', 'cotizaciones:gestionar', 'solicitudes:gestionar', 'pagos:gestionar']), _controllers_monedas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .monedasController */ .k.opciones);
+monedasRouter.get('/opciones', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requireAnyPermission */ .H)(['productos:gestionar', 'servicios:gestionar', 'proveedores:gestionar', 'cotizaciones:gestionar', 'solicitudes:gestionar', 'pagos:gestionar', 'ordenes:gestionar', 'facturas:gestionar']), _controllers_monedas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .monedasController */ .k.opciones);
 monedasRouter.get('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('monedas:gestionar'), _controllers_monedas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .monedasController */ .k.list);
 monedasRouter.get('/:codigo', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('monedas:gestionar'), _controllers_monedas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .monedasController */ .k.getOne);
 monedasRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('monedas:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .createMonedaSchema */ .e8), _controllers_monedas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .monedasController */ .k.create);
@@ -6776,7 +6798,7 @@ var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_con
 
 const regimenesFiscalesRouter = (0,express__WEBPACK_IMPORTED_MODULE_0__.Router)();
 regimenesFiscalesRouter.use(_shared_middleware_authMiddleware_js__WEBPACK_IMPORTED_MODULE_2__/* .authenticate */ .Q, _shared_middleware_loadActiveUser_js__WEBPACK_IMPORTED_MODULE_3__/* .loadActiveUser */ .o);
-regimenesFiscalesRouter.get('/opciones', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requireAnyPermission */ .H)(['regimenes:gestionar', 'proveedores:gestionar', 'empresas:gestionar']), _controllers_regimenesFiscales_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .regimenesFiscalesController */ .K.opciones);
+regimenesFiscalesRouter.get('/opciones', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requireAnyPermission */ .H)(['regimenes:gestionar', 'proveedores:gestionar', 'empresas:gestionar', 'facturas:gestionar']), _controllers_regimenesFiscales_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .regimenesFiscalesController */ .K.opciones);
 regimenesFiscalesRouter.get('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('regimenes:gestionar'), _controllers_regimenesFiscales_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .regimenesFiscalesController */ .K.list);
 regimenesFiscalesRouter.get('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('regimenes:gestionar'), _controllers_regimenesFiscales_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .regimenesFiscalesController */ .K.getOne);
 regimenesFiscalesRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('regimenes:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .createRegimenFiscalSchema */ .Ph), _controllers_regimenesFiscales_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .regimenesFiscalesController */ .K.create);
@@ -6998,7 +7020,17 @@ async function getAlmacen(id, userId) {
   await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_6__/* .assertEmpresaAsignada */ .Ky)(almacen.empresa_id, userId);
   return almacen;
 }
+const assertEmpresaActiva = async empresaId => {
+  const empresa = await _models_empresas_js__WEBPACK_IMPORTED_MODULE_3__.Empresa.findByPk(empresaId);
+  if (!empresa) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_7__/* .ValidationError */ .yI('La empresa no existe');
+  if (!empresa.activo) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_7__/* .ValidationError */ .yI('La empresa está inactiva');
+  return empresa;
+};
 const limpiarDefaultsOtros = async (empresaId, exceptoId, transaction) => {
+  if (transaction) await _models_empresas_js__WEBPACK_IMPORTED_MODULE_3__.Empresa.findByPk(empresaId, {
+    transaction,
+    lock: true
+  });
   await _models_almacenes_js__WEBPACK_IMPORTED_MODULE_2__/* .Almacen */ .C.update({
     es_default: false
   }, {
@@ -7013,11 +7045,17 @@ const limpiarDefaultsOtros = async (empresaId, exceptoId, transaction) => {
 };
 async function createAlmacen(data, userId) {
   await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_6__/* .assertEmpresaAsignada */ .Ky)(data.empresa_id, userId);
+  await assertEmpresaActiva(data.empresa_id);
   if (data.es_default && data.activo === false) {
     throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_7__/* .ValidationError */ .yI('Un almacén inactivo no puede ser el default');
   }
   try {
     const almacen = await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
+      // Lock de empresa PRIMERO (orden global): evita ciclo con update concurrente
+      await _models_empresas_js__WEBPACK_IMPORTED_MODULE_3__.Empresa.findByPk(data.empresa_id, {
+        transaction,
+        lock: true
+      });
       const creado = await _models_almacenes_js__WEBPACK_IMPORTED_MODULE_2__/* .Almacen */ .C.create(data, {
         transaction
       });
@@ -7038,14 +7076,21 @@ async function updateAlmacen(id, data, userId) {
   if (data.es_default === true && !activoEfectivo) {
     throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_7__/* .ValidationError */ .yI('Un almacén inactivo no puede ser el default');
   }
+  const esDefaultEfectivo = !activoEfectivo ? false : data.es_default ?? almacen.es_default;
   try {
     await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
+      // Mismo orden global que create: empresa primero, luego el almacén
+      await _models_empresas_js__WEBPACK_IMPORTED_MODULE_3__.Empresa.findByPk(almacen.empresa_id, {
+        transaction,
+        lock: true
+      });
       Object.assign(almacen, data);
+      almacen.es_default = esDefaultEfectivo;
       almacen.updated_at = new Date();
       await almacen.save({
         transaction
       });
-      if (data.es_default === true) {
+      if (esDefaultEfectivo === true) {
         await limpiarDefaultsOtros(almacen.empresa_id, almacen.id, transaction);
       }
     });
@@ -7179,8 +7224,15 @@ async function getCentroCosto(id, userId) {
   await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_5__/* .assertEmpresaAsignada */ .Ky)(centro.empresa_id, userId);
   return centro;
 }
+const assertEmpresaActiva = async empresaId => {
+  const empresa = await _models_empresas_js__WEBPACK_IMPORTED_MODULE_2__.Empresa.findByPk(empresaId);
+  if (!empresa) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_6__/* .ValidationError */ .yI('La empresa no existe');
+  if (!empresa.activo) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_6__/* .ValidationError */ .yI('La empresa está inactiva');
+  return empresa;
+};
 async function createCentroCosto(data, userId) {
   await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_5__/* .assertEmpresaAsignada */ .Ky)(data.empresa_id, userId);
+  await assertEmpresaActiva(data.empresa_id);
   try {
     const centro = await _models_centros_costos_js__WEBPACK_IMPORTED_MODULE_1__/* .CentroCosto */ .K.create(data);
     return getCentroCosto(centro.id, userId);
@@ -7581,6 +7633,9 @@ async function resolverMonedaYTipoCambio(codigo) {
   };
 }
 async function createMoneda(data) {
+  if (String(data.codigo || '').toUpperCase() === 'MXN' && data.activo === false) {
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_4__/* .ValidationError */ .yI('La moneda MXN no se puede desactivar');
+  }
   if (data.codigo === 'MXN') data.tipo_cambio_mxn = 1;else if (!(Number(data.tipo_cambio_mxn) > 0)) {
     throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_4__/* .ValidationError */ .yI('tipo_cambio_mxn es requerido para monedas distintas de MXN');
   }
@@ -7596,6 +7651,9 @@ async function updateMoneda(codigo, data) {
     throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_4__/* .ValidationError */ .yI('El código de la moneda no se puede cambiar');
   }
   delete data.codigo;
+  if (moneda.codigo === 'MXN' && data.activo === false) {
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_4__/* .ValidationError */ .yI('La moneda MXN no se puede desactivar');
+  }
   if (moneda.codigo === 'MXN') data.tipo_cambio_mxn = 1;else if (data.tipo_cambio_mxn === null) {
     throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_4__/* .ValidationError */ .yI('tipo_cambio_mxn es requerido para monedas distintas de MXN');
   }
@@ -7654,12 +7712,14 @@ __webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependen
 /* harmony import */ var _models_proveedor_productos_js__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(8157);
 /* harmony import */ var _models_proveedor_servicios_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(3249);
 /* harmony import */ var _models_proveedores_js__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(247);
-/* harmony import */ var _models_productos_js__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__(8780);
-/* harmony import */ var _models_servicios_js__WEBPACK_IMPORTED_MODULE_4__ = __webpack_require__(2872);
-/* harmony import */ var _shared_utils_toConflict_js__WEBPACK_IMPORTED_MODULE_5__ = __webpack_require__(997);
-/* harmony import */ var _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_6__ = __webpack_require__(4835);
-var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_models_proveedor_productos_js__WEBPACK_IMPORTED_MODULE_0__, _models_proveedor_servicios_js__WEBPACK_IMPORTED_MODULE_1__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_2__, _models_productos_js__WEBPACK_IMPORTED_MODULE_3__, _models_servicios_js__WEBPACK_IMPORTED_MODULE_4__]);
-([_models_proveedor_productos_js__WEBPACK_IMPORTED_MODULE_0__, _models_proveedor_servicios_js__WEBPACK_IMPORTED_MODULE_1__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_2__, _models_productos_js__WEBPACK_IMPORTED_MODULE_3__, _models_servicios_js__WEBPACK_IMPORTED_MODULE_4__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+/* harmony import */ var _models_monedas_js__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__(9142);
+/* harmony import */ var _models_productos_js__WEBPACK_IMPORTED_MODULE_4__ = __webpack_require__(8780);
+/* harmony import */ var _models_servicios_js__WEBPACK_IMPORTED_MODULE_5__ = __webpack_require__(2872);
+/* harmony import */ var _shared_utils_toConflict_js__WEBPACK_IMPORTED_MODULE_6__ = __webpack_require__(997);
+/* harmony import */ var _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_7__ = __webpack_require__(4835);
+var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_models_proveedor_productos_js__WEBPACK_IMPORTED_MODULE_0__, _models_proveedor_servicios_js__WEBPACK_IMPORTED_MODULE_1__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_2__, _models_monedas_js__WEBPACK_IMPORTED_MODULE_3__, _models_productos_js__WEBPACK_IMPORTED_MODULE_4__, _models_servicios_js__WEBPACK_IMPORTED_MODULE_5__]);
+([_models_proveedor_productos_js__WEBPACK_IMPORTED_MODULE_0__, _models_proveedor_servicios_js__WEBPACK_IMPORTED_MODULE_1__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_2__, _models_monedas_js__WEBPACK_IMPORTED_MODULE_3__, _models_productos_js__WEBPACK_IMPORTED_MODULE_4__, _models_servicios_js__WEBPACK_IMPORTED_MODULE_5__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+
 
 
 
@@ -7669,25 +7729,32 @@ var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_mod
 
 const assertProveedorActivo = async proveedorId => {
   const proveedor = await assertProveedor(proveedorId);
-  if (!proveedor.activo) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_6__/* .ValidationError */ .yI('El proveedor está inactivo');
+  if (!proveedor.activo) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_7__/* .ValidationError */ .yI('El proveedor está inactivo');
   return proveedor;
 };
 const productoInclude = [{
-  model: _models_productos_js__WEBPACK_IMPORTED_MODULE_3__/* .Producto */ .z,
+  model: _models_productos_js__WEBPACK_IMPORTED_MODULE_4__/* .Producto */ .z,
   as: 'producto',
   attributes: ['id', 'sku', 'nombre']
 }];
 const servicioInclude = [{
-  model: _models_servicios_js__WEBPACK_IMPORTED_MODULE_4__/* .Servicio */ .T,
+  model: _models_servicios_js__WEBPACK_IMPORTED_MODULE_5__/* .Servicio */ .T,
   as: 'servicio',
   attributes: ['id', 'codigo', 'nombre']
 }];
 const assertProveedor = async proveedorId => {
   const proveedor = await _models_proveedores_js__WEBPACK_IMPORTED_MODULE_2__/* .Proveedor */ .z.findByPk(proveedorId);
-  if (!proveedor) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_6__/* .NotFoundError */ .m_('Proveedor no encontrado', {
+  if (!proveedor) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_7__/* .NotFoundError */ .m_('Proveedor no encontrado', {
     id: proveedorId
   });
   return proveedor;
+};
+const assertMonedaActiva = async codigo => {
+  const moneda = await _models_monedas_js__WEBPACK_IMPORTED_MODULE_3__/* .Moneda */ .j.findByPk(codigo);
+  if (!moneda || !moneda.activo) {
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_7__/* .ValidationError */ .yI('La moneda no existe o está inactiva');
+  }
+  return moneda;
 };
 
 // ---- Productos ----
@@ -7699,27 +7766,30 @@ async function listPrecioProductos(proveedorId, _userId) {
       proveedor_id: proveedorId
     },
     include: productoInclude,
-    order: [['producto_id', 'ASC']]
+    order: [['producto_id', 'ASC']],
+    // Guard defensivo: el diálogo de precios carga todo en memoria
+    limit: 1000
   });
 }
 async function addPrecioProducto(proveedorId, data, _userId) {
   await assertProveedorActivo(proveedorId);
-  const producto = await _models_productos_js__WEBPACK_IMPORTED_MODULE_3__/* .Producto */ .z.findByPk(data.producto_id);
-  if (!producto) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_6__/* .NotFoundError */ .m_('Producto no encontrado', {
+  const producto = await _models_productos_js__WEBPACK_IMPORTED_MODULE_4__/* .Producto */ .z.findByPk(data.producto_id);
+  if (!producto) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_7__/* .NotFoundError */ .m_('Producto no encontrado', {
     id: data.producto_id
   });
-  if (!producto.activo) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_6__/* .ValidationError */ .yI('El producto está inactivo');
+  if (!producto.activo) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_7__/* .ValidationError */ .yI('El producto está inactivo');
+  await assertMonedaActiva(data.moneda || 'MXN');
   try {
     return await _models_proveedor_productos_js__WEBPACK_IMPORTED_MODULE_0__/* .ProveedorProducto */ .j.create({
       ...data,
       proveedor_id: proveedorId
     });
   } catch (error) {
-    throw (0,_shared_utils_toConflict_js__WEBPACK_IMPORTED_MODULE_5__/* .toConflict */ .w)(error, 'Este producto ya tiene precio para este proveedor');
+    throw (0,_shared_utils_toConflict_js__WEBPACK_IMPORTED_MODULE_6__/* .toConflict */ .w)(error, 'Este producto ya tiene precio para este proveedor');
   }
 }
 async function updatePrecioProducto(proveedorId, productoId, data, _userId) {
-  await assertProveedor(proveedorId);
+  await assertProveedorActivo(proveedorId);
   const row = await _models_proveedor_productos_js__WEBPACK_IMPORTED_MODULE_0__/* .ProveedorProducto */ .j.findOne({
     where: {
       proveedor_id: proveedorId,
@@ -7728,10 +7798,16 @@ async function updatePrecioProducto(proveedorId, productoId, data, _userId) {
     include: productoInclude
   });
   if (!row || row.proveedor_id !== Number(proveedorId)) {
-    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_6__/* .NotFoundError */ .m_('Precio de producto no encontrado', {
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_7__/* .NotFoundError */ .m_('Precio de producto no encontrado', {
       productoId
     });
   }
+  const producto = await _models_productos_js__WEBPACK_IMPORTED_MODULE_4__/* .Producto */ .z.findByPk(row.producto_id);
+  if (!producto) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_7__/* .NotFoundError */ .m_('Producto no encontrado', {
+    id: row.producto_id
+  });
+  if (!producto.activo) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_7__/* .ValidationError */ .yI('El producto está inactivo');
+  if (data.moneda != null) await assertMonedaActiva(data.moneda);
   const {
     producto_id: _producto_id,
     ...fields
@@ -7742,7 +7818,7 @@ async function updatePrecioProducto(proveedorId, productoId, data, _userId) {
     await row.save();
     return row;
   } catch (error) {
-    throw (0,_shared_utils_toConflict_js__WEBPACK_IMPORTED_MODULE_5__/* .toConflict */ .w)(error, 'No se pudo actualizar el precio');
+    throw (0,_shared_utils_toConflict_js__WEBPACK_IMPORTED_MODULE_6__/* .toConflict */ .w)(error, 'No se pudo actualizar el precio');
   }
 }
 async function deactivatePrecioProducto(proveedorId, productoId, _userId) {
@@ -7755,7 +7831,7 @@ async function deactivatePrecioProducto(proveedorId, productoId, _userId) {
     include: productoInclude
   });
   if (!row || row.proveedor_id !== Number(proveedorId)) {
-    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_6__/* .NotFoundError */ .m_('Precio de producto no encontrado', {
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_7__/* .NotFoundError */ .m_('Precio de producto no encontrado', {
       productoId
     });
   }
@@ -7774,27 +7850,29 @@ async function listPrecioServicios(proveedorId, _userId) {
       proveedor_id: proveedorId
     },
     include: servicioInclude,
-    order: [['servicio_id', 'ASC']]
+    order: [['servicio_id', 'ASC']],
+    limit: 1000
   });
 }
 async function addPrecioServicio(proveedorId, data, _userId) {
   await assertProveedorActivo(proveedorId);
-  const servicio = await _models_servicios_js__WEBPACK_IMPORTED_MODULE_4__/* .Servicio */ .T.findByPk(data.servicio_id);
-  if (!servicio) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_6__/* .NotFoundError */ .m_('Servicio no encontrado', {
+  const servicio = await _models_servicios_js__WEBPACK_IMPORTED_MODULE_5__/* .Servicio */ .T.findByPk(data.servicio_id);
+  if (!servicio) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_7__/* .NotFoundError */ .m_('Servicio no encontrado', {
     id: data.servicio_id
   });
-  if (!servicio.activo) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_6__/* .ValidationError */ .yI('El servicio está inactivo');
+  if (!servicio.activo) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_7__/* .ValidationError */ .yI('El servicio está inactivo');
+  await assertMonedaActiva(data.moneda || 'MXN');
   try {
     return await _models_proveedor_servicios_js__WEBPACK_IMPORTED_MODULE_1__/* .ProveedorServicio */ .b.create({
       ...data,
       proveedor_id: proveedorId
     });
   } catch (error) {
-    throw (0,_shared_utils_toConflict_js__WEBPACK_IMPORTED_MODULE_5__/* .toConflict */ .w)(error, 'Este servicio ya tiene precio para este proveedor');
+    throw (0,_shared_utils_toConflict_js__WEBPACK_IMPORTED_MODULE_6__/* .toConflict */ .w)(error, 'Este servicio ya tiene precio para este proveedor');
   }
 }
 async function updatePrecioServicio(proveedorId, servicioId, data, _userId) {
-  await assertProveedor(proveedorId);
+  await assertProveedorActivo(proveedorId);
   const row = await _models_proveedor_servicios_js__WEBPACK_IMPORTED_MODULE_1__/* .ProveedorServicio */ .b.findOne({
     where: {
       proveedor_id: proveedorId,
@@ -7803,10 +7881,16 @@ async function updatePrecioServicio(proveedorId, servicioId, data, _userId) {
     include: servicioInclude
   });
   if (!row || row.proveedor_id !== Number(proveedorId)) {
-    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_6__/* .NotFoundError */ .m_('Precio de servicio no encontrado', {
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_7__/* .NotFoundError */ .m_('Precio de servicio no encontrado', {
       servicioId
     });
   }
+  const servicio = await _models_servicios_js__WEBPACK_IMPORTED_MODULE_5__/* .Servicio */ .T.findByPk(row.servicio_id);
+  if (!servicio) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_7__/* .NotFoundError */ .m_('Servicio no encontrado', {
+    id: row.servicio_id
+  });
+  if (!servicio.activo) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_7__/* .ValidationError */ .yI('El servicio está inactivo');
+  if (data.moneda != null) await assertMonedaActiva(data.moneda);
   const {
     servicio_id: _servicio_id,
     ...fields
@@ -7817,7 +7901,7 @@ async function updatePrecioServicio(proveedorId, servicioId, data, _userId) {
     await row.save();
     return row;
   } catch (error) {
-    throw (0,_shared_utils_toConflict_js__WEBPACK_IMPORTED_MODULE_5__/* .toConflict */ .w)(error, 'No se pudo actualizar el precio');
+    throw (0,_shared_utils_toConflict_js__WEBPACK_IMPORTED_MODULE_6__/* .toConflict */ .w)(error, 'No se pudo actualizar el precio');
   }
 }
 async function deactivatePrecioServicio(proveedorId, servicioId, _userId) {
@@ -7830,7 +7914,7 @@ async function deactivatePrecioServicio(proveedorId, servicioId, _userId) {
     include: servicioInclude
   });
   if (!row || row.proveedor_id !== Number(proveedorId)) {
-    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_6__/* .NotFoundError */ .m_('Precio de servicio no encontrado', {
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_7__/* .NotFoundError */ .m_('Precio de servicio no encontrado', {
       servicioId
     });
   }
@@ -7871,14 +7955,14 @@ var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_mod
 
 
 
-const assertRefsActivas = async data => {
-  if (data.unidad_medida_id != null) {
+const assertRefsActivas = async (data, actual = null) => {
+  if (data.unidad_medida_id != null && (!actual || Number(data.unidad_medida_id) !== Number(actual.unidad_medida_id ?? 0))) {
     const unidad = await _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_2__/* .UnidadMedida */ .Q.findByPk(data.unidad_medida_id);
     if (!unidad || !unidad.activo) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_6__/* .ValidationError */ .yI('La unidad de medida no existe o está inactiva');
     }
   }
-  if (data.moneda) {
+  if (data.moneda && (!actual || String(data.moneda).toUpperCase() !== String(actual.moneda || '').toUpperCase())) {
     const moneda = await _models_monedas_js__WEBPACK_IMPORTED_MODULE_5__/* .Moneda */ .j.findByPk(data.moneda);
     if (!moneda || !moneda.activo) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_6__/* .ValidationError */ .yI('La moneda no existe o está inactiva');
@@ -7955,8 +8039,8 @@ async function createProducto(data, userId) {
   }
 }
 async function updateProducto(id, data, userId) {
-  await assertRefsActivas(data);
   const producto = await getProducto(id, userId);
+  await assertRefsActivas(data, producto);
   Object.assign(producto, data);
   producto.updated_at = new Date();
   try {
@@ -8130,7 +8214,6 @@ async function deactivateProveedor(id, userId) {
   const proveedor = await getProveedor(id);
   proveedor.activo = false;
   proveedor.updated_at = new Date();
-  proveedor.deleted_by = null;
   if (userId !== undefined) proveedor.updated_by = userId;
   await proveedor.save();
   return proveedor;
@@ -8150,29 +8233,21 @@ async function asegurarPrecioReferenciaProveedor({
   const esServicio = tipoConcepto === 'servicio';
   const Modelo = esServicio ? _models_proveedor_servicios_js__WEBPACK_IMPORTED_MODULE_5__/* .ProveedorServicio */ .b : _models_proveedor_productos_js__WEBPACK_IMPORTED_MODULE_4__/* .ProveedorProducto */ .j;
   const campoRef = esServicio ? 'servicio_id' : 'producto_id';
-  const [fila, creado] = await Modelo.findOrCreate({
-    where: {
-      proveedor_id: proveedorId,
-      [campoRef]: referenciaId
-    },
-    defaults: {
-      precio_unitario: Number(precioUnitario),
-      moneda: moneda || 'MXN',
-      dias_entrega: diasEntrega ?? null,
-      activo: true
-    },
+  // Upsert atómico (INSERT ... ON DUPLICATE KEY UPDATE): sin ventana de carrera
+  // entre findOrCreate y la fila concurrente bajo REPEATABLE READ.
+  // moneda solo se manda si viene: en alta usa default 'MXN' del modelo;
+  // en actualización conserva la moneda guardada.
+  const valores = {
+    proveedor_id: proveedorId,
+    [campoRef]: referenciaId,
+    precio_unitario: Number(precioUnitario),
+    activo: true
+  };
+  if (moneda) valores.moneda = moneda;
+  if (diasEntrega != null) valores.dias_entrega = diasEntrega;
+  const [fila] = await Modelo.upsert(valores, {
     transaction
   });
-  if (!creado) {
-    fila.precio_unitario = Number(precioUnitario);
-    fila.moneda = moneda || fila.moneda || 'MXN';
-    if (diasEntrega != null) fila.dias_entrega = diasEntrega;
-    fila.activo = true;
-    fila.updated_at = new Date();
-    await fila.save({
-      transaction
-    });
-  }
   return fila;
 }
 async function subirAnexoProveedor(id, archivo, userId) {
@@ -8309,15 +8384,17 @@ __webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependen
 /* harmony export */   jD: () => (/* binding */ updateRegimenFiscal)
 /* harmony export */ });
 /* harmony import */ var sequelize__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(8265);
-/* harmony import */ var _models_regimenes_fiscales_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(3411);
-/* harmony import */ var _models_proveedores_js__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(247);
-/* harmony import */ var _models_empresas_js__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__(2625);
-/* harmony import */ var _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_4__ = __webpack_require__(5377);
-/* harmony import */ var _shared_utils_listQuery_js__WEBPACK_IMPORTED_MODULE_5__ = __webpack_require__(3632);
-/* harmony import */ var _shared_utils_toConflict_js__WEBPACK_IMPORTED_MODULE_6__ = __webpack_require__(997);
-/* harmony import */ var _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_7__ = __webpack_require__(4835);
-var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_models_regimenes_fiscales_js__WEBPACK_IMPORTED_MODULE_1__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_2__, _models_empresas_js__WEBPACK_IMPORTED_MODULE_3__, _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_4__]);
-([_models_regimenes_fiscales_js__WEBPACK_IMPORTED_MODULE_1__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_2__, _models_empresas_js__WEBPACK_IMPORTED_MODULE_3__, _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_4__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+/* harmony import */ var _db_db_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(9815);
+/* harmony import */ var _models_regimenes_fiscales_js__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(3411);
+/* harmony import */ var _models_proveedores_js__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__(247);
+/* harmony import */ var _models_empresas_js__WEBPACK_IMPORTED_MODULE_4__ = __webpack_require__(2625);
+/* harmony import */ var _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_5__ = __webpack_require__(5377);
+/* harmony import */ var _shared_utils_listQuery_js__WEBPACK_IMPORTED_MODULE_6__ = __webpack_require__(3632);
+/* harmony import */ var _shared_utils_toConflict_js__WEBPACK_IMPORTED_MODULE_7__ = __webpack_require__(997);
+/* harmony import */ var _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_8__ = __webpack_require__(4835);
+var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _models_regimenes_fiscales_js__WEBPACK_IMPORTED_MODULE_2__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_3__, _models_empresas_js__WEBPACK_IMPORTED_MODULE_4__, _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_5__]);
+([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _models_regimenes_fiscales_js__WEBPACK_IMPORTED_MODULE_2__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_3__, _models_empresas_js__WEBPACK_IMPORTED_MODULE_4__, _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_5__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+
 
 
 
@@ -8333,7 +8410,7 @@ async function listRegimenesFiscales(query = {}) {
     offset,
     where,
     order
-  } = (0,_shared_utils_listQuery_js__WEBPACK_IMPORTED_MODULE_5__/* .parseListQuery */ .A)(query, {
+  } = (0,_shared_utils_listQuery_js__WEBPACK_IMPORTED_MODULE_6__/* .parseListQuery */ .A)(query, {
     allowedFilters: ['activo', 'tipo_persona'],
     allowedSorts: ['codigo', 'nombre', 'tipo_persona'],
     defaultSort: [['tipo_persona', 'ASC'], ['codigo', 'ASC']]
@@ -8356,7 +8433,7 @@ async function listRegimenesFiscales(query = {}) {
   const {
     rows,
     count
-  } = await _models_regimenes_fiscales_js__WEBPACK_IMPORTED_MODULE_1__/* .RegimenFiscal */ .a.findAndCountAll({
+  } = await _models_regimenes_fiscales_js__WEBPACK_IMPORTED_MODULE_2__/* .RegimenFiscal */ .a.findAndCountAll({
     where,
     order,
     limit,
@@ -8370,49 +8447,73 @@ async function listRegimenesFiscales(query = {}) {
   };
 }
 async function getRegimenFiscal(id) {
-  const regimen = await _models_regimenes_fiscales_js__WEBPACK_IMPORTED_MODULE_1__/* .RegimenFiscal */ .a.findByPk(id);
-  if (!regimen) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_7__/* .NotFoundError */ .m_('Régimen fiscal no encontrado', {
+  const regimen = await _models_regimenes_fiscales_js__WEBPACK_IMPORTED_MODULE_2__/* .RegimenFiscal */ .a.findByPk(id);
+  if (!regimen) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_8__/* .NotFoundError */ .m_('Régimen fiscal no encontrado', {
     id
   });
   return regimen;
 }
 async function assertRegimenFiscalActivo(regimenId) {
   if (regimenId == null) return null;
-  const regimen = await _models_regimenes_fiscales_js__WEBPACK_IMPORTED_MODULE_1__/* .RegimenFiscal */ .a.findByPk(regimenId);
-  if (!regimen) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_7__/* .ValidationError */ .yI('El régimen fiscal no existe');
-  if (!regimen.activo) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_7__/* .ValidationError */ .yI('El régimen fiscal está inactivo');
+  const regimen = await _models_regimenes_fiscales_js__WEBPACK_IMPORTED_MODULE_2__/* .RegimenFiscal */ .a.findByPk(regimenId);
+  if (!regimen) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_8__/* .ValidationError */ .yI('El régimen fiscal no existe');
+  if (!regimen.activo) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_8__/* .ValidationError */ .yI('El régimen fiscal está inactivo');
   return regimen;
 }
 async function createRegimenFiscal(data) {
   try {
-    return await _models_regimenes_fiscales_js__WEBPACK_IMPORTED_MODULE_1__/* .RegimenFiscal */ .a.create(data);
+    return await _models_regimenes_fiscales_js__WEBPACK_IMPORTED_MODULE_2__/* .RegimenFiscal */ .a.create(data);
   } catch (error) {
-    throw (0,_shared_utils_toConflict_js__WEBPACK_IMPORTED_MODULE_6__/* .toConflict */ .w)(error, 'Ya existe ese código para ese tipo de persona');
+    throw (0,_shared_utils_toConflict_js__WEBPACK_IMPORTED_MODULE_7__/* .toConflict */ .w)(error, 'Ya existe ese código para ese tipo de persona');
   }
 }
 async function updateRegimenFiscal(id, data) {
   const regimen = await getRegimenFiscal(id);
   const cambiaIdentidad = data.codigo !== undefined && data.codigo !== regimen.codigo || data.tipo_persona !== undefined && data.tipo_persona !== regimen.tipo_persona;
   if (cambiaIdentidad) {
-    const [enProveedores, enEmpresas, enFacturasEmisor, enFacturasReceptor] = await Promise.all([_models_proveedores_js__WEBPACK_IMPORTED_MODULE_2__/* .Proveedor */ .z.count({
-      where: {
-        regimen_fiscal_id: regimen.id
-      }
-    }), _models_empresas_js__WEBPACK_IMPORTED_MODULE_3__.Empresa.count({
-      where: {
-        regimen_fiscal_id: regimen.id
-      }
-    }), _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_4__/* .FacturaProveedor */ .R.count({
-      where: {
-        regimen_fiscal_emisor_id: regimen.id
-      }
-    }), _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_4__/* .FacturaProveedor */ .R.count({
-      where: {
-        regimen_fiscal_receptor_id: regimen.id
-      }
-    })]);
-    if (enProveedores + enEmpresas + enFacturasEmisor + enFacturasReceptor > 0) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_7__/* .ValidationError */ .yI('El régimen fiscal está en uso; no se puede cambiar código ni tipo');
+    try {
+      return await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
+        const bloqueado = await _models_regimenes_fiscales_js__WEBPACK_IMPORTED_MODULE_2__/* .RegimenFiscal */ .a.findByPk(id, {
+          transaction,
+          lock: true
+        });
+        if (!bloqueado) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_8__/* .NotFoundError */ .m_('Régimen fiscal no encontrado', {
+          id
+        });
+        const [enProveedores, enEmpresas, enFacturasEmisor, enFacturasReceptor] = await Promise.all([_models_proveedores_js__WEBPACK_IMPORTED_MODULE_3__/* .Proveedor */ .z.count({
+          where: {
+            regimen_fiscal_id: regimen.id
+          },
+          transaction
+        }), _models_empresas_js__WEBPACK_IMPORTED_MODULE_4__.Empresa.count({
+          where: {
+            regimen_fiscal_id: regimen.id
+          },
+          transaction
+        }), _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_5__/* .FacturaProveedor */ .R.count({
+          where: {
+            regimen_fiscal_emisor_id: regimen.id
+          },
+          transaction
+        }), _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_5__/* .FacturaProveedor */ .R.count({
+          where: {
+            regimen_fiscal_receptor_id: regimen.id
+          },
+          transaction
+        })]);
+        if (enProveedores + enEmpresas + enFacturasEmisor + enFacturasReceptor > 0) {
+          throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_8__/* .ValidationError */ .yI('El régimen fiscal está en uso; no se puede cambiar código ni tipo');
+        }
+        Object.assign(bloqueado, data);
+        bloqueado.updated_at = new Date();
+        await bloqueado.save({
+          transaction
+        });
+        return bloqueado;
+      });
+    } catch (error) {
+      if (error instanceof _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_8__/* .ValidationError */ .yI || error instanceof _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_8__/* .NotFoundError */ .m_) throw error;
+      throw (0,_shared_utils_toConflict_js__WEBPACK_IMPORTED_MODULE_7__/* .toConflict */ .w)(error, 'Ya existe ese código para ese tipo de persona');
     }
   }
   Object.assign(regimen, data);
@@ -8421,7 +8522,7 @@ async function updateRegimenFiscal(id, data) {
     await regimen.save();
     return regimen;
   } catch (error) {
-    throw (0,_shared_utils_toConflict_js__WEBPACK_IMPORTED_MODULE_6__/* .toConflict */ .w)(error, 'Ya existe ese código para ese tipo de persona');
+    throw (0,_shared_utils_toConflict_js__WEBPACK_IMPORTED_MODULE_7__/* .toConflict */ .w)(error, 'Ya existe ese código para ese tipo de persona');
   }
 }
 async function deactivateRegimenFiscal(id) {
@@ -8432,7 +8533,7 @@ async function deactivateRegimenFiscal(id) {
   return regimen;
 }
 async function regimenesFiscalesOpciones() {
-  return _models_regimenes_fiscales_js__WEBPACK_IMPORTED_MODULE_1__/* .RegimenFiscal */ .a.findAll({
+  return _models_regimenes_fiscales_js__WEBPACK_IMPORTED_MODULE_2__/* .RegimenFiscal */ .a.findAll({
     where: {
       activo: true
     },
@@ -8472,14 +8573,14 @@ var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_mod
 
 
 
-const assertRefsActivas = async data => {
-  if (data.unidad_medida_id != null) {
+const assertRefsActivas = async (data, actual = null) => {
+  if (data.unidad_medida_id != null && (!actual || Number(data.unidad_medida_id) !== Number(actual.unidad_medida_id ?? 0))) {
     const unidad = await _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_4__/* .UnidadMedida */ .Q.findByPk(data.unidad_medida_id);
     if (!unidad || !unidad.activo) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_6__/* .ValidationError */ .yI('La unidad de medida no existe o está inactiva');
     }
   }
-  if (data.moneda) {
+  if (data.moneda && (!actual || String(data.moneda).toUpperCase() !== String(actual.moneda || '').toUpperCase())) {
     const moneda = await _models_monedas_js__WEBPACK_IMPORTED_MODULE_5__/* .Moneda */ .j.findByPk(data.moneda);
     if (!moneda || !moneda.activo) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_6__/* .ValidationError */ .yI('La moneda no existe o está inactiva');
@@ -8488,7 +8589,11 @@ const assertRefsActivas = async data => {
 };
 
 // Catálogo global: sin empresa (todas las empresas pueden usar cualquier servicio)
-const servicioInclude = [];
+const servicioInclude = [{
+  model: _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_4__/* .UnidadMedida */ .Q,
+  as: 'unidadMedida',
+  attributes: ['id', 'codigo', 'nombre']
+}];
 async function listServicios(query, _userId) {
   const {
     page,
@@ -8552,8 +8657,8 @@ async function createServicio(data, userId) {
   }
 }
 async function updateServicio(id, data, userId) {
-  await assertRefsActivas(data);
   const servicio = await getServicio(id, userId);
+  await assertRefsActivas(data, servicio);
   Object.assign(servicio, data);
   servicio.updated_at = new Date();
   try {
@@ -8917,7 +9022,7 @@ const createProductoSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   nombre: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().transform(_shared_validation_normalizaTexto_js__WEBPACK_IMPORTED_MODULE_2__/* .capitalizar */ .H).pipe(zod__WEBPACK_IMPORTED_MODULE_0__.z.string().min(1).max(150)),
   descripcion: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(2000).nullable().optional(),
   unidad_medida_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
-  moneda: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().regex(/^[A-Z]{3}$/).optional(),
+  moneda: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().transform(_shared_validation_normalizaTexto_js__WEBPACK_IMPORTED_MODULE_2__/* .aMayusculas */ .Z).pipe(zod__WEBPACK_IMPORTED_MODULE_0__.z.string().regex(/^[A-Z]{3}$/)).optional(),
   controla_inventario: zod__WEBPACK_IMPORTED_MODULE_0__.z.boolean().optional(),
   clasificacion: zod__WEBPACK_IMPORTED_MODULE_0__.z.enum(['P', 'NP']),
   activo: zod__WEBPACK_IMPORTED_MODULE_0__.z.boolean().optional()
@@ -8930,7 +9035,7 @@ const createServicioSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   nombre: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().transform(_shared_validation_normalizaTexto_js__WEBPACK_IMPORTED_MODULE_2__/* .capitalizar */ .H).pipe(zod__WEBPACK_IMPORTED_MODULE_0__.z.string().min(1).max(150)),
   descripcion: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(2000).nullable().optional(),
   unidad_medida_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY.nullable().optional(),
-  moneda: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().regex(/^[A-Z]{3}$/).optional(),
+  moneda: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().transform(_shared_validation_normalizaTexto_js__WEBPACK_IMPORTED_MODULE_2__/* .aMayusculas */ .Z).pipe(zod__WEBPACK_IMPORTED_MODULE_0__.z.string().regex(/^[A-Z]{3}$/)).optional(),
   activo: zod__WEBPACK_IMPORTED_MODULE_0__.z.boolean().optional()
 });
 const updateServicioSchema = createServicioSchema.partial().refine(_users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .requireAtLeastOneKey */ .P$, {
@@ -8945,6 +9050,10 @@ const createAlmacenSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
 });
 const updateAlmacenSchema = createAlmacenSchema.omit({
   empresa_id: true
+}).extend({
+  empresa_id: zod__WEBPACK_IMPORTED_MODULE_0__.z.undefined({
+    error: 'La empresa no se puede cambiar'
+  })
 }).partial().refine(_users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .requireAtLeastOneKey */ .P$, {
   message: 'Debe enviar al menos un campo'
 });
@@ -8956,6 +9065,10 @@ const createCentroCostoSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
 });
 const updateCentroCostoSchema = createCentroCostoSchema.omit({
   empresa_id: true
+}).extend({
+  empresa_id: zod__WEBPACK_IMPORTED_MODULE_0__.z.undefined({
+    error: 'La empresa no se puede cambiar'
+  })
 }).partial().refine(_users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .requireAtLeastOneKey */ .P$, {
   message: 'Debe enviar al menos un campo'
 });
@@ -8980,7 +9093,7 @@ const updateProveedorSchema = createProveedorSchema.partial().refine(_users_vali
 const precioBase = {
   codigo_producto_proveedor: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(80).nullable().optional(),
   precio_unitario: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().min(0).nullable().optional(),
-  moneda: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().regex(/^[A-Z]{3}$/).optional(),
+  moneda: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().transform(_shared_validation_normalizaTexto_js__WEBPACK_IMPORTED_MODULE_2__/* .aMayusculas */ .Z).pipe(zod__WEBPACK_IMPORTED_MODULE_0__.z.string().regex(/^[A-Z]{3}$/)).optional(),
   dias_entrega: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().int().min(0).nullable().optional(),
   cantidad_minima: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().min(0).nullable().optional()
 };
@@ -9002,13 +9115,13 @@ const createProveedorServicioSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object(
   servicio_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
   codigo_servicio_proveedor: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(80).nullable().optional(),
   precio_unitario: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().min(0).nullable().optional(),
-  moneda: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().regex(/^[A-Z]{3}$/).optional(),
+  moneda: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().transform(_shared_validation_normalizaTexto_js__WEBPACK_IMPORTED_MODULE_2__/* .aMayusculas */ .Z).pipe(zod__WEBPACK_IMPORTED_MODULE_0__.z.string().regex(/^[A-Z]{3}$/)).optional(),
   dias_entrega: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().int().min(0).nullable().optional()
 });
 const updateProveedorServicioSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   codigo_servicio_proveedor: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(80).nullable().optional(),
   precio_unitario: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().min(0).nullable().optional(),
-  moneda: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().regex(/^[A-Z]{3}$/).optional(),
+  moneda: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().transform(_shared_validation_normalizaTexto_js__WEBPACK_IMPORTED_MODULE_2__/* .aMayusculas */ .Z).pipe(zod__WEBPACK_IMPORTED_MODULE_0__.z.string().regex(/^[A-Z]{3}$/)).optional(),
   dias_entrega: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().int().min(0).nullable().optional(),
   activo: zod__WEBPACK_IMPORTED_MODULE_0__.z.boolean().optional()
 }).refine(_users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .requireAtLeastOneKey */ .P$, {
@@ -9237,12 +9350,10 @@ __webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependen
 /* harmony export */   z: () => (/* binding */ ordenesController)
 /* harmony export */ });
 /* harmony import */ var _services_ordenes_service_js__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(8028);
-/* harmony import */ var _validation_orden_schema_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(2613);
-/* harmony import */ var _shared_utils_response_js__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(8053);
+/* harmony import */ var _shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(8053);
 var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_services_ordenes_service_js__WEBPACK_IMPORTED_MODULE_0__]);
 var __webpack_async_dependencies_result__ = (__webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
 _services_ordenes_service_js__WEBPACK_IMPORTED_MODULE_0__ = __webpack_async_dependencies_result__[0];
-
 
 
 const ordenesController = {
@@ -9253,35 +9364,35 @@ const ordenesController = {
       page,
       limit
     } = await (0,_services_ordenes_service_js__WEBPACK_IMPORTED_MODULE_0__/* .listOrdenes */ .P2)(req.query, req.currentUser.id);
-    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_2__/* .paginated */ .od)(res, rows, count, page, limit);
+    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .paginated */ .od)(res, rows, count, page, limit);
   },
   async getOne(req, res) {
-    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_2__/* .success */ .kX)(res, await (0,_services_ordenes_service_js__WEBPACK_IMPORTED_MODULE_0__/* .getOrden */ .r5)(req.params.id, req.currentUser.id));
+    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .success */ .kX)(res, await (0,_services_ordenes_service_js__WEBPACK_IMPORTED_MODULE_0__/* .getOrden */ .r5)(req.params.id, req.currentUser.id));
   },
   async create(req, res) {
-    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_2__/* .created */ .zu)(res, await (0,_services_ordenes_service_js__WEBPACK_IMPORTED_MODULE_0__/* .createOrden */ .tf)(req.body, req.currentUser.id), 'Orden creada exitosamente');
+    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .created */ .zu)(res, await (0,_services_ordenes_service_js__WEBPACK_IMPORTED_MODULE_0__/* .createOrden */ .tf)(req.body, req.currentUser.id), 'Orden creada exitosamente');
   },
   async createDesdeSolicitud(req, res) {
-    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_2__/* .created */ .zu)(res, await (0,_services_ordenes_service_js__WEBPACK_IMPORTED_MODULE_0__/* .createOrdenDesdeSolicitudDirecta */ ._Q)(req.body, req.currentUser.id), 'Orden creada exitosamente');
+    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .created */ .zu)(res, await (0,_services_ordenes_service_js__WEBPACK_IMPORTED_MODULE_0__/* .createOrdenDesdeSolicitudDirecta */ ._Q)(req.body, req.currentUser.id), 'Orden creada exitosamente');
   },
   async update(req, res) {
-    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_2__/* .updated */ .C2)(res, await (0,_services_ordenes_service_js__WEBPACK_IMPORTED_MODULE_0__/* .updateOrden */ .iG)(req.params.id, req.body, req.currentUser.id), 'Orden actualizada correctamente');
+    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .updated */ .C2)(res, await (0,_services_ordenes_service_js__WEBPACK_IMPORTED_MODULE_0__/* .updateOrden */ .iG)(req.params.id, req.body, req.currentUser.id), 'Orden actualizada correctamente');
   },
   async remove(req, res) {
     await (0,_services_ordenes_service_js__WEBPACK_IMPORTED_MODULE_0__/* .deleteOrden */ .aV)(req.params.id, req.currentUser.id);
-    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_2__/* .removed */ .rq)(res, 'Orden eliminada correctamente');
+    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .removed */ .rq)(res, 'Orden eliminada correctamente');
   },
   async decidir(req, res) {
-    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_2__/* .updated */ .C2)(res, await (0,_services_ordenes_service_js__WEBPACK_IMPORTED_MODULE_0__/* .decidirAprobacion */ .zo)(req.params.id, Number(req.params.nivel), req.body, req.currentUser.id), 'Decision registrada');
+    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .updated */ .C2)(res, await (0,_services_ordenes_service_js__WEBPACK_IMPORTED_MODULE_0__/* .decidirAprobacion */ .zo)(req.params.id, Number(req.params.nivel), req.body, req.currentUser.id), 'Decision registrada');
   },
   async enviar(req, res) {
-    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_2__/* .updated */ .C2)(res, await (0,_services_ordenes_service_js__WEBPACK_IMPORTED_MODULE_0__/* .enviarOrden */ .gn)(req.params.id, req.currentUser.id), 'Orden enviada');
+    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .updated */ .C2)(res, await (0,_services_ordenes_service_js__WEBPACK_IMPORTED_MODULE_0__/* .enviarOrden */ .gn)(req.params.id, req.currentUser.id), 'Orden enviada');
   },
   async completar(req, res) {
-    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_2__/* .updated */ .C2)(res, await (0,_services_ordenes_service_js__WEBPACK_IMPORTED_MODULE_0__/* .completarOrden */ .Wy)(req.params.id, req.currentUser.id), 'Orden completada');
+    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .updated */ .C2)(res, await (0,_services_ordenes_service_js__WEBPACK_IMPORTED_MODULE_0__/* .completarOrden */ .Wy)(req.params.id, req.currentUser.id), 'Orden completada');
   },
   async enviarProveedor(req, res) {
-    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_2__/* .updated */ .C2)(res, await (0,_services_ordenes_service_js__WEBPACK_IMPORTED_MODULE_0__/* .enviarOrdenProveedor */ .IM)(req.params.id, req.currentUser.id), 'Correo enviado al proveedor');
+    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .updated */ .C2)(res, await (0,_services_ordenes_service_js__WEBPACK_IMPORTED_MODULE_0__/* .enviarOrdenProveedor */ .IM)(req.params.id, req.currentUser.id), 'Correo enviado al proveedor');
   },
   async descargarPdf(req, res) {
     const {
@@ -9293,24 +9404,10 @@ const ordenesController = {
     return res.status(200).send(pdf);
   },
   async cancelar(req, res) {
-    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_2__/* .updated */ .C2)(res, await (0,_services_ordenes_service_js__WEBPACK_IMPORTED_MODULE_0__/* .cancelarOrden */ .SQ)(req.params.id, req.currentUser.id), 'Orden cancelada');
+    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .updated */ .C2)(res, await (0,_services_ordenes_service_js__WEBPACK_IMPORTED_MODULE_0__/* .cancelarOrden */ .SQ)(req.params.id, req.currentUser.id), 'Orden cancelada');
   },
   async opcionesSolicitudes(req, res) {
-    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_2__/* .success */ .kX)(res, await (0,_services_ordenes_service_js__WEBPACK_IMPORTED_MODULE_0__/* .ordenesOpcionesSolicitudes */ .L3)(req.currentUser.id));
-  },
-  async aprobadoresOpciones(req, res) {
-    const parsed = _validation_orden_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .aprobadoresOpcionesSchema */ .cW.safeParse(req.query);
-    if (!parsed.success) {
-      return res.status(400).json({
-        error: 'VALIDATION_ERROR',
-        message: 'Datos inválidos',
-        details: parsed.error.issues.map(issue => ({
-          field: issue.path?.join('.'),
-          message: issue.message
-        }))
-      });
-    }
-    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_2__/* .success */ .kX)(res, await (0,_services_ordenes_service_js__WEBPACK_IMPORTED_MODULE_0__/* .ordenesAprobadoresOpciones */ .Hm)(parsed.data.empresa_id, req.currentUser.id));
+    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .success */ .kX)(res, await (0,_services_ordenes_service_js__WEBPACK_IMPORTED_MODULE_0__/* .ordenesOpcionesSolicitudes */ .L3)(req.currentUser.id));
   }
 };
 __webpack_async_result__();
@@ -9349,7 +9446,9 @@ const pagoDocumentosController = {
     });
   },
   async eliminar(req, res) {
-    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_2__/* .updated */ .C2)(res, await (0,_services_pago_documentos_service_js__WEBPACK_IMPORTED_MODULE_0__/* .eliminarDocumento */ .Q3)(req.params.id, req.params.documentoId, req.currentUser.id), 'Documento eliminado');
+    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_2__/* .updated */ .C2)(res, await (0,_services_pago_documentos_service_js__WEBPACK_IMPORTED_MODULE_0__/* .eliminarDocumento */ .Q3)(req.params.id, req.params.documentoId, req.currentUser.id, {
+      motivo: req.body?.motivo
+    }), 'Documento eliminado');
   }
 };
 __webpack_async_result__();
@@ -9373,12 +9472,13 @@ _services_pagos_service_js__WEBPACK_IMPORTED_MODULE_0__ = __webpack_async_depend
 
 const pagosController = {
   async list(req, res) {
+    const query = req.validatedQuery ?? req.query;
     const {
       rows,
       count,
       page,
       limit
-    } = await (0,_services_pagos_service_js__WEBPACK_IMPORTED_MODULE_0__/* .listPagos */ .rT)(req.query, req.currentUser.id);
+    } = await (0,_services_pagos_service_js__WEBPACK_IMPORTED_MODULE_0__/* .listPagos */ .rT)(query, req.currentUser.id);
     return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .paginated */ .od)(res, rows, count, page, limit);
   },
   async getOne(req, res) {
@@ -9403,7 +9503,8 @@ const pagosController = {
     return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .updated */ .C2)(res, await (0,_services_pagos_service_js__WEBPACK_IMPORTED_MODULE_0__/* .cancelarPago */ .Bc)(req.params.id, req.body.motivo_cancelacion, req.currentUser.id), 'Pago cancelado');
   },
   async disponibles(req, res) {
-    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .success */ .kX)(res, await (0,_services_pagos_service_js__WEBPACK_IMPORTED_MODULE_0__/* .listFacturasDisponibles */ .s_)(req.query, req.currentUser.id));
+    const query = req.validatedQuery ?? req.query;
+    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .success */ .kX)(res, await (0,_services_pagos_service_js__WEBPACK_IMPORTED_MODULE_0__/* .listFacturasDisponibles */ .s_)(query, req.currentUser.id));
   }
 };
 __webpack_async_result__();
@@ -9449,7 +9550,13 @@ const presupuestosController = {
     return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .removed */ .rq)(res, 'Presupuesto eliminado correctamente');
   },
   async movimientos(req, res) {
-    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .success */ .kX)(res, await (0,_services_presupuestos_service_js__WEBPACK_IMPORTED_MODULE_0__/* .listMovimientosPresupuesto */ .q)(req.params.id, req.currentUser.id));
+    const {
+      rows,
+      count,
+      page,
+      limit
+    } = await (0,_services_presupuestos_service_js__WEBPACK_IMPORTED_MODULE_0__/* .listMovimientosPresupuesto */ .q)(req.params.id, req.currentUser.id, req.query);
+    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .paginated */ .od)(res, rows, count, page, limit);
   }
 };
 __webpack_async_result__();
@@ -9675,7 +9782,6 @@ ordenesRouter.use(_shared_middleware_authMiddleware_js__WEBPACK_IMPORTED_MODULE_
 
 // Rutas específicas ANTES de /:id (si no, ':id' capturaría estos segmentos)
 ordenesRouter.get('/opciones-solicitudes', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_6__/* .requireAnyPermission */ .H)(['ordenes:gestionar', 'ordenes:aprobar']), _controllers_ordenes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .ordenesController */ .z.opcionesSolicitudes);
-ordenesRouter.get('/aprobadores-opciones', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_6__/* .requireAnyPermission */ .H)(['ordenes:gestionar', 'ordenes:aprobar']), _controllers_ordenes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .ordenesController */ .z.aprobadoresOpciones);
 ordenesRouter.get('/', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_6__/* .requireAnyPermission */ .H)(['ordenes:gestionar', 'ordenes:aprobar']), _controllers_ordenes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .ordenesController */ .z.list);
 ordenesRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('ordenes:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_7__/* .validateSchema */ .i6)(_validation_orden_schema_js__WEBPACK_IMPORTED_MODULE_8__/* .createOrdenSchema */ .Id), _controllers_ordenes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .ordenesController */ .z.create);
 ordenesRouter.post('/desde-solicitud', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('ordenes:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_7__/* .validateSchema */ .i6)(_validation_orden_schema_js__WEBPACK_IMPORTED_MODULE_8__/* .createOrdenDirectaSchema */ ._l), _controllers_ordenes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .ordenesController */ .z.createDesdeSolicitud);
@@ -9714,7 +9820,8 @@ __webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependen
 /* harmony import */ var _shared_middleware_loadActiveUser_js__WEBPACK_IMPORTED_MODULE_4__ = __webpack_require__(4046);
 /* harmony import */ var _shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__ = __webpack_require__(5387);
 /* harmony import */ var _shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__ = __webpack_require__(8926);
-/* harmony import */ var _validation_pago_schema_js__WEBPACK_IMPORTED_MODULE_7__ = __webpack_require__(4663);
+/* harmony import */ var _shared_middleware_validateQuerySchema_js__WEBPACK_IMPORTED_MODULE_7__ = __webpack_require__(7850);
+/* harmony import */ var _validation_pago_schema_js__WEBPACK_IMPORTED_MODULE_8__ = __webpack_require__(4663);
 var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_controllers_pagos_controller_js__WEBPACK_IMPORTED_MODULE_1__, _controllers_pago_documentos_controller_js__WEBPACK_IMPORTED_MODULE_2__, _shared_middleware_loadActiveUser_js__WEBPACK_IMPORTED_MODULE_4__, _shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__]);
 ([_controllers_pagos_controller_js__WEBPACK_IMPORTED_MODULE_1__, _controllers_pago_documentos_controller_js__WEBPACK_IMPORTED_MODULE_2__, _shared_middleware_loadActiveUser_js__WEBPACK_IMPORTED_MODULE_4__, _shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
 
@@ -9725,20 +9832,21 @@ var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_con
 
 
 
+
 const pagosRouter = (0,express__WEBPACK_IMPORTED_MODULE_0__.Router)();
 pagosRouter.use(_shared_middleware_authMiddleware_js__WEBPACK_IMPORTED_MODULE_3__/* .authenticate */ .Q, _shared_middleware_loadActiveUser_js__WEBPACK_IMPORTED_MODULE_4__/* .loadActiveUser */ .o);
-pagosRouter.get('/facturas-disponibles', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('pagos:gestionar'), _controllers_pagos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .pagosController */ .H.disponibles);
-pagosRouter.get('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('pagos:gestionar'), _controllers_pagos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .pagosController */ .H.list);
-pagosRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('pagos:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_pago_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .createPagoSchema */ .bq), _controllers_pagos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .pagosController */ .H.create);
+pagosRouter.get('/facturas-disponibles', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('pagos:gestionar'), (0,_shared_middleware_validateQuerySchema_js__WEBPACK_IMPORTED_MODULE_7__/* .validateQuerySchema */ .i)(_validation_pago_schema_js__WEBPACK_IMPORTED_MODULE_8__/* .facturasDisponiblesQuerySchema */ .nF), _controllers_pagos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .pagosController */ .H.disponibles);
+pagosRouter.get('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('pagos:gestionar'), (0,_shared_middleware_validateQuerySchema_js__WEBPACK_IMPORTED_MODULE_7__/* .validateQuerySchema */ .i)(_validation_pago_schema_js__WEBPACK_IMPORTED_MODULE_8__/* .listPagosQuerySchema */ .qA), _controllers_pagos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .pagosController */ .H.list);
+pagosRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('pagos:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_pago_schema_js__WEBPACK_IMPORTED_MODULE_8__/* .createPagoSchema */ .bq), _controllers_pagos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .pagosController */ .H.create);
 pagosRouter.get('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('pagos:gestionar'), _controllers_pagos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .pagosController */ .H.getOne);
-pagosRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('pagos:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_pago_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .updatePagoSchema */ .Kz), _controllers_pagos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .pagosController */ .H.update);
-pagosRouter.post('/:id/aplicar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('pagos:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_pago_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .aplicarPagoSchema */ .dG), _controllers_pagos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .pagosController */ .H.aplicar);
+pagosRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('pagos:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_pago_schema_js__WEBPACK_IMPORTED_MODULE_8__/* .updatePagoSchema */ .Kz), _controllers_pagos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .pagosController */ .H.update);
+pagosRouter.post('/:id/aplicar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('pagos:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_pago_schema_js__WEBPACK_IMPORTED_MODULE_8__/* .aplicarPagoSchema */ .dG), _controllers_pagos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .pagosController */ .H.aplicar);
 pagosRouter.delete('/:id/aplicaciones/:aplicacionId', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('pagos:gestionar'), _controllers_pagos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .pagosController */ .H.quitarAplicacion);
 pagosRouter.post('/:id/procesar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('pagos:gestionar'), _controllers_pagos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .pagosController */ .H.procesar);
 pagosRouter.post('/:id/documentos', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('pagos:gestionar'), _controllers_pago_documentos_controller_js__WEBPACK_IMPORTED_MODULE_2__/* .pagoDocumentosController */ .b.subir);
 pagosRouter.get('/:id/documentos/:documentoId/descargar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('pagos:gestionar'), _controllers_pago_documentos_controller_js__WEBPACK_IMPORTED_MODULE_2__/* .pagoDocumentosController */ .b.descargar);
 pagosRouter.delete('/:id/documentos/:documentoId', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('pagos:gestionar'), _controllers_pago_documentos_controller_js__WEBPACK_IMPORTED_MODULE_2__/* .pagoDocumentosController */ .b.eliminar);
-pagosRouter.post('/:id/cancelar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('pagos:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_pago_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .cancelarPagoSchema */ .w_), _controllers_pagos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .pagosController */ .H.cancelar);
+pagosRouter.post('/:id/cancelar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('pagos:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_pago_schema_js__WEBPACK_IMPORTED_MODULE_8__/* .cancelarPagoSchema */ .w_), _controllers_pagos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .pagosController */ .H.cancelar);
 __webpack_async_result__();
 } catch(e) { __webpack_async_result__(e); } });
 
@@ -9890,6 +9998,8 @@ function crearServicioAdjuntos(config) {
     fkCampo,
     carpeta,
     estadosSubida,
+    estadosEliminacion = ['borrador'],
+    alEliminar,
     cargar,
     validarXml,
     tiposPermitidos = ['pdf', 'xml']
@@ -9995,15 +10105,23 @@ function crearServicioAdjuntos(config) {
       mime: documento.mime
     };
   }
-  async function eliminar(entidadId, documentoId, userId) {
+  async function eliminar(entidadId, documentoId, userId, opciones = {}) {
+    const motivo = String(opciones.motivo || '').trim();
     let rutaAbsoluta = null;
     await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
       const {
         entidad,
         documento
       } = await cargarDocumento(entidadId, documentoId, userId, transaction, true);
-      if (entidad.estado !== 'borrador') {
-        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_3__/* .ConflictError */ .fK('Solo se pueden eliminar documentos en estado borrador');
+      if (!estadosEliminacion.includes(entidad.estado)) {
+        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_3__/* .ConflictError */ .fK(`Solo se pueden eliminar documentos en estado ${estadosEliminacion.join(' o ')}`);
+      }
+      // Fuera de borrador la baja de evidencia exige motivo (y hook de auditoría si la entidad lo define)
+      if (entidad.estado !== 'borrador' && !motivo) {
+        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_3__/* .ValidationError */ .yI('El motivo es obligatorio para eliminar este documento');
+      }
+      if (alEliminar && entidad.estado !== 'borrador') {
+        await alEliminar(transaction, entidad, documento, userId, motivo);
       }
       rutaAbsoluta = (0,_shared_utils_documentosArchivo_js__WEBPACK_IMPORTED_MODULE_5__/* .rutaAbsolutaDe */ .Fw)(documento.ruta_relativa);
       await documento.destroy({
@@ -10038,8 +10156,11 @@ function enviarDescarga(res, {
   inline = true
 } = {}) {
   const nombreAscii = nombreDescarga.replace(/[^\x20-\x7E"]/g, '_').replaceAll('"', '');
+  // XML inline se renderiza como HTML/script en el navegador (XSS): siempre attachment.
+  const esXml = /xml/i.test(mime || '') || /\.xml$/i.test(nombreDescarga || '');
+  const disposicion = inline && !esXml ? 'inline' : 'attachment';
   res.set('Content-Type', mime);
-  res.set('Content-Disposition', `${inline ? 'inline' : 'attachment'}; filename="${nombreAscii}"`);
+  res.set('Content-Disposition', `${disposicion}; filename="${nombreAscii}"`);
   res.set('X-Content-Type-Options', 'nosniff');
   return res.sendFile(rutaAbsoluta);
 }
@@ -10081,10 +10202,11 @@ __webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependen
 /* harmony import */ var _shared_utils_toConflict_js__WEBPACK_IMPORTED_MODULE_14__ = __webpack_require__(997);
 /* harmony import */ var _catalogs_services_monedas_service_js__WEBPACK_IMPORTED_MODULE_15__ = __webpack_require__(9336);
 /* harmony import */ var _catalogs_services_proveedores_service_js__WEBPACK_IMPORTED_MODULE_16__ = __webpack_require__(6585);
-/* harmony import */ var _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__ = __webpack_require__(4835);
-/* harmony import */ var _shared_utils_cantidadPorUnidad_js__WEBPACK_IMPORTED_MODULE_18__ = __webpack_require__(9172);
-var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_2__, _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_3__, _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_4__, _models_conceptos_cotizacion_impuestos_js__WEBPACK_IMPORTED_MODULE_5__, _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_6__, _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_7__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_8__, _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_9__, _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_10__, _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_11__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_13__, _catalogs_services_monedas_service_js__WEBPACK_IMPORTED_MODULE_15__, _catalogs_services_proveedores_service_js__WEBPACK_IMPORTED_MODULE_16__, _shared_utils_cantidadPorUnidad_js__WEBPACK_IMPORTED_MODULE_18__]);
-([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_2__, _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_3__, _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_4__, _models_conceptos_cotizacion_impuestos_js__WEBPACK_IMPORTED_MODULE_5__, _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_6__, _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_7__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_8__, _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_9__, _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_10__, _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_11__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_13__, _catalogs_services_monedas_service_js__WEBPACK_IMPORTED_MODULE_15__, _catalogs_services_proveedores_service_js__WEBPACK_IMPORTED_MODULE_16__, _shared_utils_cantidadPorUnidad_js__WEBPACK_IMPORTED_MODULE_18__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+/* harmony import */ var _shared_utils_decimalExacto_js__WEBPACK_IMPORTED_MODULE_17__ = __webpack_require__(1195);
+/* harmony import */ var _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_18__ = __webpack_require__(4835);
+/* harmony import */ var _shared_utils_cantidadPorUnidad_js__WEBPACK_IMPORTED_MODULE_19__ = __webpack_require__(9172);
+var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_2__, _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_3__, _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_4__, _models_conceptos_cotizacion_impuestos_js__WEBPACK_IMPORTED_MODULE_5__, _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_6__, _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_7__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_8__, _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_9__, _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_10__, _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_11__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_13__, _catalogs_services_monedas_service_js__WEBPACK_IMPORTED_MODULE_15__, _catalogs_services_proveedores_service_js__WEBPACK_IMPORTED_MODULE_16__, _shared_utils_cantidadPorUnidad_js__WEBPACK_IMPORTED_MODULE_19__]);
+([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_2__, _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_3__, _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_4__, _models_conceptos_cotizacion_impuestos_js__WEBPACK_IMPORTED_MODULE_5__, _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_6__, _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_7__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_8__, _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_9__, _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_10__, _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_11__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_13__, _catalogs_services_monedas_service_js__WEBPACK_IMPORTED_MODULE_15__, _catalogs_services_proveedores_service_js__WEBPACK_IMPORTED_MODULE_16__, _shared_utils_cantidadPorUnidad_js__WEBPACK_IMPORTED_MODULE_19__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
 
 
 
@@ -10102,16 +10224,21 @@ var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_db_
 
 
 
-const assertCondicionActivaSiExiste = async condicionPagoId => {
+
+const assertCondicionActivaSiExiste = async (condicionPagoId, transaction) => {
   if (condicionPagoId == null) return;
-  const condicion = await _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_9__/* .CondicionPago */ .y.findByPk(condicionPagoId);
+  const condicion = await _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_9__/* .CondicionPago */ .y.findByPk(condicionPagoId, {
+    transaction
+  });
   if (!condicion || !condicion.activo) {
-    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ValidationError */ .yI('La condición de pago no existe o está inactiva');
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_18__/* .ValidationError */ .yI('La condición de pago no existe o está inactiva');
   }
 };
 
 
-const round4 = value => Number(value.toFixed(4));
+
+// Redondeo exacto BigInt (paridad ROUND half-up de MySQL); los productos usan mulRound
+const round4 = _shared_utils_decimalExacto_js__WEBPACK_IMPORTED_MODULE_17__/* .round4Exact */ .AV;
 const cotizacionInclude = [{
   model: _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_7__/* .SolicitudCompra */ .P,
   as: 'solicitud',
@@ -10153,11 +10280,11 @@ const writeHistorial = (entidad, entidadId, anterior, nuevo, userId, comentario,
 });
 const importeDeImpuesto = (impuesto, cantidad) => {
   if (impuesto.tipo_factor === 'exento') return 0;
-  if (impuesto.tipo_factor === 'cuota') return round4(Number(cantidad || 0) * impuesto.tasa_cuota);
-  return round4(impuesto.base * impuesto.tasa_cuota / 100);
+  if (impuesto.tipo_factor === 'cuota') return (0,_shared_utils_decimalExacto_js__WEBPACK_IMPORTED_MODULE_17__/* .mulRound */ .LS)(cantidad || 0, impuesto.tasa_cuota);
+  return (0,_shared_utils_decimalExacto_js__WEBPACK_IMPORTED_MODULE_17__/* .mulDivRound */ .MT)(impuesto.base, impuesto.tasa_cuota, 100);
 };
 const buildConceptos = conceptosInput => conceptosInput.map(concepto => {
-  const base = round4(concepto.cantidad * concepto.precio_unitario);
+  const base = (0,_shared_utils_decimalExacto_js__WEBPACK_IMPORTED_MODULE_17__/* .mulRound */ .LS)(concepto.cantidad, concepto.precio_unitario);
   // I11: el servidor deriva la base; el `base` del cliente se ignora
   const impuestos = (concepto.impuestos || []).map(impuesto => ({
     ...impuesto,
@@ -10189,22 +10316,26 @@ const buildConceptos = conceptosInput => conceptosInput.map(concepto => {
 });
 const assertSolicitudCotizable = async (solicitudId, userId) => {
   const solicitud = await _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_7__/* .SolicitudCompra */ .P.findByPk(solicitudId);
-  if (!solicitud) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .NotFoundError */ .m_('Solicitud no encontrada', {
+  if (!solicitud) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_18__/* .NotFoundError */ .m_('Solicitud no encontrada', {
     id: solicitudId
   });
   await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_13__/* .assertEmpresaAsignada */ .Ky)(solicitud.empresa_id, userId);
   if (!['aprobada', 'en_cotizacion'].includes(solicitud.estado)) {
-    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ValidationError */ .yI('La solicitud debe estar aprobada o en cotización');
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_18__/* .ValidationError */ .yI('La solicitud debe estar aprobada o en cotización');
   }
   if (solicitud.requiere_cotizacion === false) {
-    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ConflictError */ .fK('La solicitud directa no requiere cotización');
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_18__/* .ConflictError */ .fK('La solicitud directa no requiere cotización');
   }
   return solicitud;
 };
 const assertCitasValidas = async (solicitudId, conceptosInput) => {
   const sinCita = conceptosInput.filter(concepto => concepto.concepto_solicitud_id == null);
   if (sinCita.length) {
-    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ValidationError */ .yI('Todos los conceptos deben citar un renglón de la solicitud');
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_18__/* .ValidationError */ .yI('Todos los conceptos deben citar un renglón de la solicitud');
+  }
+  const citados = conceptosInput.map(concepto => Number(concepto.concepto_solicitud_id));
+  if (new Set(citados).size !== citados.length) {
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_18__/* .ValidationError */ .yI('No se puede repetir el mismo renglón de la solicitud en la cotización');
   }
   const propios = await _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_6__/* .ConceptoSolicitud */ .i.findAll({
     where: {
@@ -10216,18 +10347,18 @@ const assertCitasValidas = async (solicitudId, conceptosInput) => {
   for (const concepto of conceptosInput) {
     const propio = porId.get(Number(concepto.concepto_solicitud_id));
     if (!propio) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ValidationError */ .yI('El renglón citado no pertenece a la solicitud');
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_18__/* .ValidationError */ .yI('El renglón citado no pertenece a la solicitud');
     }
     if (Number(concepto.cantidad) > Number(propio.cantidad)) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ValidationError */ .yI('La cantidad no puede exceder la cantidad del renglón de la solicitud');
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_18__/* .ValidationError */ .yI('La cantidad no puede exceder la cantidad del renglón de la solicitud');
     }
     if (concepto.tipo_concepto !== propio.tipo_concepto) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ValidationError */ .yI('El tipo de concepto debe coincidir con el renglón de la solicitud');
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_18__/* .ValidationError */ .yI('El tipo de concepto debe coincidir con el renglón de la solicitud');
     }
     const referencia = concepto.tipo_concepto === 'producto' ? concepto.producto_id : concepto.servicio_id;
     const referenciaPropia = propio.tipo_concepto === 'producto' ? propio.producto_id : propio.servicio_id;
     if (Number(referencia) !== Number(referenciaPropia)) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ValidationError */ .yI('El producto/servicio debe coincidir con el renglón de la solicitud');
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_18__/* .ValidationError */ .yI('El producto/servicio debe coincidir con el renglón de la solicitud');
     }
   }
 };
@@ -10274,6 +10405,10 @@ async function listCotizaciones(query, userId) {
       '$proveedor.razon_social$': {
         [sequelize__WEBPACK_IMPORTED_MODULE_0__.Op.like]: term
       }
+    }, {
+      '$proveedor.nombre_comercial$': {
+        [sequelize__WEBPACK_IMPORTED_MODULE_0__.Op.like]: term
+      }
     }];
   }
   const {
@@ -10298,7 +10433,7 @@ async function getCotizacion(id, userId, transaction) {
     include: detailInclude,
     transaction
   });
-  if (!cotizacion) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .NotFoundError */ .m_('Cotización no encontrada', {
+  if (!cotizacion) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_18__/* .NotFoundError */ .m_('Cotización no encontrada', {
     id
   });
   await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_13__/* .assertEmpresaAsignada */ .Ky)(cotizacion.solicitud.empresa_id, userId);
@@ -10318,12 +10453,12 @@ async function getCotizacion(id, userId, transaction) {
 async function createCotizacion(data, userId) {
   const solicitud = await assertSolicitudCotizable(data.solicitud_id, userId);
   await assertCitasValidas(solicitud.id, data.conceptos);
-  await (0,_shared_utils_cantidadPorUnidad_js__WEBPACK_IMPORTED_MODULE_18__/* .assertCantidadesPorUnidad */ .l)(data.conceptos);
+  await (0,_shared_utils_cantidadPorUnidad_js__WEBPACK_IMPORTED_MODULE_19__/* .assertCantidadesPorUnidad */ .l)(data.conceptos);
   const proveedor = await _models_proveedores_js__WEBPACK_IMPORTED_MODULE_8__/* .Proveedor */ .z.findByPk(data.proveedor_id);
-  if (!proveedor) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .NotFoundError */ .m_('Proveedor no encontrado', {
+  if (!proveedor) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_18__/* .NotFoundError */ .m_('Proveedor no encontrado', {
     id: data.proveedor_id
   });
-  if (!proveedor.activo) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ValidationError */ .yI('El proveedor está inactivo');
+  if (!proveedor.activo) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_18__/* .ValidationError */ .yI('El proveedor está inactivo');
   await assertCondicionActivaSiExiste(data.condicion_pago_id);
   const {
     tipo_cambio_mxn: tipoCambio,
@@ -10343,7 +10478,7 @@ async function createCotizacion(data, userId) {
       lock: transaction.LOCK.UPDATE
     });
     if (!solicitudActual || !['aprobada', 'en_cotizacion'].includes(solicitudActual.estado)) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ConflictError */ .fK('La solicitud cambio de estado, intente de nuevo');
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_18__/* .ConflictError */ .fK('La solicitud cambio de estado, intente de nuevo');
     }
     const duplicada = await _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_2__/* .Cotizacion */ .K.findOne({
       where: {
@@ -10353,7 +10488,7 @@ async function createCotizacion(data, userId) {
       transaction
     });
     if (duplicada) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ConflictError */ .fK('El proveedor ya tiene una cotización para esta solicitud');
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_18__/* .ConflictError */ .fK('El proveedor ya tiene una cotización para esta solicitud');
     }
     const cotizacion = await _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_2__/* .Cotizacion */ .K.create({
       solicitud_id: solicitudActual.id,
@@ -10422,7 +10557,7 @@ async function nuevaVersionCotizacion(id, userId) {
         attributes: ['solicitud_id'],
         transaction
       });
-      if (!previa) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .NotFoundError */ .m_('Cotización no encontrada', {
+      if (!previa) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_18__/* .NotFoundError */ .m_('Cotización no encontrada', {
         id
       });
 
@@ -10433,7 +10568,7 @@ async function nuevaVersionCotizacion(id, userId) {
       });
       await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_13__/* .assertEmpresaAsignada */ .Ky)(solicitudActual.empresa_id, userId);
       if (!['aprobada', 'en_cotizacion'].includes(solicitudActual.estado)) {
-        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ValidationError */ .yI('La solicitud debe estar aprobada o en cotización');
+        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_18__/* .ValidationError */ .yI('La solicitud debe estar aprobada o en cotización');
       }
       const anterior = await _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_2__/* .Cotizacion */ .K.findByPk(id, {
         include: [{
@@ -10448,7 +10583,7 @@ async function nuevaVersionCotizacion(id, userId) {
         lock: transaction.LOCK.UPDATE
       });
       if (!['recibida', 'rechazada'].includes(anterior.estado)) {
-        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ConflictError */ .fK('Solo se puede crear una nueva versión desde una cotización recibida o rechazada');
+        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_18__/* .ConflictError */ .fK('Solo se puede crear una nueva versión desde una cotización recibida o rechazada');
       }
       const conOrden = await _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_3__/* .OrdenCompra */ .r.count({
         where: {
@@ -10457,7 +10592,7 @@ async function nuevaVersionCotizacion(id, userId) {
         transaction
       });
       if (conOrden > 0) {
-        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ConflictError */ .fK('La cotización ya tiene una orden; no se puede versionar');
+        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_18__/* .ConflictError */ .fK('La cotización ya tiene una orden; no se puede versionar');
       }
       const hija = await _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_2__/* .Cotizacion */ .K.findOne({
         where: {
@@ -10466,7 +10601,7 @@ async function nuevaVersionCotizacion(id, userId) {
         transaction
       });
       if (hija) {
-        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ConflictError */ .fK('Esta cotización ya tiene una nueva versión');
+        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_18__/* .ConflictError */ .fK('Esta cotización ya tiene una nueva versión');
       }
       const conceptosInput = anterior.conceptos.map(c => ({
         concepto_solicitud_id: c.concepto_solicitud_id ?? null,
@@ -10489,13 +10624,17 @@ async function nuevaVersionCotizacion(id, userId) {
         transaction
       });
       if (!proveedorPrevia || !proveedorPrevia.activo) {
-        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ValidationError */ .yI('El proveedor está inactivo; no se puede crear una nueva versión');
+        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_18__/* .ValidationError */ .yI('El proveedor está inactivo; no se puede crear una nueva versión');
       }
       const {
         tipo_cambio_mxn: tipoCambioNueva,
         decimales: decimalesNueva
       } = await (0,_catalogs_services_monedas_service_js__WEBPACK_IMPORTED_MODULE_15__/* .resolverMonedaYTipoCambio */ .LD)(anterior.moneda);
       await assertCitasValidas(anterior.solicitud_id, conceptosInput);
+      await (0,_shared_utils_cantidadPorUnidad_js__WEBPACK_IMPORTED_MODULE_19__/* .assertCantidadesPorUnidad */ .l)(conceptosInput, {
+        transaction
+      });
+      await assertCondicionActivaSiExiste(anterior.condicion_pago_id, transaction);
       const built = buildConceptos(conceptosInput);
       const subtotal = round4(built.reduce((acc, c) => acc + c.base, 0));
       const impuestos = round4(built.reduce((acc, c) => acc + c.data.impuestos, 0));
@@ -10561,16 +10700,16 @@ async function updateCotizacion(id, data, userId) {
       transaction,
       lock: transaction.LOCK.UPDATE
     });
-    if (!cotizacion) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .NotFoundError */ .m_('Cotización no encontrada', {
+    if (!cotizacion) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_18__/* .NotFoundError */ .m_('Cotización no encontrada', {
       id
     });
     await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_13__/* .assertEmpresaAsignada */ .Ky)(cotizacion.solicitud.empresa_id, userId);
     if (cotizacion.estado !== 'borrador') {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ConflictError */ .fK('Solo se puede editar una cotización en borrador');
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_18__/* .ConflictError */ .fK('Solo se puede editar una cotización en borrador');
     }
     if (data.conceptos) {
       await assertCitasValidas(cotizacion.solicitud_id, data.conceptos);
-      await (0,_shared_utils_cantidadPorUnidad_js__WEBPACK_IMPORTED_MODULE_18__/* .assertCantidadesPorUnidad */ .l)(data.conceptos, {
+      await (0,_shared_utils_cantidadPorUnidad_js__WEBPACK_IMPORTED_MODULE_19__/* .assertCantidadesPorUnidad */ .l)(data.conceptos, {
         transaction
       });
     }
@@ -10578,10 +10717,15 @@ async function updateCotizacion(id, data, userId) {
       await assertCondicionActivaSiExiste(data.condicion_pago_id);
     }
     const moneda = String(data.moneda ?? cotizacion.moneda).trim().toUpperCase();
+    // Solo re-resolver catálogo si la moneda cambia; si no, conservar snapshot guardado
+    const monedaCambia = moneda !== String(cotizacion.moneda || '').toUpperCase();
     const {
       tipo_cambio_mxn: tipoCambio,
       decimales: decimalesMoneda
-    } = await (0,_catalogs_services_monedas_service_js__WEBPACK_IMPORTED_MODULE_15__/* .resolverMonedaYTipoCambio */ .LD)(moneda);
+    } = monedaCambia ? await (0,_catalogs_services_monedas_service_js__WEBPACK_IMPORTED_MODULE_15__/* .resolverMonedaYTipoCambio */ .LD)(moneda) : {
+      tipo_cambio_mxn: cotizacion.tipo_cambio_mxn,
+      decimales: cotizacion.decimales_moneda
+    };
     const built = data.conceptos ? buildConceptos(data.conceptos) : null;
     const subtotal = built ? round4(built.reduce((acc, c) => acc + c.base, 0)) : Number(cotizacion.subtotal);
     const impuestos = built ? round4(built.reduce((acc, c) => acc + c.data.impuestos, 0)) : Number(cotizacion.impuestos);
@@ -10647,12 +10791,12 @@ async function deleteCotizacion(id, userId) {
       transaction,
       lock: transaction.LOCK.UPDATE
     });
-    if (!cotizacion) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .NotFoundError */ .m_('Cotización no encontrada', {
+    if (!cotizacion) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_18__/* .NotFoundError */ .m_('Cotización no encontrada', {
       id
     });
     await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_13__/* .assertEmpresaAsignada */ .Ky)(cotizacion.solicitud.empresa_id, userId);
     if (cotizacion.estado !== 'borrador') {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ConflictError */ .fK('Solo se puede eliminar una cotización en borrador');
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_18__/* .ConflictError */ .fK('Solo se puede eliminar una cotización en borrador');
     }
     const hija = await _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_2__/* .Cotizacion */ .K.findOne({
       where: {
@@ -10661,7 +10805,7 @@ async function deleteCotizacion(id, userId) {
       transaction
     });
     if (hija) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ConflictError */ .fK('No se puede eliminar una cotización con nueva versión');
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_18__/* .ConflictError */ .fK('No se puede eliminar una cotización con nueva versión');
     }
     const conceptos = await _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_4__/* .ConceptoCotizacion */ .p.findAll({
       where: {
@@ -10682,10 +10826,14 @@ async function deleteCotizacion(id, userId) {
         where: {
           id: conceptoIds
         },
+        force: true,
         transaction
       });
     }
+    // force: el soft-delete dejaría el UNIQUE (solicitud, proveedor, versión) ocupado
+    // e impediría recrear la misma cotización en borrador
     await cotizacion.destroy({
+      force: true,
       transaction
     });
     return cotizacion;
@@ -10698,14 +10846,14 @@ async function seleccionarCotizacion(id, userId) {
       attributes: ['id', 'solicitud_id'],
       transaction
     });
-    if (!quoteInicial) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .NotFoundError */ .m_('Cotización no encontrada', {
+    if (!quoteInicial) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_18__/* .NotFoundError */ .m_('Cotización no encontrada', {
       id
     });
     const solicitud = await _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_7__/* .SolicitudCompra */ .P.findByPk(quoteInicial.solicitud_id, {
       transaction,
       lock: transaction.LOCK.UPDATE
     });
-    if (!solicitud) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .NotFoundError */ .m_('Solicitud no encontrada', {
+    if (!solicitud) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_18__/* .NotFoundError */ .m_('Solicitud no encontrada', {
       id: quoteInicial.solicitud_id
     });
     const cotizacion = await _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_2__/* .Cotizacion */ .K.findByPk(id, {
@@ -10713,18 +10861,19 @@ async function seleccionarCotizacion(id, userId) {
       transaction,
       lock: transaction.LOCK.UPDATE
     });
-    if (!cotizacion) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .NotFoundError */ .m_('Cotización no encontrada', {
+    if (!cotizacion) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_18__/* .NotFoundError */ .m_('Cotización no encontrada', {
       id
     });
     await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_13__/* .assertEmpresaAsignada */ .Ky)(cotizacion.solicitud.empresa_id, userId);
     if (cotizacion.estado !== 'recibida') {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ConflictError */ .fK('Solo se puede seleccionar una cotización recibida');
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_18__/* .ConflictError */ .fK('Solo se puede seleccionar una cotización recibida');
     }
     if (!['en_cotizacion', 'proveedor_seleccionado'].includes(solicitud.estado)) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ConflictError */ .fK('La solicitud no admite cambios de cotización en su estado actual');
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_18__/* .ConflictError */ .fK('La solicitud no admite cambios de cotización en su estado actual');
     }
 
     // Libera el UNIQUE de "una seleccionada por solicitud" y deja historial del demote (I16)
+    // Con lock: dos selecciones concurrentes serializan en vez de chocar con UNIQUE a mitad de tx
     const anteriores = await _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_2__/* .Cotizacion */ .K.findAll({
       where: {
         solicitud_id: cotizacion.solicitud_id,
@@ -10733,7 +10882,8 @@ async function seleccionarCotizacion(id, userId) {
           [sequelize__WEBPACK_IMPORTED_MODULE_0__.Op.ne]: cotizacion.id
         }
       },
-      transaction
+      transaction,
+      lock: transaction.LOCK.UPDATE
     });
     // Guard paridad trg_cotizacion_validacion_bu: ninguna quote ligada a una
     // orden activa puede cambiar de estado (target ni demote)
@@ -10749,7 +10899,7 @@ async function seleccionarCotizacion(id, userId) {
       transaction
     });
     if (conOrdenActiva.length) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ConflictError */ .fK('No se puede cambiar el estado de una cotizacion ligada a una orden');
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_18__/* .ConflictError */ .fK('No se puede cambiar el estado de una cotizacion ligada a una orden');
     }
     for (const previa of anteriores) {
       previa.estado = 'rechazada';
@@ -10785,12 +10935,12 @@ async function rechazarCotizacion(id, userId) {
       transaction,
       lock: transaction.LOCK.UPDATE
     });
-    if (!cotizacion) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .NotFoundError */ .m_('Cotización no encontrada', {
+    if (!cotizacion) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_18__/* .NotFoundError */ .m_('Cotización no encontrada', {
       id
     });
     await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_13__/* .assertEmpresaAsignada */ .Ky)(cotizacion.solicitud.empresa_id, userId);
     if (!['borrador', 'recibida'].includes(cotizacion.estado)) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ConflictError */ .fK('Solo se puede rechazar una cotización en borrador o recibida');
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_18__/* .ConflictError */ .fK('Solo se puede rechazar una cotización en borrador o recibida');
     }
     const anterior = cotizacion.estado;
     cotizacion.estado = 'rechazada';
@@ -10809,12 +10959,12 @@ async function recibirCotizacion(id, userId) {
       transaction,
       lock: transaction.LOCK.UPDATE
     });
-    if (!cotizacion) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .NotFoundError */ .m_('Cotización no encontrada', {
+    if (!cotizacion) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_18__/* .NotFoundError */ .m_('Cotización no encontrada', {
       id
     });
     await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_13__/* .assertEmpresaAsignada */ .Ky)(cotizacion.solicitud.empresa_id, userId);
     if (cotizacion.estado !== 'borrador') {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ConflictError */ .fK('Solo se puede recibir una cotización en borrador');
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_18__/* .ConflictError */ .fK('Solo se puede recibir una cotización en borrador');
     }
     const totalConceptos = await _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_4__/* .ConceptoCotizacion */ .p.count({
       where: {
@@ -10823,7 +10973,7 @@ async function recibirCotizacion(id, userId) {
       transaction
     });
     if (!totalConceptos) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ValidationError */ .yI('La cotizacion debe tener al menos un concepto antes de recibirse');
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_18__/* .ValidationError */ .yI('La cotizacion debe tener al menos un concepto antes de recibirse');
     }
     const faltantes = [];
     if (!cotizacion.fecha_vigencia) faltantes.push('vigencia');else if (cotizacion.fecha_cotizacion && cotizacion.fecha_vigencia < cotizacion.fecha_cotizacion) faltantes.push('vigencia (anterior a la fecha de cotización)');
@@ -10833,7 +10983,7 @@ async function recibirCotizacion(id, userId) {
       faltantes.push('tipo de cambio');
     }
     if (faltantes.length) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ValidationError */ .yI(`Faltan términos para recibir la cotización: ${faltantes.join(', ')}`);
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_18__/* .ValidationError */ .yI(`Faltan términos para recibir la cotización: ${faltantes.join(', ')}`);
     }
     cotizacion.estado = 'recibida';
     cotizacion.updated_at = new Date();
@@ -10850,6 +11000,7 @@ async function solicitudesOpciones(userId) {
   const solicitudes = await _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_7__/* .SolicitudCompra */ .P.findAll({
     where: {
       empresa_id: scope.ids,
+      requiere_cotizacion: true,
       estado: {
         [sequelize__WEBPACK_IMPORTED_MODULE_0__.Op.in]: ['aprobada', 'en_cotizacion']
       }
@@ -10862,7 +11013,7 @@ async function solicitudesOpciones(userId) {
     }, {
       model: _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_6__/* .ConceptoSolicitud */ .i,
       as: 'conceptos',
-      attributes: ['id', 'descripcion', 'cantidad', 'unidad_medida_id', 'precio_estimado', 'tipo_concepto', 'producto_id', 'servicio_id']
+      attributes: ['id', 'descripcion', 'cantidad', 'unidad_medida_id', 'precio_estimado', 'moneda_estimacion', 'tipo_concepto', 'producto_id', 'servicio_id']
     }]
   });
   return solicitudes;
@@ -10918,7 +11069,9 @@ const servicio = (0,_adjuntos_service_js__WEBPACK_IMPORTED_MODULE_4__/* .crearSe
     buffer
   }, transaction) => {
     const uuidXml = (0,_shared_utils_documentosArchivo_js__WEBPACK_IMPORTED_MODULE_3__/* .extraerUuidXml */ .AW)(buffer);
-    if (!uuidXml) return;
+    if (!uuidXml) {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_2__/* .ValidationError */ .yI('El XML no contiene un UUID CFDI válido');
+    }
     if (entidad.uuid_cfdi && uuidXml !== String(entidad.uuid_cfdi).toUpperCase()) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_2__/* .ValidationError */ .yI('El UUID del XML no coincide con el UUID de la factura');
     }
@@ -10948,12 +11101,16 @@ __webpack_async_result__();
 /* harmony export */   YH: () => (/* binding */ calcularTotales),
 /* harmony export */   dP: () => (/* binding */ calcularLinea)
 /* harmony export */ });
+/* harmony import */ var _shared_utils_decimalExacto_js__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(1195);
+
 const toNumber = value => {
   const number = Number(value);
   return Number.isFinite(number) ? number : 0;
 };
-const round4 = value => Math.round((toNumber(value) + Number.EPSILON) * 10000) / 10000;
-const round2 = value => Math.round((toNumber(value) + Number.EPSILON) * 100) / 100;
+
+// Half-up exacto (string/BigInt vía decimalExacto): 1.005 -> 1.01, 2.675 -> 2.68.
+const round4 = value => (0,_shared_utils_decimalExacto_js__WEBPACK_IMPORTED_MODULE_0__/* .round4Exact */ .AV)(value, 4);
+const round2 = value => (0,_shared_utils_decimalExacto_js__WEBPACK_IMPORTED_MODULE_0__/* .round4Exact */ .AV)(value, 2);
 const importeImpuesto = ({
   base,
   cantidad,
@@ -10962,15 +11119,15 @@ const importeImpuesto = ({
   tipoFactor
 }) => {
   if (exento || tipoFactor === 'exento') return 0;
-  if (tipoFactor === 'cuota') return round4(cantidad * tasa);
-  return round4(base * tasa / 100);
+  if (tipoFactor === 'cuota') return (0,_shared_utils_decimalExacto_js__WEBPACK_IMPORTED_MODULE_0__/* .mulRound */ .LS)(cantidad, tasa);
+  return (0,_shared_utils_decimalExacto_js__WEBPACK_IMPORTED_MODULE_0__/* .mulDivRound */ .MT)(base, tasa, 100);
 };
 function calcularLinea(concepto, {
   impuestosOC = []
 } = {}) {
   const cantidad = toNumber(concepto.cantidad);
   const precioUnitario = toNumber(concepto.precio_unitario);
-  const base = round4(cantidad * precioUnitario);
+  const base = (0,_shared_utils_decimalExacto_js__WEBPACK_IMPORTED_MODULE_0__/* .mulRound */ .LS)(cantidad, precioUnitario);
   const detalle = Array.isArray(concepto.impuestosDetalle) ? concepto.impuestosDetalle : [];
   let impuestosDetalle;
   if (detalle.length > 0) {
@@ -10982,6 +11139,7 @@ function calcularLinea(concepto, {
       return {
         concepto_orden_impuesto_id: impuesto.concepto_orden_impuesto_id ?? null,
         tipo_impuesto: impuesto.tipo_impuesto,
+        tipo_factor: tipoFactor,
         naturaleza: impuesto.naturaleza ?? 'traslado',
         tasa_o_cuota: tasa,
         exento,
@@ -11001,6 +11159,7 @@ function calcularLinea(concepto, {
       return {
         concepto_orden_impuesto_id: impuesto.id,
         tipo_impuesto: impuesto.codigo_impuesto,
+        tipo_factor: impuesto.tipo_factor,
         naturaleza: impuesto.tipo_impuesto,
         tasa_o_cuota: tasa,
         exento,
@@ -11131,7 +11290,9 @@ var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_db_
 const assertRegimenExiste = async regimenId => {
   if (regimenId == null) return;
   const regimen = await _models_regimenes_fiscales_js__WEBPACK_IMPORTED_MODULE_26__/* .RegimenFiscal */ .a.findByPk(regimenId);
-  if (!regimen) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ValidationError */ .yI('El régimen fiscal no existe');
+  if (!regimen || !regimen.activo) {
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ValidationError */ .yI('El régimen fiscal no existe o está inactivo');
+  }
 };
 const assertCondicionActivaSiExiste = async condicionPagoId => {
   if (condicionPagoId == null) return;
@@ -11206,14 +11367,13 @@ const documentosInclude = [{
   }]
 }];
 
-// Pagado/saldo derivados de aplicaciones a pagos no cancelados (centavos enteros)
+// Pagado/saldo derivados de aplicaciones a pagos no cancelados (4 decimales, como el total)
 const conSaldo = facturaJson => {
-  const aplicadoC = (facturaJson.aplicacionesPago || []).filter(a => a.pago && a.pago.estado !== 'cancelado').reduce((acc, a) => acc + Math.round(Number(a.monto_aplicado) * 100), 0);
-  const aplicado = aplicadoC / 100;
+  const aplicado = (0,_facturas_calc_js__WEBPACK_IMPORTED_MODULE_19__/* .round4 */ .XP)((facturaJson.aplicacionesPago || []).filter(a => a.pago && a.pago.estado !== 'cancelado').reduce((acc, a) => acc + Number(a.monto_aplicado), 0));
   return {
     ...facturaJson,
     aplicado,
-    saldo: Math.round((Number(facturaJson.total) - aplicado) * 100) / 100
+    saldo: (0,_facturas_calc_js__WEBPACK_IMPORTED_MODULE_19__/* .round4 */ .XP)(Number(facturaJson.total) - aplicado)
   };
 };
 const getUserEmpresa = async (empresaId, userId) => {
@@ -11306,11 +11466,45 @@ const crearLineasCalculadas = async (orden, lineas, transaction) => {
 };
 const persistirLineas = async (facturaId, lineas, transaction) => {
   const now = new Date();
+  // tipo_factor autoritativo desde los impuestos de la OC (por id); el detalle
+  // calculado también lo trae, se usa como respaldo si no hay match en OC.
+  const impuestoIds = [...new Set(lineas.flatMap(linea => (linea.impuestosDetalle || []).map(i => i.concepto_orden_impuesto_id).filter(Boolean)))];
+  const factorPorImpuestoId = new Map();
+  if (impuestoIds.length) {
+    const impuestosOC = await _models_conceptos_orden_impuestos_js__WEBPACK_IMPORTED_MODULE_10__/* .ConceptoOrdenImpuesto */ .G.findAll({
+      where: {
+        id: impuestoIds
+      },
+      attributes: ['id', 'tipo_factor'],
+      transaction
+    });
+    for (const impuestoOC of impuestosOC) {
+      factorPorImpuestoId.set(impuestoOC.id, impuestoOC.tipo_factor);
+    }
+  }
   for (const linea of lineas) {
+    // Dedupe por (codigo, naturaleza) = (tipo_impuesto, naturaleza) del detalle:
+    // el unique de la tabla es (concepto_factura_id, tipo_impuesto, naturaleza).
+    const detalleUnico = new Map();
+    for (const impuesto of linea.impuestosDetalle || []) {
+      const clave = `${impuesto.tipo_impuesto}|${impuesto.naturaleza ?? 'traslado'}`;
+      const previo = detalleUnico.get(clave);
+      if (previo) {
+        previo.importe = (0,_facturas_calc_js__WEBPACK_IMPORTED_MODULE_19__/* .round4 */ .XP)(Number(previo.importe) + Number(impuesto.importe));
+      } else {
+        detalleUnico.set(clave, {
+          ...impuesto,
+          tipo_factor: factorPorImpuestoId.get(impuesto.concepto_orden_impuesto_id) ?? impuesto.tipo_factor ?? (impuesto.exento ? 'exento' : 'tasa')
+        });
+      }
+    }
+    const detalle = [...detalleUnico.values()];
     const concepto = await _models_conceptos_factura_js__WEBPACK_IMPORTED_MODULE_3__/* .ConceptoFactura */ .C.create({
       factura_id: facturaId,
       concepto_orden_id: linea.concepto_orden_id,
-      concepto_orden_impuesto_id: linea.impuestosDetalle[0]?.concepto_orden_impuesto_id ?? null,
+      // FK legacy de un solo impuesto: solo se fija si el grupo deduplicado es único;
+      // con varios impuestos no se atribuye al primero (sería engañoso).
+      concepto_orden_impuesto_id: detalle.length === 1 ? detalle[0].concepto_orden_impuesto_id ?? null : null,
       cantidad: linea.cantidad,
       precio_unitario: linea.precio_unitario,
       impuestos: linea.traslado,
@@ -11324,8 +11518,8 @@ const persistirLineas = async (facturaId, lineas, transaction) => {
     }, {
       transaction
     });
-    if (linea.impuestosDetalle.length) {
-      await _models_conceptos_factura_impuestos_js__WEBPACK_IMPORTED_MODULE_4__/* .ConceptoFacturaImpuesto */ .w.bulkCreate(linea.impuestosDetalle.map(impuesto => ({
+    if (detalle.length) {
+      await _models_conceptos_factura_impuestos_js__WEBPACK_IMPORTED_MODULE_4__/* .ConceptoFacturaImpuesto */ .w.bulkCreate(detalle.map(impuesto => ({
         ...impuesto,
         concepto_factura_id: concepto.id,
         created_at: now,
@@ -11509,20 +11703,43 @@ async function listFacturas(query, userId) {
       }
     }];
   }
-  const {
-    rows,
-    count
-  } = await _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_2__/* .FacturaProveedor */ .R.findAndCountAll({
+
+  // Paginar IDs primero (sin joins a conceptos/aplicaciones que multiplican filas):
+  // el limit/offset de findAndCountAll con subQuery:false recortaba filas del JOIN.
+  // El join a proveedor solo hace falta para buscar por razón social.
+  const includeBusqueda = query.search ? [{
+    model: _models_proveedores_js__WEBPACK_IMPORTED_MODULE_7__/* .Proveedor */ .z,
+    as: 'proveedor',
+    attributes: ['id']
+  }] : [];
+  const count = await _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_2__/* .FacturaProveedor */ .R.count({
     where,
-    include: facturaInclude,
+    include: includeBusqueda,
+    distinct: true
+  });
+  const paginaIds = await _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_2__/* .FacturaProveedor */ .R.findAll({
+    where,
+    attributes: ['id'],
+    include: includeBusqueda,
     order,
     limit,
     offset,
-    distinct: true,
-    subQuery: false
+    distinct: true
   });
+  const ids = paginaIds.map(r => r.id);
+  const rows = ids.length ? await _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_2__/* .FacturaProveedor */ .R.findAll({
+    where: {
+      id: {
+        [sequelize__WEBPACK_IMPORTED_MODULE_0__.Op.in]: ids
+      }
+    },
+    include: facturaInclude,
+    order
+  }) : [];
+  const porId = new Map(rows.map(r => [r.id, r]));
+  const ordenadas = ids.map(id => porId.get(id)).filter(Boolean);
   return {
-    rows: rows.map(r => conSaldo(r.toJSON())),
+    rows: ordenadas.map(r => conSaldo(r.toJSON())),
     count,
     page,
     limit
@@ -11683,8 +11900,6 @@ async function createFactura(data, userId) {
       await getUserEmpresa(orden.solicitud.empresa_id, userId);
       validarFacturaContraOrden(data, orden);
       await assertCondicionActivaSiExiste(data.condicion_pago_id);
-      await assertRegimenExiste(data.regimen_fiscal_emisor_id);
-      await assertRegimenExiste(data.regimen_fiscal_receptor_id);
       const lineas = await crearLineasCalculadas(orden, data.conceptos || [], transaction);
       const totales = (0,_facturas_calc_js__WEBPACK_IMPORTED_MODULE_19__/* .calcularTotales */ .YH)(lineas);
       const [proveedorFiscal, empresaFiscal] = await Promise.all([_models_proveedores_js__WEBPACK_IMPORTED_MODULE_7__/* .Proveedor */ .z.findByPk(orden.proveedor_id, {
@@ -11694,11 +11909,16 @@ async function createFactura(data, userId) {
         attributes: ['id', 'regimen_fiscal_id'],
         transaction
       })]);
+      // null explícito se respeta; undefined cae al régimen de proveedor/empresa.
+      const regimenEmisorId = data.regimen_fiscal_emisor_id !== undefined ? data.regimen_fiscal_emisor_id : proveedorFiscal?.regimen_fiscal_id ?? null;
+      const regimenReceptorId = data.regimen_fiscal_receptor_id !== undefined ? data.regimen_fiscal_receptor_id : empresaFiscal?.regimen_fiscal_id ?? null;
+      await assertRegimenExiste(regimenEmisorId);
+      await assertRegimenExiste(regimenReceptorId);
       const factura = await _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_2__/* .FacturaProveedor */ .R.create({
         empresa_id: orden.solicitud.empresa_id,
         proveedor_id: orden.proveedor_id,
-        regimen_fiscal_emisor_id: data.regimen_fiscal_emisor_id ?? proveedorFiscal?.regimen_fiscal_id ?? null,
-        regimen_fiscal_receptor_id: data.regimen_fiscal_receptor_id ?? empresaFiscal?.regimen_fiscal_id ?? null,
+        regimen_fiscal_emisor_id: regimenEmisorId,
+        regimen_fiscal_receptor_id: regimenReceptorId,
         orden_compra_id: orden.id,
         condicion_pago_id: data.condicion_pago_id ?? null,
         serie: data.serie,
@@ -11732,6 +11952,19 @@ async function createFactura(data, userId) {
 async function updateFactura(id, data, userId) {
   try {
     await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
+      const inicial = await _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_2__/* .FacturaProveedor */ .R.findByPk(id, {
+        attributes: ['id', 'orden_compra_id'],
+        transaction
+      });
+      if (!inicial) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .NotFoundError */ .m_('Factura no encontrada', {
+        id
+      });
+      if (!inicial.orden_compra_id) {
+        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ValidationError */ .yI('La factura no tiene orden de compra');
+      }
+      // Lock de la orden primero (mismo orden que approve/send): evita deadlock cruzado.
+      const orden = await cargarOrdenConSolicitud(inicial.orden_compra_id, transaction);
+      await getUserEmpresa(orden.solicitud.empresa_id, userId);
       const factura = await _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_2__/* .FacturaProveedor */ .R.findByPk(id, {
         transaction,
         lock: transaction.LOCK.UPDATE
@@ -11739,12 +11972,13 @@ async function updateFactura(id, data, userId) {
       if (!factura) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .NotFoundError */ .m_('Factura no encontrada', {
         id
       });
+      if (Number(factura.orden_compra_id) !== Number(orden.id)) {
+        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ValidationError */ .yI('La factura no pertenece a la orden indicada');
+      }
       await getUserEmpresa(factura.empresa_id, userId);
       if (!['borrador', 'rechazada'].includes(factura.estado)) {
         throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ConflictError */ .fK('Solo se pueden editar facturas en borrador o rechazada');
       }
-      const orden = await cargarOrdenConSolicitud(factura.orden_compra_id, transaction);
-      await getUserEmpresa(orden.solicitud.empresa_id, userId);
       if (!['generada', 'enviada', 'completada'].includes(orden.estado)) {
         throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ConflictError */ .fK('Solo se pueden facturar ordenes generadas, enviadas o completadas');
       }
@@ -11754,8 +11988,10 @@ async function updateFactura(id, data, userId) {
       if (data.condicion_pago_id !== undefined) {
         await assertCondicionActivaSiExiste(data.condicion_pago_id);
       }
-      await assertRegimenExiste(data.regimen_fiscal_emisor_id);
-      await assertRegimenExiste(data.regimen_fiscal_receptor_id);
+      const regimenEmisorFinal = data.regimen_fiscal_emisor_id !== undefined ? data.regimen_fiscal_emisor_id : factura.regimen_fiscal_emisor_id;
+      const regimenReceptorFinal = data.regimen_fiscal_receptor_id !== undefined ? data.regimen_fiscal_receptor_id : factura.regimen_fiscal_receptor_id;
+      await assertRegimenExiste(regimenEmisorFinal);
+      await assertRegimenExiste(regimenReceptorFinal);
       const fechaEmision = data.fecha_emision ?? factura.fecha_emision;
       const fechaVencimiento = data.fecha_vencimiento ?? factura.fecha_vencimiento;
       if (fechaVencimiento < fechaEmision) {
@@ -11822,33 +12058,40 @@ async function updateFactura(id, data, userId) {
     throw (0,_shared_utils_toConflict_js__WEBPACK_IMPORTED_MODULE_18__/* .toConflict */ .w)(error, 'Ya existe factura con ese folio/UUID CFDI');
   }
 }
-const findPresupuestoDestino = async (solicitud, centroCostoId, transaction) => {
+
+// Pool destino FIFO (misma semántica que presupuestos.filasPool): filas del periodo
+// exacto en orden de id; si no hay ninguna, las anuales (mes=0). Nunca mezcla periodos.
+const findPresupuestosDestino = async (solicitud, centroCostoId, transaction) => {
   const fecha = solicitud.fecha_requerida || solicitud.fecha_solicitud;
   const anio = Number(String(fecha).slice(0, 4));
   const mes = Number(String(fecha).slice(5, 7));
-  const mensual = await _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_13__/* .PresupuestoCentroCosto */ .d.findOne({
+  const base = {
+    empresa_id: solicitud.empresa_id,
+    centro_costo_id: centroCostoId,
+    anio,
+    activo: true
+  };
+  let filas = await _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_13__/* .PresupuestoCentroCosto */ .d.findAll({
     where: {
-      empresa_id: solicitud.empresa_id,
-      centro_costo_id: centroCostoId,
-      anio,
-      mes,
-      activo: true
+      ...base,
+      mes
     },
-    order: [['monto_asignado', 'DESC'], ['id', 'ASC']],
-    transaction
+    order: [['id', 'ASC']],
+    transaction,
+    lock: transaction.LOCK.UPDATE
   });
-  if (mensual) return mensual;
-  return _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_13__/* .PresupuestoCentroCosto */ .d.findOne({
-    where: {
-      empresa_id: solicitud.empresa_id,
-      centro_costo_id: centroCostoId,
-      anio,
-      mes: 0,
-      activo: true
-    },
-    order: [['monto_asignado', 'DESC'], ['id', 'ASC']],
-    transaction
-  });
+  if (!filas.length && mes !== 0) {
+    filas = await _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_13__/* .PresupuestoCentroCosto */ .d.findAll({
+      where: {
+        ...base,
+        mes: 0
+      },
+      order: [['id', 'ASC']],
+      transaction,
+      lock: transaction.LOCK.UPDATE
+    });
+  }
+  return filas;
 };
 const aplicarCostoReal = async (factura, orden, userId, transaction) => {
   const conceptos = await _models_conceptos_factura_js__WEBPACK_IMPORTED_MODULE_3__/* .ConceptoFactura */ .C.findAll({
@@ -11877,8 +12120,13 @@ const aplicarCostoReal = async (factura, orden, userId, transaction) => {
       },
       transaction
     });
-    if (!distribuciones.length) continue;
     const baseMonto = (0,_facturas_calc_js__WEBPACK_IMPORTED_MODULE_19__/* .round4 */ .XP)(Number(concepto.importe));
+    if (!distribuciones.length) {
+      if (baseMonto > 0) {
+        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ValidationError */ .yI('El concepto de la factura no tiene distribución por centro de costo');
+      }
+      continue;
+    }
     for (const distribucion of distribuciones) {
       const monto = (0,_facturas_calc_js__WEBPACK_IMPORTED_MODULE_19__/* .round2 */ .X4)(baseMonto * Number(orden.tipo_cambio_mxn) * (Number(distribucion.porcentaje) / 100));
       totales.set(distribucion.centro_costo_id, (0,_facturas_calc_js__WEBPACK_IMPORTED_MODULE_19__/* .round2 */ .X4)((totales.get(distribucion.centro_costo_id) || 0) + monto));
@@ -11891,6 +12139,12 @@ const aplicarCostoReal = async (factura, orden, userId, transaction) => {
   for (const [centroCostoId, monto] of totales) {
     const redondeado = (0,_facturas_calc_js__WEBPACK_IMPORTED_MODULE_19__/* .round2 */ .X4)(monto);
     if (redondeado <= 0) continue;
+    await (0,_presupuestos_service_js__WEBPACK_IMPORTED_MODULE_20__/* .assertPresupuestoConfigurado */ .Ts)({
+      empresaId: orden.solicitud.empresa_id,
+      centroCostoId,
+      anio,
+      mes
+    }, transaction);
     const comentario = `Factura ${factura.serie}-${factura.folio} (${factura.id})`;
     const aplicados = await (0,_presupuestos_service_js__WEBPACK_IMPORTED_MODULE_20__/* .registrarConversionRealPool */ .QW)({
       ordenId: orden.id,
@@ -11905,21 +12159,36 @@ const aplicarCostoReal = async (factura, orden, userId, transaction) => {
     const convertido = aplicados ? (0,_facturas_calc_js__WEBPACK_IMPORTED_MODULE_19__/* .round2 */ .X4)(aplicados.reduce((acc, a) => acc + Number(a.monto), 0)) : 0;
     const restante = (0,_facturas_calc_js__WEBPACK_IMPORTED_MODULE_19__/* .round2 */ .X4)(redondeado - convertido);
     if (restante > 0) {
-      const destino = await findPresupuestoDestino(orden.solicitud, centroCostoId, transaction);
-      if (!destino) {
-        if (aplicados === null) continue;
-        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ValidationError */ .yI('El monto real excede el compromiso y el presupuesto disponible');
+      // Sin vivo (aplicados null/vacío) ni destino en el pool: no aprobar en silencio
+      // ni inflar costoReal; la aprobación debe tronar.
+      const destinos = await findPresupuestosDestino(orden.solicitud, centroCostoId, transaction);
+      if (!destinos.length) {
+        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ValidationError */ .yI(`El centro de costo #${centroCostoId} no tiene presupuesto del periodo para aplicar el monto real ${redondeado}`);
       }
-      await (0,_presupuestos_service_js__WEBPACK_IMPORTED_MODULE_20__/* .registrarMovimiento */ .pG)({
-        presupuesto_id: destino.id,
-        tipo: 'comprometido_a_real',
-        orden_compra_id: orden.id,
-        entidad: 'orden',
-        entidad_id: orden.id,
-        monto: restante,
-        usuario_id: userId,
-        comentario
-      }, transaction);
+      let restantePorAplicar = restante;
+      for (const destino of destinos) {
+        if (restantePorAplicar <= 0) break;
+        // Capacidad comprometido_a_real de la fila: comprometido + disponible
+        // (= asignado - reservado - real), porcionada FIFO entre las filas del pool.
+        const capacidad = (0,_facturas_calc_js__WEBPACK_IMPORTED_MODULE_19__/* .round2 */ .X4)(Number(destino.monto_asignado) - Number(destino.monto_reservado) - Number(destino.monto_real));
+        if (capacidad <= 0) continue;
+        const porcion = (0,_facturas_calc_js__WEBPACK_IMPORTED_MODULE_19__/* .round2 */ .X4)(Math.min(capacidad, restantePorAplicar));
+        if (porcion <= 0) continue;
+        await (0,_presupuestos_service_js__WEBPACK_IMPORTED_MODULE_20__/* .registrarMovimiento */ .pG)({
+          presupuesto_id: destino.id,
+          tipo: 'comprometido_a_real',
+          orden_compra_id: orden.id,
+          entidad: 'orden',
+          entidad_id: orden.id,
+          monto: porcion,
+          usuario_id: userId,
+          comentario
+        }, transaction);
+        restantePorAplicar = (0,_facturas_calc_js__WEBPACK_IMPORTED_MODULE_19__/* .round2 */ .X4)(restantePorAplicar - porcion);
+      }
+      if (restantePorAplicar > 0) {
+        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ValidationError */ .yI(`El centro de costo #${centroCostoId} se pasa de su presupuesto: faltan ${restantePorAplicar} del monto real ${redondeado}`);
+      }
     }
     costoReal = (0,_facturas_calc_js__WEBPACK_IMPORTED_MODULE_19__/* .round2 */ .X4)(costoReal + redondeado);
   }
@@ -11994,7 +12263,9 @@ const assertPuedeDecidir = (factura, userId, puedeAprobarPermiso, accion) => {
   }
 };
 async function approveFactura(id, userId, puedeAprobarPermiso = false) {
-  const costoReal = await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
+  const costoReal = await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction({
+    isolationLevel: sequelize__WEBPACK_IMPORTED_MODULE_0__.Transaction.ISOLATION_LEVELS.READ_COMMITTED
+  }, async transaction => {
     const inicial = await _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_2__/* .FacturaProveedor */ .R.findByPk(id, {
       attributes: ['id', 'orden_compra_id'],
       transaction
@@ -12047,6 +12318,18 @@ async function approveFactura(id, userId, puedeAprobarPermiso = false) {
 }
 async function rejectFactura(id, userId, motivo, puedeAprobarPermiso = false) {
   await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
+    const inicial = await _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_2__/* .FacturaProveedor */ .R.findByPk(id, {
+      attributes: ['id', 'orden_compra_id'],
+      transaction
+    });
+    if (!inicial) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .NotFoundError */ .m_('Factura no encontrada', {
+      id
+    });
+    // Lock de la orden primero (mismo orden que approve/send) cuando la factura tiene orden.
+    if (inicial.orden_compra_id) {
+      const orden = await cargarOrdenConSolicitud(inicial.orden_compra_id, transaction, true);
+      await getUserEmpresa(orden.solicitud.empresa_id, userId);
+    }
     const factura = await _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_2__/* .FacturaProveedor */ .R.findByPk(id, {
       transaction,
       lock: transaction.LOCK.UPDATE
@@ -12074,6 +12357,18 @@ async function rejectFactura(id, userId, motivo, puedeAprobarPermiso = false) {
 }
 async function cancelFactura(id, userId, motivo) {
   await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
+    const inicial = await _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_2__/* .FacturaProveedor */ .R.findByPk(id, {
+      attributes: ['id', 'orden_compra_id'],
+      transaction
+    });
+    if (!inicial) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .NotFoundError */ .m_('Factura no encontrada', {
+      id
+    });
+    // Lock de la orden primero (mismo orden que approve/send) cuando la factura tiene orden.
+    if (inicial.orden_compra_id) {
+      const orden = await cargarOrdenConSolicitud(inicial.orden_compra_id, transaction, true);
+      await getUserEmpresa(orden.solicitud.empresa_id, userId);
+    }
     const factura = await _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_2__/* .FacturaProveedor */ .R.findByPk(id, {
       transaction,
       lock: transaction.LOCK.UPDATE
@@ -12122,7 +12417,7 @@ async function cerrarFacturacionOrden(ordenId, userId) {
       where: {
         orden_compra_id: orden.id,
         estado: {
-          [sequelize__WEBPACK_IMPORTED_MODULE_0__.Op.in]: ['borrador', 'pendiente_revision']
+          [sequelize__WEBPACK_IMPORTED_MODULE_0__.Op.in]: ['borrador', 'pendiente_revision', 'rechazada']
         }
       },
       transaction
@@ -12171,7 +12466,9 @@ async function cerrarFacturacionOrden(ordenId, userId) {
   });
 }
 async function sendFactura(id, userId) {
-  await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
+  await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction({
+    isolationLevel: sequelize__WEBPACK_IMPORTED_MODULE_0__.Transaction.ISOLATION_LEVELS.READ_COMMITTED
+  }, async transaction => {
     const inicial = await _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_2__/* .FacturaProveedor */ .R.findByPk(id, {
       attributes: ['id', 'orden_compra_id'],
       transaction
@@ -12207,6 +12504,9 @@ async function sendFactura(id, userId) {
     });
     if (conceptos.length === 0) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ValidationError */ .yI('La factura debe tener al menos un concepto');
+    }
+    if (!['generada', 'enviada', 'completada'].includes(orden.estado)) {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ConflictError */ .fK('Solo se pueden enviar facturas de ordenes generadas, enviadas o completadas');
     }
     if (orden.facturacion_cerrada_en) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ConflictError */ .fK('La facturacion de la orden ya fue cerrada');
@@ -12339,7 +12639,6 @@ __webpack_async_result__();
 
 __webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependencies__, __webpack_async_result__) => { try {
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   Hm: () => (/* binding */ ordenesAprobadoresOpciones),
 /* harmony export */   IM: () => (/* binding */ enviarOrdenProveedor),
 /* harmony export */   L3: () => (/* binding */ ordenesOpcionesSolicitudes),
 /* harmony export */   P2: () => (/* binding */ listOrdenes),
@@ -12369,16 +12668,16 @@ __webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependen
 /* harmony import */ var _models_conceptos_solicitud_impuestos_js__WEBPACK_IMPORTED_MODULE_12__ = __webpack_require__(5896);
 /* harmony import */ var _models_temporadas_js__WEBPACK_IMPORTED_MODULE_13__ = __webpack_require__(8499);
 /* harmony import */ var _models_distribuciones_centro_costo_js__WEBPACK_IMPORTED_MODULE_14__ = __webpack_require__(3443);
-/* harmony import */ var _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_15__ = __webpack_require__(9808);
-/* harmony import */ var _models_proveedores_js__WEBPACK_IMPORTED_MODULE_16__ = __webpack_require__(247);
-/* harmony import */ var _models_empresas_js__WEBPACK_IMPORTED_MODULE_17__ = __webpack_require__(2625);
-/* harmony import */ var _models_roles_js__WEBPACK_IMPORTED_MODULE_18__ = __webpack_require__(7044);
-/* harmony import */ var _models_permisos_js__WEBPACK_IMPORTED_MODULE_19__ = __webpack_require__(8309);
-/* harmony import */ var _models_usuarios_js__WEBPACK_IMPORTED_MODULE_20__ = __webpack_require__(516);
-/* harmony import */ var _presupuestos_service_js__WEBPACK_IMPORTED_MODULE_21__ = __webpack_require__(8896);
-/* harmony import */ var _shared_utils_listQuery_js__WEBPACK_IMPORTED_MODULE_22__ = __webpack_require__(3632);
-/* harmony import */ var _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_23__ = __webpack_require__(3657);
-/* harmony import */ var _shared_utils_toConflict_js__WEBPACK_IMPORTED_MODULE_24__ = __webpack_require__(997);
+/* harmony import */ var _models_centros_costos_js__WEBPACK_IMPORTED_MODULE_15__ = __webpack_require__(721);
+/* harmony import */ var _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_16__ = __webpack_require__(9808);
+/* harmony import */ var _models_proveedores_js__WEBPACK_IMPORTED_MODULE_17__ = __webpack_require__(247);
+/* harmony import */ var _models_empresas_js__WEBPACK_IMPORTED_MODULE_18__ = __webpack_require__(2625);
+/* harmony import */ var _models_roles_js__WEBPACK_IMPORTED_MODULE_19__ = __webpack_require__(7044);
+/* harmony import */ var _models_permisos_js__WEBPACK_IMPORTED_MODULE_20__ = __webpack_require__(8309);
+/* harmony import */ var _models_usuarios_js__WEBPACK_IMPORTED_MODULE_21__ = __webpack_require__(516);
+/* harmony import */ var _presupuestos_service_js__WEBPACK_IMPORTED_MODULE_22__ = __webpack_require__(8896);
+/* harmony import */ var _shared_utils_listQuery_js__WEBPACK_IMPORTED_MODULE_23__ = __webpack_require__(3632);
+/* harmony import */ var _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_24__ = __webpack_require__(3657);
 /* harmony import */ var _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__ = __webpack_require__(4835);
 /* harmony import */ var _shared_utils_cantidadPorUnidad_js__WEBPACK_IMPORTED_MODULE_26__ = __webpack_require__(9172);
 /* harmony import */ var _models_metodos_pago_js__WEBPACK_IMPORTED_MODULE_27__ = __webpack_require__(3980);
@@ -12392,8 +12691,11 @@ __webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependen
 /* harmony import */ var _catalogs_services_monedas_service_js__WEBPACK_IMPORTED_MODULE_35__ = __webpack_require__(9336);
 /* harmony import */ var _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_36__ = __webpack_require__(4746);
 /* harmony import */ var _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_37__ = __webpack_require__(5377);
-var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_2__, _models_orden_aprobaciones_js__WEBPACK_IMPORTED_MODULE_3__, _models_conceptos_orden_compra_js__WEBPACK_IMPORTED_MODULE_4__, _models_conceptos_orden_impuestos_js__WEBPACK_IMPORTED_MODULE_5__, _models_orden_documentos_js__WEBPACK_IMPORTED_MODULE_6__, _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_7__, _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_8__, _models_conceptos_cotizacion_impuestos_js__WEBPACK_IMPORTED_MODULE_9__, _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_10__, _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_11__, _models_conceptos_solicitud_impuestos_js__WEBPACK_IMPORTED_MODULE_12__, _models_temporadas_js__WEBPACK_IMPORTED_MODULE_13__, _models_distribuciones_centro_costo_js__WEBPACK_IMPORTED_MODULE_14__, _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_15__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_16__, _models_empresas_js__WEBPACK_IMPORTED_MODULE_17__, _models_roles_js__WEBPACK_IMPORTED_MODULE_18__, _models_permisos_js__WEBPACK_IMPORTED_MODULE_19__, _models_usuarios_js__WEBPACK_IMPORTED_MODULE_20__, _presupuestos_service_js__WEBPACK_IMPORTED_MODULE_21__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_23__, _shared_utils_cantidadPorUnidad_js__WEBPACK_IMPORTED_MODULE_26__, _models_metodos_pago_js__WEBPACK_IMPORTED_MODULE_27__, _catalogs_services_metodosPago_service_js__WEBPACK_IMPORTED_MODULE_28__, _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_32__, _models_regimenes_fiscales_js__WEBPACK_IMPORTED_MODULE_33__, _catalogs_services_proveedores_service_js__WEBPACK_IMPORTED_MODULE_34__, _catalogs_services_monedas_service_js__WEBPACK_IMPORTED_MODULE_35__, _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_36__, _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_37__]);
-([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_2__, _models_orden_aprobaciones_js__WEBPACK_IMPORTED_MODULE_3__, _models_conceptos_orden_compra_js__WEBPACK_IMPORTED_MODULE_4__, _models_conceptos_orden_impuestos_js__WEBPACK_IMPORTED_MODULE_5__, _models_orden_documentos_js__WEBPACK_IMPORTED_MODULE_6__, _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_7__, _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_8__, _models_conceptos_cotizacion_impuestos_js__WEBPACK_IMPORTED_MODULE_9__, _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_10__, _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_11__, _models_conceptos_solicitud_impuestos_js__WEBPACK_IMPORTED_MODULE_12__, _models_temporadas_js__WEBPACK_IMPORTED_MODULE_13__, _models_distribuciones_centro_costo_js__WEBPACK_IMPORTED_MODULE_14__, _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_15__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_16__, _models_empresas_js__WEBPACK_IMPORTED_MODULE_17__, _models_roles_js__WEBPACK_IMPORTED_MODULE_18__, _models_permisos_js__WEBPACK_IMPORTED_MODULE_19__, _models_usuarios_js__WEBPACK_IMPORTED_MODULE_20__, _presupuestos_service_js__WEBPACK_IMPORTED_MODULE_21__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_23__, _shared_utils_cantidadPorUnidad_js__WEBPACK_IMPORTED_MODULE_26__, _models_metodos_pago_js__WEBPACK_IMPORTED_MODULE_27__, _catalogs_services_metodosPago_service_js__WEBPACK_IMPORTED_MODULE_28__, _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_32__, _models_regimenes_fiscales_js__WEBPACK_IMPORTED_MODULE_33__, _catalogs_services_proveedores_service_js__WEBPACK_IMPORTED_MODULE_34__, _catalogs_services_monedas_service_js__WEBPACK_IMPORTED_MODULE_35__, _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_36__, _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_37__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+/* harmony import */ var _models_productos_js__WEBPACK_IMPORTED_MODULE_38__ = __webpack_require__(8780);
+/* harmony import */ var _models_servicios_js__WEBPACK_IMPORTED_MODULE_39__ = __webpack_require__(2872);
+/* harmony import */ var _shared_utils_decimalExacto_js__WEBPACK_IMPORTED_MODULE_40__ = __webpack_require__(1195);
+var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_2__, _models_orden_aprobaciones_js__WEBPACK_IMPORTED_MODULE_3__, _models_conceptos_orden_compra_js__WEBPACK_IMPORTED_MODULE_4__, _models_conceptos_orden_impuestos_js__WEBPACK_IMPORTED_MODULE_5__, _models_orden_documentos_js__WEBPACK_IMPORTED_MODULE_6__, _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_7__, _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_8__, _models_conceptos_cotizacion_impuestos_js__WEBPACK_IMPORTED_MODULE_9__, _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_10__, _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_11__, _models_conceptos_solicitud_impuestos_js__WEBPACK_IMPORTED_MODULE_12__, _models_temporadas_js__WEBPACK_IMPORTED_MODULE_13__, _models_distribuciones_centro_costo_js__WEBPACK_IMPORTED_MODULE_14__, _models_centros_costos_js__WEBPACK_IMPORTED_MODULE_15__, _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_16__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_17__, _models_empresas_js__WEBPACK_IMPORTED_MODULE_18__, _models_roles_js__WEBPACK_IMPORTED_MODULE_19__, _models_permisos_js__WEBPACK_IMPORTED_MODULE_20__, _models_usuarios_js__WEBPACK_IMPORTED_MODULE_21__, _presupuestos_service_js__WEBPACK_IMPORTED_MODULE_22__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_24__, _shared_utils_cantidadPorUnidad_js__WEBPACK_IMPORTED_MODULE_26__, _models_metodos_pago_js__WEBPACK_IMPORTED_MODULE_27__, _catalogs_services_metodosPago_service_js__WEBPACK_IMPORTED_MODULE_28__, _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_32__, _models_regimenes_fiscales_js__WEBPACK_IMPORTED_MODULE_33__, _catalogs_services_proveedores_service_js__WEBPACK_IMPORTED_MODULE_34__, _catalogs_services_monedas_service_js__WEBPACK_IMPORTED_MODULE_35__, _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_36__, _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_37__, _models_productos_js__WEBPACK_IMPORTED_MODULE_38__, _models_servicios_js__WEBPACK_IMPORTED_MODULE_39__]);
+([_db_db_js__WEBPACK_IMPORTED_MODULE_1__, _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_2__, _models_orden_aprobaciones_js__WEBPACK_IMPORTED_MODULE_3__, _models_conceptos_orden_compra_js__WEBPACK_IMPORTED_MODULE_4__, _models_conceptos_orden_impuestos_js__WEBPACK_IMPORTED_MODULE_5__, _models_orden_documentos_js__WEBPACK_IMPORTED_MODULE_6__, _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_7__, _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_8__, _models_conceptos_cotizacion_impuestos_js__WEBPACK_IMPORTED_MODULE_9__, _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_10__, _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_11__, _models_conceptos_solicitud_impuestos_js__WEBPACK_IMPORTED_MODULE_12__, _models_temporadas_js__WEBPACK_IMPORTED_MODULE_13__, _models_distribuciones_centro_costo_js__WEBPACK_IMPORTED_MODULE_14__, _models_centros_costos_js__WEBPACK_IMPORTED_MODULE_15__, _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_16__, _models_proveedores_js__WEBPACK_IMPORTED_MODULE_17__, _models_empresas_js__WEBPACK_IMPORTED_MODULE_18__, _models_roles_js__WEBPACK_IMPORTED_MODULE_19__, _models_permisos_js__WEBPACK_IMPORTED_MODULE_20__, _models_usuarios_js__WEBPACK_IMPORTED_MODULE_21__, _presupuestos_service_js__WEBPACK_IMPORTED_MODULE_22__, _shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_24__, _shared_utils_cantidadPorUnidad_js__WEBPACK_IMPORTED_MODULE_26__, _models_metodos_pago_js__WEBPACK_IMPORTED_MODULE_27__, _catalogs_services_metodosPago_service_js__WEBPACK_IMPORTED_MODULE_28__, _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_32__, _models_regimenes_fiscales_js__WEBPACK_IMPORTED_MODULE_33__, _catalogs_services_proveedores_service_js__WEBPACK_IMPORTED_MODULE_34__, _catalogs_services_monedas_service_js__WEBPACK_IMPORTED_MODULE_35__, _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_36__, _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_37__, _models_productos_js__WEBPACK_IMPORTED_MODULE_38__, _models_servicios_js__WEBPACK_IMPORTED_MODULE_39__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
 
 
 
@@ -12432,7 +12734,12 @@ var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_db_
 
 
 
-const round4 = value => Number(value.toFixed(4));
+
+
+
+
+// Redondeo exacto BigInt (paridad ROUND half-up de MySQL); los productos usan mulRound/mulDivRound
+const round4 = _shared_utils_decimalExacto_js__WEBPACK_IMPORTED_MODULE_40__/* .round4Exact */ .AV;
 const ordenInclude = [{
   model: _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_10__/* .SolicitudCompra */ .P,
   as: 'solicitud',
@@ -12451,7 +12758,7 @@ const ordenInclude = [{
     attributes: ['id', 'nombre']
   }]
 }, {
-  model: _models_proveedores_js__WEBPACK_IMPORTED_MODULE_16__/* .Proveedor */ .z,
+  model: _models_proveedores_js__WEBPACK_IMPORTED_MODULE_17__/* .Proveedor */ .z,
   as: 'proveedor',
   attributes: ['id', 'razon_social', 'nombre_comercial', 'rfc', 'regimen_fiscal_id', 'contacto', 'telefono', 'correo', 'direccion', 'ciudad', 'estado'],
   include: [{
@@ -12492,7 +12799,7 @@ const ordenInclude = [{
   as: 'aprobaciones',
   attributes: ['id', 'nivel', 'aprobador_id', 'estado', 'fecha_decision', 'comentario'],
   include: [{
-    model: _models_usuarios_js__WEBPACK_IMPORTED_MODULE_20__/* .Usuario */ .P,
+    model: _models_usuarios_js__WEBPACK_IMPORTED_MODULE_21__/* .Usuario */ .P,
     as: 'aprobador',
     attributes: ['id', 'nombre_completo']
   }]
@@ -12504,7 +12811,8 @@ const estatusFacturaDeOrden = facturas => {
   if (hayAprobada && hayPendiente) return 'mixta';
   if (hayAprobada) return 'facturada';
   if (facturas.some(f => f.estado === 'pendiente_revision')) return 'en_revision';
-  if (facturas.some(f => ['borrador', 'rechazada'].includes(f.estado))) return 'registrada';
+  // Solo borrador cuenta como registrada; rechazada sola cae a 'pendiente'
+  if (facturas.some(f => f.estado === 'borrador')) return 'registrada';
   return 'pendiente';
 };
 const adjuntarEstatusFactura = async ordenesJson => {
@@ -12547,7 +12855,7 @@ const documentosIncludeOrden = [{
   as: 'documentos',
   attributes: ['id', 'tipo', 'nombre_original', 'mime', 'tamano_bytes', 'created_at', 'created_by'],
   include: [{
-    model: _models_usuarios_js__WEBPACK_IMPORTED_MODULE_20__/* .Usuario */ .P,
+    model: _models_usuarios_js__WEBPACK_IMPORTED_MODULE_21__/* .Usuario */ .P,
     as: 'creadoPor',
     attributes: ['id', 'usuario', 'nombre_completo']
   }]
@@ -12560,7 +12868,7 @@ async function getOrden(id, userId, transaction) {
   if (!orden) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .NotFoundError */ .m_('Orden no encontrada', {
     id
   });
-  await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_23__/* .assertEmpresaAsignada */ .Ky)(orden.solicitud.empresa_id, userId);
+  await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_24__/* .assertEmpresaAsignada */ .Ky)(orden.solicitud.empresa_id, userId);
   // Historial de la orden + de sus decisiones de aprobación (spec: detalle con historial)
   const aprobIds = (orden.aprobaciones || []).map(a => a.id);
   const whereHistorial = aprobIds.length ? {
@@ -12575,12 +12883,46 @@ async function getOrden(id, userId, transaction) {
     entidad: 'orden_compra',
     entidad_id: id
   };
-  const historial = await _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_15__/* .HistorialEstado */ .c.findAll({
+  const historial = await _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_16__/* .HistorialEstado */ .c.findAll({
     where: whereHistorial,
     order: [['fecha', 'DESC'], ['id', 'DESC']],
     transaction
   });
   const [conEstatus] = await adjuntarEstatusFactura([orden.toJSON()]);
+  // Reparto por centro de costo (vía concepto de cotización �  concepto de solicitud)
+  const ccIds = [...new Set((conEstatus.conceptos || []).map(c => c.concepto_cotizacion_id).filter(Boolean))];
+  if (ccIds.length) {
+    const ccs = await _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_8__/* .ConceptoCotizacion */ .p.findAll({
+      where: {
+        id: ccIds
+      },
+      attributes: ['id', 'concepto_solicitud_id'],
+      transaction
+    });
+    const solPorCc = new Map(ccs.map(cc => [cc.id, cc.concepto_solicitud_id]));
+    const solIds = [...new Set(ccs.map(cc => cc.concepto_solicitud_id).filter(Boolean))];
+    const dists = solIds.length ? await _models_distribuciones_centro_costo_js__WEBPACK_IMPORTED_MODULE_14__/* .DistribucionCentroCosto */ .B.findAll({
+      where: {
+        concepto_solicitud_id: solIds
+      },
+      include: [{
+        model: _models_centros_costos_js__WEBPACK_IMPORTED_MODULE_15__/* .CentroCosto */ .K,
+        as: 'centroCosto',
+        attributes: ['id', 'clave', 'nombre']
+      }],
+      transaction
+    }) : [];
+    const distPorSol = new Map();
+    for (const d of dists) {
+      const lista = distPorSol.get(d.concepto_solicitud_id) || [];
+      lista.push(d.toJSON());
+      distPorSol.set(d.concepto_solicitud_id, lista);
+    }
+    conEstatus.conceptos = (conEstatus.conceptos || []).map(c => ({
+      ...c,
+      distribuciones: distPorSol.get(solPorCc.get(c.concepto_cotizacion_id)) || []
+    }));
+  }
   return {
     ...conEstatus,
     historial
@@ -12589,7 +12931,7 @@ async function getOrden(id, userId, transaction) {
 
 // Copia una linea de cotizacion a orden: catalogo/precio inmutables del servidor,
 // cantidades editables <= cotizada, impuestos prorrateados (paridad trg_concepto_orden_catalogo)
-const buildConceptosOrden = async (items, cotizacion, ordenId, transaction, monedaReferencia = cotizacion.moneda) => {
+const buildConceptosOrden = async (items, cotizacion, ordenId, transaction, monedaReferencia = cotizacion.moneda, impuestosPropiosPorCc = null) => {
   let subtotal = 0;
   let impuestosTotal = 0;
   let retencionesTotal = 0;
@@ -12607,29 +12949,49 @@ const buildConceptosOrden = async (items, cotizacion, ordenId, transaction, mone
     if (!(Number(item.cantidad) > 0 && Number(item.cantidad) <= Number(cc.cantidad))) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ValidationError */ .yI('La cantidad no puede exceder la cantidad cotizada');
     }
-    const unidadItem = cc.unidad_medida_id ? await _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_36__/* .UnidadMedida */ .Q.findByPk(cc.unidad_medida_id, {
+    let unidadItem = cc.unidad_medida_id ? await _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_36__/* .UnidadMedida */ .Q.findByPk(cc.unidad_medida_id, {
       transaction
     }) : null;
+    if (!unidadItem) {
+      // Fallback: sin unidad en el concepto, manda la unidad del producto/servicio
+      const ref = cc.tipo_concepto === 'producto' && cc.producto_id ? await _models_productos_js__WEBPACK_IMPORTED_MODULE_38__/* .Producto */ .z.findByPk(cc.producto_id, {
+        include: [{
+          model: _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_36__/* .UnidadMedida */ .Q,
+          as: 'unidadMedida',
+          attributes: ['id', 'codigo', 'nombre', 'permite_decimales']
+        }],
+        transaction
+      }) : cc.tipo_concepto === 'servicio' && cc.servicio_id ? await _models_servicios_js__WEBPACK_IMPORTED_MODULE_39__/* .Servicio */ .T.findByPk(cc.servicio_id, {
+        include: [{
+          model: _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_36__/* .UnidadMedida */ .Q,
+          as: 'unidadMedida',
+          attributes: ['id', 'codigo', 'nombre', 'permite_decimales']
+        }],
+        transaction
+      }) : null;
+      unidadItem = ref?.unidadMedida ?? null;
+    }
     (0,_shared_utils_cantidadPorUnidad_js__WEBPACK_IMPORTED_MODULE_26__/* .assertCantidadPorUnidad */ .j)({
       nombre: cc.descripcion,
       unidadMedida: unidadItem
     }, item.cantidad);
 
     // Redondeo half-up a4 dec exacto (paridad ROUND de MySQL): el producto se
-    // computa en enteros (cant2dec × precio4dec = unidades de1e-6) y se redondea
-    // con +50/100 → enteros de1e-4. Evita el caso half-case0.25×1.0002=0.25005
-    // donde ROUND(MySQL)=0.2501 pero toFixed(JS)=0.2500 → CHECK violation →500.
+    // computa en enteros (cant2dec � precio4dec = unidades de1e-6) y se redondea
+    // con +50/100 �  enteros de1e-4. Evita el caso half-case0.25�1.0002=0.25005
+    // donde ROUND(MySQL)=0.2501 pero toFixed(JS)=0.2500 �  CHECK violation � 500.
     const cantInt = BigInt(Math.round(Number(item.cantidad) * 100));
     const precioInt = BigInt(Math.round(Number(cc.precio_unitario) * 10000));
     const base4 = (cantInt * precioInt + 50n) / 100n;
     const base = Number(base4) / 10000;
     const ratio = Number(item.cantidad) / Number(cc.cantidad);
-    // Impuestos capturados en la orden (payload) tienen prioridad; sin payload se
-    // prorratean los de la cotización (legacy).
-    const payloadImpuestos = Array.isArray(item.impuestos) ? item.impuestos : null;
+    // Impuestos capturados en la orden (payload) tienen prioridad; en edición sin
+    // payload se conservan/prorratean los propios de la orden; sin ninguno, los de la cotización.
+    const propiosImpuestos = !Array.isArray(item.impuestos) ? impuestosPropiosPorCc?.get(cc.id) ?? null : null;
+    const payloadImpuestos = Array.isArray(item.impuestos) ? item.impuestos : propiosImpuestos;
     const ccImpuestos = payloadImpuestos ? payloadImpuestos.map(imp => ({
       ...imp,
-      id: null
+      id: imp.id ?? imp.concepto_cotizacion_impuesto_id ?? null
     })) : await _models_conceptos_cotizacion_impuestos_js__WEBPACK_IMPORTED_MODULE_9__/* .ConceptoCotizacionImpuesto */ .l.findAll({
       where: {
         concepto_cotizacion_id: cc.id
@@ -12643,9 +13005,9 @@ const buildConceptosOrden = async (items, cotizacion, ordenId, transaction, mone
       const baseCalculada = payloadImpuestos ? base : round4(Number(imp.base) * ratio);
       let importe = 0;
       if (imp.tipo_factor === 'tasa') {
-        importe = round4(baseCalculada * Number(imp.tasa_cuota) / 100);
+        importe = (0,_shared_utils_decimalExacto_js__WEBPACK_IMPORTED_MODULE_40__/* .mulDivRound */ .MT)(baseCalculada, Number(imp.tasa_cuota), 100);
       } else if (imp.tipo_factor === 'cuota') {
-        importe = round4(Number(item.cantidad) * Number(imp.tasa_cuota));
+        importe = (0,_shared_utils_decimalExacto_js__WEBPACK_IMPORTED_MODULE_40__/* .mulRound */ .LS)(Number(item.cantidad), Number(imp.tasa_cuota));
       }
       if (imp.tipo_impuesto === 'retencion') {
         retencionesSum += importe;
@@ -12711,12 +13073,78 @@ const buildConceptosOrden = async (items, cotizacion, ordenId, transaction, mone
     total: round4(round4(subtotal) + round4(impuestosTotal) - round4(retencionesTotal))
   };
 };
+
+// Validación upfront de duplicados (antes de tocar DB): mismo concepto dos veces
+// o misma combinación de impuesto (código, tipo, factor) dentro de un concepto �  400
+const assertSinDuplicadosConceptos = (items, campoId) => {
+  const lista = items || [];
+  const ids = lista.map(item => Number(item[campoId]));
+  if (new Set(ids).size !== ids.length) {
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ValidationError */ .yI('No se puede repetir el mismo concepto en la orden');
+  }
+  for (const item of lista) {
+    if (!Array.isArray(item.impuestos)) continue;
+    const claves = new Set();
+    for (const imp of item.impuestos) {
+      const clave = `${imp.codigo_impuesto}|${imp.tipo_impuesto}|${imp.tipo_factor}`;
+      if (claves.has(clave)) {
+        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ValidationError */ .yI('No se pueden repetir impuestos con el mismo código, tipo y factor en un concepto');
+      }
+      claves.add(clave);
+    }
+  }
+};
+
+// Quien crea la orden queda como aprobador nivel 1: sin permiso de aprobar la orden nacería muerta
+const assertCreadorPuedeAprobar = async (userId, transaction) => {
+  const creador = await _models_usuarios_js__WEBPACK_IMPORTED_MODULE_21__/* .Usuario */ .P.findByPk(userId, {
+    attributes: ['id', 'rol_id'],
+    transaction
+  });
+  const permiso = creador?.rol_id != null ? await _models_permisos_js__WEBPACK_IMPORTED_MODULE_20__/* .Permiso */ .w.findOne({
+    where: {
+      nombre: 'ordenes:aprobar'
+    },
+    include: [{
+      model: _models_roles_js__WEBPACK_IMPORTED_MODULE_19__/* .Rol */ .m,
+      as: 'roles',
+      where: {
+        id: creador.rol_id
+      },
+      through: {
+        attributes: []
+      },
+      required: true
+    }],
+    transaction
+  }) : null;
+  if (!permiso) {
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ValidationError */ .yI('El creador de la orden será el aprobador de nivel 1 y debe tener el permiso ordenes:aprobar');
+  }
+};
+
+// Mapea UNIQUE de la orden por constraint (folio se reintenta antes; aquí ya es terminal)
+const mapearUniqueOrden = error => {
+  if (error?.name !== 'SequelizeUniqueConstraintError') return error;
+  const texto = `${Object.keys(error.fields || {}).join(' ')} ${error.parent?.sqlMessage || ''}`;
+  if (/cotizacion_orden_activa|uq_orden_cotizacion_activa/.test(texto)) {
+    return new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ConflictError */ .fK('La cotización ya tiene una orden de compra activa');
+  }
+  if (/concepto_orden|impuesto_orden|cotizacion_impuesto_id/.test(texto)) {
+    return new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ValidationError */ .yI('Hay impuestos duplicados en un concepto de la orden');
+  }
+  if (/folio/.test(texto)) {
+    return new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ConflictError */ .fK('No se pudo generar el folio, intente de nuevo');
+  }
+  return new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ConflictError */ .fK('Conflicto de unicidad al crear la orden, intente de nuevo');
+};
 async function createOrden(data, userId) {
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  assertSinDuplicadosConceptos(data.conceptos, 'concepto_cotizacion_id');
+  for (let attempt = 0; attempt < 8; attempt += 1) {
     try {
       return await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
-        // Orden de locks global solicitud→quote→(lecturas): evita deadlock con
-        // decidirAprobacion/seleccionar (review: lock-order inversion →1213 →500)
+        // Orden de locks global solicitud� quote� (lecturas): evita deadlock con
+        // decidirAprobacion/seleccionar (review: lock-order inversion � 1213 � 500)
         const quoteInicial = await _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_7__/* .Cotizacion */ .K.findByPk(data.cotizacion_id, {
           attributes: ['id', 'solicitud_id'],
           transaction
@@ -12748,7 +13176,14 @@ async function createOrden(data, userId) {
             id: data.cotizacion_id
           });
         }
-        await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_23__/* .assertEmpresaAsignada */ .Ky)(cotizacion.solicitud.empresa_id, userId);
+        await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_24__/* .assertEmpresaAsignada */ .Ky)(cotizacion.solicitud.empresa_id, userId);
+        await assertCreadorPuedeAprobar(userId, transaction);
+        const proveedorOrden = await _models_proveedores_js__WEBPACK_IMPORTED_MODULE_17__/* .Proveedor */ .z.findByPk(cotizacion.proveedor_id, {
+          transaction
+        });
+        if (!proveedorOrden?.activo) {
+          throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ValidationError */ .yI('El proveedor está inactivo');
+        }
         if (cotizacion.estado !== 'seleccionada') {
           throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ValidationError */ .yI('La orden debe usar la cotizacion seleccionada de una solicitud validada');
         }
@@ -12779,13 +13214,12 @@ async function createOrden(data, userId) {
         if (condicionFinalId == null) {
           throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ValidationError */ .yI('condicion_pago_id es requerido para generar la orden');
         }
-        if (data.condicion_pago_id != null) {
-          const condicionPago = await _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_32__/* .CondicionPago */ .y.findByPk(data.condicion_pago_id, {
-            transaction
-          });
-          if (!condicionPago?.activo) {
-            throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ValidationError */ .yI('La condición de pago no existe o está inactiva');
-          }
+        // Activa siempre, venga del payload o del fallback legacy de la cotización
+        const condicionPagoFinal = await _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_32__/* .CondicionPago */ .y.findByPk(condicionFinalId, {
+          transaction
+        });
+        if (!condicionPagoFinal?.activo) {
+          throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ValidationError */ .yI('La condición de pago no existe o está inactiva');
         }
         let monedaFinal = cotizacion.moneda;
         let decimalesFinal = cotizacion.decimales_moneda ?? null;
@@ -12796,7 +13230,10 @@ async function createOrden(data, userId) {
           decimalesFinal = resuelta.decimales;
           tipoCambioFinal = resuelta.tipo_cambio_mxn;
         }
-        const metodoFinal = data.metodo_pago_id ?? solicitud.metodo_pago_id ?? null;
+        const metodoFinal = data.metodo_pago_id ?? null;
+        if (metodoFinal == null) {
+          throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ValidationError */ .yI('metodo_pago_id es requerido para generar la orden');
+        }
         await (0,_catalogs_services_metodosPago_service_js__WEBPACK_IMPORTED_MODULE_28__/* .assertMetodoPagoActivo */ .OA)(metodoFinal, transaction);
         const folio = await nextFolioOrden(transaction);
         const orden = await _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_2__/* .OrdenCompra */ .r.create({
@@ -12839,15 +13276,23 @@ async function createOrden(data, userId) {
         return getOrden(orden.id, userId, transaction);
       });
     } catch (error) {
-      // Reintentar en transacción nueva: con REPEATABLE-READ la consulta MAX+1
-      // conserva snapshot viejo; repetir dentro de la misma tx reutiliza el folio.
-      if (error?.name === 'SequelizeUniqueConstraintError' && attempt === 0) continue;
-      throw (0,_shared_utils_toConflict_js__WEBPACK_IMPORTED_MODULE_24__/* .toConflict */ .w)(error, 'No se pudo generar el folio, intente de nuevo');
+      // Reintentar en transacción nueva solo si el conflicto fue el folio: con
+      // REPEATABLE-READ la consulta MAX+1 conserva snapshot viejo; repetir dentro
+      // de la misma tx reutiliza el folio. Otros UNIQUE se mapean por constraint.
+      const textoUnique = `${Object.keys(error.fields || {}).join(' ')} ${error.parent?.sqlMessage || ''}`;
+      const esFolio = /folio/.test(textoUnique) && !/cotizacion_orden_activa|concepto_orden|impuesto_orden/.test(textoUnique);
+      if (error?.name === 'SequelizeUniqueConstraintError' && attempt < 7 && esFolio) {
+        continue;
+      }
+      throw mapearUniqueOrden(error);
     }
   }
   throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ConflictError */ .fK('No se pudo generar el folio, intente de nuevo');
 }
 async function createOrdenDesdeSolicitudDirecta(data, userId) {
+  // Para compensación si createOrden falla (ver catch abajo): ¿la interna nació en esta llamada?
+  let internaCreada = false;
+  let solicitudEstadoPreInterna = null;
   const cotizacionInterna = await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
     const solicitud = await _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_10__/* .SolicitudCompra */ .P.findByPk(data.solicitud_id, {
       include: [{
@@ -12860,7 +13305,7 @@ async function createOrdenDesdeSolicitudDirecta(data, userId) {
     if (!solicitud) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .NotFoundError */ .m_('Solicitud no encontrada', {
       id: data.solicitud_id
     });
-    await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_23__/* .assertEmpresaAsignada */ .Ky)(solicitud.empresa_id, userId);
+    await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_24__/* .assertEmpresaAsignada */ .Ky)(solicitud.empresa_id, userId);
     if (solicitud.requiere_cotizacion) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ValidationError */ .yI('La solicitud requiere cotización; no aplica orden directa');
     }
@@ -12869,6 +13314,12 @@ async function createOrdenDesdeSolicitudDirecta(data, userId) {
     }
     if (solicitud.proveedor_id == null) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ValidationError */ .yI('proveedor_id es requerido en solicitud directa');
+    }
+    const proveedorDirecta = await _models_proveedores_js__WEBPACK_IMPORTED_MODULE_17__/* .Proveedor */ .z.findByPk(solicitud.proveedor_id, {
+      transaction
+    });
+    if (!proveedorDirecta?.activo) {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ValidationError */ .yI('El proveedor está inactivo');
     }
     const ordenActiva = await _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_2__/* .OrdenCompra */ .r.findOne({
       where: {
@@ -12905,8 +13356,40 @@ async function createOrdenDesdeSolicitudDirecta(data, userId) {
       },
       transaction
     });
+    // Interna stale de un intento interrumpido (proveedor distinto al actual o
+    // estado no seleccionado): se purga y se recrea con los datos vigentes
+    if (cotizacion && (cotizacion.estado !== 'seleccionada' || cotizacion.proveedor_id !== solicitud.proveedor_id)) {
+      const ccIdsHuerf = (await _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_8__/* .ConceptoCotizacion */ .p.findAll({
+        where: {
+          cotizacion_id: cotizacion.id
+        },
+        attributes: ['id'],
+        transaction
+      })).map(c => c.id);
+      if (ccIdsHuerf.length) {
+        await _models_conceptos_cotizacion_impuestos_js__WEBPACK_IMPORTED_MODULE_9__/* .ConceptoCotizacionImpuesto */ .l.destroy({
+          where: {
+            concepto_cotizacion_id: ccIdsHuerf
+          },
+          transaction
+        });
+      }
+      await _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_8__/* .ConceptoCotizacion */ .p.destroy({
+        where: {
+          cotizacion_id: cotizacion.id
+        },
+        force: true,
+        transaction
+      });
+      await cotizacion.destroy({
+        force: true,
+        transaction
+      });
+      cotizacion = null;
+    }
     if (!cotizacion) {
-      const subtotal = round4(conceptos.reduce((acc, c) => acc + Number(c.cantidad) * Number(c.precio_estimado), 0));
+      internaCreada = true;
+      const subtotal = round4(conceptos.reduce((acc, c) => acc + (0,_shared_utils_decimalExacto_js__WEBPACK_IMPORTED_MODULE_40__/* .mulRound */ .LS)(Number(c.cantidad), Number(c.precio_estimado)), 0));
       cotizacion = await _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_7__/* .Cotizacion */ .K.create({
         solicitud_id: solicitud.id,
         proveedor_id: solicitud.proveedor_id,
@@ -12938,7 +13421,7 @@ async function createOrdenDesdeSolicitudDirecta(data, userId) {
         precio_unitario: c.precio_estimado,
         impuestos: 0,
         retenciones: 0,
-        total: round4(Number(c.cantidad) * Number(c.precio_estimado))
+        total: (0,_shared_utils_decimalExacto_js__WEBPACK_IMPORTED_MODULE_40__/* .mulRound */ .LS)(Number(c.cantidad), Number(c.precio_estimado))
       })), {
         transaction
       });
@@ -12951,39 +13434,60 @@ async function createOrdenDesdeSolicitudDirecta(data, userId) {
           moneda: resueltaMoneda.moneda.codigo
         }, transaction);
       }
-      // Impuestos: primero el payload de la orden; si no viene ninguno, los capturados en la solicitud (legacy)
+      // Impuestos por concepto: si el payload trae la llave 'impuestos' manda el payload
+      // (aunque venga vacía); solo los conceptos sin llave caen a los de la solicitud (legacy)
       const payloadPorConcepto = new Map((data.conceptos || []).filter(c => c.impuestos !== undefined).map(c => [Number(c.concepto_solicitud_id), c.impuestos || []]));
-      let impuestosFuente = [];
-      if (payloadPorConcepto.size) {
-        impuestosFuente = [...payloadPorConcepto.entries()].flatMap(([sid, imps]) => imps.map(imp => ({
-          ...imp,
-          concepto_solicitud_id: sid
-        })));
-      } else {
+      // Pertenencia dentro de la tx, ANTES de construir impuestos (evita cc undefined �  TypeError)
+      const idsSolicitud = new Set(conceptos.map(c => Number(c.id)));
+      for (const sid of payloadPorConcepto.keys()) {
+        if (!idsSolicitud.has(sid)) {
+          throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ValidationError */ .yI('Un concepto indicado no pertenece a la solicitud');
+        }
+      }
+      const necesitaFallbackDb = conceptos.some(c => !payloadPorConcepto.has(Number(c.id)));
+      const dbImpsPorSolicitud = new Map();
+      if (necesitaFallbackDb) {
         const dbImps = await _models_conceptos_solicitud_impuestos_js__WEBPACK_IMPORTED_MODULE_12__/* .ConceptoSolicitudImpuesto */ .W.findAll({
           where: {
             concepto_solicitud_id: conceptos.map(c => c.id)
           },
           transaction
         });
-        impuestosFuente = dbImps.map(imp => ({
-          concepto_solicitud_id: imp.concepto_solicitud_id,
-          codigo_impuesto: imp.codigo_impuesto,
-          tipo_impuesto: imp.tipo_impuesto,
-          tipo_factor: imp.tipo_factor,
-          tasa_cuota: imp.tasa_cuota
-        }));
+        for (const imp of dbImps) {
+          const clave = Number(imp.concepto_solicitud_id);
+          const lista = dbImpsPorSolicitud.get(clave) || [];
+          lista.push({
+            concepto_solicitud_id: imp.concepto_solicitud_id,
+            codigo_impuesto: imp.codigo_impuesto,
+            tipo_impuesto: imp.tipo_impuesto,
+            tipo_factor: imp.tipo_factor,
+            tasa_cuota: imp.tasa_cuota
+          });
+          dbImpsPorSolicitud.set(clave, lista);
+        }
       }
+      const impuestosFuente = conceptos.flatMap(c => {
+        if (payloadPorConcepto.has(Number(c.id))) {
+          return (payloadPorConcepto.get(Number(c.id)) || []).map(imp => ({
+            ...imp,
+            concepto_solicitud_id: c.id
+          }));
+        }
+        return dbImpsPorSolicitud.get(Number(c.id)) || [];
+      });
       if (impuestosFuente.length) {
         const cotPorSolicitud = new Map(conceptosCotizacionCreados.map(cc => [cc.concepto_solicitud_id, cc]));
         const creadosImp = await _models_conceptos_cotizacion_impuestos_js__WEBPACK_IMPORTED_MODULE_9__/* .ConceptoCotizacionImpuesto */ .l.bulkCreate(impuestosFuente.map(imp => {
           const cc = cotPorSolicitud.get(imp.concepto_solicitud_id);
-          const base = round4(Number(cc.cantidad) * Number(cc.precio_unitario));
+          if (!cc) {
+            throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ValidationError */ .yI('Un concepto indicado no pertenece a la solicitud');
+          }
+          const base = (0,_shared_utils_decimalExacto_js__WEBPACK_IMPORTED_MODULE_40__/* .mulRound */ .LS)(Number(cc.cantidad), Number(cc.precio_unitario));
           let importe = 0;
           if (imp.tipo_factor === 'tasa') {
-            importe = round4(base * Number(imp.tasa_cuota || 0) / 100);
+            importe = (0,_shared_utils_decimalExacto_js__WEBPACK_IMPORTED_MODULE_40__/* .mulDivRound */ .MT)(base, Number(imp.tasa_cuota || 0), 100);
           } else if (imp.tipo_factor === 'cuota') {
-            importe = round4(Number(cc.cantidad) * Number(imp.tasa_cuota || 0));
+            importe = (0,_shared_utils_decimalExacto_js__WEBPACK_IMPORTED_MODULE_40__/* .mulRound */ .LS)(Number(cc.cantidad), Number(imp.tasa_cuota || 0));
           }
           return {
             concepto_cotizacion_id: cc.id,
@@ -13035,6 +13539,7 @@ async function createOrdenDesdeSolicitudDirecta(data, userId) {
     }
     if (solicitud.estado === 'aprobada') {
       const anterior = solicitud.estado;
+      solicitudEstadoPreInterna = anterior;
       solicitud.estado = 'proveedor_seleccionado';
       await solicitud.save({
         transaction
@@ -13060,39 +13565,82 @@ async function createOrdenDesdeSolicitudDirecta(data, userId) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ValidationError */ .yI('Un concepto indicado no pertenece a la solicitud');
     }
   }
-  const ordenCreada = await createOrden({
-    cotizacion_id: cotizacionInterna.id,
-    fecha_orden: data.fecha_orden,
-    fecha_entrega: data.fecha_entrega ?? null,
-    metodo_pago_id: data.metodo_pago_id,
-    condicion_pago_id: data.condicion_pago_id,
-    moneda: data.moneda,
-    conceptos: conceptosCotizacion.map(c => ({
-      concepto_cotizacion_id: c.id,
-      cantidad: cantidadPorSolicitud.get(Number(c.concepto_solicitud_id)) ?? Number(c.cantidad)
-    }))
-  }, userId);
-  await _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_2__/* .OrdenCompra */ .r.update({
-    metodo_pago_id: data.metodo_pago_id
-  }, {
-    where: {
-      id: ordenCreada.id
+  let ordenCreada;
+  try {
+    ordenCreada = await createOrden({
+      cotizacion_id: cotizacionInterna.id,
+      fecha_orden: data.fecha_orden,
+      fecha_entrega: data.fecha_entrega ?? null,
+      metodo_pago_id: data.metodo_pago_id,
+      condicion_pago_id: data.condicion_pago_id,
+      moneda: data.moneda,
+      conceptos: conceptosCotizacion.map(c => ({
+        concepto_cotizacion_id: c.id,
+        cantidad: cantidadPorSolicitud.get(Number(c.concepto_solicitud_id)) ?? Number(c.cantidad)
+      }))
+    }, userId);
+  } catch (error) {
+    // Atomicidad por compensación: createOrden maneja su propia tx (con reintentos de
+    // folio), así que acoplar una tx externa a ambas operaciones sería demasiado invasivo.
+    // Si la interna nació en esta llamada y la orden falló, se borra la interna y se
+    // restaura el estado previo de la solicitud para no dejarla bloqueada.
+    if (internaCreada) {
+      try {
+        await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
+          const ccIds = conceptosCotizacion.map(c => c.id);
+          if (ccIds.length) {
+            await _models_conceptos_cotizacion_impuestos_js__WEBPACK_IMPORTED_MODULE_9__/* .ConceptoCotizacionImpuesto */ .l.destroy({
+              where: {
+                concepto_cotizacion_id: ccIds
+              },
+              transaction
+            });
+            await _models_conceptos_cotizacion_js__WEBPACK_IMPORTED_MODULE_8__/* .ConceptoCotizacion */ .p.destroy({
+              where: {
+                id: ccIds
+              },
+              force: true,
+              transaction
+            });
+          }
+          await cotizacionInterna.destroy({
+            force: true,
+            transaction
+          });
+          if (solicitudEstadoPreInterna) {
+            const sol = await _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_10__/* .SolicitudCompra */ .P.findByPk(cotizacionInterna.solicitud_id, {
+              transaction,
+              lock: transaction.LOCK.UPDATE
+            });
+            if (sol && sol.estado === 'proveedor_seleccionado') {
+              sol.estado = solicitudEstadoPreInterna;
+              sol.updated_at = new Date();
+              await sol.save({
+                transaction
+              });
+            }
+          }
+        });
+      } catch (cleanupError) {
+        _shared_utils_logger_js__WEBPACK_IMPORTED_MODULE_29__/* ["default"] */ .A.error('No se pudo compensar la cotización interna tras fallar la orden directa', {
+          cotizacionId: cotizacionInterna.id,
+          error: cleanupError.message
+        });
+      }
     }
-  });
-  return {
-    ...ordenCreada,
-    metodo_pago_id: data.metodo_pago_id
-  };
+    throw error;
+  }
+  return ordenCreada;
 }
 async function listOrdenes(query, userId) {
-  const scope = await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_23__/* .empresaScope */ .cR)(userId, query.empresa_id);
+  const scope = await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_24__/* .empresaScope */ .cR)(userId, query.empresa_id);
   const {
     page,
     limit,
     offset,
     where,
     order
-  } = (0,_shared_utils_listQuery_js__WEBPACK_IMPORTED_MODULE_22__/* .parseListQuery */ .A)(query, {
+  } = (0,_shared_utils_listQuery_js__WEBPACK_IMPORTED_MODULE_23__/* .parseListQuery */ .A)(query, {
     allowedFilters: ['estado'],
     allowedSorts: ['id', 'fecha_orden', 'folio'],
     defaultSort: [['id', 'DESC']]
@@ -13136,6 +13684,8 @@ async function listOrdenes(query, userId) {
       solicitud_id: foliosMatch.map(s => s.id)
     }];
   }
+
+  // distinct: el join hasMany (conceptos) inflaría el count de paginación
   const {
     rows,
     count
@@ -13144,6 +13694,7 @@ async function listOrdenes(query, userId) {
     order,
     limit,
     offset,
+    distinct: true,
     include: ordenInclude
   });
   return {
@@ -13163,7 +13714,7 @@ async function updateOrden(id, data, userId) {
     if (!orden) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .NotFoundError */ .m_('Orden no encontrada', {
       id
     });
-    await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_23__/* .assertEmpresaAsignada */ .Ky)(orden.solicitud.empresa_id, userId);
+    await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_24__/* .assertEmpresaAsignada */ .Ky)(orden.solicitud.empresa_id, userId);
     if (orden.estado !== 'borrador') {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ConflictError */ .fK('Solo se puede editar una orden en borrador');
     }
@@ -13176,13 +13727,27 @@ async function updateOrden(id, data, userId) {
     }
     if (data.fecha_entrega !== undefined) orden.fecha_entrega = data.fecha_entrega;
     if (data.conceptos) {
+      assertSinDuplicadosConceptos(data.conceptos, 'concepto_cotizacion_id');
+      // Impuestos propios actuales de la orden: si el payload no trae 'impuestos' para un
+      // concepto se conservan/prorratean estos, no los defaults de la cotización
       const conceptosPrevios = await _models_conceptos_orden_compra_js__WEBPACK_IMPORTED_MODULE_4__/* .ConceptoOrdenCompra */ .C.findAll({
         where: {
           orden_compra_id: orden.id
         },
-        attributes: ['id'],
+        attributes: ['id', 'concepto_cotizacion_id'],
+        include: [{
+          model: _models_conceptos_orden_impuestos_js__WEBPACK_IMPORTED_MODULE_5__/* .ConceptoOrdenImpuesto */ .G,
+          as: 'impuestosDetalle'
+        }],
         transaction
       });
+      const impuestosPropiosPorCc = new Map(conceptosPrevios.map(c => [c.concepto_cotizacion_id, (c.impuestosDetalle || []).map(imp => ({
+        codigo_impuesto: imp.codigo_impuesto,
+        tipo_impuesto: imp.tipo_impuesto,
+        tipo_factor: imp.tipo_factor,
+        tasa_cuota: imp.tasa_cuota != null ? Number(imp.tasa_cuota) : null,
+        concepto_cotizacion_impuesto_id: imp.concepto_cotizacion_impuesto_id ?? null
+      }))]));
       const previosIds = conceptosPrevios.map(c => c.id);
       if (previosIds.length) {
         await _models_conceptos_orden_impuestos_js__WEBPACK_IMPORTED_MODULE_5__/* .ConceptoOrdenImpuesto */ .G.destroy({
@@ -13202,7 +13767,7 @@ async function updateOrden(id, data, userId) {
       const cotizacion = await _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_7__/* .Cotizacion */ .K.findByPk(orden.cotizacion_id, {
         transaction
       });
-      const totales = await buildConceptosOrden(data.conceptos, cotizacion, orden.id, transaction, orden.moneda);
+      const totales = await buildConceptosOrden(data.conceptos, cotizacion, orden.id, transaction, orden.moneda, impuestosPropiosPorCc);
       Object.assign(orden, totales);
     }
     orden.updated_at = new Date();
@@ -13222,7 +13787,7 @@ async function deleteOrden(id, userId) {
     if (!orden) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .NotFoundError */ .m_('Orden no encontrada', {
       id
     });
-    await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_23__/* .assertEmpresaAsignada */ .Ky)(orden.solicitud.empresa_id, userId);
+    await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_24__/* .assertEmpresaAsignada */ .Ky)(orden.solicitud.empresa_id, userId);
     if (orden.estado !== 'borrador') {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ConflictError */ .fK('Solo se puede eliminar una orden en borrador');
     }
@@ -13258,7 +13823,7 @@ async function deleteOrden(id, userId) {
 
 // ============ Aprobaciones multi-nivel + transiciones + compromiso ============
 
-const writeHistorialOrden = (entidad, entidadId, anterior, nuevo, userId, comentario, transaction) => _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_15__/* .HistorialEstado */ .c.create({
+const writeHistorialOrden = (entidad, entidadId, anterior, nuevo, userId, comentario, transaction) => _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_16__/* .HistorialEstado */ .c.create({
   entidad,
   entidad_id: entidadId,
   estado_anterior: anterior,
@@ -13284,7 +13849,7 @@ const compromisoPresupuestal = async (orden, userId, transaction) => {
     transaction
   });
   for (const fila of reservas) {
-    await (0,_presupuestos_service_js__WEBPACK_IMPORTED_MODULE_21__/* .registrarMovimiento */ .pG)({
+    await (0,_presupuestos_service_js__WEBPACK_IMPORTED_MODULE_22__/* .registrarMovimiento */ .pG)({
       presupuesto_id: fila.presupuesto_id,
       tipo: 'liberacion_reserva',
       entidad: 'solicitud',
@@ -13315,8 +13880,14 @@ const compromisoPresupuestal = async (orden, userId, transaction) => {
       },
       transaction
     });
-    if (!dists.length) continue;
-    const baseMonto = round4(Number(conceptoOrden.cantidad) * Number(conceptoOrden.precio_unitario)) + Number(conceptoOrden.impuestos);
+    const baseMonto = (0,_shared_utils_decimalExacto_js__WEBPACK_IMPORTED_MODULE_40__/* .mulRound */ .LS)(Number(conceptoOrden.cantidad), Number(conceptoOrden.precio_unitario)) + Number(conceptoOrden.impuestos);
+    if (!dists.length) {
+      // Sin distribución no hay a dónde comprometer: fallar explícito, nunca skip silencioso
+      if (baseMonto > 0) {
+        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ValidationError */ .yI('El concepto de la orden no tiene distribución por centro de costo para comprometer el presupuesto');
+      }
+      continue;
+    }
     for (const dist of dists) {
       const monto = baseMonto * Number(orden.tipo_cambio_mxn) * (Number(dist.porcentaje) / 100);
       totales.set(dist.centro_costo_id, (totales.get(dist.centro_costo_id) || 0) + monto);
@@ -13328,7 +13899,13 @@ const compromisoPresupuestal = async (orden, userId, transaction) => {
   for (const [centroCostoId, monto] of totales) {
     const redondeado = Math.round(monto * 100) / 100;
     if (redondeado > 0) {
-      await (0,_presupuestos_service_js__WEBPACK_IMPORTED_MODULE_21__/* .registrarMovimientoPool */ .PW)({
+      await (0,_presupuestos_service_js__WEBPACK_IMPORTED_MODULE_22__/* .assertPresupuestoConfigurado */ .Ts)({
+        empresaId: orden.solicitud.empresa_id,
+        centroCostoId,
+        anio,
+        mes
+      }, transaction);
+      await (0,_presupuestos_service_js__WEBPACK_IMPORTED_MODULE_22__/* .registrarMovimientoPool */ .PW)({
         empresaId: orden.solicitud.empresa_id,
         centroCostoId,
         anio,
@@ -13341,6 +13918,8 @@ const compromisoPresupuestal = async (orden, userId, transaction) => {
         usuario_id: userId,
         comentario: 'Compromiso presupuestal al generar la orden'
       }, transaction);
+      // assertPresupuestoConfigurado (arriba) ya tronó si el centro no tiene
+      // presupuesto; si hay filas pero no alcanzan, el pool lanza por exceder.
     }
   }
 };
@@ -13354,7 +13933,7 @@ async function decidirAprobacion(ordenId, nivel, data, userId) {
     if (!orden) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .NotFoundError */ .m_('Orden no encontrada', {
       id: ordenId
     });
-    await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_23__/* .assertEmpresaAsignada */ .Ky)(orden.solicitud.empresa_id, userId);
+    await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_24__/* .assertEmpresaAsignada */ .Ky)(orden.solicitud.empresa_id, userId);
     if (!['borrador', 'pendiente_aprobacion'].includes(orden.estado)) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ConflictError */ .fK('Solo se pueden registrar decisiones mientras la orden esta en borrador o pendiente de aprobacion');
     }
@@ -13395,16 +13974,23 @@ async function decidirAprobacion(ordenId, nivel, data, userId) {
     if (aprobacion.estado !== 'pendiente') {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ConflictError */ .fK('La decision de aprobacion no permite esta transicion');
     }
-    const [anterioresNoAprobados] = await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.query(`SELECT COUNT(*) AS n FROM orden_aprobaciones
-       WHERE orden_compra_id = :orden AND nivel < :nivel AND estado <> 'aprobada'`, {
-      replacements: {
-        orden: orden.id,
-        nivel
+
+    // Cada nivel inferior debe EXISTIR y estar aprobado (un nivel faltante no cuenta como aprobado)
+    const anteriores = await _models_orden_aprobaciones_js__WEBPACK_IMPORTED_MODULE_3__/* .OrdenAprobacion */ .p.findAll({
+      where: {
+        orden_compra_id: orden.id,
+        nivel: {
+          [sequelize__WEBPACK_IMPORTED_MODULE_0__.Op.lt]: nivel
+        }
       },
+      attributes: ['nivel', 'estado'],
       transaction
     });
-    if (Number(anterioresNoAprobados[0].n) > 0) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ConflictError */ .fK('Primero deben aprobarse los niveles anteriores de la orden');
+    const estadoPorNivel = new Map(anteriores.map(a => [Number(a.nivel), a.estado]));
+    for (let n = 1; n < nivel; n += 1) {
+      if (estadoPorNivel.get(n) !== 'aprobada') {
+        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ConflictError */ .fK('Primero deben aprobarse los niveles anteriores de la orden');
+      }
     }
     aprobacion.estado = data.estado;
     aprobacion.fecha_decision = new Date();
@@ -13431,7 +14017,7 @@ async function decidirAprobacion(ordenId, nivel, data, userId) {
       transaction
     });
     if (Number(pendientes[0].n) === 0) {
-      // Última aprobación -> generar + compromiso presupuestal (mismo tx)
+      // �altima aprobación -> generar + compromiso presupuestal (mismo tx)
       const anterior = orden.estado;
       orden.estado = 'generada';
       orden.updated_at = new Date();
@@ -13468,7 +14054,7 @@ async function enviarOrden(id, userId) {
     if (!orden) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .NotFoundError */ .m_('Orden no encontrada', {
       id
     });
-    await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_23__/* .assertEmpresaAsignada */ .Ky)(orden.solicitud.empresa_id, userId);
+    await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_24__/* .assertEmpresaAsignada */ .Ky)(orden.solicitud.empresa_id, userId);
     if (orden.estado !== 'generada') {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ConflictError */ .fK('Solo se puede enviar una orden generada');
     }
@@ -13504,7 +14090,7 @@ async function completarOrden(id, userId) {
     if (!orden) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .NotFoundError */ .m_('Orden no encontrada', {
       id
     });
-    await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_23__/* .assertEmpresaAsignada */ .Ky)(orden.solicitud.empresa_id, userId);
+    await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_24__/* .assertEmpresaAsignada */ .Ky)(orden.solicitud.empresa_id, userId);
     if (orden.estado !== 'enviada') {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ConflictError */ .fK('Solo se puede completar una orden enviada');
     }
@@ -13557,11 +14143,11 @@ async function completarOrden(id, userId) {
 }
 const construirDatosOrden = async orden => {
   const condicion = orden.condicion_pago_id ? await _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_32__/* .CondicionPago */ .y.findByPk(orden.condicion_pago_id) : null;
-  const empresa = orden.solicitud?.empresa_id ? await _models_empresas_js__WEBPACK_IMPORTED_MODULE_17__.Empresa.findByPk(orden.solicitud.empresa_id) : null;
+  const empresa = orden.solicitud?.empresa_id ? await _models_empresas_js__WEBPACK_IMPORTED_MODULE_18__.Empresa.findByPk(orden.solicitud.empresa_id) : null;
   const empresaRegimen = empresa?.regimen_fiscal_id != null ? await _models_regimenes_fiscales_js__WEBPACK_IMPORTED_MODULE_33__/* .RegimenFiscal */ .a.findByPk(empresa.regimen_fiscal_id, {
     attributes: ['id', 'codigo', 'nombre']
   }) : null;
-  const elaborador = orden.elaborado_por ? await _models_usuarios_js__WEBPACK_IMPORTED_MODULE_20__/* .Usuario */ .P.findByPk(orden.elaborado_por, {
+  const elaborador = orden.elaborado_por ? await _models_usuarios_js__WEBPACK_IMPORTED_MODULE_21__/* .Usuario */ .P.findByPk(orden.elaborado_por, {
     attributes: ['id', 'nombre_completo']
   }) : null;
   const aprobacionAprobada = (orden.aprobaciones || []).find(a => a.estado === 'aprobada');
@@ -13575,12 +14161,13 @@ const construirDatosOrden = async orden => {
     empresa: empresa ? {
       nombre: empresa.razon_social || empresa.nombre,
       rfc: empresa.rfc || null,
-      regimenFiscal: empresaRegimen ? `${empresaRegimen.codigo} — ${empresaRegimen.nombre}` : null
+      regimenFiscal: empresaRegimen ? `${empresaRegimen.codigo} � ${empresaRegimen.nombre}` : null
     } : null,
     proveedor: orden.proveedor.razon_social,
     proveedorDetalle: orden.proveedor,
-    condicion: condicion?.nombre || orden.solicitud?.condicionPago?.nombre || null,
-    metodoPago: orden.metodoPago?.nombre || orden.solicitud?.metodoPago?.nombre || null,
+    // Solo lo que porta la orden: sin fallback a solicitud/cotización (el gate de envío bloquea si falta)
+    condicion: condicion?.nombre || null,
+    metodoPago: orden.metodoPago?.nombre || null,
     temporada: orden.solicitud?.temporada?.temporada || null,
     cotizacionNumero: orden.cotizacion?.numero_cotizacion || null,
     cotizacionVigencia: orden.cotizacion?.fecha_vigencia || null,
@@ -13588,6 +14175,7 @@ const construirDatosOrden = async orden => {
     elaboradoPor: elaborador?.nombre_completo || null,
     aprobadoPor: aprobacionAprobada?.aprobador?.nombre_completo || null,
     moneda: orden.moneda,
+    decimalesMoneda: orden.decimales_moneda ?? null,
     conceptos: (orden.conceptos || []).map(c => ({
       descripcion: c.descripcion,
       unidad: c.unidadMedida?.nombre || c.unidadMedida?.codigo || null,
@@ -13617,86 +14205,111 @@ async function enviarOrdenProveedor(ordenId, userId) {
   if (!['generada', 'enviada'].includes(orden.estado)) {
     throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ConflictError */ .fK('Solo se puede enviar la orden en estado generada o enviada');
   }
-  if (orden.solicitud?.requiere_cotizacion === false && (!orden.metodo_pago_id || !orden.condicion_pago_id || !orden.moneda)) {
-    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ValidationError */ .yI('La orden directa requiere método de pago, condición de pago y moneda antes de enviarse al proveedor');
+  // Gate para TODAS las órdenes (directas y desde cotización)
+  if (!orden.metodo_pago_id || !orden.condicion_pago_id || !orden.moneda) {
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ValidationError */ .yI('La orden requiere método de pago, condición de pago y moneda antes de enviarse al proveedor');
   }
   if (!orden.proveedor?.correo) {
     throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ValidationError */ .yI('El proveedor no tiene correo registrado');
   }
   const data = await construirDatosOrden(orden);
   const pdf = await (0,_emails_ordenCompraPdf_js__WEBPACK_IMPORTED_MODULE_31__/* .generarOrdenPdf */ .f)(data);
-  // Lock de la orden durante el envío: dos clics concurrentes se serializan (sin correos duplicados)
-  return await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
+
+  // Idempotencia bajo lock: solo desde 'generada' se marca 'enviada' en una tx corta
+  // y el SMTP va fuera, ya commiteado. Si ya estaba 'enviada' se devuelve el estado
+  // actual sin reenviar (dos clics concurrentes nunca duplican el correo).
+  const yaEnviada = await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
     const ordenBloqueada = await _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_2__/* .OrdenCompra */ .r.findByPk(orden.id, {
       transaction,
       lock: transaction.LOCK.UPDATE
     });
-    if (!ordenBloqueada || !['generada', 'enviada'].includes(ordenBloqueada.estado)) {
+    if (!ordenBloqueada) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .NotFoundError */ .m_('Orden no encontrada', {
+      id: orden.id
+    });
+    if (ordenBloqueada.estado === 'enviada') return true;
+    if (ordenBloqueada.estado !== 'generada') {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ConflictError */ .fK('Solo se puede enviar la orden en estado generada o enviada');
     }
-    let resultado;
-    try {
-      resultado = await (0,_emails_index_js__WEBPACK_IMPORTED_MODULE_30__/* .enviarCorreo */ .k)({
-        type: 'ordenCompra',
-        email: orden.proveedor.correo,
-        folio: orden.folio,
-        nombre: orden.proveedor.razon_social,
-        data,
-        attachments: [{
-          filename: `OrdenCompra-${orden.folio}.pdf`,
-          content: pdf
-        }]
-      });
-    } catch (error) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .InternalServerError */ .PO(`No se pudo enviar el correo al proveedor: ${error.message}`);
-    }
-    try {
-      await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction({
+    ordenBloqueada.estado = 'enviada';
+    ordenBloqueada.updated_at = new Date();
+    await ordenBloqueada.save({
+      transaction
+    });
+    await writeHistorialOrden('orden_compra', orden.id, 'generada', 'enviada', userId, 'Correo enviado al proveedor', transaction);
+    const solicitud = await _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_10__/* .SolicitudCompra */ .P.findByPk(ordenBloqueada.solicitud_id, {
+      transaction,
+      lock: transaction.LOCK.UPDATE
+    });
+    if (solicitud && solicitud.estado === 'orden_generada') {
+      solicitud.estado = 'enviada_proveedor';
+      solicitud.updated_at = new Date();
+      await solicitud.save({
         transaction
-      }, async transaction => {
-        // Correo enviado desde `generada` ⇒ la orden queda `enviada` automáticamente
-        // (mismo efecto que Marcar enviada manual, que sigue para envíos fuera del sistema).
-        if (orden.estado === 'generada') {
-          const ordenLock = await _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_2__/* .OrdenCompra */ .r.findByPk(orden.id, {
-            transaction,
-            lock: transaction.LOCK.UPDATE
-          });
-          if (ordenLock && ordenLock.estado === 'generada') {
-            ordenLock.estado = 'enviada';
-            ordenLock.updated_at = new Date();
-            await ordenLock.save({
-              transaction
-            });
-            await writeHistorialOrden('orden_compra', orden.id, 'generada', 'enviada', userId, 'Correo enviado al proveedor', transaction);
-            const solicitud = await _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_10__/* .SolicitudCompra */ .P.findByPk(ordenLock.solicitud_id, {
-              transaction,
-              lock: transaction.LOCK.UPDATE
-            });
-            if (solicitud && solicitud.estado === 'orden_generada') {
-              solicitud.estado = 'enviada_proveedor';
-              solicitud.updated_at = new Date();
-              await solicitud.save({
-                transaction
-              });
-              await writeHistorialOrden('solicitud', solicitud.id, 'orden_generada', 'enviada_proveedor', userId, 'Orden enviada al proveedor', transaction);
-            }
-            return;
-          }
-        }
-        await writeHistorialOrden('orden_compra', orden.id, orden.estado, orden.estado, userId, 'Correo enviado al proveedor', transaction);
       });
-    } catch (error) {
-      // el correo ya salió: no fallar la petición ni provocar reenvíos
-      _shared_utils_logger_js__WEBPACK_IMPORTED_MODULE_29__/* ["default"] */ .A.error('Historial de correo al proveedor no registrado', {
-        ordenId: orden.id,
-        error: error.message
-      });
+      await writeHistorialOrden('solicitud', solicitud.id, 'orden_generada', 'enviada_proveedor', userId, 'Orden enviada al proveedor', transaction);
     }
+    return false;
+  });
+  if (yaEnviada) {
     return {
       success: true,
-      messageId: resultado.messageId
+      alreadySent: true
     };
-  });
+  }
+  let resultado;
+  try {
+    resultado = await (0,_emails_index_js__WEBPACK_IMPORTED_MODULE_30__/* .enviarCorreo */ .k)({
+      type: 'ordenCompra',
+      email: orden.proveedor.correo,
+      folio: orden.folio,
+      nombre: orden.proveedor.razon_social,
+      data,
+      attachments: [{
+        filename: `OrdenCompra-${orden.folio}.pdf`,
+        content: pdf
+      }]
+    });
+  } catch (error) {
+    // Compensación: el correo no salió, la orden regresa a 'generada' para reintentar
+    let compensacionFallida = null;
+    await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
+      const ordenBloqueada = await _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_2__/* .OrdenCompra */ .r.findByPk(orden.id, {
+        transaction,
+        lock: transaction.LOCK.UPDATE
+      });
+      if (ordenBloqueada && ordenBloqueada.estado === 'enviada') {
+        ordenBloqueada.estado = 'generada';
+        ordenBloqueada.updated_at = new Date();
+        await ordenBloqueada.save({
+          transaction
+        });
+        await writeHistorialOrden('orden_compra', orden.id, 'enviada', 'generada', userId, 'Correo al proveedor fallido: la orden regresa a generada para reintentar', transaction);
+      }
+      const solicitud = await _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_10__/* .SolicitudCompra */ .P.findByPk(orden.solicitud_id, {
+        transaction,
+        lock: transaction.LOCK.UPDATE
+      });
+      if (solicitud && solicitud.estado === 'enviada_proveedor') {
+        solicitud.estado = 'orden_generada';
+        solicitud.updated_at = new Date();
+        await solicitud.save({
+          transaction
+        });
+        await writeHistorialOrden('solicitud', solicitud.id, 'enviada_proveedor', 'orden_generada', userId, 'Reversión por correo fallido al proveedor', transaction);
+      }
+    }).catch(compError => {
+      compensacionFallida = compError;
+      _shared_utils_logger_js__WEBPACK_IMPORTED_MODULE_29__/* ["default"] */ .A.error('No se pudo revertir la orden tras fallar el correo al proveedor', {
+        ordenId: orden.id,
+        error: compError.message
+      });
+    });
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .InternalServerError */ .PO(`No se pudo enviar el correo al proveedor: ${error.message}` + (compensacionFallida ? '. Además falló la reversión automática: la orden quedó marcada como enviada y podría no haberse enviado; revísala manualmente antes de reenviar.' : ''));
+  }
+  return {
+    success: true,
+    messageId: resultado.messageId
+  };
 }
 async function cancelarOrden(id, userId) {
   return _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
@@ -13708,7 +14321,7 @@ async function cancelarOrden(id, userId) {
     if (!orden) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .NotFoundError */ .m_('Orden no encontrada', {
       id
     });
-    await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_23__/* .assertEmpresaAsignada */ .Ky)(orden.solicitud.empresa_id, userId);
+    await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_24__/* .assertEmpresaAsignada */ .Ky)(orden.solicitud.empresa_id, userId);
     if (!['borrador', 'pendiente_aprobacion'].includes(orden.estado)) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ConflictError */ .fK('Solo se puede cancelar una orden en borrador o pendiente de aprobacion');
     }
@@ -13723,7 +14336,7 @@ async function cancelarOrden(id, userId) {
   });
 }
 async function ordenesOpcionesSolicitudes(userId) {
-  const scope = await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_23__/* .empresaScope */ .cR)(userId, undefined);
+  const scope = await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_24__/* .empresaScope */ .cR)(userId, undefined);
   if (scope.vacio) return [];
   const solicitudes = await _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_10__/* .SolicitudCompra */ .P.findAll({
     where: {
@@ -13768,7 +14381,7 @@ async function ordenesOpcionesSolicitudes(userId) {
     },
     attributes: ['id', 'solicitud_id', 'proveedor_id', 'numero_cotizacion', 'moneda', 'decimales_moneda', 'tipo_cambio_mxn', 'condicion_pago_id', 'fecha_cotizacion', 'fecha_vigencia'],
     include: [{
-      model: _models_proveedores_js__WEBPACK_IMPORTED_MODULE_16__/* .Proveedor */ .z,
+      model: _models_proveedores_js__WEBPACK_IMPORTED_MODULE_17__/* .Proveedor */ .z,
       as: 'proveedor',
       attributes: ['id', 'razon_social']
     }, {
@@ -13844,7 +14457,7 @@ async function ordenesOpcionesSolicitudes(userId) {
         as: 'impuestosDetalle'
       }]
     });
-    const proveedores = await _models_proveedores_js__WEBPACK_IMPORTED_MODULE_16__/* .Proveedor */ .z.findAll({
+    const proveedores = await _models_proveedores_js__WEBPACK_IMPORTED_MODULE_17__/* .Proveedor */ .z.findAll({
       where: {
         id: [...new Set(directas.map(s => s.proveedor_id))]
       },
@@ -13886,38 +14499,6 @@ async function ordenesOpcionesSolicitudes(userId) {
   }
   return resultado;
 }
-async function ordenesAprobadoresOpciones(empresaId, userId) {
-  await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_23__/* .assertEmpresaAsignada */ .Ky)(empresaId, userId);
-  return _models_usuarios_js__WEBPACK_IMPORTED_MODULE_20__/* .Usuario */ .P.findAll({
-    where: {
-      activo: true
-    },
-    attributes: ['id', 'usuario', 'nombre_completo'],
-    include: [{
-      model: _models_empresas_js__WEBPACK_IMPORTED_MODULE_17__.Empresa,
-      as: 'empresas',
-      where: {
-        id: empresaId
-      },
-      required: true,
-      attributes: []
-    }, {
-      model: _models_roles_js__WEBPACK_IMPORTED_MODULE_18__/* .Rol */ .m,
-      as: 'rol',
-      required: true,
-      include: [{
-        model: _models_permisos_js__WEBPACK_IMPORTED_MODULE_19__/* .Permiso */ .w,
-        as: 'permisos',
-        where: {
-          nombre: 'ordenes:aprobar'
-        },
-        required: true,
-        attributes: []
-      }]
-    }],
-    order: [['nombre_completo', 'ASC']]
-  });
-}
 __webpack_async_result__();
 } catch(e) { __webpack_async_result__(e); } });
 
@@ -13934,20 +14515,36 @@ __webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependen
 /* harmony export */ });
 /* harmony import */ var _models_pagos_js__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(1603);
 /* harmony import */ var _models_pago_documentos_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(6664);
-/* harmony import */ var _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(4835);
-/* harmony import */ var _adjuntos_service_js__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__(8180);
-var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_models_pagos_js__WEBPACK_IMPORTED_MODULE_0__, _models_pago_documentos_js__WEBPACK_IMPORTED_MODULE_1__, _adjuntos_service_js__WEBPACK_IMPORTED_MODULE_3__]);
-([_models_pagos_js__WEBPACK_IMPORTED_MODULE_0__, _models_pago_documentos_js__WEBPACK_IMPORTED_MODULE_1__, _adjuntos_service_js__WEBPACK_IMPORTED_MODULE_3__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+/* harmony import */ var _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(9808);
+/* harmony import */ var _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__(4835);
+/* harmony import */ var _adjuntos_service_js__WEBPACK_IMPORTED_MODULE_4__ = __webpack_require__(8180);
+var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_models_pagos_js__WEBPACK_IMPORTED_MODULE_0__, _models_pago_documentos_js__WEBPACK_IMPORTED_MODULE_1__, _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_2__, _adjuntos_service_js__WEBPACK_IMPORTED_MODULE_4__]);
+([_models_pagos_js__WEBPACK_IMPORTED_MODULE_0__, _models_pago_documentos_js__WEBPACK_IMPORTED_MODULE_1__, _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_2__, _adjuntos_service_js__WEBPACK_IMPORTED_MODULE_4__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
 
 
 
 
-const servicio = (0,_adjuntos_service_js__WEBPACK_IMPORTED_MODULE_3__/* .crearServicioAdjuntos */ .o)({
+
+const servicio = (0,_adjuntos_service_js__WEBPACK_IMPORTED_MODULE_4__/* .crearServicioAdjuntos */ .o)({
   ModeloDocumento: _models_pago_documentos_js__WEBPACK_IMPORTED_MODULE_1__/* .PagoDocumento */ .k,
   fkCampo: 'pago_id',
   carpeta: 'pagos',
   estadosSubida: ['borrador', 'procesado'],
+  estadosEliminacion: ['borrador', 'procesado'],
   tiposPermitidos: ['pdf', 'xml', 'imagen'],
+  // Borrado en procesado queda en el historial del pago (motivo obligatorio)
+  alEliminar: async (transaction, pago, documento, userId, motivo) => {
+    await _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_2__/* .HistorialEstado */ .c.create({
+      entidad: 'pago',
+      entidad_id: pago.id,
+      estado_anterior: pago.estado,
+      estado_nuevo: pago.estado,
+      usuario_id: userId,
+      comentario: `Comprobante ${documento.nombre_original} eliminado en estado ${pago.estado}: ${motivo}`
+    }, {
+      transaction
+    });
+  },
   cargar: async (transaction, id, lock) => {
     const pago = await _models_pagos_js__WEBPACK_IMPORTED_MODULE_0__/* .Pago */ .Y.findByPk(id, {
       transaction,
@@ -13955,7 +14552,7 @@ const servicio = (0,_adjuntos_service_js__WEBPACK_IMPORTED_MODULE_3__/* .crearSe
         lock: transaction.LOCK.UPDATE
       } : {})
     });
-    if (!pago) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_2__/* .NotFoundError */ .m_('Pago no encontrado', {
+    if (!pago) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_3__/* .NotFoundError */ .m_('Pago no encontrado', {
       id
     });
     return {
@@ -13966,7 +14563,7 @@ const servicio = (0,_adjuntos_service_js__WEBPACK_IMPORTED_MODULE_3__/* .crearSe
 });
 const subirDocumento = (pagoId, archivo, userId) => servicio.subir(pagoId, archivo, userId);
 const obtenerDescarga = (pagoId, documentoId, userId) => servicio.descargar(pagoId, documentoId, userId);
-const eliminarDocumento = (pagoId, documentoId, userId) => servicio.eliminar(pagoId, documentoId, userId);
+const eliminarDocumento = (pagoId, documentoId, userId, opciones) => servicio.eliminar(pagoId, documentoId, userId, opciones);
 __webpack_async_result__();
 } catch(e) { __webpack_async_result__(e); } });
 
@@ -14091,8 +14688,19 @@ const pagoInclude = [...pagoIncludeBase, {
     attributes: usuarioAttrs
   }]
 }];
-const centavos = n => Math.round(Number(n) * 100);
-const desdeCentavos = n => n / 100;
+
+// Montos escalados por decimales_moneda (2 en MXN/USD/GBP/CHF, 4 en BHD/KWD, etc.)
+// en vez de centavos fijos: DECIMAL(14,4) no debe perder precisión sub-centavo.
+const decMoneda = (valor, fallback = 2) => {
+  if (valor === null || valor === undefined || valor === '') return fallback;
+  const dec = Number(valor);
+  return Number.isInteger(dec) && dec >= 0 && dec <= 4 ? dec : fallback;
+};
+const escalaMoneda = dec => 10 ** decMoneda(dec);
+const round4 = n => Math.round(Number(n || 0) * 10000) / 10000;
+const aEscalado = (n, dec) => Math.round(Number(n || 0) * escalaMoneda(dec));
+const desdeEscalado = (n, dec) => n / escalaMoneda(dec);
+const eqMonto = (a, b, dec = 2) => aEscalado(a, dec) === aEscalado(b, dec);
 const writeHistorial = (pagoId, anterior, nuevo, userId, comentario, transaction) => _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_10__/* .HistorialEstado */ .c.create({
   entidad: 'pago',
   entidad_id: pagoId,
@@ -14127,17 +14735,17 @@ const nextFolio = async (empresaId, transaction) => {
   return `PAG-${year}-${String(max + 1).padStart(4, '0')}`;
 };
 
-// Saldos en centavos enteros (sin drift float); se calculan con locks ya tomados por el caller.
-const aplicadoDePago = async (pagoId, transaction) => {
+// Saldos en unidades escaladas enteras (sin drift float); se calculan con locks ya tomados por el caller.
+const aplicadoDePago = async (pagoId, transaction, dec) => {
   const [rows] = await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.query('SELECT COALESCE(SUM(monto_aplicado), 0) AS aplicado FROM aplicaciones_pago WHERE pago_id = :pagoId', {
     replacements: {
       pagoId
     },
     transaction
   });
-  return centavos(rows[0].aplicado);
+  return aEscalado(round4(rows[0].aplicado), dec);
 };
-const saldoFacturaCentavos = async (factura, transaction) => {
+const saldoFacturaEscalado = async (factura, transaction, dec) => {
   const [rows] = await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.query(`SELECT COALESCE(SUM(ap.monto_aplicado), 0) AS aplicado
      FROM aplicaciones_pago ap
      JOIN pagos p ON p.id = ap.pago_id
@@ -14147,7 +14755,7 @@ const saldoFacturaCentavos = async (factura, transaction) => {
     },
     transaction
   });
-  return centavos(factura.total) - centavos(rows[0].aplicado);
+  return aEscalado(factura.total, dec) - aEscalado(round4(rows[0].aplicado), dec);
 };
 const cargarPagoConLock = async (id, userId, transaction) => {
   const pago = await _models_pagos_js__WEBPACK_IMPORTED_MODULE_2__/* .Pago */ .Y.findByPk(id, {
@@ -14170,11 +14778,12 @@ async function getPago(id, userId, transaction) {
   });
   await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_15__/* .assertEmpresaAsignada */ .Ky)(pago.empresa_id, userId);
   const historial = await loadHistorial(id, transaction);
-  const aplicado = await aplicadoDePago(id, transaction);
+  const dec = decMoneda(pago.decimales_moneda);
+  const aplicado = await aplicadoDePago(id, transaction, dec);
   return {
     ...pago.toJSON(),
     historial,
-    saldo_por_aplicar: desdeCentavos(centavos(pago.monto) - aplicado)
+    saldo_por_aplicar: pago.estado === 'cancelado' ? 0 : desdeEscalado(aEscalado(pago.monto, dec) - aplicado, dec)
   };
 }
 async function listPagos(query, userId) {
@@ -14223,6 +14832,7 @@ async function createPago(data, userId) {
   if (!proveedor) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_16__/* .NotFoundError */ .m_('Proveedor no encontrado', {
     id: data.proveedor_id
   });
+  if (!proveedor.activo) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_16__/* .ValidationError */ .yI('El proveedor está inactivo');
   await (0,_catalogs_services_metodosPago_service_js__WEBPACK_IMPORTED_MODULE_19__/* .assertMetodoPagoActivo */ .OA)(data.metodo_pago_id);
   const {
     tipo_cambio_mxn: tipoCambio,
@@ -14266,8 +14876,9 @@ async function updatePago(id, data, userId) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_16__/* .ConflictError */ .fK('Solo se puede editar un pago en borrador');
     }
     if (data.monto !== undefined) {
-      const aplicado = await aplicadoDePago(pago.id, transaction);
-      if (centavos(data.monto) < aplicado) {
+      const dec = decMoneda(pago.decimales_moneda);
+      const aplicado = await aplicadoDePago(pago.id, transaction, dec);
+      if (aEscalado(data.monto, dec) < aplicado) {
         throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_16__/* .ConflictError */ .fK('El monto no puede ser menor al total aplicado');
       }
     }
@@ -14281,6 +14892,7 @@ async function updatePago(id, data, userId) {
     await pago.save({
       transaction
     });
+    await writeHistorial(pago.id, pago.estado, pago.estado, userId, 'Pago actualizado', transaction);
     return getPago(pago.id, userId, transaction);
   });
 }
@@ -14310,16 +14922,17 @@ async function aplicarPago(id, data, userId) {
     if (existente) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_16__/* .ConflictError */ .fK('La factura ya está aplicada en este pago');
     }
-    const montoC = centavos(data.monto_aplicado);
-    const saldoFactura = await saldoFacturaCentavos(factura, transaction);
-    const saldoPago = centavos(pago.monto) - (await aplicadoDePago(pago.id, transaction));
-    if (montoC > saldoFactura || montoC > saldoPago) {
+    const dec = decMoneda(pago.decimales_moneda, decMoneda(factura.decimales_moneda));
+    const montoEsc = aEscalado(data.monto_aplicado, dec);
+    const saldoFactura = await saldoFacturaEscalado(factura, transaction, dec);
+    const saldoPago = aEscalado(pago.monto, dec) - (await aplicadoDePago(pago.id, transaction, dec));
+    if (montoEsc > saldoFactura || montoEsc > saldoPago) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_16__/* .ConflictError */ .fK('La aplicación excede el saldo de la factura o del pago');
     }
     await _models_aplicaciones_pago_js__WEBPACK_IMPORTED_MODULE_3__/* .AplicacionPago */ .v.create({
       pago_id: pago.id,
       factura_id: factura.id,
-      monto_aplicado: desdeCentavos(montoC),
+      monto_aplicado: desdeEscalado(montoEsc, dec),
       created_by: userId
     }, {
       transaction
@@ -14344,6 +14957,11 @@ async function quitarAplicacion(pagoId, aplicacionId, userId) {
     if (!aplicacion) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_16__/* .NotFoundError */ .m_('Aplicación no encontrada', {
       id: aplicacionId
     });
+    // Orden de locks pago→factura (igual que aplicarPago) antes de modificar saldos
+    await _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_5__/* .FacturaProveedor */ .R.findByPk(aplicacion.factura_id, {
+      transaction,
+      lock: transaction.LOCK.UPDATE
+    });
     await aplicacion.destroy({
       transaction
     });
@@ -14356,8 +14974,9 @@ async function procesarPago(id, userId) {
     if (pago.estado !== 'borrador') {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_16__/* .ConflictError */ .fK('Solo se puede procesar un pago en borrador');
     }
-    const aplicado = await aplicadoDePago(pago.id, transaction);
-    if (aplicado !== centavos(pago.monto)) {
+    const dec = decMoneda(pago.decimales_moneda);
+    const aplicado = await aplicadoDePago(pago.id, transaction, dec);
+    if (!eqMonto(desdeEscalado(aplicado, dec), pago.monto, dec)) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_16__/* .ConflictError */ .fK('El pago debe estar aplicado completamente para procesarse');
     }
     const anterior = pago.estado;
@@ -14378,6 +14997,21 @@ async function cancelarPago(id, motivo, userId) {
     if (!['borrador', 'procesado'].includes(pago.estado)) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_16__/* .ConflictError */ .fK('El pago ya está cancelado');
     }
+    // Orden de locks pago→factura (igual que aplicarPago) antes de liberar saldos
+    const aplicaciones = await _models_aplicaciones_pago_js__WEBPACK_IMPORTED_MODULE_3__/* .AplicacionPago */ .v.findAll({
+      where: {
+        pago_id: pago.id
+      },
+      attributes: ['factura_id'],
+      transaction
+    });
+    const facturaIds = [...new Set(aplicaciones.map(a => String(a.factura_id)))].sort();
+    for (const facturaId of facturaIds) {
+      await _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_5__/* .FacturaProveedor */ .R.findByPk(facturaId, {
+        transaction,
+        lock: transaction.LOCK.UPDATE
+      });
+    }
     const anterior = pago.estado;
     pago.estado = 'cancelado';
     pago.cancelado_por = userId;
@@ -14394,23 +15028,49 @@ async function cancelarPago(id, motivo, userId) {
 async function listFacturasDisponibles(query, userId) {
   const scope = await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_15__/* .empresaScope */ .cR)(userId, query.empresa_id);
   if (scope.vacio) return [];
-  if (!query.proveedor_id || !query.moneda) {
+  const limit = Math.min(Math.max(1, Number.parseInt(query.limit, 10) || 100), 500);
+  const porFacturaId = Boolean(query.factura_id);
+  if (!porFacturaId && (!query.proveedor_id || !query.moneda)) {
     throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_16__/* .ValidationError */ .yI('proveedor_id y moneda son requeridos');
+  }
+  const condiciones = [];
+  if (!porFacturaId) {
+    condiciones.push({
+      proveedor_id: Number(query.proveedor_id)
+    });
+    // Facturas legacy sin moneda capturada cuentan como MXN (igual que aplicarPago)
+    condiciones.push(query.moneda === 'MXN' ? {
+      [sequelize__WEBPACK_IMPORTED_MODULE_0__.Op.or]: [{
+        moneda: 'MXN'
+      }, {
+        moneda: null
+      }]
+    } : {
+      moneda: query.moneda
+    });
+    if (query.search) {
+      condiciones.push({
+        [sequelize__WEBPACK_IMPORTED_MODULE_0__.Op.or]: [{
+          serie: {
+            [sequelize__WEBPACK_IMPORTED_MODULE_0__.Op.like]: `%${query.search}%`
+          }
+        }, {
+          folio: {
+            [sequelize__WEBPACK_IMPORTED_MODULE_0__.Op.like]: `%${query.search}%`
+          }
+        }]
+      });
+    }
   }
   const facturas = await _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_5__/* .FacturaProveedor */ .R.findAll({
     where: {
       empresa_id: scope.ids,
-      proveedor_id: Number(query.proveedor_id),
-      // Facturas legacy sin moneda capturada cuentan como MXN (igual que aplicarPago)
-      ...(query.moneda === 'MXN' ? {
-        [sequelize__WEBPACK_IMPORTED_MODULE_0__.Op.or]: [{
-          moneda: 'MXN'
-        }, {
-          moneda: null
-        }]
-      } : {
-        moneda: query.moneda
-      }),
+      ...(porFacturaId ? {
+        id: query.factura_id
+      } : {}),
+      ...(condiciones.length ? {
+        [sequelize__WEBPACK_IMPORTED_MODULE_0__.Op.and]: condiciones
+      } : {}),
       estado: 'aprobada'
     },
     order: [['fecha_vencimiento', 'ASC']],
@@ -14443,15 +15103,19 @@ async function listFacturasDisponibles(query, userId) {
     }]
   });
   return facturas.map(factura => {
-    const aplicado = (factura.aplicacionesPago || []).filter(a => a.pago && a.pago.estado !== 'cancelado').reduce((acc, a) => acc + centavos(a.monto_aplicado), 0);
-    const saldoC = centavos(factura.total) - aplicado;
+    const dec = decMoneda(factura.decimales_moneda);
+    const aplicadoRaw = (factura.aplicacionesPago || []).filter(a => a.pago && a.pago.estado !== 'cancelado').reduce((acc, a) => acc + Number(a.monto_aplicado || 0), 0);
+    const saldoEsc = aEscalado(factura.total, dec) - aEscalado(round4(aplicadoRaw), dec);
     const json = factura.toJSON();
     delete json.aplicacionesPago;
     return {
-      ...json,
-      saldo: desdeCentavos(saldoC)
+      json: {
+        ...json,
+        saldo: desdeEscalado(saldoEsc, dec)
+      },
+      saldoEsc
     };
-  }).filter(f => f.saldo > 0);
+  }).filter(f => f.saldoEsc > 0).slice(0, limit).map(f => f.json);
 }
 __webpack_async_result__();
 } catch(e) { __webpack_async_result__(e); } });
@@ -14467,6 +15131,7 @@ __webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependen
 /* harmony export */   PW: () => (/* binding */ registrarMovimientoPool),
 /* harmony export */   QL: () => (/* binding */ createPresupuesto),
 /* harmony export */   QW: () => (/* binding */ registrarConversionRealPool),
+/* harmony export */   Ts: () => (/* binding */ assertPresupuestoConfigurado),
 /* harmony export */   VO: () => (/* binding */ deletePresupuesto),
 /* harmony export */   bS: () => (/* binding */ updatePresupuesto),
 /* harmony export */   gs: () => (/* binding */ getPresupuesto),
@@ -14590,9 +15255,10 @@ async function createPresupuesto(data, userId) {
         centro_costo_id: ids[0],
         monto_asignado: total
       });
-      return withDisponible(await _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_1__/* .PresupuestoCentroCosto */ .d.findByPk(presu.id, {
+      // Contrato uniforme: la creación siempre responde array de presupuestos
+      return [withDisponible(await _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_1__/* .PresupuestoCentroCosto */ .d.findByPk(presu.id, {
         include: presuInclude
-      }));
+      }))];
     }
     const cuota = round4Presu(total / ids.length);
     const creados = await _db_db_js__WEBPACK_IMPORTED_MODULE_0__/* ["default"] */ .A.transaction(async transaction => {
@@ -14639,9 +15305,13 @@ async function updatePresupuesto(id, data, userId) {
     }
     Object.assign(presu, data);
     presu.updated_at = new Date();
-    await presu.save({
-      transaction
-    });
+    try {
+      await presu.save({
+        transaction
+      });
+    } catch (error) {
+      throw (0,_shared_utils_toConflict_js__WEBPACK_IMPORTED_MODULE_8__/* .toConflict */ .w)(error, 'Ya existe un presupuesto para ese centro, periodo y grupo');
+    }
     const actualizado = await _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_1__/* .PresupuestoCentroCosto */ .d.findByPk(presu.id, {
       include: presuInclude,
       transaction
@@ -14662,6 +15332,9 @@ async function deletePresupuesto(id, userId) {
       transaction,
       lock: transaction.LOCK.UPDATE
     });
+    if (!actual) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_9__/* .NotFoundError */ .m_('Presupuesto no encontrado', {
+      id
+    });
     const movimientos = await _models_movimientos_presupuesto_js__WEBPACK_IMPORTED_MODULE_2__/* .MovimientoPresupuesto */ .n.count({
       where: {
         presupuesto_id: actual.id
@@ -14677,7 +15350,7 @@ async function deletePresupuesto(id, userId) {
     return actual;
   });
 }
-async function listMovimientosPresupuesto(presupuestoId, userId) {
+async function listMovimientosPresupuesto(presupuestoId, userId, query = {}) {
   const presupuesto = await _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_1__/* .PresupuestoCentroCosto */ .d.findByPk(presupuestoId);
   if (!presupuesto) {
     throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_9__/* .NotFoundError */ .m_('Presupuesto no encontrado', {
@@ -14685,7 +15358,20 @@ async function listMovimientosPresupuesto(presupuestoId, userId) {
     });
   }
   await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_7__/* .assertEmpresaAsignada */ .Ky)(presupuesto.empresa_id, userId);
-  const movimientos = await _models_movimientos_presupuesto_js__WEBPACK_IMPORTED_MODULE_2__/* .MovimientoPresupuesto */ .n.findAll({
+  const {
+    page,
+    limit,
+    offset,
+    order
+  } = (0,_shared_utils_listQuery_js__WEBPACK_IMPORTED_MODULE_6__/* .parseListQuery */ .A)(query, {
+    allowedFilters: [],
+    allowedSorts: ['id', 'created_at'],
+    defaultSort: [['created_at', 'DESC'], ['id', 'DESC']]
+  });
+  const {
+    rows,
+    count
+  } = await _models_movimientos_presupuesto_js__WEBPACK_IMPORTED_MODULE_2__/* .MovimientoPresupuesto */ .n.findAndCountAll({
     where: {
       presupuesto_id: presupuesto.id
     },
@@ -14694,9 +15380,12 @@ async function listMovimientosPresupuesto(presupuestoId, userId) {
       as: 'usuario',
       attributes: ['id', 'nombre_completo']
     }],
-    order: [['created_at', 'DESC']]
+    order,
+    limit,
+    offset,
+    distinct: true
   });
-  return movimientos.map(movimiento => ({
+  const rowsMapped = rows.map(movimiento => ({
     id: movimiento.id,
     tipo: movimiento.tipo,
     presupuesto_id: movimiento.presupuesto_id,
@@ -14711,6 +15400,12 @@ async function listMovimientosPresupuesto(presupuestoId, userId) {
     comentario: movimiento.comentario,
     created_at: movimiento.created_at
   }));
+  return {
+    rows: rowsMapped,
+    count,
+    page,
+    limit
+  };
 }
 const MOVIMIENTO_MENSAJES = {
   reservado: 'El movimiento excede el presupuesto disponible',
@@ -14790,7 +15485,8 @@ async function registrarMovimiento(data, transaction) {
 }
 const disponibleDe = fila => Number(fila.monto_asignado) - Number(fila.monto_reservado) - Number(fila.monto_comprometido) - Number(fila.monto_real);
 
-// Filas activas del pool: periodo exacto; si no hay ninguna, anual (mes=0). Nunca mezcla periodos.
+// Filas activas del pool: primero el periodo exacto (FIFO) y, si se agota sin
+// cubrir el monto, continúa con las anuales (mes=0) también en FIFO.
 const filasPool = async ({
   empresaId,
   centroCostoId,
@@ -14803,7 +15499,7 @@ const filasPool = async ({
     anio,
     activo: true
   };
-  let filas = await _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_1__/* .PresupuestoCentroCosto */ .d.findAll({
+  const exactas = await _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_1__/* .PresupuestoCentroCosto */ .d.findAll({
     where: {
       ...base,
       mes
@@ -14812,22 +15508,50 @@ const filasPool = async ({
     transaction,
     lock: transaction.LOCK.UPDATE
   });
-  if (!filas.length && mes !== 0) {
-    filas = await _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_1__/* .PresupuestoCentroCosto */ .d.findAll({
-      where: {
-        ...base,
-        mes: 0
-      },
-      order: [['id', 'ASC']],
-      transaction,
-      lock: transaction.LOCK.UPDATE
-    });
-  }
-  return filas;
+  if (mes === 0) return exactas;
+  const anuales = await _models_presupuestos_centro_costo_js__WEBPACK_IMPORTED_MODULE_1__/* .PresupuestoCentroCosto */ .d.findAll({
+    where: {
+      ...base,
+      mes: 0
+    },
+    order: [['id', 'ASC']],
+    transaction,
+    lock: transaction.LOCK.UPDATE
+  });
+  return [...exactas, ...anuales];
+};
+const etiquetaCentro = async (centroCostoId, transaction) => {
+  const centro = await _models_centros_costos_js__WEBPACK_IMPORTED_MODULE_3__/* .CentroCosto */ .K.findByPk(centroCostoId, {
+    attributes: ['clave', 'nombre'],
+    transaction
+  });
+  return centro ? `${centro.clave} (${centro.nombre})` : `centro #${centroCostoId}`;
 };
 
+// Todo centro con distribución debe tener presupuesto del periodo (mes exacto o anual).
+// Sin filas -> error claro con el centro; el monto que excede se reporta en el pool.
+async function assertPresupuestoConfigurado({
+  empresaId,
+  centroCostoId,
+  anio,
+  mes
+}, transaction) {
+  const filas = await filasPool({
+    empresaId,
+    centroCostoId,
+    anio,
+    mes
+  }, transaction);
+  if (!filas.length) {
+    const etiqueta = await etiquetaCentro(centroCostoId, transaction);
+    const periodo = mes ? `${anio}-${String(mes).padStart(2, '0')}` : `${anio} (anual)`;
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_9__/* .ValidationError */ .yI(`El centro de costo ${etiqueta} no tiene presupuesto configurado para ${periodo}`);
+  }
+  return filas;
+}
+
 // Consumo nuevo (reservado/comprometido) repartido FIFO entre las filas del pool.
-// Devuelve [] si el centro no tiene presupuesto (el caller decide omitir, como hoy).
+// Devuelve [] si el centro no tiene presupuesto (el caller valida antes con assertPresupuestoConfigurado).
 async function registrarMovimientoPool({
   empresaId,
   centroCostoId,
@@ -14873,7 +15597,9 @@ async function registrarMovimientoPool({
     restante = round4Presu(restante - porcion);
   }
   if (restante > 0) {
-    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_9__/* .ValidationError */ .yI('El movimiento excede el presupuesto disponible');
+    const etiqueta = await etiquetaCentro(centroCostoId, transaction);
+    const disponibleTotal = round4Presu(filas.reduce((acc, f) => acc + Math.max(disponibleDe(f), 0), 0));
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_9__/* .ValidationError */ .yI(`El centro de costo ${etiqueta} se pasa de su presupuesto: disponible ${disponibleTotal}, solicitado ${round4Presu(monto)}, faltan ${restante}`);
   }
   return aplicados;
 }
@@ -15077,6 +15803,28 @@ const recalcularEstado = async (recepcion, transaction) => {
   }
   return 'completa';
 };
+
+// Tras update/delete de una recepción, las hermanas de la misma orden pueden cambiar
+// de estado (la cobertura acumulada se movió): recalcular todas y persistir cambios.
+const recalcularHermanas = async (ordenId, userId, transaction) => {
+  const hermanas = await _models_recepciones_js__WEBPACK_IMPORTED_MODULE_2__/* .Recepcion */ .f.findAll({
+    where: {
+      orden_compra_id: ordenId
+    },
+    transaction
+  });
+  for (const hermana of hermanas) {
+    const estado = await recalcularEstado(hermana, transaction);
+    if (estado === hermana.estado) continue;
+    const anterior = hermana.estado;
+    hermana.estado = estado;
+    hermana.updated_at = new Date();
+    await hermana.save({
+      transaction
+    });
+    await writeHistorialRecepcion('recepcion', hermana.id, anterior, estado, userId, null, transaction);
+  }
+};
 const cargarOrdenEnviada = async (ordenId, userId, transaction, mensaje = 'Solo se permiten recepciones para ordenes enviadas') => {
   const orden = await _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_4__/* .OrdenCompra */ .r.findByPk(ordenId, {
     include: [{
@@ -15095,6 +15843,17 @@ const cargarOrdenEnviada = async (ordenId, userId, transaction, mensaje = 'Solo 
     throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_16__/* .ConflictError */ .fK(mensaje);
   }
   return orden;
+};
+const assertFechaRecepcionValida = (fechaRecepcion, orden) => {
+  const fecha = String(fechaRecepcion ?? '').slice(0, 10);
+  const fechaOrden = String(orden.fecha_orden ?? '').slice(0, 10);
+  if (fechaOrden && fecha < fechaOrden) {
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_16__/* .ValidationError */ .yI('La fecha de recepción no puede ser anterior a la fecha de la orden');
+  }
+  const hoy = new Date().toISOString().slice(0, 10);
+  if (fecha > hoy) {
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_16__/* .ValidationError */ .yI('La fecha de recepción no puede ser futura');
+  }
 };
 const assertAlmacenDeOrden = async (almacenId, orden, transaction) => {
   if (almacenId == null) return;
@@ -15118,7 +15877,7 @@ const assertAlmacenSiInventariables = async ({
   const ids = new Set();
   for (const linea of lineas) {
     const co = conceptosOrden.find(c => c.id === linea.concepto_orden_id);
-    if (co?.tipo_concepto === 'producto' && co.producto_id && Number(linea.cantidad_recibida) > 0) {
+    if (co?.producto_id && Number(linea.cantidad_recibida) > 0) {
       ids.add(co.producto_id);
     }
   }
@@ -15152,7 +15911,7 @@ const registrarEntradasInventario = async ({
   })).filter(({
     creado,
     conceptoOrden
-  }) => conceptoOrden?.tipo_concepto === 'producto' && conceptoOrden.producto_id && Number(creado.cantidad_recibida) > 0);
+  }) => conceptoOrden?.producto_id && Number(creado.cantidad_recibida) > 0);
   if (!candidatas.length) return 0;
   const productos = await _models_productos_js__WEBPACK_IMPORTED_MODULE_9__/* .Producto */ .z.findAll({
     where: {
@@ -15278,10 +16037,11 @@ const recepcionInclude = [{
   as: 'conceptos'
 }];
 async function createRecepcion(data, userId) {
-  for (let intento = 0; intento < 2; intento += 1) {
+  for (let intento = 0; intento < 10; intento += 1) {
     try {
       return await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
         const orden = await cargarOrdenEnviada(data.orden_compra_id, userId, transaction);
+        assertFechaRecepcionValida(data.fecha_recepcion, orden);
         await assertAlmacenDeOrden(data.almacen_id, orden, transaction);
         const conceptosOrden = await validarLineas(orden, data.conceptos, null, transaction);
         await assertAlmacenSiInventariables({
@@ -15329,7 +16089,7 @@ async function createRecepcion(data, userId) {
     } catch (error) {
       // Retry outside transaction: REPEATABLE-READ keeps MAX(folio) snapshot stale
       // after a concurrent insert, so retrying inside the same tx repeats collision.
-      if (esUniqueFolio(error) && intento === 0) continue;
+      if (esUniqueFolio(error) && intento < 9) continue;
       if (esUniqueFolio(error)) {
         throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_16__/* .ConflictError */ .fK('No se pudo generar el folio, intente de nuevo');
       }
@@ -15366,6 +16126,14 @@ async function updateRecepcion(id, data, userId) {
         almacenId: data.almacen_id !== undefined ? data.almacen_id : recepcion.almacen_id,
         transaction
       });
+      const existentes = await _models_conceptos_recepcion_js__WEBPACK_IMPORTED_MODULE_3__/* .ConceptoRecepcion */ .E.findAll({
+        where: {
+          recepcion_id: recepcion.id
+        },
+        attributes: ['concepto_orden_id', 'observaciones'],
+        transaction
+      });
+      const observacionesPorConcepto = new Map(existentes.map(existente => [existente.concepto_orden_id, existente.observaciones]));
       await _models_conceptos_recepcion_js__WEBPACK_IMPORTED_MODULE_3__/* .ConceptoRecepcion */ .E.destroy({
         where: {
           recepcion_id: recepcion.id
@@ -15375,6 +16143,7 @@ async function updateRecepcion(id, data, userId) {
       });
       const conceptosCreados = await _models_conceptos_recepcion_js__WEBPACK_IMPORTED_MODULE_3__/* .ConceptoRecepcion */ .E.bulkCreate(data.conceptos.map(linea => ({
         ...linea,
+        observaciones: linea.observaciones ?? observacionesPorConcepto.get(linea.concepto_orden_id) ?? null,
         recepcion_id: recepcion.id,
         orden_compra_id: orden.id
       })), {
@@ -15401,6 +16170,7 @@ async function updateRecepcion(id, data, userId) {
     if (estado !== anterior) {
       await writeHistorialRecepcion('recepcion', recepcion.id, anterior, estado, userId, null, transaction);
     }
+    await recalcularHermanas(recepcion.orden_compra_id, userId, transaction);
     return getRecepcion(recepcion.id, userId, transaction);
   });
 }
@@ -15419,6 +16189,7 @@ async function deleteRecepcion(id, userId) {
     await recepcion.destroy({
       transaction
     });
+    await recalcularHermanas(recepcion.orden_compra_id, userId, transaction);
     return {
       id: recepcion.id
     };
@@ -15449,7 +16220,12 @@ async function getRecepcion(id, userId, transaction) {
       include: [{
         model: _models_conceptos_orden_compra_js__WEBPACK_IMPORTED_MODULE_5__/* .ConceptoOrdenCompra */ .C,
         as: 'conceptoOrden',
-        attributes: ['id', 'descripcion', 'cantidad']
+        attributes: ['id', 'descripcion', 'cantidad', 'unidad_medida_id'],
+        include: [{
+          model: _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_17__/* .UnidadMedida */ .Q,
+          as: 'unidadMedida',
+          attributes: ['permite_decimales']
+        }]
       }]
     }],
     transaction
@@ -15466,9 +16242,17 @@ async function getRecepcion(id, userId, transaction) {
     order: [['fecha', 'DESC'], ['id', 'DESC']],
     transaction
   });
+  const conceptoIds = (recepcion.conceptos || []).map(concepto => concepto.id);
+  const movimientos = conceptoIds.length ? await _models_movimientos_inventario_js__WEBPACK_IMPORTED_MODULE_10__/* .MovimientoInventario */ .T.count({
+    where: {
+      concepto_recepcion_id: conceptoIds
+    },
+    transaction
+  }) : 0;
   return {
     ...recepcion.toJSON(),
-    historial
+    historial,
+    tiene_movimientos: movimientos > 0
   };
 }
 async function listRecepciones(query, userId) {
@@ -15589,7 +16373,7 @@ async function recepcionesOpcionesOrdenes(query, userId) {
     }
   });
   const recibidoPorConcepto = new Map(recibidos.map(row => [Number(row.concepto_orden_id), Number(row.recibido)]));
-  const productoIds = [...new Set(ordenes.flatMap(o => (o.conceptos || []).filter(c => c.tipo_concepto === 'producto' && c.producto_id).map(c => c.producto_id)))];
+  const productoIds = [...new Set(ordenes.flatMap(o => (o.conceptos || []).filter(c => c.producto_id).map(c => c.producto_id)))];
   const controlPorProducto = new Map();
   if (productoIds.length) {
     const prods = await _models_productos_js__WEBPACK_IMPORTED_MODULE_9__/* .Producto */ .z.findAll({
@@ -15606,7 +16390,7 @@ async function recepcionesOpcionesOrdenes(query, userId) {
       return {
         ...concepto.toJSON(),
         pendiente: Math.max(0, pendienteC) / 100,
-        controla_inventario: concepto.tipo_concepto === 'producto' ? controlPorProducto.get(concepto.producto_id) === true : false
+        controla_inventario: controlPorProducto.get(concepto.producto_id) === true
       };
     }).filter(concepto => concepto.pendiente > 0);
     return {
@@ -15812,6 +16596,53 @@ const assertPreciosDirecta = conceptos => {
     throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_24__/* .ValidationError */ .yI('Todos los conceptos requieren precio mayor a 0 en solicitud directa');
   }
 };
+const assertImpuestosSinDuplicados = conceptos => {
+  for (const concepto of conceptos || []) {
+    const vistos = new Set();
+    for (const imp of concepto.impuestos || []) {
+      const clave = `${imp.codigo_impuesto}|${imp.tipo_impuesto}|${imp.tipo_factor}`;
+      if (vistos.has(clave)) {
+        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_24__/* .ValidationError */ .yI('Impuestos duplicados en el mismo concepto (codigo_impuesto, tipo_impuesto, tipo_factor)');
+      }
+      vistos.add(clave);
+    }
+  }
+};
+const assertTipoCoincide = (tipo, conceptos) => {
+  if (!tipo || !conceptos?.length) return;
+  const esperado = tipo === 'material' ? 'producto' : tipo === 'servicio' ? 'servicio' : null;
+  if (!esperado) return;
+  if (conceptos.some(concepto => concepto.tipo_concepto !== esperado)) {
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_24__/* .ValidationError */ .yI(`El tipo de concepto debe ser ${esperado} cuando el tipo de solicitud es ${tipo}`);
+  }
+};
+const resolverMonedasConceptos = async (conceptos, monedaFallback) => {
+  const cache = new Map();
+  const resueltos = [];
+  for (const concepto of conceptos || []) {
+    const codigo = concepto.moneda_estimacion ?? monedaFallback ?? 'MXN';
+    const clave = String(codigo).trim().toUpperCase();
+    if (!cache.has(clave)) {
+      cache.set(clave, await (0,_catalogs_services_monedas_service_js__WEBPACK_IMPORTED_MODULE_17__/* .resolverMonedaYTipoCambio */ .LD)(clave));
+    }
+    const resuelta = cache.get(clave);
+    resueltos.push({
+      moneda: resuelta.moneda.codigo,
+      tipo_cambio_mxn: resuelta.tipo_cambio_mxn,
+      decimales: resuelta.decimales
+    });
+  }
+  return resueltos;
+};
+const esFolioUniqueError = error => {
+  if (error?.name !== 'SequelizeUniqueConstraintError') return false;
+  const fields = error.fields ? Object.keys(error.fields) : null;
+  if (fields?.length) return fields.includes('folio');
+  const texto = `${error.parent?.sqlMessage || ''} ${error.parent?.message || ''} ${error.message || ''}`;
+  if (texto.includes('uq_solicitudes_folio')) return true;
+  if (texto.includes('uq_')) return false;
+  return true;
+};
 const sinDistribuciones = ({
   distribuciones: _distribuciones,
   impuestos: _impuestos,
@@ -15857,7 +16688,7 @@ const assertRepartoValido = async (reparto, empresaId) => {
 };
 
 // Catálogos globales: todo renglón referenciado debe ser producto/servicio ACTIVO (sin importar empresa)
-const assertCatalogoPropio = async (conceptos, _empresaId) => {
+const assertCatalogoPropio = async (conceptos, _empresaId, transaction) => {
   const productoIds = [...new Set(conceptos.filter(concepto => concepto.tipo_concepto === 'producto').map(concepto => concepto.producto_id).filter(Boolean))];
   const servicioIds = [...new Set(conceptos.filter(concepto => concepto.tipo_concepto === 'servicio').map(concepto => concepto.servicio_id).filter(Boolean))];
   if (productoIds.length) {
@@ -15865,7 +16696,8 @@ const assertCatalogoPropio = async (conceptos, _empresaId) => {
       where: {
         id: productoIds,
         activo: true
-      }
+      },
+      transaction
     });
     if (encontrados !== productoIds.length) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_24__/* .ValidationError */ .yI('El producto no esta activo o no existe');
@@ -15876,13 +16708,29 @@ const assertCatalogoPropio = async (conceptos, _empresaId) => {
       where: {
         id: servicioIds,
         activo: true
-      }
+      },
+      transaction
     });
     if (encontrados !== servicioIds.length) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_24__/* .ValidationError */ .yI('El servicio no esta activo o no existe');
     }
   }
-  await (0,_shared_utils_cantidadPorUnidad_js__WEBPACK_IMPORTED_MODULE_25__/* .assertCantidadesPorUnidad */ .l)(conceptos);
+  const unidadIds = [...new Set((conceptos || []).map(concepto => concepto.unidad_medida_id).filter(id => id != null))];
+  if (unidadIds.length) {
+    const encontradas = await _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_9__/* .UnidadMedida */ .Q.count({
+      where: {
+        id: unidadIds,
+        activo: true
+      },
+      transaction
+    });
+    if (encontradas !== unidadIds.length) {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_24__/* .ValidationError */ .yI('La unidad de medida no está activa o no existe');
+    }
+  }
+  await (0,_shared_utils_cantidadPorUnidad_js__WEBPACK_IMPORTED_MODULE_25__/* .assertCantidadesPorUnidad */ .l)(conceptos, {
+    transaction
+  });
 };
 const nextFolio = async transaction => {
   const year = new Date().getFullYear();
@@ -15913,7 +16761,7 @@ async function listSolicitudes(query, userId) {
     defaultSort: [['id', 'DESC']]
   });
   if (query.search) {
-    const term = `%${query.search}%`;
+    const term = `%${String(query.search).replace(/[\\%_]/g, '\\$&')}%`;
     where[sequelize__WEBPACK_IMPORTED_MODULE_0__.Op.or] = [{
       folio: {
         [sequelize__WEBPACK_IMPORTED_MODULE_0__.Op.like]: term
@@ -15999,6 +16847,8 @@ async function getSolicitud(id, userId, transaction) {
   };
 }
 async function createSolicitud(data, userId) {
+  assertImpuestosSinDuplicados(data.conceptos);
+  assertTipoCoincide(data.tipo, data.conceptos);
   await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_22__/* .assertEmpresaAsignada */ .Ky)(data.empresa_id, userId);
   await assertCentroDeEmpresa(data.centro_costo_id, data.empresa_id);
   await assertCatalogoPropio(data.conceptos, data.empresa_id);
@@ -16015,6 +16865,9 @@ async function createSolicitud(data, userId) {
     }
   }
   const requiereCotizacion = data.requiere_cotizacion !== false;
+  if (requiereCotizacion && (data.conceptos || []).some(c => c.impuestos?.length)) {
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_24__/* .ValidationError */ .yI('Los impuestos no aplican en solicitud con cotización; se capturan en la cotización');
+  }
   const proveedorId = requiereCotizacion ? null : data.proveedor_id ?? null;
   const metodoPago = requiereCotizacion ? null : data.metodo_pago_id ?? null;
   if (metodoPago != null) await (0,_catalogs_services_metodosPago_service_js__WEBPACK_IMPORTED_MODULE_27__/* .assertMetodoPagoActivo */ .OA)(metodoPago);
@@ -16035,9 +16888,40 @@ async function createSolicitud(data, userId) {
       decimalesDirecta = resuelta.decimales;
     }
   }
-  for (let attempt = 0; attempt < 5; attempt += 1) {
+  for (let attempt = 0; attempt < 12; attempt += 1) {
     try {
       return await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
+        // Revalidaciones dentro de la tx: un cambio concurrente de catálogos
+        // (centro/producto/temporada/proveedor/moneda inactivos) no debe persistir.
+        assertImpuestosSinDuplicados(data.conceptos);
+        assertTipoCoincide(data.tipo, data.conceptos);
+        await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_22__/* .assertEmpresaAsignada */ .Ky)(data.empresa_id, userId);
+        await assertCentroDeEmpresa(data.centro_costo_id, data.empresa_id);
+        await assertCatalogoPropio(data.conceptos, data.empresa_id, transaction);
+        if (data.distribuciones) {
+          await assertRepartoValido(data.distribuciones, data.empresa_id);
+        }
+        for (const concepto of data.conceptos) {
+          if (concepto.distribuciones?.length) {
+            await assertRepartoValido(concepto.distribuciones, data.empresa_id);
+          }
+        }
+        await (0,_catalogs_services_temporadas_service_js__WEBPACK_IMPORTED_MODULE_16__/* .assertTemporadaActiva */ .qB)(data.temporada_id);
+        if (metodoPago != null) await (0,_catalogs_services_metodosPago_service_js__WEBPACK_IMPORTED_MODULE_27__/* .assertMetodoPagoActivo */ .OA)(metodoPago);
+        if (!requiereCotizacion) {
+          await assertProveedorDirecta(proveedorId);
+          assertPreciosDirecta(data.conceptos);
+          if (condicionPagoId != null) await assertCondicionPagoActiva(condicionPagoId);
+          if (data.moneda) {
+            // Capturar la revalidación in-tx: la cabecera creada usa estos valores
+            // (si hubo retry de folio, no se persiste el snapshot pre-tx stale)
+            const resueltaTx = await assertMonedaDirecta(data.moneda);
+            monedaDirecta = resueltaTx.moneda.codigo;
+            tipoCambioDirecta = resueltaTx.tipo_cambio_mxn;
+            decimalesDirecta = resueltaTx.decimales;
+          }
+        }
+        const monedasResueltas = await resolverMonedasConceptos(data.conceptos, requiereCotizacion ? null : monedaDirecta);
         const folio = await nextFolio(transaction);
         const solicitud = await _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_2__/* .SolicitudCompra */ .P.create({
           folio,
@@ -16060,12 +16944,10 @@ async function createSolicitud(data, userId) {
         }, {
           transaction
         });
-        const conceptosCreados = await _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_3__/* .ConceptoSolicitud */ .i.bulkCreate(data.conceptos.map(concepto => ({
+        const conceptosCreados = await _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_3__/* .ConceptoSolicitud */ .i.bulkCreate(data.conceptos.map((concepto, idx) => ({
           ...sinDistribuciones(concepto),
-          ...(requiereCotizacion || !monedaDirecta ? {} : {
-            moneda_estimacion: monedaDirecta,
-            tipo_cambio_mxn_estimado: tipoCambioDirecta
-          }),
+          moneda_estimacion: monedasResueltas[idx].moneda,
+          tipo_cambio_mxn_estimado: monedasResueltas[idx].tipo_cambio_mxn,
           solicitud_id: solicitud.id
         })), {
           transaction
@@ -16086,7 +16968,7 @@ async function createSolicitud(data, userId) {
               tipoConcepto: conceptosCreados[idx].tipo_concepto,
               referenciaId: conceptosCreados[idx].producto_id || conceptosCreados[idx].servicio_id,
               precioUnitario: data.conceptos[idx].precio_estimado,
-              moneda: monedaDirecta
+              moneda: monedasResueltas[idx].moneda
             }, transaction);
           }
         }
@@ -16094,7 +16976,10 @@ async function createSolicitud(data, userId) {
         return getSolicitud(solicitud.id, userId, transaction);
       });
     } catch (error) {
-      if (error?.name === 'SequelizeUniqueConstraintError' && attempt < 4) continue;
+      if (esFolioUniqueError(error) && attempt < 11) continue;
+      if (error?.name === 'SequelizeUniqueConstraintError') {
+        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_24__/* .ValidationError */ .yI('Datos duplicados: revisa los impuestos y la distribución por centro de costo de cada concepto');
+      }
       throw (0,_shared_utils_toConflict_js__WEBPACK_IMPORTED_MODULE_23__/* .toConflict */ .w)(error, 'No se pudo generar el folio, intente de nuevo');
     }
   }
@@ -16106,8 +16991,8 @@ async function updateSolicitud(id, data, userId) {
     id
   });
   await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_22__/* .assertEmpresaAsignada */ .Ky)(solicitud.empresa_id, userId);
-  const empresaId = data.empresa_id ?? solicitud.empresa_id;
-  const centroId = data.centro_costo_id ?? solicitud.centro_costo_id;
+  const empresaId = data.empresa_id !== undefined ? data.empresa_id : solicitud.empresa_id;
+  const centroId = data.centro_costo_id !== undefined ? data.centro_costo_id : solicitud.centro_costo_id;
   if (data.empresa_id !== undefined || data.centro_costo_id !== undefined) {
     await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_22__/* .assertEmpresaAsignada */ .Ky)(empresaId, userId);
     await assertCentroDeEmpresa(centroId, empresaId);
@@ -16120,8 +17005,13 @@ async function updateSolicitud(id, data, userId) {
       await assertRepartoValido(concepto.distribuciones, empresaId);
     }
   }
-  const requiereCotizacion = (data.requiere_cotizacion ?? solicitud.requiere_cotizacion) !== false;
-  const proveedorId = requiereCotizacion ? null : data.proveedor_id ?? solicitud.proveedor_id ?? null;
+  assertImpuestosSinDuplicados(data.conceptos);
+  assertTipoCoincide(data.tipo !== undefined ? data.tipo : solicitud.tipo, data.conceptos);
+  const requiereCotizacion = (data.requiere_cotizacion !== undefined ? data.requiere_cotizacion : solicitud.requiere_cotizacion) !== false;
+  if (requiereCotizacion && (data.conceptos || []).some(c => c.impuestos?.length)) {
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_24__/* .ValidationError */ .yI('Los impuestos no aplican en solicitud con cotización; se capturan en la cotización');
+  }
+  const proveedorId = requiereCotizacion ? null : data.proveedor_id !== undefined ? data.proveedor_id : solicitud.proveedor_id ?? null;
   if (!requiereCotizacion) {
     await assertProveedorDirecta(proveedorId);
     if (data.conceptos) {
@@ -16137,26 +17027,21 @@ async function updateSolicitud(id, data, userId) {
       assertPreciosDirecta(guardados);
     }
   }
-  const temporadaId = data.temporada_id ?? solicitud.temporada_id ?? null;
-  await (0,_catalogs_services_temporadas_service_js__WEBPACK_IMPORTED_MODULE_16__/* .assertTemporadaActiva */ .qB)(temporadaId);
-  const metodoPago = requiereCotizacion ? null : data.metodo_pago_id ?? solicitud.metodo_pago_id ?? null;
+  if (data.temporada_id != null && Number(data.temporada_id) !== Number(solicitud.temporada_id ?? 0)) {
+    await (0,_catalogs_services_temporadas_service_js__WEBPACK_IMPORTED_MODULE_16__/* .assertTemporadaActiva */ .qB)(data.temporada_id);
+  }
+  const metodoPago = requiereCotizacion ? null : data.metodo_pago_id !== undefined ? data.metodo_pago_id : solicitud.metodo_pago_id ?? null;
   if (metodoPago != null) await (0,_catalogs_services_metodosPago_service_js__WEBPACK_IMPORTED_MODULE_27__/* .assertMetodoPagoActivo */ .OA)(metodoPago);
-  const condicionPagoId = requiereCotizacion ? null : data.condicion_pago_id ?? solicitud.condicion_pago_id ?? null;
-  let monedaDirecta = null;
-  let tipoCambioDirecta = null;
-  let decimalesDirecta = null;
+  const condicionPagoId = requiereCotizacion ? null : data.condicion_pago_id !== undefined ? data.condicion_pago_id : solicitud.condicion_pago_id ?? null;
   if (!requiereCotizacion) {
     // Método/condición/moneda ya no se exigen en la solicitud (se capturan en la orden);
     // si vienen informados se validan como antes.
     if (condicionPagoId != null && Number(condicionPagoId) !== Number(solicitud.condicion_pago_id ?? 0)) {
       await assertCondicionPagoActiva(condicionPagoId);
     }
-    const monedaEfectiva = data.moneda ?? solicitud.moneda ?? null;
+    const monedaEfectiva = data.moneda !== undefined ? data.moneda : solicitud.moneda ?? null;
     if (monedaEfectiva) {
-      const resuelta = await assertMonedaDirecta(monedaEfectiva);
-      monedaDirecta = resuelta.moneda.codigo;
-      tipoCambioDirecta = resuelta.tipo_cambio_mxn;
-      decimalesDirecta = resuelta.decimales;
+      await assertMonedaDirecta(monedaEfectiva);
     }
   }
   return _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
@@ -16164,6 +17049,9 @@ async function updateSolicitud(id, data, userId) {
     const actual = await _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_2__/* .SolicitudCompra */ .P.findByPk(id, {
       transaction,
       lock: transaction.LOCK.UPDATE
+    });
+    if (!actual) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_24__/* .NotFoundError */ .m_('Solicitud no encontrada', {
+      id
     });
     // Re-check de empresa tras el lock: si cambió entre la lectura previa y aquí →403
     await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_22__/* .assertEmpresaAsignada */ .Ky)(actual.empresa_id, userId);
@@ -16174,42 +17062,116 @@ async function updateSolicitud(id, data, userId) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_24__/* .ConflictError */ .fK('Para cambiar la empresa debes reenviar los conceptos y el reparto completos');
     }
     const centroAnterior = actual.centro_costo_id;
+    const eraConCotizacion = actual.requiere_cotizacion !== false;
+    // Snapshots desde la fila BLOQUEADA (no la lectura pre-lock): undefined = conservar, null = limpiar.
+    const requiereLocked = (data.requiere_cotizacion !== undefined ? data.requiere_cotizacion : actual.requiere_cotizacion) !== false;
+    const proveedorLocked = requiereLocked ? null : data.proveedor_id !== undefined ? data.proveedor_id : actual.proveedor_id ?? null;
+    const metodoLocked = requiereLocked ? null : data.metodo_pago_id !== undefined ? data.metodo_pago_id : actual.metodo_pago_id ?? null;
+    const condicionLocked = requiereLocked ? null : data.condicion_pago_id !== undefined ? data.condicion_pago_id : actual.condicion_pago_id ?? null;
+    const temporadaLocked = data.temporada_id !== undefined ? data.temporada_id : actual.temporada_id ?? null;
+    let monedaLocked = null;
+    let tipoCambioLocked = null;
+    let decimalesLocked = null;
+    if (!requiereLocked) {
+      await assertProveedorDirecta(proveedorLocked);
+      if (metodoLocked != null) await (0,_catalogs_services_metodosPago_service_js__WEBPACK_IMPORTED_MODULE_27__/* .assertMetodoPagoActivo */ .OA)(metodoLocked);
+      if (condicionLocked != null && Number(condicionLocked) !== Number(actual.condicion_pago_id ?? 0)) {
+        await assertCondicionPagoActiva(condicionLocked);
+      }
+      const monedaEfectivaLocked = data.moneda !== undefined ? data.moneda : actual.moneda ?? null;
+      if (monedaEfectivaLocked) {
+        const resuelta = await assertMonedaDirecta(monedaEfectivaLocked);
+        monedaLocked = resuelta.moneda.codigo;
+        tipoCambioLocked = resuelta.tipo_cambio_mxn;
+        decimalesLocked = resuelta.decimales;
+      }
+    }
+    if (data.temporada_id != null && Number(data.temporada_id) !== Number(actual.temporada_id ?? 0)) {
+      await (0,_catalogs_services_temporadas_service_js__WEBPACK_IMPORTED_MODULE_16__/* .assertTemporadaActiva */ .qB)(data.temporada_id);
+    }
+    assertImpuestosSinDuplicados(data.conceptos);
+    if (requiereLocked && (data.conceptos || []).some(c => c.impuestos?.length)) {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_24__/* .ValidationError */ .yI('Los impuestos no aplican en solicitud con cotización; se capturan en la cotización');
+    }
+    assertTipoCoincide(data.tipo !== undefined ? data.tipo : actual.tipo, data.conceptos);
     const fields = {
       ...data
     };
     delete fields.conceptos;
     delete fields.distribuciones;
+    for (const clave of Object.keys(fields)) {
+      if (fields[clave] === undefined) delete fields[clave];
+    }
+    const monedaPreviaLocked = actual.moneda;
     Object.assign(actual, fields);
-    actual.requiere_cotizacion = requiereCotizacion;
-    actual.proveedor_id = proveedorId;
-    actual.metodo_pago_id = metodoPago;
-    actual.condicion_pago_id = condicionPagoId;
-    actual.moneda = monedaDirecta;
-    actual.decimales_moneda = decimalesDirecta;
-    actual.tipo_cambio_mxn = tipoCambioDirecta;
-    actual.temporada_id = temporadaId;
+    actual.requiere_cotizacion = requiereLocked;
+    actual.proveedor_id = proveedorLocked;
+    actual.metodo_pago_id = metodoLocked;
+    actual.condicion_pago_id = condicionLocked;
+    actual.moneda = monedaLocked;
+    actual.decimales_moneda = decimalesLocked;
+    actual.tipo_cambio_mxn = tipoCambioLocked;
+    actual.temporada_id = temporadaLocked;
     actual.updated_at = new Date();
     await actual.save({
       transaction
     });
-    if (!requiereCotizacion && !data.conceptos && monedaDirecta) {
-      await _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_3__/* .ConceptoSolicitud */ .i.update({
-        moneda_estimacion: monedaDirecta,
-        tipo_cambio_mxn_estimado: tipoCambioDirecta
-      }, {
+    const revalidarGuardados = !requiereLocked && (eraConCotizacion || data.requiere_cotizacion !== undefined || data.moneda !== undefined);
+    if (!data.conceptos && (revalidarGuardados || data.tipo !== undefined)) {
+      // Sin conceptos nuevos: revalida los guardados (update→directa) y el tipo efectivo.
+      const guardados = await _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_3__/* .ConceptoSolicitud */ .i.findAll({
         where: {
           solicitud_id: actual.id
         },
         transaction
       });
+      assertTipoCoincide(actual.tipo, guardados);
+      if (revalidarGuardados) {
+        assertPreciosDirecta(guardados);
+        await assertCatalogoPropio(guardados, actual.empresa_id, transaction);
+        const monedaHeaderOverride = data.moneda !== undefined && data.moneda !== monedaPreviaLocked ? data.moneda : null;
+        for (const guardado of guardados) {
+          const codigo = monedaHeaderOverride ?? guardado.moneda_estimacion ?? 'MXN';
+          const resuelta = await (0,_catalogs_services_monedas_service_js__WEBPACK_IMPORTED_MODULE_17__/* .resolverMonedaYTipoCambio */ .LD)(codigo);
+          await _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_3__/* .ConceptoSolicitud */ .i.update({
+            moneda_estimacion: resuelta.moneda.codigo,
+            tipo_cambio_mxn_estimado: resuelta.tipo_cambio_mxn
+          }, {
+            where: {
+              id: guardado.id
+            },
+            transaction
+          });
+        }
+      }
     }
     const reparto = data.distribuciones ?? [{
       centro_costo_id: actual.centro_costo_id,
       porcentaje: 100
     }];
+
+    // Reparto revalidado bajo lock contra la empresa vigente (no solo pre-lock)
+    const filasRepartoEntrante = data.conceptos ? data.conceptos.flatMap(c => c.distribuciones ?? reparto) : data.distribuciones ?? [];
+    const centroIdsReparto = [...new Set(filasRepartoEntrante.map(d => Number(d.centro_costo_id)))];
+    if (centroIdsReparto.length) {
+      const centrosOk = await _models_centros_costos_js__WEBPACK_IMPORTED_MODULE_6__/* .CentroCosto */ .K.findAll({
+        where: {
+          id: centroIdsReparto,
+          empresa_id: actual.empresa_id,
+          activo: true
+        },
+        attributes: ['id'],
+        transaction
+      });
+      if (centrosOk.length !== centroIdsReparto.length) {
+        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_24__/* .ValidationError */ .yI('Un centro de costo del reparto no pertenece a la empresa o está inactivo');
+      }
+    }
     if (data.conceptos) {
       // Contra la empresa vigente post-assign y bajo lock (review: stale-empresa edge)
-      await assertCatalogoPropio(data.conceptos, actual.empresa_id);
+      await assertCatalogoPropio(data.conceptos, actual.empresa_id, transaction);
+      assertTipoCoincide(actual.tipo, data.conceptos);
+      const monedasResueltas = await resolverMonedasConceptos(data.conceptos, requiereLocked ? null : monedaLocked);
       const conceptosPrevios = await _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_3__/* .ConceptoSolicitud */ .i.findAll({
         where: {
           solicitud_id: actual.id
@@ -16233,12 +17195,10 @@ async function updateSolicitud(id, data, userId) {
         force: true,
         transaction
       });
-      const conceptosCreados = await _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_3__/* .ConceptoSolicitud */ .i.bulkCreate(data.conceptos.map(concepto => ({
+      const conceptosCreados = await _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_3__/* .ConceptoSolicitud */ .i.bulkCreate(data.conceptos.map((concepto, idx) => ({
         ...sinDistribuciones(concepto),
-        ...(requiereCotizacion || !monedaDirecta ? {} : {
-          moneda_estimacion: monedaDirecta,
-          tipo_cambio_mxn_estimado: tipoCambioDirecta
-        }),
+        moneda_estimacion: monedasResueltas[idx].moneda,
+        tipo_cambio_mxn_estimado: monedasResueltas[idx].tipo_cambio_mxn,
         solicitud_id: actual.id
       })), {
         transaction
@@ -16251,8 +17211,17 @@ async function updateSolicitud(id, data, userId) {
       }))), {
         transaction
       });
-      if (!requiereCotizacion) {
+      if (!requiereLocked) {
         await persistirImpuestosSolicitud(conceptosCreados, data.conceptos, transaction);
+        for (let idx = 0; idx < conceptosCreados.length; idx += 1) {
+          await (0,_catalogs_services_proveedores_service_js__WEBPACK_IMPORTED_MODULE_18__/* .asegurarPrecioReferenciaProveedor */ .lN)({
+            proveedorId: proveedorLocked,
+            tipoConcepto: conceptosCreados[idx].tipo_concepto,
+            referenciaId: conceptosCreados[idx].producto_id || conceptosCreados[idx].servicio_id,
+            precioUnitario: data.conceptos[idx].precio_estimado,
+            moneda: monedasResueltas[idx].moneda
+          }, transaction);
+        }
       }
     } else if (data.distribuciones) {
       // Reemplaza el reparto de todos los conceptos vigentes con el enviado
@@ -16314,6 +17283,9 @@ async function deleteSolicitud(id, userId) {
     const actual = await _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_2__/* .SolicitudCompra */ .P.findByPk(id, {
       transaction,
       lock: transaction.LOCK.UPDATE
+    });
+    if (!actual) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_24__/* .NotFoundError */ .m_('Solicitud no encontrada', {
+      id
     });
     // Re-check de empresa tras el lock: si cambió entre la lectura previa y aquí →403
     await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_22__/* .assertEmpresaAsignada */ .Ky)(actual.empresa_id, userId);
@@ -16401,6 +17373,22 @@ async function reservarPresupuestoSolicitud(solicitud, userId, transaction) {
     if (!distsPorConcepto.has(key)) distsPorConcepto.set(key, []);
     distsPorConcepto.get(key).push(distribucion);
   }
+
+  // Reserva con impuestos traslado persistidos (directa): base + Σ traslado
+  // (exento importa 0; retenciones no suman, paridad con buildConceptosOrden).
+  // Sin impuestos persistidos (con cotización) se reserva solo la base.
+  const impuestosTraslado = await _models_conceptos_solicitud_impuestos_js__WEBPACK_IMPORTED_MODULE_13__/* .ConceptoSolicitudImpuesto */ .W.findAll({
+    where: {
+      concepto_solicitud_id: conceptosConPrecio.map(concepto => concepto.id),
+      tipo_impuesto: 'traslado'
+    },
+    attributes: ['concepto_solicitud_id', 'importe'],
+    transaction
+  });
+  const trasladoPorConcepto = new Map();
+  for (const imp of impuestosTraslado) {
+    trasladoPorConcepto.set(imp.concepto_solicitud_id, (trasladoPorConcepto.get(imp.concepto_solicitud_id) || 0) + Number(imp.importe));
+  }
   const fecha = solicitud.fecha_requerida || solicitud.fecha_solicitud;
   const anio = Number(String(fecha).slice(0, 4));
   const mes = Number(String(fecha).slice(5, 7));
@@ -16411,14 +17399,22 @@ async function reservarPresupuestoSolicitud(solicitud, userId, transaction) {
     if (Math.abs(suma - 100) > 0.001) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_24__/* .ValidationError */ .yI('El reparto de centros de costo debe sumar 100%');
     }
+    const baseConcepto = Number(concepto.cantidad) * Number(concepto.precio_estimado) + (trasladoPorConcepto.get(concepto.id) || 0);
+    const tipoCambioConcepto = Number(concepto.tipo_cambio_mxn_estimado) || 1;
     for (const distribucion of dists) {
-      const monto = Number(concepto.cantidad) * Number(concepto.precio_estimado) * Number(concepto.tipo_cambio_mxn_estimado) * (Number(distribucion.porcentaje) / 100);
+      const monto = baseConcepto * tipoCambioConcepto * (Number(distribucion.porcentaje) / 100);
       totalesPorCentro.set(distribucion.centro_costo_id, (totalesPorCentro.get(distribucion.centro_costo_id) || 0) + monto);
     }
   }
   for (const [centroCostoId, monto] of totalesPorCentro) {
     const redondeado = Math.round(monto * 100) / 100;
     if (redondeado > 0) {
+      await (0,_presupuestos_service_js__WEBPACK_IMPORTED_MODULE_20__/* .assertPresupuestoConfigurado */ .Ts)({
+        empresaId: solicitud.empresa_id,
+        centroCostoId,
+        anio,
+        mes
+      }, transaction);
       await (0,_presupuestos_service_js__WEBPACK_IMPORTED_MODULE_20__/* .registrarMovimientoPool */ .PW)({
         empresaId: solicitud.empresa_id,
         centroCostoId,
@@ -16446,6 +17442,9 @@ async function setDistribuciones(id, data, userId) {
     const actual = await _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_2__/* .SolicitudCompra */ .P.findByPk(id, {
       transaction,
       lock: transaction.LOCK.UPDATE
+    });
+    if (!actual) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_24__/* .NotFoundError */ .m_('Solicitud no encontrada', {
+      id
     });
     if (actual.estado !== 'pendiente_revision') {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_24__/* .ConflictError */ .fK('La distribucion solo puede cambiarse mientras la solicitud esta pendiente');
@@ -16548,7 +17547,8 @@ const impuestoSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   tipo_impuesto: zod__WEBPACK_IMPORTED_MODULE_0__.z.enum(['traslado', 'retencion']),
   tipo_factor: zod__WEBPACK_IMPORTED_MODULE_0__.z.enum(['tasa', 'cuota', 'exento']),
   tasa_cuota: withMaxDecimals(zod__WEBPACK_IMPORTED_MODULE_0__.z.number().min(0), 8, 'tasa_cuota').nullable().optional(),
-  base: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().min(0)
+  // El servidor deriva la base (cantidad × precio); si viene, se ignora
+  base: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().min(0).optional()
 }).superRefine((impuesto, ctx) => {
   if (impuesto.tipo_factor === 'exento') {
     if (impuesto.tasa_cuota != null) {
@@ -16587,7 +17587,6 @@ const createCotizacionSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   // Moneda/condición/impuestos se capturan en la orden de compra, no en la cotización
   condicion_pago_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY.nullable().optional(),
   moneda: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().regex(/^[A-Z]{3}$/).optional(),
-  tipo_cambio_mxn: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().gt(0).nullable().optional(),
   conceptos: zod__WEBPACK_IMPORTED_MODULE_0__.z.array(conceptoSchema).min(1)
 });
 const updateCotizacionSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
@@ -16597,7 +17596,6 @@ const updateCotizacionSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   dias_entrega: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().int().min(0).nullable().optional(),
   condicion_pago_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY.nullish(),
   moneda: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().regex(/^[A-Z]{3}$/).optional(),
-  tipo_cambio_mxn: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().gt(0).nullable().optional(),
   conceptos: zod__WEBPACK_IMPORTED_MODULE_0__.z.array(conceptoSchema).min(1).optional()
 }).refine(_users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .requireAtLeastOneKey */ .P$, {
   message: 'Debe enviar al menos un campo'
@@ -16647,8 +17645,8 @@ const impuestoDetalleInput = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
 });
 const conceptoInput = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   concepto_orden_id: conceptoOrdenId,
-  cantidad: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().positive('cantidad debe ser > 0').max(9999999999.9999),
-  precio_unitario: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().positive('precio_unitario debe ser > 0').max(9999999999.9999),
+  cantidad: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().positive('cantidad debe ser > 0').max(9999999999.9999).multipleOf(0.0001),
+  precio_unitario: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().positive('precio_unitario debe ser > 0').max(9999999999.9999).multipleOf(0.0001),
   impuestosDetalle: zod__WEBPACK_IMPORTED_MODULE_0__.z.array(impuestoDetalleInput).optional().default([])
 }).strict();
 const fechaVencimientoMayor = data => data.fecha_vencimiento >= data.fecha_emision;
@@ -16713,7 +17711,6 @@ const motivoSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
 /* harmony export */   Id: () => (/* binding */ createOrdenSchema),
 /* harmony export */   _l: () => (/* binding */ createOrdenDirectaSchema),
-/* harmony export */   cW: () => (/* binding */ aprobadoresOpcionesSchema),
 /* harmony export */   ht: () => (/* binding */ updateOrdenSchema),
 /* harmony export */   wF: () => (/* binding */ decidirAprobacionSchema)
 /* harmony export */ });
@@ -16724,11 +17721,14 @@ const motivoSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
 
 
 const fecha = _shared_validation_date_schema_js__WEBPACK_IMPORTED_MODULE_2__/* .fechaIsoSchema */ .g;
+const withMaxDecimals = (schema, max, label) => schema.refine(value => Math.abs(value * 10 ** max - Math.round(value * 10 ** max)) < 1e-6, {
+  message: `${label} admite máximo ${max} decimales`
+});
 const impuestoDirectoSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
-  codigo_impuesto: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().min(1).max(50),
+  codigo_impuesto: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().min(1).max(10),
   tipo_impuesto: zod__WEBPACK_IMPORTED_MODULE_0__.z.enum(['traslado', 'retencion']),
   tipo_factor: zod__WEBPACK_IMPORTED_MODULE_0__.z.enum(['tasa', 'cuota', 'exento']),
-  tasa_cuota: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().min(0).nullable().optional()
+  tasa_cuota: withMaxDecimals(zod__WEBPACK_IMPORTED_MODULE_0__.z.number().min(0), 8, 'tasa_cuota').nullable().optional()
 }).superRefine((impuesto, ctx) => {
   if (impuesto.tipo_factor === 'exento') {
     if (impuesto.tasa_cuota != null) {
@@ -16745,20 +17745,35 @@ const impuestoDirectoSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   }
 });
 
-// Orden desde cotización: método/condición/moneda/impuestos se capturan en la orden
-// (opcionales en el schema; si no vienen se usan los valores legacy de la cotización).
+// Sin filas duplicadas (codigo, tipo, factor) dentro del mismo concepto
+const impuestosSinDuplicados = impuestos => {
+  if (!impuestos) return true;
+  const claves = new Set();
+  for (const imp of impuestos) {
+    const clave = `${imp.codigo_impuesto}|${imp.tipo_impuesto}|${imp.tipo_factor}`;
+    if (claves.has(clave)) return false;
+    claves.add(clave);
+  }
+  return true;
+};
+const impuestosOrdenSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.array(impuestoDirectoSchema).refine(impuestosSinDuplicados, {
+  message: 'No se pueden repetir impuestos con el mismo código, tipo y factor en un concepto'
+}).optional();
+
+// Orden desde cotización: método/condición/moneda/impuestos se capturan en la orden.
+// El método de pago es obligatorio en ambas vías (la orden lo porta, sin fallback a solicitud).
 const createOrdenSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   cotizacion_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
   fecha_orden: fecha,
   fecha_entrega: fecha.nullable().optional(),
-  metodo_pago_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY.nullable().optional(),
+  metodo_pago_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
   condicion_pago_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY.nullable().optional(),
   moneda: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().transform(v => v.toUpperCase()).pipe(zod__WEBPACK_IMPORTED_MODULE_0__.z.string().regex(/^[A-Z]{3}$/, 'La moneda debe ser de 3 letras')).nullable().optional(),
   conceptos: zod__WEBPACK_IMPORTED_MODULE_0__.z.array(zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
     concepto_cotizacion_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
     // decimal(12,2) en DB: valores con más decimales divergían de los totales
     cantidad: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().positive().multipleOf(0.01),
-    impuestos: zod__WEBPACK_IMPORTED_MODULE_0__.z.array(impuestoDirectoSchema).optional()
+    impuestos: impuestosOrdenSchema
   })).min(1)
 });
 const createOrdenDirectaSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
@@ -16771,7 +17786,7 @@ const createOrdenDirectaSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   conceptos: zod__WEBPACK_IMPORTED_MODULE_0__.z.array(zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
     concepto_solicitud_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
     cantidad: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().positive().multipleOf(0.01),
-    impuestos: zod__WEBPACK_IMPORTED_MODULE_0__.z.array(impuestoDirectoSchema).optional()
+    impuestos: impuestosOrdenSchema
   })).min(1).optional()
 });
 const updateOrdenSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
@@ -16779,14 +17794,11 @@ const updateOrdenSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   fecha_entrega: fecha.nullable().optional(),
   conceptos: zod__WEBPACK_IMPORTED_MODULE_0__.z.array(zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
     concepto_cotizacion_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
-    cantidad: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().positive().multipleOf(0.01)
+    cantidad: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().positive().multipleOf(0.01),
+    impuestos: impuestosOrdenSchema
   })).min(1).optional()
 }).refine(_users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .requireAtLeastOneKey */ .P$, {
   message: 'Debe enviar al menos un campo'
-});
-const aprobadoresOpcionesSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
-  // query params llegan como string → coerce
-  empresa_id: zod__WEBPACK_IMPORTED_MODULE_0__.z.coerce.number().int().positive()
 });
 const decidirAprobacionSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   estado: zod__WEBPACK_IMPORTED_MODULE_0__.z.enum(['aprobada', 'rechazada']),
@@ -16804,6 +17816,8 @@ const decidirAprobacionSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
 /* harmony export */   Kz: () => (/* binding */ updatePagoSchema),
 /* harmony export */   bq: () => (/* binding */ createPagoSchema),
 /* harmony export */   dG: () => (/* binding */ aplicarPagoSchema),
+/* harmony export */   nF: () => (/* binding */ facturasDisponiblesQuerySchema),
+/* harmony export */   qA: () => (/* binding */ listPagosQuerySchema),
 /* harmony export */   w_: () => (/* binding */ cancelarPagoSchema)
 /* harmony export */ });
 /* harmony import */ var zod__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(2971);
@@ -16812,7 +17826,7 @@ const decidirAprobacionSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
 
 
 
-const montoSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.number().positive().max(999999999999.9999);
+const montoSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.number().positive().max(9999999999.9999);
 const createPagoSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   empresa_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
   proveedor_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
@@ -16839,6 +17853,28 @@ const cancelarPagoSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   motivo_cancelacion: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().min(1).max(500)
 });
 
+// Query params llegan como string → coerce a enteros positivos
+const idQuerySchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.coerce.number().int().positive();
+const listPagosQuerySchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
+  page: idQuerySchema.optional(),
+  limit: zod__WEBPACK_IMPORTED_MODULE_0__.z.coerce.number().int().positive().max(500).optional(),
+  empresa_id: idQuerySchema.optional(),
+  proveedor_id: idQuerySchema.optional(),
+  estado: zod__WEBPACK_IMPORTED_MODULE_0__.z.enum(['borrador', 'procesado', 'cancelado']).optional(),
+  search: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(100).optional(),
+  sort: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(50).optional()
+});
+const facturasDisponiblesQuerySchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
+  empresa_id: idQuerySchema.optional(),
+  proveedor_id: idQuerySchema.optional(),
+  moneda: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().transform(v => v.toUpperCase()).refine(v => /^[A-Z]{3}$/.test(v), {
+    message: 'Moneda inválida'
+  }).optional(),
+  factura_id: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().uuid().optional(),
+  limit: zod__WEBPACK_IMPORTED_MODULE_0__.z.coerce.number().int().positive().max(500).optional(),
+  search: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(100).optional()
+});
+
 /***/ },
 
 /***/ 5488
@@ -16859,13 +17895,16 @@ const createPresupuestoSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   grupo: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(50).optional(),
   anio: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().int().min(2000).max(2147483647),
   mes: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().int().min(0).max(12),
-  monto_asignado: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().min(0).max(999999999999.99)
+  monto_asignado: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().min(0).max(9999999999.9999)
 }).refine(data => data.centro_costo_id !== undefined || data.centro_costo_ids !== undefined, {
   message: 'Debe indicar un centro de costo o una lista de centros',
   path: ['centro_costo_id']
+}).refine(data => !(data.centro_costo_id !== undefined && data.centro_costo_ids !== undefined), {
+  message: 'Indica solo centro_costo_id o centro_costo_ids, no ambos',
+  path: ['centro_costo_id']
 });
 const updatePresupuestoSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
-  monto_asignado: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().min(0).max(999999999999.99).optional(),
+  monto_asignado: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().min(0).max(9999999999.9999).optional(),
   grupo: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(50).optional(),
   activo: zod__WEBPACK_IMPORTED_MODULE_0__.z.boolean().optional()
 }).refine(_users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .requireAtLeastOneKey */ .P$, {
@@ -16928,6 +17967,13 @@ const updateRecepcionSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
 
 
 
+const escalarValido = (valor, decimales) => {
+  const factor = 10 ** decimales;
+  return Math.abs(valor * factor - Math.round(valor * factor)) < 0.01;
+};
+const porcentajeSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.number().gt(0).max(100).refine(valor => escalarValido(valor, 2), {
+  message: 'porcentaje debe tener máximo 2 decimales'
+});
 const impuestoSolicitudSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   codigo_impuesto: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().min(1).max(10),
   tipo_impuesto: zod__WEBPACK_IMPORTED_MODULE_0__.z.enum(['traslado', 'retencion']),
@@ -16953,31 +17999,45 @@ const conceptoSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   tipo_concepto: zod__WEBPACK_IMPORTED_MODULE_0__.z.enum(['producto', 'servicio']),
   producto_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY.nullish(),
   servicio_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY.nullish(),
-  cantidad: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().positive(),
+  cantidad: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().positive().max(9999999999.99).refine(valor => escalarValido(valor, 2), {
+    message: 'cantidad debe tener máximo 2 decimales'
+  }),
   unidad_medida_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY.nullable().optional(),
-  precio_estimado: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().min(0).nullable().optional(),
+  precio_estimado: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().min(0).max(9999999999.9999).refine(valor => escalarValido(valor, 4), {
+    message: 'precio_estimado debe tener máximo 4 decimales'
+  }).nullable().optional(),
   distribuciones: zod__WEBPACK_IMPORTED_MODULE_0__.z.array(zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
     centro_costo_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
-    porcentaje: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().gt(0).max(100)
+    porcentaje: porcentajeSchema
   })).min(1).optional(),
   impuestos: zod__WEBPACK_IMPORTED_MODULE_0__.z.array(impuestoSolicitudSchema).optional(),
-  moneda_estimacion: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().regex(/^[A-Z]{3}$/).default('MXN'),
-  tipo_cambio_mxn_estimado: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().gt(0).default(1)
+  moneda_estimacion: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().regex(/^[A-Z]{3}$/).optional(),
+  tipo_cambio_mxn_estimado: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().gt(0).optional()
 }).refine(concepto => concepto.tipo_concepto === 'producto' && concepto.producto_id != null && concepto.servicio_id == null || concepto.tipo_concepto === 'servicio' && concepto.servicio_id != null && concepto.producto_id == null, {
   message: 'El renglón debe vincular un producto o un servicio'
-}).refine(concepto => concepto.moneda_estimacion !== 'MXN' || Number(concepto.tipo_cambio_mxn_estimado) === 1, {
+}).refine(concepto => concepto.moneda_estimacion !== 'MXN' || concepto.tipo_cambio_mxn_estimado == null || Number(concepto.tipo_cambio_mxn_estimado) === 1, {
   message: 'El tipo de cambio de estimación en MXN debe ser 1'
+}).refine(concepto => {
+  const vistos = new Set();
+  for (const imp of concepto.impuestos || []) {
+    const clave = `${imp.codigo_impuesto}|${imp.tipo_impuesto}|${imp.tipo_factor}`;
+    if (vistos.has(clave)) return false;
+    vistos.add(clave);
+  }
+  return true;
+}, {
+  message: 'Impuestos duplicados en el mismo concepto (codigo_impuesto, tipo_impuesto, tipo_factor)'
 });
 const distribucionesSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   distribuciones: zod__WEBPACK_IMPORTED_MODULE_0__.z.array(zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
     concepto_solicitud_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
     centro_costo_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
-    porcentaje: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().gt(0).max(100)
+    porcentaje: porcentajeSchema
   })).min(1)
 });
 const repartoCentrosSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.array(zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   centro_costo_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
-  porcentaje: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().gt(0).max(100)
+  porcentaje: porcentajeSchema
 })).min(1);
 
 // Flujo directo: en la solicitud solo se exige proveedor + precio estándar > 0.
@@ -17002,6 +18062,53 @@ const flujoDirectoRefine = (data, ctx) => {
     }
   });
 };
+const refineTipoYFechas = (data, ctx) => {
+  const esperado = data.tipo === 'material' ? 'producto' : data.tipo === 'servicio' ? 'servicio' : null;
+  if (esperado) {
+    ;
+    (data.conceptos || []).forEach((concepto, index) => {
+      if (concepto.tipo_concepto !== esperado) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['conceptos', index, 'tipo_concepto'],
+          message: `El tipo de concepto debe ser ${esperado} cuando el tipo de solicitud es ${data.tipo}`
+        });
+      }
+    });
+  }
+  if (data.fecha_solicitud && data.fecha_requerida && data.fecha_requerida < data.fecha_solicitud) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['fecha_requerida'],
+      message: 'fecha_requerida debe ser mayor o igual a fecha_solicitud'
+    });
+  }
+};
+const refineConCotizacion = (data, ctx, {
+  soloExplicito = false
+} = {}) => {
+  if (data.requiere_cotizacion === false) return;
+  if (soloExplicito && data.requiere_cotizacion !== true) return;
+  for (const campo of ['proveedor_id', 'metodo_pago_id', 'condicion_pago_id', 'moneda', 'tipo_cambio_mxn']) {
+    if (data[campo] != null) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [campo],
+        message: `${campo} no aplica en solicitud con cotización; omítelo`
+      });
+    }
+  }
+  ;
+  (data.conceptos || []).forEach((concepto, index) => {
+    if (concepto.impuestos?.length) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['conceptos', index, 'impuestos'],
+        message: 'Los impuestos no aplican en solicitud con cotización; se capturan en la cotización'
+      });
+    }
+  });
+};
 const createSolicitudSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   empresa_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
   centro_costo_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
@@ -17018,7 +18125,11 @@ const createSolicitudSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   fecha_requerida: _shared_validation_date_schema_js__WEBPACK_IMPORTED_MODULE_2__/* .fechaIsoSchema */ .g.nullable().optional(),
   conceptos: zod__WEBPACK_IMPORTED_MODULE_0__.z.array(conceptoSchema).min(1),
   distribuciones: repartoCentrosSchema.optional()
-}).superRefine(flujoDirectoRefine);
+}).superRefine((data, ctx) => {
+  flujoDirectoRefine(data, ctx);
+  refineTipoYFechas(data, ctx);
+  refineConCotizacion(data, ctx);
+});
 const updateSolicitudSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   empresa_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY.optional(),
   centro_costo_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY.optional(),
@@ -17038,6 +18149,10 @@ const updateSolicitudSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
 }).refine(_users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .requireAtLeastOneKey */ .P$, {
   message: 'Debe enviar al menos un campo'
 }).superRefine((data, ctx) => {
+  refineTipoYFechas(data, ctx);
+  refineConCotizacion(data, ctx, {
+    soloExplicito: true
+  });
   if (data.requiere_cotizacion !== false) return;
   if (data.proveedor_id === null) {
     ctx.addIssue({
@@ -17372,10 +18487,11 @@ const almacenInclude = empresaIds => ({
     attributes: ['id', 'nombre']
   }]
 });
+const escapeLike = value => String(value ?? '').replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_');
 const productoInclude = {
   model: _models_productos_js__WEBPACK_IMPORTED_MODULE_5__/* .Producto */ .z,
   as: 'producto',
-  attributes: ['id', 'sku', 'nombre', 'unidad_medida_id'],
+  attributes: ['id', 'sku', 'nombre', 'unidad_medida_id', 'activo', 'controla_inventario'],
   include: [{
     model: _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_8__/* .UnidadMedida */ .Q,
     as: 'unidadMedida',
@@ -17415,7 +18531,7 @@ async function listExistencias(query, userId) {
     limit
   };
   if (query.search) {
-    const term = `%${query.search}%`;
+    const term = `%${escapeLike(query.search)}%`;
     const encontrados = await _models_productos_js__WEBPACK_IMPORTED_MODULE_5__/* .Producto */ .z.findAll({
       where: {
         [sequelize__WEBPACK_IMPORTED_MODULE_0__.Op.or]: [{
@@ -17489,7 +18605,7 @@ async function listMovimientos(query, userId) {
     limit
   };
   if (query.search) {
-    const term = `%${query.search}%`;
+    const term = `%${escapeLike(query.search)}%`;
     const encontrados = await _models_productos_js__WEBPACK_IMPORTED_MODULE_5__/* .Producto */ .z.findAll({
       where: {
         [sequelize__WEBPACK_IMPORTED_MODULE_0__.Op.or]: [{
@@ -17536,6 +18652,11 @@ async function listMovimientos(query, userId) {
     limit
   };
 }
+const assertProductoInventariable = producto => {
+  if (!producto.activo || !producto.controla_inventario) {
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_12__/* .ValidationError */ .yI('El producto debe ser inventariable y estar activo');
+  }
+};
 const resolverAlmacenProducto = async (data, userId, transaction) => {
   const almacen = await _models_almacenes_js__WEBPACK_IMPORTED_MODULE_4__/* .Almacen */ .C.findByPk(data.almacen_id, {
     transaction
@@ -17556,16 +18677,12 @@ const resolverAlmacenProducto = async (data, userId, transaction) => {
   if (!producto) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_12__/* .NotFoundError */ .m_('Producto no encontrado', {
     id: data.producto_id
   });
+  assertProductoInventariable(producto);
   (0,_shared_utils_cantidadPorUnidad_js__WEBPACK_IMPORTED_MODULE_14__/* .assertCantidadPorUnidad */ .j)(producto, data.cantidad);
   return {
     almacen,
     producto
   };
-};
-const assertProductoInventariable = producto => {
-  if (!producto.activo || !producto.controla_inventario) {
-    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_12__/* .ValidationError */ .yI('El producto debe ser inventariable y estar activo');
-  }
 };
 const validarCentroCosto = async (centroCostoId, empresaId, transaction) => {
   const centro = await _models_centros_costos_js__WEBPACK_IMPORTED_MODULE_6__/* .CentroCosto */ .K.findOne({
@@ -17638,12 +18755,24 @@ async function registrarAjuste(data, userId) {
     const centroCostoId = data.centro_costo_id != null ? (await validarCentroCosto(data.centro_costo_id, almacen.empresa_id, transaction)).id : null;
     let movimiento;
     if (data.tipo === 'ajuste_positivo') {
+      let costoMovimiento = data.costo_unitario_mxn ?? null;
+      if (costoMovimiento == null) {
+        const existencia = await _models_inventario_existencias_js__WEBPACK_IMPORTED_MODULE_2__/* .InventarioExistencia */ .t.findOne({
+          where: {
+            almacen_id: almacen.id,
+            producto_id: producto.id
+          },
+          lock: transaction.LOCK.UPDATE,
+          transaction
+        });
+        costoMovimiento = existencia?.costo_promedio_mxn != null ? Number(existencia.costo_promedio_mxn) : null;
+      }
       movimiento = await _models_movimientos_inventario_js__WEBPACK_IMPORTED_MODULE_3__/* .MovimientoInventario */ .T.create({
         almacen_id: almacen.id,
         producto_id: producto.id,
         tipo: data.tipo,
         cantidad,
-        costo_unitario_mxn: data.costo_unitario_mxn ?? null,
+        costo_unitario_mxn: costoMovimiento,
         concepto_recepcion_id: null,
         centro_costo_id: centroCostoId,
         comentario: data.comentario ?? null,
@@ -17651,7 +18780,7 @@ async function registrarAjuste(data, userId) {
       }, {
         transaction
       });
-      await (0,_existencias_service_js__WEBPACK_IMPORTED_MODULE_13__/* .sumarExistencia */ ._)(almacen.id, producto.id, cantidad, transaction, data.costo_unitario_mxn ?? null);
+      await (0,_existencias_service_js__WEBPACK_IMPORTED_MODULE_13__/* .sumarExistencia */ ._)(almacen.id, producto.id, cantidad, transaction, costoMovimiento);
     } else {
       movimiento = await descontarExistenciaEnTx(transaction, {
         almacen,
@@ -17764,6 +18893,7 @@ async function registrarTraspasoDirecto(data, userId) {
       producto_id: data.producto_id
     }, userId, transaction);
     assertProductoInventariable(producto);
+    (0,_shared_utils_cantidadPorUnidad_js__WEBPACK_IMPORTED_MODULE_14__/* .assertCantidadPorUnidad */ .j)(producto, data.cantidad);
     const almacenDestino = await _models_almacenes_js__WEBPACK_IMPORTED_MODULE_4__/* .Almacen */ .C.findByPk(data.almacen_destino_id, {
       transaction
     });
@@ -17772,6 +18902,22 @@ async function registrarTraspasoDirecto(data, userId) {
     }
     if (almacenDestino.id === almacenOrigen.id) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_12__/* .ValidationError */ .yI('El almacén destino debe ser distinto del origen');
+    }
+    // Pre-lock ordenado de ambas existencias: traspasos inversos concurrentes
+    // (A→B y B→A) adquieren los locks en el mismo orden y no se deadlockean
+    const paresExistencia = [{
+      almacen_id: almacenOrigen.id,
+      producto_id: producto.id
+    }, {
+      almacen_id: almacenDestino.id,
+      producto_id: producto.id
+    }].sort((a, b) => a.almacen_id - b.almacen_id || a.producto_id - b.producto_id);
+    for (const par of paresExistencia) {
+      await _models_inventario_existencias_js__WEBPACK_IMPORTED_MODULE_2__/* .InventarioExistencia */ .t.findOne({
+        where: par,
+        lock: transaction.LOCK.UPDATE,
+        transaction
+      });
     }
     const cantidad = Math.round(Number(data.cantidad) * 100) / 100;
     const salida = await descontarExistenciaEnTx(transaction, {
@@ -17806,7 +18952,7 @@ async function registrarTraspasoDirecto(data, userId) {
 }
 
 // Lote multi-producto (sin solicitud): todos los renglones en una sola transacción
-async function registrarMovimientoDirectoLote(data, userId) {
+async function registrarMovimientoDirectoLoteTx(data, userId) {
   const productoIds = data.detalles.map(d => d.producto_id);
   if (new Set(productoIds).size !== productoIds.length) {
     throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_12__/* .ValidationError */ .yI('No se puede repetir un producto en el movimiento');
@@ -17858,7 +19004,10 @@ async function registrarMovimientoDirectoLote(data, userId) {
       (0,_shared_utils_cantidadPorUnidad_js__WEBPACK_IMPORTED_MODULE_14__/* .assertCantidadPorUnidad */ .j)(producto, detalle.cantidad);
     }
     const movimientoIds = [];
-    for (const detalle of data.detalles) {
+    // Orden de locks determinista por (almacen_id, producto_id): mismo almacén en todo el lote
+    // (origen y, en traspaso, destino en ese orden) y producto ascendente.
+    const detallesOrdenados = [...data.detalles].sort((a, b) => Number(a.producto_id) - Number(b.producto_id));
+    for (const detalle of detallesOrdenados) {
       const producto = productoPorId.get(detalle.producto_id);
       const cantidad = Math.round(Number(detalle.cantidad) * 100) / 100;
       const costoD = detalle.costo_unitario_mxn != null ? Number(detalle.costo_unitario_mxn) : null;
@@ -17906,18 +19055,30 @@ async function registrarMovimientoDirectoLote(data, userId) {
           centroCostoId: null
         });
       } else if (data.tipo === 'ajuste_positivo') {
+        let costoMovimiento = costoD;
+        if (costoMovimiento == null) {
+          const existencia = await _models_inventario_existencias_js__WEBPACK_IMPORTED_MODULE_2__/* .InventarioExistencia */ .t.findOne({
+            where: {
+              almacen_id: almacenOrigen.id,
+              producto_id: producto.id
+            },
+            lock: transaction.LOCK.UPDATE,
+            transaction
+          });
+          costoMovimiento = existencia?.costo_promedio_mxn != null ? Number(existencia.costo_promedio_mxn) : null;
+        }
         movimiento = await _models_movimientos_inventario_js__WEBPACK_IMPORTED_MODULE_3__/* .MovimientoInventario */ .T.create({
           almacen_id: almacenOrigen.id,
           producto_id: producto.id,
           tipo: 'ajuste_positivo',
           cantidad,
-          costo_unitario_mxn: costoD,
+          costo_unitario_mxn: costoMovimiento,
           comentario: data.comentario ?? null,
           usuario_id: userId
         }, {
           transaction
         });
-        await (0,_existencias_service_js__WEBPACK_IMPORTED_MODULE_13__/* .sumarExistencia */ ._)(almacenOrigen.id, producto.id, cantidad, transaction, costoD);
+        await (0,_existencias_service_js__WEBPACK_IMPORTED_MODULE_13__/* .sumarExistencia */ ._)(almacenOrigen.id, producto.id, cantidad, transaction, costoMovimiento);
       } else if (data.tipo === 'ajuste_negativo') {
         movimiento = await descontarExistenciaEnTx(transaction, {
           almacen: almacenOrigen,
@@ -17961,6 +19122,19 @@ async function registrarMovimientoDirectoLote(data, userId) {
       movimiento_ids: movimientoIds
     };
   });
+}
+
+// El lote lockea origen→destino por producto: contra un traspaso directo inverso
+// puede deadlockear. Se reintenta la tx completa ante deadlock (1213).
+async function registrarMovimientoDirectoLote(data, userId) {
+  for (let intento = 0; intento < 3; intento += 1) {
+    try {
+      return await registrarMovimientoDirectoLoteTx(data, userId);
+    } catch (error) {
+      const esDeadlock = error?.parent?.code === 'ER_LOCK_DEADLOCK' || error?.parent?.errno === 1213 || /deadlock/i.test(error?.parent?.sqlMessage || error?.message || '');
+      if (!esDeadlock || intento === 2) throw error;
+    }
+  }
 }
 __webpack_async_result__();
 } catch(e) { __webpack_async_result__(e); } });
@@ -18021,6 +19195,7 @@ var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_db_
 
 
 
+const escapeLike = value => String(value ?? '').replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_');
 const usuarioAttrs = ['id', 'usuario', 'nombre_completo'];
 const headerInclude = [{
   model: _models_almacenes_js__WEBPACK_IMPORTED_MODULE_4__/* .Almacen */ .C,
@@ -18181,7 +19356,7 @@ async function listSolicitudesInventario(query, userId) {
   };
   where.empresa_id = scope.ids;
   if (query.search) where.folio = {
-    [sequelize__WEBPACK_IMPORTED_MODULE_0__.Op.like]: `%${query.search}%`
+    [sequelize__WEBPACK_IMPORTED_MODULE_0__.Op.like]: `%${escapeLike(query.search)}%`
   };
   const {
     rows,
@@ -18202,65 +19377,66 @@ async function listSolicitudesInventario(query, userId) {
 }
 async function createSolicitudInventario(data, userId) {
   await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_14__/* .assertEmpresaAsignada */ .Ky)(data.empresa_id, userId);
-  const almacenOrigen = await buscarAlmacenEmpresa(data.almacen_origen_id, data.empresa_id, 'almacén origen');
-  let almacenDestino = null;
-  let centroCosto = null;
-  if (data.tipo === 'consumo_interno') {
-    if (data.almacen_destino_id != null) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('El consumo interno no lleva almacén destino');
-    }
-    if (data.centro_costo_id == null) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('El consumo interno requiere un centro de costo');
-    }
-    centroCosto = await buscarCentroEmpresa(data.centro_costo_id, data.empresa_id);
-  } else if (data.tipo === 'traspaso') {
-    if (data.centro_costo_id != null) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('El traspaso no lleva centro de costo');
-    }
-    if (data.almacen_destino_id == null) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('El traspaso requiere un almacén destino');
-    }
-    // El destino puede ser de cualquier empresa (traspaso inter-empresa)
-    almacenDestino = await buscarAlmacenActivo(data.almacen_destino_id, 'almacén destino');
-    if (almacenDestino.id === almacenOrigen.id) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('El almacén destino debe ser distinto del origen');
-    }
-  } else {
-    const etiqueta = data.tipo === 'ajuste' ? 'El ajuste' : 'La merma';
-    if (data.almacen_destino_id != null) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI(`${etiqueta} no lleva almacén destino`);
-    }
-    if (data.centro_costo_id != null) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI(`${etiqueta} no lleva centro de costo`);
-    }
-  }
-  const productoIds = data.detalles.map(d => d.producto_id);
-  if (new Set(productoIds).size !== productoIds.length) {
-    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('No se puede repetir un producto en la solicitud');
-  }
-  const productos = await _models_productos_js__WEBPACK_IMPORTED_MODULE_5__/* .Producto */ .z.findAll({
-    where: {
-      id: productoIds,
-      activo: true,
-      controla_inventario: true
-    },
-    attributes: ['id', 'nombre'],
-    include: [{
-      model: _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_7__/* .UnidadMedida */ .Q,
-      as: 'unidadMedida',
-      attributes: ['permite_decimales', 'nombre']
-    }]
-  });
-  if (productos.length !== productoIds.length) {
-    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('Todo producto debe ser inventariable y activo');
-  }
-  const productoPorId = new Map(productos.map(p => [p.id, p]));
-  for (const detalle of data.detalles) {
-    (0,_shared_utils_cantidadPorUnidad_js__WEBPACK_IMPORTED_MODULE_18__/* .assertCantidadPorUnidad */ .j)(productoPorId.get(detalle.producto_id), detalle.cantidad_solicitada);
-  }
   for (let attempt = 0; attempt < 5; attempt += 1) {
     try {
       return await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
+        const almacenOrigen = await buscarAlmacenEmpresa(data.almacen_origen_id, data.empresa_id, 'almacén origen', transaction);
+        let almacenDestino = null;
+        let centroCosto = null;
+        if (data.tipo === 'consumo_interno') {
+          if (data.almacen_destino_id != null) {
+            throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('El consumo interno no lleva almacén destino');
+          }
+          if (data.centro_costo_id == null) {
+            throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('El consumo interno requiere un centro de costo');
+          }
+          centroCosto = await buscarCentroEmpresa(data.centro_costo_id, data.empresa_id, transaction);
+        } else if (data.tipo === 'traspaso') {
+          if (data.centro_costo_id != null) {
+            throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('El traspaso no lleva centro de costo');
+          }
+          if (data.almacen_destino_id == null) {
+            throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('El traspaso requiere un almacén destino');
+          }
+          // El destino puede ser de cualquier empresa (traspaso inter-empresa)
+          almacenDestino = await buscarAlmacenActivo(data.almacen_destino_id, 'almacén destino', transaction);
+          if (almacenDestino.id === almacenOrigen.id) {
+            throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('El almacén destino debe ser distinto del origen');
+          }
+        } else {
+          const etiqueta = data.tipo === 'ajuste' ? 'El ajuste' : 'La merma';
+          if (data.almacen_destino_id != null) {
+            throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI(`${etiqueta} no lleva almacén destino`);
+          }
+          if (data.centro_costo_id != null) {
+            throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI(`${etiqueta} no lleva centro de costo`);
+          }
+        }
+        const productoIds = data.detalles.map(d => d.producto_id);
+        if (new Set(productoIds).size !== productoIds.length) {
+          throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('No se puede repetir un producto en la solicitud');
+        }
+        const productos = await _models_productos_js__WEBPACK_IMPORTED_MODULE_5__/* .Producto */ .z.findAll({
+          where: {
+            id: productoIds,
+            activo: true,
+            controla_inventario: true
+          },
+          attributes: ['id', 'nombre'],
+          include: [{
+            model: _models_unidades_medidas_js__WEBPACK_IMPORTED_MODULE_7__/* .UnidadMedida */ .Q,
+            as: 'unidadMedida',
+            attributes: ['permite_decimales', 'nombre']
+          }],
+          transaction
+        });
+        if (productos.length !== productoIds.length) {
+          throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('Todo producto debe ser inventariable y activo');
+        }
+        const productoPorId = new Map(productos.map(p => [p.id, p]));
+        for (const detalle of data.detalles) {
+          (0,_shared_utils_cantidadPorUnidad_js__WEBPACK_IMPORTED_MODULE_18__/* .assertCantidadPorUnidad */ .j)(productoPorId.get(detalle.producto_id), detalle.cantidad_solicitada);
+        }
         const folio = await nextFolio(data.empresa_id, transaction);
         const solicitud = await _models_solicitudes_inventario_js__WEBPACK_IMPORTED_MODULE_2__/* .SolicitudInventario */ .G.create({
           folio,
@@ -18311,7 +19487,11 @@ const revalidarReferencias = async (solicitud, transaction) => {
     transaction
   });
   if (!origen?.activo) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('El almacén origen está inactivo');
+  if (origen.empresa_id !== solicitud.empresa_id) {
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('El almacén origen no pertenece a la empresa de la solicitud');
+  }
   if (solicitud.tipo === 'traspaso') {
+    // El destino puede ser de otra empresa (traspaso inter-empresa): solo se exige activo.
     const destino = await _models_almacenes_js__WEBPACK_IMPORTED_MODULE_4__/* .Almacen */ .C.findByPk(solicitud.almacen_destino_id, {
       transaction
     });
@@ -18322,6 +19502,9 @@ const revalidarReferencias = async (solicitud, transaction) => {
       transaction
     });
     if (!centro?.activo) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('El centro de costo está inactivo');
+    if (centro.empresa_id !== solicitud.empresa_id) {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('El centro de costo no pertenece a la empresa de la solicitud');
+    }
   }
   const detalles = await _models_solicitudes_inventario_detalle_js__WEBPACK_IMPORTED_MODULE_3__/* .SolicitudInventarioDetalle */ .p.findAll({
     where: {
@@ -18407,10 +19590,12 @@ async function despacharSolicitudInventario(id, body, userId) {
     }
     const detalles = await cargarDetalles(solicitud.id, transaction);
     const pedido = mapaCantidades(detalles, body);
-    // Detalle omitido en el despacho = 0 (no se surte lo no indicado)
-    const lineas = detalles.map(detalle => ({
+    // Detalle omitido ≠ cantidad 0: en ajuste, omitido se salta por completo
+    // (solo un 0 explícito significa existencia deseada 0). En otros tipos,
+    // omitido no surte nada, igual que un 0 explícito.
+    const lineas = detalles.filter(detalle => pedido.has(detalle.id)).map(detalle => ({
       detalle,
-      cantidad: pedido.has(detalle.id) ? pedido.get(detalle.id) : 0
+      cantidad: pedido.get(detalle.id)
     }));
     for (const {
       detalle,
@@ -18494,7 +19679,10 @@ async function despacharSolicitudInventario(id, body, userId) {
       });
     }
     const anterior = solicitud.estado;
-    solicitud.estado = solicitud.tipo === 'traspaso' ? 'en_transito' : lineas.every(l => l.cantidad === Number(l.detalle.cantidad_solicitada)) ? 'completada' : 'completada_parcial';
+    solicitud.estado = solicitud.tipo === 'traspaso' ? 'en_transito' : solicitud.tipo === 'ajuste' ?
+    // Ajuste: completada cuando todas las líneas presentes se procesaron
+    // (la cantidad es existencia deseada, no compara contra lo solicitado).
+    lineas.length ? 'completada' : 'completada_parcial' : detalles.every(detalle => (pedido.get(detalle.id) ?? 0) === Number(detalle.cantidad_solicitada)) ? 'completada' : 'completada_parcial';
     solicitud.despachado_por = userId;
     solicitud.fecha_despacho = new Date();
     solicitud.updated_by = userId;
@@ -18549,6 +19737,7 @@ async function recibirSolicitudInventario(id, body, userId) {
     if (!lineas.some(l => l.cantidad > 0)) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ValidationError */ .yI('Debe recibir al menos un detalle');
     }
+    await revalidarReferencias(solicitud, transaction);
     const almacenDestino = await _models_almacenes_js__WEBPACK_IMPORTED_MODULE_4__/* .Almacen */ .C.findByPk(solicitud.almacen_destino_id, {
       transaction
     });
@@ -18569,7 +19758,7 @@ async function recibirSolicitudInventario(id, body, userId) {
         costo_unitario_mxn: surtido?.costo_unitario_mxn ?? null,
         solicitud_inventario_detalle_id: detalle.id,
         etapa_solicitud: 'recepcion_traspaso',
-        centro_costo_id: solicitud.centro_costo_id ?? null,
+        centro_costo_id: null,
         usuario_id: userId,
         comentario: null
       }, {
@@ -18593,8 +19782,8 @@ async function recibirSolicitudInventario(id, body, userId) {
 async function cancelarSolicitudInventario(id, motivo, userId) {
   return _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
     const solicitud = await cargarConLock(id, userId, transaction);
-    if (!['pendiente_aprobacion', 'aprobada'].includes(solicitud.estado)) {
-      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ConflictError */ .fK('Solo se puede cancelar una solicitud pendiente o aprobada');
+    if (!['pendiente_aprobacion', 'aprobada', 'en_transito'].includes(solicitud.estado)) {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ConflictError */ .fK('Solo se puede cancelar una solicitud pendiente, aprobada o en tránsito');
     }
     const detalles = await _models_solicitudes_inventario_detalle_js__WEBPACK_IMPORTED_MODULE_3__/* .SolicitudInventarioDetalle */ .p.findAll({
       where: {
@@ -18609,7 +19798,8 @@ async function cancelarSolicitudInventario(id, motivo, userId) {
       },
       transaction
     }) : 0;
-    if (conMovimientos > 0) {
+    // en_transito: se cancela sin recepción; el stock ya descontado en el surtido no regresa.
+    if (solicitud.estado !== 'en_transito' && conMovimientos > 0) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_15__/* .ConflictError */ .fK('La solicitud ya tiene movimientos; no se puede cancelar');
     }
     const anterior = solicitud.estado;
@@ -18652,6 +19842,21 @@ const ajusteSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   costo_unitario_mxn: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().min(0).multipleOf(0.0001).max(999999999999.9999).nullable().optional(),
   cantidad: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().positive().multipleOf(0.01).max(999999999999.99),
   comentario: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(500).nullable().optional()
+}).superRefine((data, ctx) => {
+  if (data.tipo === 'ajuste_positivo' && data.centro_costo_id != null) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['centro_costo_id'],
+      message: 'El ajuste positivo no lleva centro de costo'
+    });
+  }
+  if (data.tipo === 'ajuste_negativo' && data.costo_unitario_mxn != null) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['costo_unitario_mxn'],
+      message: 'El ajuste negativo no lleva costo unitario'
+    });
+  }
 });
 const costoUnitarioSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.number().min(0).multipleOf(0.0001).max(999999999999.9999).nullable().optional();
 const entradaSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
@@ -18703,12 +19908,36 @@ const movimientoDirectoSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
         message: 'El almacén destino debe ser distinto del origen'
       });
     }
+  } else if (data.almacen_destino_id != null) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['almacen_destino_id'],
+      message: 'El almacén destino solo aplica en traspasos'
+    });
   }
   if (data.tipo === 'salida' && data.centro_costo_id == null) {
     ctx.addIssue({
       code: 'custom',
       path: ['centro_costo_id'],
       message: 'La salida requiere un centro de costo'
+    });
+  } else if (data.tipo !== 'salida' && data.centro_costo_id != null) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['centro_costo_id'],
+      message: 'El centro de costo solo aplica en salidas'
+    });
+  }
+  if (data.tipo !== 'entrada' && data.tipo !== 'ajuste_positivo') {
+    ;
+    (data.detalles || []).forEach((detalle, index) => {
+      if (detalle.costo_unitario_mxn != null) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['detalles', index, 'costo_unitario_mxn'],
+          message: 'El costo unitario solo aplica en entradas y ajustes positivos'
+        });
+      }
     });
   }
 });
@@ -18733,6 +19962,8 @@ const salidaSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
 /* harmony export */ });
 /* harmony import */ var zod__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(2971);
 /* harmony import */ var _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(2457);
+/* harmony import */ var _shared_validation_date_schema_js__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(165);
+
 
 
 const createSolicitudInventarioSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
@@ -18741,6 +19972,7 @@ const createSolicitudInventarioSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.objec
   almacen_origen_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
   almacen_destino_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY.nullable().optional(),
   centro_costo_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY.nullable().optional(),
+  fecha_solicitud: _shared_validation_date_schema_js__WEBPACK_IMPORTED_MODULE_2__/* .fechaIsoSchema */ .g.optional(),
   comentario: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(1000).nullable().optional(),
   detalles: zod__WEBPACK_IMPORTED_MODULE_0__.z.array(zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
     producto_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
@@ -20431,41 +21663,42 @@ __webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependen
 /* harmony import */ var _shared_middleware_error500Middleware_js__WEBPACK_IMPORTED_MODULE_12__ = __webpack_require__(1734);
 /* harmony import */ var _shared_middleware_correlationMiddleware_js__WEBPACK_IMPORTED_MODULE_13__ = __webpack_require__(6807);
 /* harmony import */ var _shared_middleware_requestContextMiddleware_js__WEBPACK_IMPORTED_MODULE_14__ = __webpack_require__(1339);
-/* harmony import */ var express_fileupload__WEBPACK_IMPORTED_MODULE_15__ = __webpack_require__(1762);
-/* harmony import */ var _shared_middleware_hsts_js__WEBPACK_IMPORTED_MODULE_16__ = __webpack_require__(2575);
-/* harmony import */ var _shared_middleware_csrf_js__WEBPACK_IMPORTED_MODULE_17__ = __webpack_require__(9173);
-/* harmony import */ var _shared_middleware_rateLimit_js__WEBPACK_IMPORTED_MODULE_18__ = __webpack_require__(9420);
-/* harmony import */ var _viewRoutes_js__WEBPACK_IMPORTED_MODULE_19__ = __webpack_require__(9001);
-/* harmony import */ var _modules_users_routes_index_js__WEBPACK_IMPORTED_MODULE_20__ = __webpack_require__(1866);
-/* harmony import */ var _modules_users_routes_empresas_routes_js__WEBPACK_IMPORTED_MODULE_21__ = __webpack_require__(622);
-/* harmony import */ var _modules_roles_routes_roles_routes_js__WEBPACK_IMPORTED_MODULE_22__ = __webpack_require__(5566);
-/* harmony import */ var _modules_roles_routes_permisos_routes_js__WEBPACK_IMPORTED_MODULE_23__ = __webpack_require__(2165);
-/* harmony import */ var _modules_catalogs_routes_monedas_routes_js__WEBPACK_IMPORTED_MODULE_24__ = __webpack_require__(7519);
-/* harmony import */ var _modules_catalogs_routes_unidades_routes_js__WEBPACK_IMPORTED_MODULE_25__ = __webpack_require__(5793);
-/* harmony import */ var _modules_catalogs_routes_metodosPago_routes_js__WEBPACK_IMPORTED_MODULE_26__ = __webpack_require__(2560);
-/* harmony import */ var _modules_catalogs_routes_condiciones_routes_js__WEBPACK_IMPORTED_MODULE_27__ = __webpack_require__(7628);
-/* harmony import */ var _modules_catalogs_routes_temporadas_routes_js__WEBPACK_IMPORTED_MODULE_28__ = __webpack_require__(146);
-/* harmony import */ var _modules_catalogs_routes_regimenesFiscales_routes_js__WEBPACK_IMPORTED_MODULE_29__ = __webpack_require__(641);
-/* harmony import */ var _modules_catalogs_routes_productos_routes_js__WEBPACK_IMPORTED_MODULE_30__ = __webpack_require__(5373);
-/* harmony import */ var _modules_catalogs_routes_servicios_routes_js__WEBPACK_IMPORTED_MODULE_31__ = __webpack_require__(4865);
-/* harmony import */ var _modules_catalogs_routes_almacenes_routes_js__WEBPACK_IMPORTED_MODULE_32__ = __webpack_require__(2391);
-/* harmony import */ var _modules_catalogs_routes_centros_routes_js__WEBPACK_IMPORTED_MODULE_33__ = __webpack_require__(7652);
-/* harmony import */ var _modules_catalogs_routes_proveedores_routes_js__WEBPACK_IMPORTED_MODULE_34__ = __webpack_require__(8360);
-/* harmony import */ var _modules_catalogs_routes_precios_routes_js__WEBPACK_IMPORTED_MODULE_35__ = __webpack_require__(4323);
-/* harmony import */ var _modules_compras_routes_solicitudes_routes_js__WEBPACK_IMPORTED_MODULE_36__ = __webpack_require__(1521);
-/* harmony import */ var _modules_compras_routes_cotizaciones_routes_js__WEBPACK_IMPORTED_MODULE_37__ = __webpack_require__(8352);
-/* harmony import */ var _modules_compras_routes_presupuestos_routes_js__WEBPACK_IMPORTED_MODULE_38__ = __webpack_require__(7835);
-/* harmony import */ var _modules_compras_routes_ordenes_routes_js__WEBPACK_IMPORTED_MODULE_39__ = __webpack_require__(1615);
-/* harmony import */ var _modules_compras_routes_recepciones_routes_js__WEBPACK_IMPORTED_MODULE_40__ = __webpack_require__(7085);
-/* harmony import */ var _modules_compras_routes_facturas_routes_js__WEBPACK_IMPORTED_MODULE_41__ = __webpack_require__(4612);
-/* harmony import */ var _modules_compras_routes_pagos_routes_js__WEBPACK_IMPORTED_MODULE_42__ = __webpack_require__(3250);
-/* harmony import */ var _modules_inventario_routes_inventario_routes_js__WEBPACK_IMPORTED_MODULE_43__ = __webpack_require__(3376);
-/* harmony import */ var _modules_inventario_routes_solicitudes_inventario_routes_js__WEBPACK_IMPORTED_MODULE_44__ = __webpack_require__(9123);
-/* harmony import */ var _modules_catalogs_routes_empresas_opciones_routes_js__WEBPACK_IMPORTED_MODULE_45__ = __webpack_require__(6890);
-/* harmony import */ var _config_modelAssociations_js__WEBPACK_IMPORTED_MODULE_46__ = __webpack_require__(7364);
-/* harmony import */ var _db_db_js__WEBPACK_IMPORTED_MODULE_47__ = __webpack_require__(9815);
-var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_viewRoutes_js__WEBPACK_IMPORTED_MODULE_19__, _modules_users_routes_index_js__WEBPACK_IMPORTED_MODULE_20__, _modules_users_routes_empresas_routes_js__WEBPACK_IMPORTED_MODULE_21__, _modules_roles_routes_roles_routes_js__WEBPACK_IMPORTED_MODULE_22__, _modules_roles_routes_permisos_routes_js__WEBPACK_IMPORTED_MODULE_23__, _modules_catalogs_routes_monedas_routes_js__WEBPACK_IMPORTED_MODULE_24__, _modules_catalogs_routes_unidades_routes_js__WEBPACK_IMPORTED_MODULE_25__, _modules_catalogs_routes_metodosPago_routes_js__WEBPACK_IMPORTED_MODULE_26__, _modules_catalogs_routes_condiciones_routes_js__WEBPACK_IMPORTED_MODULE_27__, _modules_catalogs_routes_temporadas_routes_js__WEBPACK_IMPORTED_MODULE_28__, _modules_catalogs_routes_regimenesFiscales_routes_js__WEBPACK_IMPORTED_MODULE_29__, _modules_catalogs_routes_productos_routes_js__WEBPACK_IMPORTED_MODULE_30__, _modules_catalogs_routes_servicios_routes_js__WEBPACK_IMPORTED_MODULE_31__, _modules_catalogs_routes_almacenes_routes_js__WEBPACK_IMPORTED_MODULE_32__, _modules_catalogs_routes_centros_routes_js__WEBPACK_IMPORTED_MODULE_33__, _modules_catalogs_routes_proveedores_routes_js__WEBPACK_IMPORTED_MODULE_34__, _modules_catalogs_routes_precios_routes_js__WEBPACK_IMPORTED_MODULE_35__, _modules_compras_routes_solicitudes_routes_js__WEBPACK_IMPORTED_MODULE_36__, _modules_compras_routes_cotizaciones_routes_js__WEBPACK_IMPORTED_MODULE_37__, _modules_compras_routes_presupuestos_routes_js__WEBPACK_IMPORTED_MODULE_38__, _modules_compras_routes_ordenes_routes_js__WEBPACK_IMPORTED_MODULE_39__, _modules_compras_routes_recepciones_routes_js__WEBPACK_IMPORTED_MODULE_40__, _modules_compras_routes_facturas_routes_js__WEBPACK_IMPORTED_MODULE_41__, _modules_compras_routes_pagos_routes_js__WEBPACK_IMPORTED_MODULE_42__, _modules_inventario_routes_inventario_routes_js__WEBPACK_IMPORTED_MODULE_43__, _modules_inventario_routes_solicitudes_inventario_routes_js__WEBPACK_IMPORTED_MODULE_44__, _modules_catalogs_routes_empresas_opciones_routes_js__WEBPACK_IMPORTED_MODULE_45__, _config_modelAssociations_js__WEBPACK_IMPORTED_MODULE_46__, _db_db_js__WEBPACK_IMPORTED_MODULE_47__]);
-([_viewRoutes_js__WEBPACK_IMPORTED_MODULE_19__, _modules_users_routes_index_js__WEBPACK_IMPORTED_MODULE_20__, _modules_users_routes_empresas_routes_js__WEBPACK_IMPORTED_MODULE_21__, _modules_roles_routes_roles_routes_js__WEBPACK_IMPORTED_MODULE_22__, _modules_roles_routes_permisos_routes_js__WEBPACK_IMPORTED_MODULE_23__, _modules_catalogs_routes_monedas_routes_js__WEBPACK_IMPORTED_MODULE_24__, _modules_catalogs_routes_unidades_routes_js__WEBPACK_IMPORTED_MODULE_25__, _modules_catalogs_routes_metodosPago_routes_js__WEBPACK_IMPORTED_MODULE_26__, _modules_catalogs_routes_condiciones_routes_js__WEBPACK_IMPORTED_MODULE_27__, _modules_catalogs_routes_temporadas_routes_js__WEBPACK_IMPORTED_MODULE_28__, _modules_catalogs_routes_regimenesFiscales_routes_js__WEBPACK_IMPORTED_MODULE_29__, _modules_catalogs_routes_productos_routes_js__WEBPACK_IMPORTED_MODULE_30__, _modules_catalogs_routes_servicios_routes_js__WEBPACK_IMPORTED_MODULE_31__, _modules_catalogs_routes_almacenes_routes_js__WEBPACK_IMPORTED_MODULE_32__, _modules_catalogs_routes_centros_routes_js__WEBPACK_IMPORTED_MODULE_33__, _modules_catalogs_routes_proveedores_routes_js__WEBPACK_IMPORTED_MODULE_34__, _modules_catalogs_routes_precios_routes_js__WEBPACK_IMPORTED_MODULE_35__, _modules_compras_routes_solicitudes_routes_js__WEBPACK_IMPORTED_MODULE_36__, _modules_compras_routes_cotizaciones_routes_js__WEBPACK_IMPORTED_MODULE_37__, _modules_compras_routes_presupuestos_routes_js__WEBPACK_IMPORTED_MODULE_38__, _modules_compras_routes_ordenes_routes_js__WEBPACK_IMPORTED_MODULE_39__, _modules_compras_routes_recepciones_routes_js__WEBPACK_IMPORTED_MODULE_40__, _modules_compras_routes_facturas_routes_js__WEBPACK_IMPORTED_MODULE_41__, _modules_compras_routes_pagos_routes_js__WEBPACK_IMPORTED_MODULE_42__, _modules_inventario_routes_inventario_routes_js__WEBPACK_IMPORTED_MODULE_43__, _modules_inventario_routes_solicitudes_inventario_routes_js__WEBPACK_IMPORTED_MODULE_44__, _modules_catalogs_routes_empresas_opciones_routes_js__WEBPACK_IMPORTED_MODULE_45__, _config_modelAssociations_js__WEBPACK_IMPORTED_MODULE_46__, _db_db_js__WEBPACK_IMPORTED_MODULE_47__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+/* harmony import */ var node_fs_promises__WEBPACK_IMPORTED_MODULE_15__ = __webpack_require__(8298);
+/* harmony import */ var express_fileupload__WEBPACK_IMPORTED_MODULE_16__ = __webpack_require__(1762);
+/* harmony import */ var _shared_middleware_hsts_js__WEBPACK_IMPORTED_MODULE_17__ = __webpack_require__(2575);
+/* harmony import */ var _shared_middleware_csrf_js__WEBPACK_IMPORTED_MODULE_18__ = __webpack_require__(9173);
+/* harmony import */ var _shared_middleware_rateLimit_js__WEBPACK_IMPORTED_MODULE_19__ = __webpack_require__(9420);
+/* harmony import */ var _viewRoutes_js__WEBPACK_IMPORTED_MODULE_20__ = __webpack_require__(9001);
+/* harmony import */ var _modules_users_routes_index_js__WEBPACK_IMPORTED_MODULE_21__ = __webpack_require__(1866);
+/* harmony import */ var _modules_users_routes_empresas_routes_js__WEBPACK_IMPORTED_MODULE_22__ = __webpack_require__(622);
+/* harmony import */ var _modules_roles_routes_roles_routes_js__WEBPACK_IMPORTED_MODULE_23__ = __webpack_require__(5566);
+/* harmony import */ var _modules_roles_routes_permisos_routes_js__WEBPACK_IMPORTED_MODULE_24__ = __webpack_require__(2165);
+/* harmony import */ var _modules_catalogs_routes_monedas_routes_js__WEBPACK_IMPORTED_MODULE_25__ = __webpack_require__(7519);
+/* harmony import */ var _modules_catalogs_routes_unidades_routes_js__WEBPACK_IMPORTED_MODULE_26__ = __webpack_require__(5793);
+/* harmony import */ var _modules_catalogs_routes_metodosPago_routes_js__WEBPACK_IMPORTED_MODULE_27__ = __webpack_require__(2560);
+/* harmony import */ var _modules_catalogs_routes_condiciones_routes_js__WEBPACK_IMPORTED_MODULE_28__ = __webpack_require__(7628);
+/* harmony import */ var _modules_catalogs_routes_temporadas_routes_js__WEBPACK_IMPORTED_MODULE_29__ = __webpack_require__(146);
+/* harmony import */ var _modules_catalogs_routes_regimenesFiscales_routes_js__WEBPACK_IMPORTED_MODULE_30__ = __webpack_require__(641);
+/* harmony import */ var _modules_catalogs_routes_productos_routes_js__WEBPACK_IMPORTED_MODULE_31__ = __webpack_require__(5373);
+/* harmony import */ var _modules_catalogs_routes_servicios_routes_js__WEBPACK_IMPORTED_MODULE_32__ = __webpack_require__(4865);
+/* harmony import */ var _modules_catalogs_routes_almacenes_routes_js__WEBPACK_IMPORTED_MODULE_33__ = __webpack_require__(2391);
+/* harmony import */ var _modules_catalogs_routes_centros_routes_js__WEBPACK_IMPORTED_MODULE_34__ = __webpack_require__(7652);
+/* harmony import */ var _modules_catalogs_routes_proveedores_routes_js__WEBPACK_IMPORTED_MODULE_35__ = __webpack_require__(8360);
+/* harmony import */ var _modules_catalogs_routes_precios_routes_js__WEBPACK_IMPORTED_MODULE_36__ = __webpack_require__(4323);
+/* harmony import */ var _modules_compras_routes_solicitudes_routes_js__WEBPACK_IMPORTED_MODULE_37__ = __webpack_require__(1521);
+/* harmony import */ var _modules_compras_routes_cotizaciones_routes_js__WEBPACK_IMPORTED_MODULE_38__ = __webpack_require__(8352);
+/* harmony import */ var _modules_compras_routes_presupuestos_routes_js__WEBPACK_IMPORTED_MODULE_39__ = __webpack_require__(7835);
+/* harmony import */ var _modules_compras_routes_ordenes_routes_js__WEBPACK_IMPORTED_MODULE_40__ = __webpack_require__(1615);
+/* harmony import */ var _modules_compras_routes_recepciones_routes_js__WEBPACK_IMPORTED_MODULE_41__ = __webpack_require__(7085);
+/* harmony import */ var _modules_compras_routes_facturas_routes_js__WEBPACK_IMPORTED_MODULE_42__ = __webpack_require__(4612);
+/* harmony import */ var _modules_compras_routes_pagos_routes_js__WEBPACK_IMPORTED_MODULE_43__ = __webpack_require__(3250);
+/* harmony import */ var _modules_inventario_routes_inventario_routes_js__WEBPACK_IMPORTED_MODULE_44__ = __webpack_require__(3376);
+/* harmony import */ var _modules_inventario_routes_solicitudes_inventario_routes_js__WEBPACK_IMPORTED_MODULE_45__ = __webpack_require__(9123);
+/* harmony import */ var _modules_catalogs_routes_empresas_opciones_routes_js__WEBPACK_IMPORTED_MODULE_46__ = __webpack_require__(6890);
+/* harmony import */ var _config_modelAssociations_js__WEBPACK_IMPORTED_MODULE_47__ = __webpack_require__(7364);
+/* harmony import */ var _db_db_js__WEBPACK_IMPORTED_MODULE_48__ = __webpack_require__(9815);
+var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_viewRoutes_js__WEBPACK_IMPORTED_MODULE_20__, _modules_users_routes_index_js__WEBPACK_IMPORTED_MODULE_21__, _modules_users_routes_empresas_routes_js__WEBPACK_IMPORTED_MODULE_22__, _modules_roles_routes_roles_routes_js__WEBPACK_IMPORTED_MODULE_23__, _modules_roles_routes_permisos_routes_js__WEBPACK_IMPORTED_MODULE_24__, _modules_catalogs_routes_monedas_routes_js__WEBPACK_IMPORTED_MODULE_25__, _modules_catalogs_routes_unidades_routes_js__WEBPACK_IMPORTED_MODULE_26__, _modules_catalogs_routes_metodosPago_routes_js__WEBPACK_IMPORTED_MODULE_27__, _modules_catalogs_routes_condiciones_routes_js__WEBPACK_IMPORTED_MODULE_28__, _modules_catalogs_routes_temporadas_routes_js__WEBPACK_IMPORTED_MODULE_29__, _modules_catalogs_routes_regimenesFiscales_routes_js__WEBPACK_IMPORTED_MODULE_30__, _modules_catalogs_routes_productos_routes_js__WEBPACK_IMPORTED_MODULE_31__, _modules_catalogs_routes_servicios_routes_js__WEBPACK_IMPORTED_MODULE_32__, _modules_catalogs_routes_almacenes_routes_js__WEBPACK_IMPORTED_MODULE_33__, _modules_catalogs_routes_centros_routes_js__WEBPACK_IMPORTED_MODULE_34__, _modules_catalogs_routes_proveedores_routes_js__WEBPACK_IMPORTED_MODULE_35__, _modules_catalogs_routes_precios_routes_js__WEBPACK_IMPORTED_MODULE_36__, _modules_compras_routes_solicitudes_routes_js__WEBPACK_IMPORTED_MODULE_37__, _modules_compras_routes_cotizaciones_routes_js__WEBPACK_IMPORTED_MODULE_38__, _modules_compras_routes_presupuestos_routes_js__WEBPACK_IMPORTED_MODULE_39__, _modules_compras_routes_ordenes_routes_js__WEBPACK_IMPORTED_MODULE_40__, _modules_compras_routes_recepciones_routes_js__WEBPACK_IMPORTED_MODULE_41__, _modules_compras_routes_facturas_routes_js__WEBPACK_IMPORTED_MODULE_42__, _modules_compras_routes_pagos_routes_js__WEBPACK_IMPORTED_MODULE_43__, _modules_inventario_routes_inventario_routes_js__WEBPACK_IMPORTED_MODULE_44__, _modules_inventario_routes_solicitudes_inventario_routes_js__WEBPACK_IMPORTED_MODULE_45__, _modules_catalogs_routes_empresas_opciones_routes_js__WEBPACK_IMPORTED_MODULE_46__, _config_modelAssociations_js__WEBPACK_IMPORTED_MODULE_47__, _db_db_js__WEBPACK_IMPORTED_MODULE_48__]);
+([_viewRoutes_js__WEBPACK_IMPORTED_MODULE_20__, _modules_users_routes_index_js__WEBPACK_IMPORTED_MODULE_21__, _modules_users_routes_empresas_routes_js__WEBPACK_IMPORTED_MODULE_22__, _modules_roles_routes_roles_routes_js__WEBPACK_IMPORTED_MODULE_23__, _modules_roles_routes_permisos_routes_js__WEBPACK_IMPORTED_MODULE_24__, _modules_catalogs_routes_monedas_routes_js__WEBPACK_IMPORTED_MODULE_25__, _modules_catalogs_routes_unidades_routes_js__WEBPACK_IMPORTED_MODULE_26__, _modules_catalogs_routes_metodosPago_routes_js__WEBPACK_IMPORTED_MODULE_27__, _modules_catalogs_routes_condiciones_routes_js__WEBPACK_IMPORTED_MODULE_28__, _modules_catalogs_routes_temporadas_routes_js__WEBPACK_IMPORTED_MODULE_29__, _modules_catalogs_routes_regimenesFiscales_routes_js__WEBPACK_IMPORTED_MODULE_30__, _modules_catalogs_routes_productos_routes_js__WEBPACK_IMPORTED_MODULE_31__, _modules_catalogs_routes_servicios_routes_js__WEBPACK_IMPORTED_MODULE_32__, _modules_catalogs_routes_almacenes_routes_js__WEBPACK_IMPORTED_MODULE_33__, _modules_catalogs_routes_centros_routes_js__WEBPACK_IMPORTED_MODULE_34__, _modules_catalogs_routes_proveedores_routes_js__WEBPACK_IMPORTED_MODULE_35__, _modules_catalogs_routes_precios_routes_js__WEBPACK_IMPORTED_MODULE_36__, _modules_compras_routes_solicitudes_routes_js__WEBPACK_IMPORTED_MODULE_37__, _modules_compras_routes_cotizaciones_routes_js__WEBPACK_IMPORTED_MODULE_38__, _modules_compras_routes_presupuestos_routes_js__WEBPACK_IMPORTED_MODULE_39__, _modules_compras_routes_ordenes_routes_js__WEBPACK_IMPORTED_MODULE_40__, _modules_compras_routes_recepciones_routes_js__WEBPACK_IMPORTED_MODULE_41__, _modules_compras_routes_facturas_routes_js__WEBPACK_IMPORTED_MODULE_42__, _modules_compras_routes_pagos_routes_js__WEBPACK_IMPORTED_MODULE_43__, _modules_inventario_routes_inventario_routes_js__WEBPACK_IMPORTED_MODULE_44__, _modules_inventario_routes_solicitudes_inventario_routes_js__WEBPACK_IMPORTED_MODULE_45__, _modules_catalogs_routes_empresas_opciones_routes_js__WEBPACK_IMPORTED_MODULE_46__, _config_modelAssociations_js__WEBPACK_IMPORTED_MODULE_47__, _db_db_js__WEBPACK_IMPORTED_MODULE_48__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
 
 
 
@@ -20483,6 +21716,7 @@ var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_vie
 
 
 // middlewares
+
 
 
 
@@ -20637,11 +21871,11 @@ const startServer = async options => {
     }
   }));
   // HSTS solo en producción
-  app.use(_shared_middleware_hsts_js__WEBPACK_IMPORTED_MODULE_16__/* .hstsMiddleware */ .P);
+  app.use(_shared_middleware_hsts_js__WEBPACK_IMPORTED_MODULE_17__/* .hstsMiddleware */ .P);
   // Configurar middleware para cookies y validar JSON en los request
   app.use((0,cookie_parser__WEBPACK_IMPORTED_MODULE_3__["default"])());
-  app.use(_shared_middleware_csrf_js__WEBPACK_IMPORTED_MODULE_17__/* .csrfProtection */ .i);
-  app.use('/api', _shared_middleware_rateLimit_js__WEBPACK_IMPORTED_MODULE_18__/* .apiLimiter */ .Nu);
+  app.use(_shared_middleware_csrf_js__WEBPACK_IMPORTED_MODULE_18__/* .csrfProtection */ .i);
+  app.use('/api', _shared_middleware_rateLimit_js__WEBPACK_IMPORTED_MODULE_19__/* .apiLimiter */ .Nu);
   // Evitar cache de respuestas de la API (navegador/proxy)
   app.use('/api', (req, res, next) => {
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
@@ -20650,12 +21884,11 @@ const startServer = async options => {
     res.set('Surrogate-Control', 'no-store');
     next();
   });
-  app.use(_shared_middleware_validateJsonMiddleware_js__WEBPACK_IMPORTED_MODULE_11__/* .validateJSON */ .B);
   app.use((0,_shared_middleware_cors_js__WEBPACK_IMPORTED_MODULE_10__/* .corsMiddleware */ .C)());
   app.disable('x-powered-by');
 
   // Configuración de subida de archivos (ANTES de parseo JSON)
-  app.use((0,express_fileupload__WEBPACK_IMPORTED_MODULE_15__["default"])({
+  app.use((0,express_fileupload__WEBPACK_IMPORTED_MODULE_16__["default"])({
     useTempFiles: true,
     tempFileDir: './tmp',
     // Ruta relativa para compatibilidad Windows
@@ -20667,6 +21900,31 @@ const startServer = async options => {
     abortOnLimit: true,
     responseOnLimit: 'Archivo demasiado grande (máximo 10MB)'
   }));
+
+  // Limpieza de temporales de upload que sigan en disco al terminar la respuesta
+  // (archivos ya movidos/consumidos no existen en la ruta temporal: ENOENT se ignora)
+  app.use((req, res, next) => {
+    const tempPaths = [];
+    const collect = file => {
+      if (!file) return;
+      if (Array.isArray(file)) return file.forEach(collect);
+      if (file.tempFilePath) tempPaths.push(file.tempFilePath);
+    };
+    collect(req.files);
+    if (tempPaths.length) {
+      let limpiado = false;
+      const limpiar = () => {
+        if (limpiado) return;
+        limpiado = true;
+        for (const tempPath of tempPaths) {
+          (0,node_fs_promises__WEBPACK_IMPORTED_MODULE_15__.unlink)(tempPath).catch(() => {});
+        }
+      };
+      res.once('finish', limpiar);
+      res.once('close', limpiar);
+    }
+    next();
+  });
   app.use(express__WEBPACK_IMPORTED_MODULE_0__["default"].json({
     limit: '10mb'
   }));
@@ -20674,33 +21932,35 @@ const startServer = async options => {
     limit: '10mb',
     extended: true
   }));
-  app.use('/api/usuarios', _modules_users_routes_index_js__WEBPACK_IMPORTED_MODULE_20__/* .usuariosModuleRouter */ .N);
-  app.use('/api/empresas', _modules_catalogs_routes_empresas_opciones_routes_js__WEBPACK_IMPORTED_MODULE_45__/* .empresasOpcionesRouter */ .m);
-  app.use('/api/empresas', _modules_users_routes_empresas_routes_js__WEBPACK_IMPORTED_MODULE_21__/* .empresasRouter */ .o);
-  app.use('/api/roles', _modules_roles_routes_roles_routes_js__WEBPACK_IMPORTED_MODULE_22__/* .rolesRouter */ .J);
-  app.use('/api/permisos', _modules_roles_routes_permisos_routes_js__WEBPACK_IMPORTED_MODULE_23__/* .permisosRouter */ .u);
-  app.use('/api/monedas', _modules_catalogs_routes_monedas_routes_js__WEBPACK_IMPORTED_MODULE_24__/* .monedasRouter */ .P);
-  app.use('/api/unidades-medida', _modules_catalogs_routes_unidades_routes_js__WEBPACK_IMPORTED_MODULE_25__/* .unidadesRouter */ .t);
-  app.use('/api/metodos-pago', _modules_catalogs_routes_metodosPago_routes_js__WEBPACK_IMPORTED_MODULE_26__/* .metodosPagoRouter */ .Q);
-  app.use('/api/condiciones-pago', _modules_catalogs_routes_condiciones_routes_js__WEBPACK_IMPORTED_MODULE_27__/* .condicionesRouter */ .U);
-  app.use('/api/temporadas', _modules_catalogs_routes_temporadas_routes_js__WEBPACK_IMPORTED_MODULE_28__/* .temporadasRouter */ .k);
-  app.use('/api/regimenes-fiscales', _modules_catalogs_routes_regimenesFiscales_routes_js__WEBPACK_IMPORTED_MODULE_29__/* .regimenesFiscalesRouter */ .f);
-  app.use('/api/productos', _modules_catalogs_routes_productos_routes_js__WEBPACK_IMPORTED_MODULE_30__/* .productosRouter */ .j);
-  app.use('/api/servicios', _modules_catalogs_routes_servicios_routes_js__WEBPACK_IMPORTED_MODULE_31__/* .serviciosRouter */ .V);
-  app.use('/api/almacenes', _modules_catalogs_routes_almacenes_routes_js__WEBPACK_IMPORTED_MODULE_32__/* .almacenesRouter */ .r);
-  app.use('/api/centros-costos', _modules_catalogs_routes_centros_routes_js__WEBPACK_IMPORTED_MODULE_33__/* .centrosRouter */ .O);
-  app.use('/api/proveedores', _modules_catalogs_routes_proveedores_routes_js__WEBPACK_IMPORTED_MODULE_34__/* .proveedoresRouter */ .y);
-  app.use('/api/proveedores', _modules_catalogs_routes_precios_routes_js__WEBPACK_IMPORTED_MODULE_35__/* .preciosRouter */ .x);
-  app.use('/api/solicitudes', _modules_compras_routes_solicitudes_routes_js__WEBPACK_IMPORTED_MODULE_36__/* .solicitudesRouter */ .C);
-  app.use('/api/cotizaciones', _modules_compras_routes_cotizaciones_routes_js__WEBPACK_IMPORTED_MODULE_37__/* .cotizacionesRouter */ .x);
-  app.use('/api/presupuestos', _modules_compras_routes_presupuestos_routes_js__WEBPACK_IMPORTED_MODULE_38__/* .presupuestosRouter */ .g);
-  app.use('/api/ordenes', _modules_compras_routes_ordenes_routes_js__WEBPACK_IMPORTED_MODULE_39__/* .ordenesRouter */ .y);
-  app.use('/api/recepciones', _modules_compras_routes_recepciones_routes_js__WEBPACK_IMPORTED_MODULE_40__/* .recepcionesRouter */ .g);
-  app.use('/api/facturas', _modules_compras_routes_facturas_routes_js__WEBPACK_IMPORTED_MODULE_41__/* .facturasRouter */ .t);
-  app.use('/api/pagos', _modules_compras_routes_pagos_routes_js__WEBPACK_IMPORTED_MODULE_42__/* .pagosRouter */ .e);
-  app.use('/api/inventario', _modules_inventario_routes_inventario_routes_js__WEBPACK_IMPORTED_MODULE_43__/* .inventarioRouter */ .B);
-  app.use('/api/inventario/solicitudes', _modules_inventario_routes_solicitudes_inventario_routes_js__WEBPACK_IMPORTED_MODULE_44__/* .solicitudesInventarioRouter */ .B);
-  (0,_viewRoutes_js__WEBPACK_IMPORTED_MODULE_19__/* .registerViewRoutes */ .j)(app);
+  // Después de los parsers: solo ahí puede atrapar SyntaxError de JSON inválido
+  app.use(_shared_middleware_validateJsonMiddleware_js__WEBPACK_IMPORTED_MODULE_11__/* .validateJSON */ .B);
+  app.use('/api/usuarios', _modules_users_routes_index_js__WEBPACK_IMPORTED_MODULE_21__/* .usuariosModuleRouter */ .N);
+  app.use('/api/empresas', _modules_catalogs_routes_empresas_opciones_routes_js__WEBPACK_IMPORTED_MODULE_46__/* .empresasOpcionesRouter */ .m);
+  app.use('/api/empresas', _modules_users_routes_empresas_routes_js__WEBPACK_IMPORTED_MODULE_22__/* .empresasRouter */ .o);
+  app.use('/api/roles', _modules_roles_routes_roles_routes_js__WEBPACK_IMPORTED_MODULE_23__/* .rolesRouter */ .J);
+  app.use('/api/permisos', _modules_roles_routes_permisos_routes_js__WEBPACK_IMPORTED_MODULE_24__/* .permisosRouter */ .u);
+  app.use('/api/monedas', _modules_catalogs_routes_monedas_routes_js__WEBPACK_IMPORTED_MODULE_25__/* .monedasRouter */ .P);
+  app.use('/api/unidades-medida', _modules_catalogs_routes_unidades_routes_js__WEBPACK_IMPORTED_MODULE_26__/* .unidadesRouter */ .t);
+  app.use('/api/metodos-pago', _modules_catalogs_routes_metodosPago_routes_js__WEBPACK_IMPORTED_MODULE_27__/* .metodosPagoRouter */ .Q);
+  app.use('/api/condiciones-pago', _modules_catalogs_routes_condiciones_routes_js__WEBPACK_IMPORTED_MODULE_28__/* .condicionesRouter */ .U);
+  app.use('/api/temporadas', _modules_catalogs_routes_temporadas_routes_js__WEBPACK_IMPORTED_MODULE_29__/* .temporadasRouter */ .k);
+  app.use('/api/regimenes-fiscales', _modules_catalogs_routes_regimenesFiscales_routes_js__WEBPACK_IMPORTED_MODULE_30__/* .regimenesFiscalesRouter */ .f);
+  app.use('/api/productos', _modules_catalogs_routes_productos_routes_js__WEBPACK_IMPORTED_MODULE_31__/* .productosRouter */ .j);
+  app.use('/api/servicios', _modules_catalogs_routes_servicios_routes_js__WEBPACK_IMPORTED_MODULE_32__/* .serviciosRouter */ .V);
+  app.use('/api/almacenes', _modules_catalogs_routes_almacenes_routes_js__WEBPACK_IMPORTED_MODULE_33__/* .almacenesRouter */ .r);
+  app.use('/api/centros-costos', _modules_catalogs_routes_centros_routes_js__WEBPACK_IMPORTED_MODULE_34__/* .centrosRouter */ .O);
+  app.use('/api/proveedores', _modules_catalogs_routes_proveedores_routes_js__WEBPACK_IMPORTED_MODULE_35__/* .proveedoresRouter */ .y);
+  app.use('/api/proveedores', _modules_catalogs_routes_precios_routes_js__WEBPACK_IMPORTED_MODULE_36__/* .preciosRouter */ .x);
+  app.use('/api/solicitudes', _modules_compras_routes_solicitudes_routes_js__WEBPACK_IMPORTED_MODULE_37__/* .solicitudesRouter */ .C);
+  app.use('/api/cotizaciones', _modules_compras_routes_cotizaciones_routes_js__WEBPACK_IMPORTED_MODULE_38__/* .cotizacionesRouter */ .x);
+  app.use('/api/presupuestos', _modules_compras_routes_presupuestos_routes_js__WEBPACK_IMPORTED_MODULE_39__/* .presupuestosRouter */ .g);
+  app.use('/api/ordenes', _modules_compras_routes_ordenes_routes_js__WEBPACK_IMPORTED_MODULE_40__/* .ordenesRouter */ .y);
+  app.use('/api/recepciones', _modules_compras_routes_recepciones_routes_js__WEBPACK_IMPORTED_MODULE_41__/* .recepcionesRouter */ .g);
+  app.use('/api/facturas', _modules_compras_routes_facturas_routes_js__WEBPACK_IMPORTED_MODULE_42__/* .facturasRouter */ .t);
+  app.use('/api/pagos', _modules_compras_routes_pagos_routes_js__WEBPACK_IMPORTED_MODULE_43__/* .pagosRouter */ .e);
+  app.use('/api/inventario', _modules_inventario_routes_inventario_routes_js__WEBPACK_IMPORTED_MODULE_44__/* .inventarioRouter */ .B);
+  app.use('/api/inventario/solicitudes', _modules_inventario_routes_solicitudes_inventario_routes_js__WEBPACK_IMPORTED_MODULE_45__/* .solicitudesInventarioRouter */ .B);
+  (0,_viewRoutes_js__WEBPACK_IMPORTED_MODULE_20__/* .registerViewRoutes */ .j)(app);
 
   // Compat: favicon/manifests/CSS viejos seguían pidiendo estas rutas
   app.get(['/images/LogoTransp.webp', '/images/LogoTransp.png', '/img/LogoTransp.png'], (_req, res) => {
@@ -20739,13 +21999,13 @@ const startServer = async options => {
   app.use(_shared_middleware_error500Middleware_js__WEBPACK_IMPORTED_MODULE_12__/* .errorHandler */ .r);
   try {
     // Verificar conexión a la base de datos antes de iniciar
-    await _db_db_js__WEBPACK_IMPORTED_MODULE_47__/* ["default"] */ .A.authenticate({
+    await _db_db_js__WEBPACK_IMPORTED_MODULE_48__/* ["default"] */ .A.authenticate({
       retry: {
         max: 3,
         timeout: 10000
       }
     });
-    (0,_config_modelAssociations_js__WEBPACK_IMPORTED_MODULE_46__/* .setupAssociations */ .i)();
+    (0,_config_modelAssociations_js__WEBPACK_IMPORTED_MODULE_47__/* .setupAssociations */ .i)();
 
     // Iniciamos el servidor en el puerto especificado
     app.listen(PORT, () => _shared_utils_logger_js__WEBPACK_IMPORTED_MODULE_8__/* ["default"] */ .A.info(`🚀 Servidor corriendo en puerto ${PORT}`));
@@ -20990,17 +22250,45 @@ const corsMiddleware = ({
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
 /* harmony export */   i: () => (/* binding */ csrfProtection)
 /* harmony export */ });
+/* unused harmony export emitirTokenCsrf */
 /* harmony import */ var crypto__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(7823);
 
 const CSRF_COOKIE = 'csrf_token';
 const CSRF_HEADER = 'x-csrf-token';
+const secreto = () => {
+  if (process.env.CSRF_SECRET || process.env.SECRET_JWT_KEY) {
+    return process.env.CSRF_SECRET || process.env.SECRET_JWT_KEY;
+  }
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('CSRF_SECRET o SECRET_JWT_KEY requerido en producción');
+  }
+  return 'csrf-dev-secret-no-usar-en-produccion';
+};
+
+// Token firmado: random.firmaHMAC. Sin firma, una cookie fijada desde un
+// subdominio daría un par cookie/header válido conocido por el atacante.
+const emitirTokenCsrf = () => {
+  const aleatorio = crypto__WEBPACK_IMPORTED_MODULE_0__["default"].randomBytes(32).toString('hex');
+  const firma = crypto__WEBPACK_IMPORTED_MODULE_0__["default"].createHmac('sha256', secreto()).update(aleatorio).digest('hex');
+  return `${aleatorio}.${firma}`;
+};
+const firmaValida = token => {
+  if (typeof token !== 'string') return false;
+  const [aleatorio, firma, ...resto] = token.split('.');
+  if (!aleatorio || !firma || resto.length) return false;
+  const esperada = crypto__WEBPACK_IMPORTED_MODULE_0__["default"].createHmac('sha256', secreto()).update(aleatorio).digest('hex');
+  const a = Buffer.from(firma);
+  const b = Buffer.from(esperada);
+  return a.length === b.length && crypto__WEBPACK_IMPORTED_MODULE_0__["default"].timingSafeEqual(a, b);
+};
 function csrfProtection(req, res, next) {
   if (/^(GET|HEAD|OPTIONS)$/i.test(req.method)) {
-    const token = req.cookies[CSRF_COOKIE] || crypto__WEBPACK_IMPORTED_MODULE_0__["default"].randomBytes(32).toString('hex');
+    const actual = req.cookies[CSRF_COOKIE];
+    const token = actual && firmaValida(actual) ? actual : emitirTokenCsrf();
     res.cookie(CSRF_COOKIE, token, {
       httpOnly: false,
       sameSite: 'strict',
-      secure: "production" === 'production',
+      secure: process.env.NODE_ENV === 'production',
       maxAge: 8 * 60 * 60 * 1000
     });
     return next();
@@ -21011,7 +22299,7 @@ function csrfProtection(req, res, next) {
     if (!cookieToken || !headerToken) return false;
     const a = Buffer.from(String(cookieToken));
     const b = Buffer.from(String(headerToken));
-    return a.length === b.length && crypto__WEBPACK_IMPORTED_MODULE_0__["default"].timingSafeEqual(a, b);
+    return a.length === b.length && crypto__WEBPACK_IMPORTED_MODULE_0__["default"].timingSafeEqual(a, b) && firmaValida(cookieToken);
   })();
   if (!tokenMatches) {
     return res.status(403).json({
@@ -21040,7 +22328,14 @@ function csrfProtection(req, res, next) {
 
 
 const error404 = async (req, res, _next) => {
-  res.status(404).render('errorPage', {
+  const url = req.originalUrl || req.path || '';
+  if (url.startsWith('/api/') || url === '/api') {
+    return res.status(404).json({
+      error: 'NOT_FOUND',
+      message: 'La página que buscas no fue encontrada.'
+    });
+  }
+  return res.status(404).render('errorPage', {
     codeError: '404',
     title: '404 - Página no encontrada',
     errorMsg: 'La página que buscas no fue encontrada.'
@@ -21147,12 +22442,23 @@ var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_mod
 ([_models_usuarios_js__WEBPACK_IMPORTED_MODULE_0__, _models_roles_js__WEBPACK_IMPORTED_MODULE_1__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
 
 
+const responderError = (req, res, status, code, message) => {
+  const url = req.originalUrl || req.path || '';
+  if (url.startsWith('/api/') || url === '/api' || typeof res.render !== 'function') {
+    return res.status(status).json({
+      error: code,
+      message
+    });
+  }
+  return res.status(status).render('errorSesion', {
+    codeError: status,
+    title: `${status} - ${message}`,
+    errorMsg: message
+  });
+};
 async function loadActiveUser(req, res, next) {
   if (!req.user?.id) {
-    return res.status(401).json({
-      error: 'AUTH_ERROR',
-      message: 'No autenticado'
-    });
+    return responderError(req, res, 401, 'AUTH_ERROR', 'No autenticado');
   }
   try {
     const usuario = await _models_usuarios_js__WEBPACK_IMPORTED_MODULE_0__/* .Usuario */ .P.findByPk(req.user.id, {
@@ -21162,16 +22468,10 @@ async function loadActiveUser(req, res, next) {
       }]
     });
     if (!usuario || !usuario.activo || !usuario.rol?.activo) {
-      return res.status(403).json({
-        error: 'ACCESO_DENEGADO',
-        message: 'Usuario inactivo'
-      });
+      return responderError(req, res, 403, 'ACCESO_DENEGADO', 'Usuario inactivo');
     }
     if ((req.user.tv ?? 0) !== (usuario.token_version ?? 0)) {
-      return res.status(401).json({
-        error: 'AUTH_ERROR',
-        message: 'Sesión cerrada'
-      });
+      return responderError(req, res, 401, 'AUTH_ERROR', 'Sesión cerrada');
     }
     req.currentUser = usuario;
     req.userRole = usuario.rol.nombre;
@@ -21233,7 +22533,11 @@ var logger = __webpack_require__(3176);
 
 const apiLimiter = __WEBPACK_EXTERNAL_MODULE_express_rate_limit_c965cf1c_default__({
   windowMs: 15 * 60 * 1000,
-  max:  false ? 0 : 100,
+  max: process.env.NODE_ENV === 'development' ? 3000 : 1500,
+  keyGenerator: req => {
+    const userId = req.currentUser?.id ?? req.user?.id ?? req.session?.user?.id;
+    return userId ? `user:${userId}` : req.ip || 'unknown';
+  },
   message: {
     error: 'Demasiadas peticiones, por favor intente más tarde',
     message: 'Demasiadas peticiones, por favor intente más tarde'
@@ -21247,12 +22551,16 @@ const apiLimiter = __WEBPACK_EXTERNAL_MODULE_express_rate_limit_c965cf1c_default
     });
     res.status(429).json(options.message);
   },
-  skip: req =>  false || req.path.startsWith('/public')
+  skip: req => process.env.NODE_ENV === 'test' || req.path.startsWith('/public')
 });
 const loginLimiter = __WEBPACK_EXTERNAL_MODULE_express_rate_limit_c965cf1c_default__({
   windowMs: 15 * 60 * 1000,
-  max:  false ? 0 : 5,
-  skip: () => "production" === 'test',
+  max: process.env.NODE_ENV === 'development' ? 20 : 5,
+  keyGenerator: req => {
+    const usuario = String(req.body?.user ?? req.body?.username ?? '').trim().toLowerCase();
+    return `${req.ip || 'unknown'}${usuario ? `:${usuario}` : ''}`;
+  },
+  skip: () => process.env.NODE_ENV === 'test',
   message: {
     error: 'Demasiados intentos de inicio de sesión, intente más tarde',
     message: 'Demasiados intentos de inicio de sesión, intente más tarde'
@@ -21271,8 +22579,8 @@ const loginLimiter = __WEBPACK_EXTERNAL_MODULE_express_rate_limit_c965cf1c_defau
 // rateLimit parqa crud('Create','Read','Update','Delete')
 const createLimiter = __WEBPACK_EXTERNAL_MODULE_express_rate_limit_c965cf1c_default__({
   windowMs: 15 * 60 * 1000,
-  max:  false ? 0 : 10,
-  skip: () => "production" === 'test',
+  max: process.env.NODE_ENV === 'development' ? 30 : 10,
+  skip: () => process.env.NODE_ENV === 'test',
   message: {
     error: 'Demasiados intentos de inicio de sesión, intente más tarde',
     message: 'Demasiados intentos de inicio de sesión, intente más tarde'
@@ -21442,6 +22750,44 @@ const validateJSON = async (err, req, res, next) => {
   next();
 };
 
+
+/***/ },
+
+/***/ 7850
+(__unused_webpack___webpack_module__, __webpack_exports__, __webpack_require__) {
+
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   i: () => (/* binding */ validateQuerySchema)
+/* harmony export */ });
+/* harmony import */ var _validateSchema_js__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(8926);
+
+const validateQuerySchema = schema => (req, res, next) => {
+  try {
+    const parsed = schema.parse(req.query);
+    req.validatedQuery = parsed;
+    try {
+      // Express 5: req.query es getter sin setter; se sombrea con defineProperty si es posible
+      Object.defineProperty(req, 'query', {
+        value: parsed,
+        configurable: true,
+        writable: true
+      });
+    } catch {
+      // fallback: consumidores deben leer req.validatedQuery ?? req.query
+    }
+    next();
+  } catch (error) {
+    const details = error.issues?.map(e => ({
+      field: e.path?.join('.'),
+      message: e.message
+    }));
+    return res.status(400).json({
+      error: 'VALIDATION_ERROR',
+      message: (0,_validateSchema_js__WEBPACK_IMPORTED_MODULE_0__/* .mensajeDeDetalles */ .zz)(details, 'Parámetros de consulta inválidos'),
+      details
+    });
+  }
+};
 
 /***/ },
 
@@ -21856,6 +23202,102 @@ __webpack_async_result__();
 
 /***/ },
 
+/***/ 1195
+(__unused_webpack___webpack_module__, __webpack_exports__, __webpack_require__) {
+
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   AV: () => (/* binding */ round4Exact),
+/* harmony export */   LS: () => (/* binding */ mulRound),
+/* harmony export */   MT: () => (/* binding */ mulDivRound)
+/* harmony export */ });
+// Aritmética decimal exacta con BigInt para paridad con ROUND de MySQL (half-up).
+// Los floats JS pierden el half-case (0.25 * 1.0002 = 0.25005 → toFixed da 0.2500,
+// MySQL ROUND da 0.2501). Aquí cada operando se parsea de su representación decimal
+// exacta a un entero escalado (BigInt) y el redondeo se hace sobre la magnitud.
+
+const POW10 = n => 10n ** BigInt(n);
+
+// "123.45" / 123.45 / "1.5e3" → { neg, digits: BigInt, scale } con valor = digits / 10^scale
+const parseExact = value => {
+  if (value == null) return {
+    neg: false,
+    digits: 0n,
+    scale: 0
+  };
+  const num = Number(value);
+  if (!Number.isFinite(num)) return {
+    neg: false,
+    digits: 0n,
+    scale: 0
+  };
+  let s = String(value).trim();
+  // Números JS con notación exponencial: expandir vía toFixed con suficientes decimales
+  if (/[eE]/.test(s)) {
+    s = num.toFixed(12).replace(/0+$/, '').replace(/\.$/, '');
+    if (s === '' || s === '-') s = '0';
+  }
+  let neg = false;
+  if (s.startsWith('-')) {
+    neg = true;
+    s = s.slice(1);
+  } else if (s.startsWith('+')) {
+    s = s.slice(1);
+  }
+  const [intPart, fracPart = ''] = s.split('.');
+  const digitsStr = (intPart + fracPart).replace(/^0+(?=\d)/, '');
+  const digits = BigInt(digitsStr || '0');
+  return {
+    neg: neg && digits !== 0n,
+    digits,
+    scale: fracPart.length
+  };
+};
+
+// Redondea magnitud (entero escalado) a scaleOut decimales, half-up.
+const roundMag = (digits, scale, scaleOut) => {
+  if (scale <= scaleOut) return digits * POW10(scaleOut - scale);
+  const divisor = POW10(scale - scaleOut);
+  const q = digits / divisor;
+  const r = digits % divisor;
+  return r * 2n >= divisor ? q + 1n : q;
+};
+const toNumber = (signedScaled, scaleOut) => Number(signedScaled) / 10 ** scaleOut;
+
+// Redondeo half-up exacto a `scaleOut` decimales (default 4, paridad DECIMAL(_,4)).
+const round4Exact = (value, scaleOut = 4) => {
+  const p = parseExact(value);
+  const q = roundMag(p.digits, p.scale, scaleOut);
+  return toNumber(p.neg && q !== 0n ? -q : q, scaleOut);
+};
+
+// a * b redondeado half-up exacto a `scaleOut` decimales.
+const mulRound = (a, b, scaleOut = 4) => {
+  const pa = parseExact(a);
+  const pb = parseExact(b);
+  const q = roundMag(pa.digits * pb.digits, pa.scale + pb.scale, scaleOut);
+  const neg = pa.neg !== pb.neg && q !== 0n;
+  return toNumber(neg ? -q : q, scaleOut);
+};
+
+// a * b / divisor redondeado half-up exacto a `scaleOut` decimales (p. ej. tasa %).
+const mulDivRound = (a, b, divisor = 100, scaleOut = 4) => {
+  const pa = parseExact(a);
+  const pb = parseExact(b);
+  const pd = parseExact(divisor);
+  // (aDigits * bDigits * 10^dScale) / (dDigits * 10^(aScale+bScale)) escalado a scaleOut:
+  // q = round( aDigits*bDigits*10^(dScale+scaleOut) / (dDigits*10^(aScale+bScale)) )
+  const numerator = pa.digits * pb.digits * POW10(pd.scale + scaleOut);
+  const denominator = pd.digits * POW10(pa.scale + pb.scale);
+  if (denominator === 0n) return 0;
+  let q = numerator / denominator;
+  const r = numerator % denominator;
+  if (r * 2n >= denominator) q += 1n;
+  const neg = pa.neg !== pb.neg !== pd.neg && q !== 0n;
+  return toNumber(neg ? -q : q, scaleOut);
+};
+
+/***/ },
+
 /***/ 2125
 (__unused_webpack___webpack_module__, __webpack_exports__, __webpack_require__) {
 
@@ -21961,10 +23403,11 @@ __webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependen
 /* harmony export */   cR: () => (/* binding */ empresaScope)
 /* harmony export */ });
 /* harmony import */ var _models_usuario_empresas_js__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(9496);
-/* harmony import */ var _CustomError_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(4835);
-var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_models_usuario_empresas_js__WEBPACK_IMPORTED_MODULE_0__]);
-var __webpack_async_dependencies_result__ = (__webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
-_models_usuario_empresas_js__WEBPACK_IMPORTED_MODULE_0__ = __webpack_async_dependencies_result__[0];
+/* harmony import */ var _models_empresas_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(2625);
+/* harmony import */ var _CustomError_js__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(4835);
+var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_models_usuario_empresas_js__WEBPACK_IMPORTED_MODULE_0__, _models_empresas_js__WEBPACK_IMPORTED_MODULE_1__]);
+([_models_usuario_empresas_js__WEBPACK_IMPORTED_MODULE_0__, _models_empresas_js__WEBPACK_IMPORTED_MODULE_1__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+
 
 
 async function empresaIdsDeUsuario(userId) {
@@ -21975,12 +23418,20 @@ async function empresaIdsDeUsuario(userId) {
     },
     attributes: ['empresa_id']
   });
-  return rows.map(row => row.empresa_id);
+  if (!rows.length) return [];
+  const activas = await _models_empresas_js__WEBPACK_IMPORTED_MODULE_1__.Empresa.findAll({
+    where: {
+      id: rows.map(row => row.empresa_id),
+      activo: true
+    },
+    attributes: ['id']
+  });
+  return activas.map(empresa => empresa.id);
 }
 async function assertEmpresaAsignada(empresaId, userId) {
   const ids = await empresaIdsDeUsuario(userId);
   if (!ids.includes(Number(empresaId))) {
-    throw new _CustomError_js__WEBPACK_IMPORTED_MODULE_1__/* .ForbiddenError */ .qQ('Empresa no asignada');
+    throw new _CustomError_js__WEBPACK_IMPORTED_MODULE_2__/* .ForbiddenError */ .qQ('Empresa no asignada');
   }
 }
 async function empresaScope(userId, requestedId) {
@@ -21992,10 +23443,10 @@ async function empresaScope(userId, requestedId) {
   if (requestedId !== undefined && requestedId !== null && requestedId !== '') {
     const empresaId = Number(requestedId);
     if (!Number.isInteger(empresaId)) {
-      throw new _CustomError_js__WEBPACK_IMPORTED_MODULE_1__/* .ValidationError */ .yI('Filtro empresa_id inválido');
+      throw new _CustomError_js__WEBPACK_IMPORTED_MODULE_2__/* .ValidationError */ .yI('Filtro empresa_id inválido');
     }
     if (!ids.includes(empresaId)) {
-      throw new _CustomError_js__WEBPACK_IMPORTED_MODULE_1__/* .ForbiddenError */ .qQ('Empresa no asignada');
+      throw new _CustomError_js__WEBPACK_IMPORTED_MODULE_2__/* .ForbiddenError */ .qQ('Empresa no asignada');
     }
     return {
       vacio: false,
@@ -22033,7 +23484,8 @@ function parseListQuery(query = {}, {
       where[field] = value;
     }
   }
-  let order = [];
+  const fallbackOrder = defaultSort ? typeof defaultSort === 'string' ? [[defaultSort, 'ASC']] : defaultSort : [['id', 'ASC']];
+  let order = fallbackOrder;
   if (query.sort) {
     const raw = String(query.sort);
     const descending = raw.startsWith('-');
@@ -22041,10 +23493,6 @@ function parseListQuery(query = {}, {
     if (allowedSorts.includes(field)) {
       order = [[field, descending ? 'DESC' : 'ASC']];
     }
-  } else if (defaultSort) {
-    order = typeof defaultSort === 'string' ? [[defaultSort, 'ASC']] : defaultSort;
-  } else {
-    order = [['id', 'ASC']];
   }
   return {
     page,
@@ -22228,7 +23676,7 @@ class Logger {
     const formats = this.createLogFormat();
     const logger = __WEBPACK_EXTERNAL_MODULE_winston_default__.createLogger({
       levels: logger_config/* loggerConfig */.D.logLevels,
-      level: env/* envs */.D.MODE === 'development' ? 'debug' : 'info',
+      level: logger_config/* loggerConfig */.D.levels[env/* envs */.D.MODE] || 'info',
       format: formats.file,
       transports: this.createTransports(),
       exitOnError: false

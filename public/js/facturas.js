@@ -13,8 +13,7 @@
     opciones: [],
     regimenes: [],
     opcion: null,
-    detalle: null,
-    enviarHabilitado: false
+    detalle: null
   }
   const tbody = document.querySelector('#facturas-table tbody')
   document.getElementById('facturas-size')?.addEventListener('change', (event) => {
@@ -34,6 +33,13 @@
     aprobada: 'Aprobada',
     rechazada: 'Rechazada',
     cancelada: 'Cancelada'
+  }
+  const ESTADO_TONOS = {
+    borrador: 'gris',
+    pendiente_revision: 'ambar',
+    aprobada: 'verde',
+    rechazada: 'rojo',
+    cancelada: 'rojo'
   }
 
   const escapeHtml = (value) =>
@@ -136,16 +142,6 @@
       })
   }
 
-  // Enviar solo opera sobre datos ya guardados: al editar, se oculta hasta Guardar.
-  const marcarSinGuardar = (event) => {
-    if (event?.target?.id === 'factura-archivo') return
-    state.enviarHabilitado = false
-    const enviarBtn = document.getElementById('factura-enviar')
-    if (enviarBtn) enviarBtn.hidden = true
-  }
-  form.addEventListener('input', marcarSinGuardar)
-  form.addEventListener('change', marcarSinGuardar)
-
   const load = async () => {
     await decimalesListos
     const params = new URLSearchParams({ page: state.page, limit: state.limit })
@@ -179,7 +175,7 @@
         <td>${money(f.total, f.moneda, f.decimales_moneda)}</td>
         <td>${money(f.aplicado, f.moneda, f.decimales_moneda)}</td>
         <td>${money(f.saldo, f.moneda, f.decimales_moneda)}</td>
-        <td>${escapeHtml(ESTADOS[f.estado] || f.estado)}</td>
+        <td>${window.estadoPill(ESTADOS[f.estado] || f.estado, ESTADO_TONOS[f.estado])}</td>
         <td><button type="button" data-ver="${escapeHtml(f.id)}">Ver</button>${canManage && f.estado === 'aprobada' && Number(f.saldo) > 0 ? ` <button type="button" data-pagar="${escapeHtml(f.id)}">Pagar</button>` : ''}</td>
       </tr>`
       )
@@ -202,7 +198,7 @@
       const tasa = Number(imp.tasa_o_cuota ?? imp.tasa_cuota ?? 0) || 0
       const importe = exento
         ? 0
-        : imp.tipo_factor === 'cuota'
+        : String(imp.tipo_factor || '').toLowerCase() === 'cuota'
           ? round4(cantidad * tasa)
           : round4((base * tasa) / 100)
       const naturaleza = imp.naturaleza ?? imp.tipo_impuesto
@@ -337,7 +333,7 @@
         return `<div class="factura-linea" ${sinPendiente ? 'data-sin-pendiente="1"' : ''} ${soloLectura ? 'data-solo-lectura="1"' : ''} ${existente ? 'data-detalle="1"' : ''}>
           <div class="accion-fila" data-factura-linea data-concepto="${c.id}" data-max="${c.cantidad}">
             <input type="text" value="${escapeHtml(c.descripcion)}" disabled>
-            <input type="number" data-cantidad min="0" step="${c.permite_decimales === false ? '1' : '0.01'}" max="${existente ? c.cantidad : pendiente}" value="${existente ? existente.cantidad : pendiente}" ${soloLectura ? 'disabled' : ''}>
+            <input type="number" data-cantidad min="0" step="${c.permite_decimales === false ? '1' : '0.01'}" max="${pendiente}" value="${existente ? existente.cantidad : pendiente}" ${soloLectura ? 'disabled' : ''}>
             <input type="number" data-precio min="0.0001" step="0.0001" value="${existente ? existente.precio_unitario : c.precio_unitario || 0}" ${soloLectura ? 'disabled' : ''}>
             <span data-linea-importe>—</span>
             <span data-linea-iva title="${escapeHtml(impuestoTxt || 'Sin impuesto')}">—</span>
@@ -505,7 +501,10 @@
     }
     renderLineas(state.opcion, existentes)
 
-    const puedeEditar = canManage && ['borrador', 'rechazada'].includes(r.estado)
+    const puedeEditar =
+      canManage &&
+      ['borrador', 'rechazada'].includes(r.estado) &&
+      !r.ordenCompra?.facturacion_cerrada_en
     setEditable(false)
     document.getElementById('factura-editar').hidden = !puedeEditar
     document.getElementById('factura-guardar').hidden = true
@@ -528,7 +527,7 @@
       acciones.push(
         '<button type="button" class="btn-peligro-outline" data-factura-action="/rechazar">Rechazar</button>'
       )
-    } else if (puedeDecidir && r.estado === 'borrador') {
+    } else if (puedeDecidir && canManage && r.estado === 'borrador') {
       acciones.push(
         '<button type="button" class="btn-primario" data-factura-action="/aprobar">Aprobar</button>'
       )
@@ -611,7 +610,6 @@
         }
       }
       if (id) {
-        state.enviarHabilitado = true
         dialog.close()
         await openEdit(id)
       } else {
@@ -649,7 +647,6 @@
     }
     const button = event.target.closest('[data-ver]')
     if (button) {
-      state.enviarHabilitado = false
       openEdit(button.dataset.ver).catch((error) => toast(error.message, false))
     }
   })
@@ -700,7 +697,6 @@
       )
       input.value = ''
       document.getElementById('factura-seleccionado').textContent = 'Sin archivos seleccionados'
-      state.enviarHabilitado = true
       await openEdit(id)
     } catch (error) {
       toast(error.message, false)
@@ -760,9 +756,6 @@
   document.getElementById('factura-cancelar').addEventListener('click', () => dialog.close())
   document.getElementById('factura-cerrar-x')?.addEventListener('click', () => dialog.close())
   document.getElementById('factura-editar')?.addEventListener('click', () => {
-    state.enviarHabilitado = false
-    const enviarBtn = document.getElementById('factura-enviar')
-    if (enviarBtn) enviarBtn.hidden = true
     setEditable(true)
     document.getElementById('factura-editar').hidden = true
     document.getElementById('factura-guardar').hidden = false
@@ -776,10 +769,14 @@
       openCreate().catch((error) => toast(error.message, false))
     })
   }
+  let searchTimer
   document.getElementById('facturas-search').addEventListener('input', (event) => {
-    state.search = event.target.value.trim()
-    state.page = 1
-    load().catch((error) => toast(error.message, false))
+    clearTimeout(searchTimer)
+    searchTimer = setTimeout(() => {
+      state.search = event.target.value.trim()
+      state.page = 1
+      load().catch((error) => toast(error.message, false))
+    }, 300)
   })
   document.getElementById('facturas-estado').addEventListener('change', (event) => {
     state.estado = event.target.value

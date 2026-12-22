@@ -14,12 +14,14 @@ import { recepcionesRouter } from '../modules/compras/routes/recepciones.routes.
 import { inventarioRouter } from '../modules/inventario/routes/inventario.routes.js'
 import { centrosRouter } from '../modules/catalogs/routes/centros.routes.js'
 import { Rol } from '../models/roles.js'
+import { MetodoPago } from '../models/metodos_pago.js'
 import { Permiso } from '../models/permisos.js'
 import { RolPermiso } from '../models/rol_permisos.js'
 import { Usuario } from '../models/usuarios.js'
 import { Empresa } from '../models/empresas.js'
 import { UsuarioEmpresa } from '../models/usuario_empresas.js'
 import { CentroCosto } from '../models/centros_costos.js'
+import { PresupuestoCentroCosto } from '../models/presupuestos_centro_costo.js'
 import { Proveedor } from '../models/proveedores.js'
 import { Producto } from '../models/productos.js'
 import { Temporada } from '../models/temporadas.js'
@@ -30,6 +32,8 @@ import { Almacen } from '../models/almacenes.js'
 import { MovimientoInventario } from '../models/movimientos_inventario.js'
 import { InventarioExistencia } from '../models/inventario_existencias.js'
 
+const metodoPagoId = async () =>
+  (await MetodoPago.findOne({ where: { activo: true }, order: [['id', 'ASC']] }))?.id
 const describeDb = process.env.RUN_DB_TESTS === '1' ? describe : describe.skip
 
 const cookiePair = (setCookie, name) => {
@@ -67,6 +71,14 @@ describeDb('inventario entradas desde recepcion', () => {
       empresa_id: empresa.id,
       clave: `IC${suffix % 10000}`,
       nombre: `Inv Centro ${suffix}`
+    })
+    await PresupuestoCentroCosto.create({
+      empresa_id: empresa.id,
+      centro_costo_id: centro.id,
+      anio: 2026,
+      mes: 0,
+      grupo: '',
+      monto_asignado: 10000000
     })
     const unidad = await UnidadMedida.create({
       codigo: `INVU${suffix % 10000000}`,
@@ -107,6 +119,14 @@ describeDb('inventario entradas desde recepcion', () => {
       empresa_id: empresaB.id,
       clave: `ICB${suffix % 10000}`,
       nombre: `Inv Centro B ${suffix}`
+    })
+    await PresupuestoCentroCosto.create({
+      empresa_id: empresaB.id,
+      centro_costo_id: centroB.id,
+      anio: 2026,
+      mes: 0,
+      grupo: '',
+      monto_asignado: 10000000
     })
     const proveedor = await Proveedor.create({ razon_social: `Inv Prov ${suffix}` })
     const [cond] = await CondicionPago.findOrCreate({ where: { nombre: 'Inv Cond Terminos' } })
@@ -269,6 +289,7 @@ describeDb('inventario entradas desde recepcion', () => {
         method: 'POST',
         headers: S,
         body: JSON.stringify({
+          metodo_pago_id: await metodoPagoId(),
           cotizacion_id: cot.id,
           fecha_orden: '2026-12-12',
           conceptos: [{ concepto_cotizacion_id: cot.conceptos[0].id, cantidad }]
@@ -490,14 +511,14 @@ describeDb('inventario entradas desde recepcion', () => {
       })
       expect(Number(ex.cantidad_existente)).toBe(8)
 
-      // ajuste negativo sin fila previa -> 409, no crash ni negativo
+      // ajuste negativo con producto no inventariable -> 400 (validación de producto)
       const ajSinFila = await postAjuste({
         almacen_id: almacen.id,
         producto_id: productoNoControl.id,
         tipo: 'ajuste_negativo',
         cantidad: 1
       })
-      expect(ajSinFila.status).toBe(409)
+      expect(ajSinFila.status).toBe(400)
       expect(
         await InventarioExistencia.findOne({
           where: { almacen_id: almacen.id, producto_id: productoNoControl.id }
@@ -598,7 +619,7 @@ describeDb('inventario entradas desde recepcion', () => {
       expect(movCentroData.length).toBe(1)
       expect(movCentroData[0].centroCosto.clave).toBe(centro.clave)
 
-      // ajuste con centro persiste el centro
+      // ajuste_positivo con centro -> 400 (centro solo en salida/consumo)
       const ajConCentro = await postAjuste({
         almacen_id: almacen.id,
         producto_id: productoControl.id,
@@ -606,8 +627,17 @@ describeDb('inventario entradas desde recepcion', () => {
         centro_costo_id: centro.id,
         cantidad: 1
       })
-      expect(ajConCentro.status).toBe(201)
-      expect((await ajConCentro.json()).data.centro_costo_id).toBe(centro.id)
+      expect(ajConCentro.status).toBe(400)
+
+      // ajuste_positivo sin centro -> 201 con centro nulo
+      const ajPosSinCentro = await postAjuste({
+        almacen_id: almacen.id,
+        producto_id: productoControl.id,
+        tipo: 'ajuste_positivo',
+        cantidad: 1
+      })
+      expect(ajPosSinCentro.status).toBe(201)
+      expect((await ajPosSinCentro.json()).data.centro_costo_id).toBeNull()
 
       // Valuación: promedio ponderado al entrar con costo distinto (7 @5.5 + 2 @8.5 -> 6.1667)
       const ajConCosto = await postAjuste({

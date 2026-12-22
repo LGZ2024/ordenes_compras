@@ -249,6 +249,7 @@ describeDb('precios proveedor HTTP', () => {
         'id',
         'nombre',
         'sku',
+        'unidadMedida',
         'unidad_medida_id'
       ])
 

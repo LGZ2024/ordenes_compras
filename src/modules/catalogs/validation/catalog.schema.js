@@ -113,7 +113,8 @@ export const createProductoSchema = z.object({
   moneda: z
     .string()
     .trim()
-    .regex(/^[A-Z]{3}$/)
+    .transform(aMayusculas)
+    .pipe(z.string().regex(/^[A-Z]{3}$/))
     .optional(),
   controla_inventario: z.boolean().optional(),
   clasificacion: z.enum(['P', 'NP']),
@@ -138,7 +139,8 @@ export const createServicioSchema = z.object({
   moneda: z
     .string()
     .trim()
-    .regex(/^[A-Z]{3}$/)
+    .transform(aMayusculas)
+    .pipe(z.string().regex(/^[A-Z]{3}$/))
     .optional(),
   activo: z.boolean().optional()
 })
@@ -157,6 +159,7 @@ export const createAlmacenSchema = z.object({
 
 export const updateAlmacenSchema = createAlmacenSchema
   .omit({ empresa_id: true })
+  .extend({ empresa_id: z.undefined({ error: 'La empresa no se puede cambiar' }) })
   .partial()
   .refine(requireAtLeastOneKey, { message: 'Debe enviar al menos un campo' })
 
@@ -169,6 +172,7 @@ export const createCentroCostoSchema = z.object({
 
 export const updateCentroCostoSchema = createCentroCostoSchema
   .omit({ empresa_id: true })
+  .extend({ empresa_id: z.undefined({ error: 'La empresa no se puede cambiar' }) })
   .partial()
   .refine(requireAtLeastOneKey, { message: 'Debe enviar al menos un campo' })
 
@@ -216,7 +220,8 @@ const precioBase = {
   moneda: z
     .string()
     .trim()
-    .regex(/^[A-Z]{3}$/)
+    .transform(aMayusculas)
+    .pipe(z.string().regex(/^[A-Z]{3}$/))
     .optional(),
   dias_entrega: z.number().int().min(0).nullable().optional(),
   cantidad_minima: z.number().min(0).nullable().optional()
@@ -245,7 +250,8 @@ export const createProveedorServicioSchema = z.object({
   moneda: z
     .string()
     .trim()
-    .regex(/^[A-Z]{3}$/)
+    .transform(aMayusculas)
+    .pipe(z.string().regex(/^[A-Z]{3}$/))
     .optional(),
   dias_entrega: z.number().int().min(0).nullable().optional()
 })
@@ -257,7 +263,8 @@ export const updateProveedorServicioSchema = z
     moneda: z
       .string()
       .trim()
-      .regex(/^[A-Z]{3}$/)
+      .transform(aMayusculas)
+      .pipe(z.string().regex(/^[A-Z]{3}$/))
       .optional(),
     dias_entrega: z.number().int().min(0).nullable().optional(),
     activo: z.boolean().optional()

@@ -25,6 +25,7 @@
     completa: 'Completa',
     rechazada: 'Rechazada'
   }
+  const ESTADO_TONOS = { parcial: 'teal', completa: 'verde', rechazada: 'rojo' }
 
   const escapeHtml = (value) =>
     String(value ?? '')
@@ -80,7 +81,7 @@
         <td>${escapeHtml(row.orden ? row.orden.folio : '')}</td>
         <td>${escapeHtml(formatDateOnly(row.fecha_recepcion))}</td>
         <td>${escapeHtml(row.recibidoPor ? row.recibidoPor.nombre_completo : `#${row.recibido_por}`)}</td>
-        <td>${escapeHtml(ESTADOS[row.estado] || row.estado)}</td>
+        <td>${window.estadoPill(ESTADOS[row.estado] || row.estado, ESTADO_TONOS[row.estado])}</td>
         <td><button type="button" data-ver="${row.id}">Ver</button></td>
       </tr>`
       )
@@ -141,7 +142,7 @@
         <input type="text" value="${c.cantidad}" disabled>
         <input type="text" value="${c.pendiente}" disabled title="Pendiente">
         <input type="number" data-rc-cantidad min="0" step="${c.unidadMedida?.permite_decimales === false ? '1' : '0.01'}" max="${c.pendiente}" placeholder="Recibida">
-        <input type="number" data-rc-rechazada min="0" step="${c.unidadMedida?.permite_decimales === false ? '1' : '0.01'}" value="0" placeholder="Rechazada">
+        <input type="number" data-rc-rechazada min="0" step="${c.unidadMedida?.permite_decimales === false ? '1' : '0.01'}" max="${c.pendiente}" value="0" placeholder="Rechazada">
       </div>`
       )
       .join('')
@@ -212,6 +213,24 @@
       toast('Captura al menos una cantidad', false)
       return
     }
+    const filasPorConcepto = new Map(
+      [...document.querySelectorAll('#recepcion-conceptos .accion-fila')].map((row) => [
+        Number(row.dataset.rc),
+        row
+      ])
+    )
+    const excedePendiente = conceptos.some((linea) => {
+      const pendiente = Number(filasPorConcepto.get(linea.concepto_orden_id)?.dataset.pendiente)
+      return (
+        Number.isFinite(pendiente) &&
+        Math.round((linea.cantidad_recibida + linea.cantidad_rechazada) * 10000) >
+          Math.round(pendiente * 10000)
+      )
+    })
+    if (excedePendiente) {
+      toast('La cantidad recibida más la rechazada excede la pendiente', false)
+      return
+    }
     try {
       await readJson(
         await window.apiFetch('/api/recepciones', {
@@ -264,16 +283,19 @@
       r.recibidoPor ? r.recibidoPor.nombre_completo : `#${r.recibido_por}`
     )}${campo('Observaciones', r.observaciones || '—')}</div>`
     document.querySelector('#detalle-rc-conceptos tbody').innerHTML = (r.conceptos || [])
-      .map(
-        (c) => `
+      .map((c) => {
+        const enteras = c.conceptoOrden?.unidadMedida?.permite_decimales === false
+        const step = enteras ? '1' : '0.01'
+        const min = '0'
+        return `
       <tr>
         <td>${escapeHtml(c.conceptoOrden ? c.conceptoOrden.descripcion : '')}</td>
         <td>${c.conceptoOrden ? c.conceptoOrden.cantidad : ''}</td>
-        <td><input type="number" data-rc-edit-rec data-linea="${c.concepto_orden_id}" min="0" step="0.01" value="${c.cantidad_recibida}" disabled></td>
-        <td><input type="number" data-rc-edit-rech data-linea="${c.concepto_orden_id}" min="0" step="0.01" value="${c.cantidad_rechazada}" disabled></td>
+        <td><input type="number" data-rc-edit-rec data-linea="${c.concepto_orden_id}" min="${min}" step="${step}" value="${c.cantidad_recibida}" disabled></td>
+        <td><input type="number" data-rc-edit-rech data-linea="${c.concepto_orden_id}" min="${min}" step="${step}" value="${c.cantidad_rechazada}" disabled></td>
         <td>${escapeHtml(c.observaciones || '')}</td>
       </tr>`
-      )
+      })
       .join('')
     document.getElementById('detalle-rc-historial').innerHTML = (r.historial || [])
       .map(
@@ -285,11 +307,13 @@
           }</li>`
       )
       .join('')
-    const editable = Boolean(r.orden && r.orden.estado === 'enviada')
+    const editable = Boolean(r.orden && r.orden.estado === 'enviada') && !r.tiene_movimientos
     document.getElementById('rc-eliminar').style.display = editable ? '' : 'none'
     const editarBtn = document.getElementById('rc-editar')
     const guardarBtn = document.getElementById('rc-guardar')
     editarBtn.style.display = editable ? '' : 'none'
+    editarBtn.disabled = Boolean(r.tiene_movimientos)
+    document.getElementById('rc-eliminar').disabled = Boolean(r.tiene_movimientos)
     guardarBtn.style.display = 'none'
     // botón ausente si el usuario no tiene ordenes:gestionar (gate en EJS)
     const completarBtn = document.getElementById('rc-completar')

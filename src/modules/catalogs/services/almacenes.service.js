@@ -45,7 +45,15 @@ export async function getAlmacen(id, userId) {
   return almacen
 }
 
+const assertEmpresaActiva = async (empresaId) => {
+  const empresa = await Empresa.findByPk(empresaId)
+  if (!empresa) throw new ValidationError('La empresa no existe')
+  if (!empresa.activo) throw new ValidationError('La empresa está inactiva')
+  return empresa
+}
+
 const limpiarDefaultsOtros = async (empresaId, exceptoId, transaction) => {
+  if (transaction) await Empresa.findByPk(empresaId, { transaction, lock: true })
   await Almacen.update(
     { es_default: false },
     { where: { empresa_id: empresaId, id: { [Op.ne]: exceptoId } }, transaction }
@@ -54,11 +62,14 @@ const limpiarDefaultsOtros = async (empresaId, exceptoId, transaction) => {
 
 export async function createAlmacen(data, userId) {
   await assertEmpresaAsignada(data.empresa_id, userId)
+  await assertEmpresaActiva(data.empresa_id)
   if (data.es_default && data.activo === false) {
     throw new ValidationError('Un almacén inactivo no puede ser el default')
   }
   try {
     const almacen = await sequelize.transaction(async (transaction) => {
+      // Lock de empresa PRIMERO (orden global): evita ciclo con update concurrente
+      await Empresa.findByPk(data.empresa_id, { transaction, lock: true })
       const creado = await Almacen.create(data, { transaction })
       if (data.es_default) await limpiarDefaultsOtros(data.empresa_id, creado.id, transaction)
       return creado
@@ -78,12 +89,16 @@ export async function updateAlmacen(id, data, userId) {
   if (data.es_default === true && !activoEfectivo) {
     throw new ValidationError('Un almacén inactivo no puede ser el default')
   }
+  const esDefaultEfectivo = !activoEfectivo ? false : (data.es_default ?? almacen.es_default)
   try {
     await sequelize.transaction(async (transaction) => {
+      // Mismo orden global que create: empresa primero, luego el almacén
+      await Empresa.findByPk(almacen.empresa_id, { transaction, lock: true })
       Object.assign(almacen, data)
+      almacen.es_default = esDefaultEfectivo
       almacen.updated_at = new Date()
       await almacen.save({ transaction })
-      if (data.es_default === true) {
+      if (esDefaultEfectivo === true) {
         await limpiarDefaultsOtros(almacen.empresa_id, almacen.id, transaction)
       }
     })

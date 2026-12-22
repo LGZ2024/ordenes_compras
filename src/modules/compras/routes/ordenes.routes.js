@@ -24,12 +24,6 @@ ordenesRouter.get(
   ordenesController.opcionesSolicitudes
 )
 ordenesRouter.get(
-  '/aprobadores-opciones',
-  requireAnyPermission(['ordenes:gestionar', 'ordenes:aprobar']),
-  ordenesController.aprobadoresOpciones
-)
-
-ordenesRouter.get(
   '/',
   requireAnyPermission(['ordenes:gestionar', 'ordenes:aprobar']),
   ordenesController.list

@@ -62,7 +62,7 @@ process.on('uncaughtException', (error) => {
 process.on('unhandledRejection', (reason, promise) => {
   const errorMessage = `[${new Date().toISOString()}] Promesa rechazada no manejada: ${reason}\n`
   fs.appendFileSync(PLESK_CONFIG.LOG_DIR + '/passenger.log', errorMessage)
-  process.exit(1)
+  console.error(errorMessage)
 })
 
 // Iniciar aplicación

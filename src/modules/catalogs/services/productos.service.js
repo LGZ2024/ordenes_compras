@@ -6,14 +6,20 @@ import { toConflict } from '../../../shared/utils/toConflict.js'
 import { Moneda } from '../../../models/monedas.js'
 import { NotFoundError, ValidationError } from '../../../shared/utils/CustomError.js'
 
-const assertRefsActivas = async (data) => {
-  if (data.unidad_medida_id != null) {
+const assertRefsActivas = async (data, actual = null) => {
+  if (
+    data.unidad_medida_id != null &&
+    (!actual || Number(data.unidad_medida_id) !== Number(actual.unidad_medida_id ?? 0))
+  ) {
     const unidad = await UnidadMedida.findByPk(data.unidad_medida_id)
     if (!unidad || !unidad.activo) {
       throw new ValidationError('La unidad de medida no existe o está inactiva')
     }
   }
-  if (data.moneda) {
+  if (
+    data.moneda &&
+    (!actual || String(data.moneda).toUpperCase() !== String(actual.moneda || '').toUpperCase())
+  ) {
     const moneda = await Moneda.findByPk(data.moneda)
     if (!moneda || !moneda.activo) {
       throw new ValidationError('La moneda no existe o está inactiva')
@@ -68,8 +74,8 @@ export async function createProducto(data, userId) {
 }
 
 export async function updateProducto(id, data, userId) {
-  await assertRefsActivas(data)
   const producto = await getProducto(id, userId)
+  await assertRefsActivas(data, producto)
   Object.assign(producto, data)
   producto.updated_at = new Date()
   try {

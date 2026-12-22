@@ -72,7 +72,7 @@ describe('catalogs views (global)', () => {
       expect(js).toContain('empresa_id')
     }
     expect(read('public/js/productos.js')).toContain('/api/unidades-medida/opciones')
-    expect(read('public/js/productos.js')).toContain('/api/monedas/opciones')
+    expect(read('public/js/productos.js')).not.toContain('/api/monedas/opciones')
     expect(read('src/views/app/almacenes.ejs')).toContain('id="almacen-default"')
     expect(read('public/js/almacenes.js')).toContain('es_default')
   })

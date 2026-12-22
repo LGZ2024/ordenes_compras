@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { idSchema } from '../../users/validation/common.schema.js'
+import { fechaIsoSchema } from '../../../shared/validation/date.schema.js'
 
 export const createSolicitudInventarioSchema = z.object({
   empresa_id: idSchema,
@@ -7,6 +8,7 @@ export const createSolicitudInventarioSchema = z.object({
   almacen_origen_id: idSchema,
   almacen_destino_id: idSchema.nullable().optional(),
   centro_costo_id: idSchema.nullable().optional(),
+  fecha_solicitud: fechaIsoSchema.optional(),
   comentario: z.string().trim().max(1000).nullable().optional(),
   detalles: z
     .array(

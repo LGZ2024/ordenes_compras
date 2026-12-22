@@ -1,4 +1,4 @@
-import { Op } from 'sequelize'
+import { Op, Transaction } from 'sequelize'
 import sequelize from '../../../db/db.js'
 import { FacturaProveedor } from '../../../models/facturas_proveedor.js'
 import { ConceptoFactura } from '../../../models/conceptos_factura.js'
@@ -23,7 +23,11 @@ import {
 } from '../../../shared/utils/CustomError.js'
 import { toConflict } from '../../../shared/utils/toConflict.js'
 import { calcularLinea, calcularTotales, round2, round4 } from './facturas.calc.js'
-import { registrarMovimiento, registrarConversionRealPool } from './presupuestos.service.js'
+import {
+  assertPresupuestoConfigurado,
+  registrarMovimiento,
+  registrarConversionRealPool
+} from './presupuestos.service.js'
 import { AplicacionPago } from '../../../models/aplicaciones_pago.js'
 import { FacturaDocumento } from '../../../models/factura_documentos.js'
 import { Pago } from '../../../models/pagos.js'
@@ -38,7 +42,9 @@ import { assertCantidadPorUnidad } from '../../../shared/utils/cantidadPorUnidad
 const assertRegimenExiste = async (regimenId) => {
   if (regimenId == null) return
   const regimen = await RegimenFiscal.findByPk(regimenId)
-  if (!regimen) throw new ValidationError('El régimen fiscal no existe')
+  if (!regimen || !regimen.activo) {
+    throw new ValidationError('El régimen fiscal no existe o está inactivo')
+  }
 }
 
 const assertCondicionActivaSiExiste = async (condicionPagoId) => {
@@ -132,16 +138,17 @@ const documentosInclude = [
   }
 ]
 
-// Pagado/saldo derivados de aplicaciones a pagos no cancelados (centavos enteros)
+// Pagado/saldo derivados de aplicaciones a pagos no cancelados (4 decimales, como el total)
 const conSaldo = (facturaJson) => {
-  const aplicadoC = (facturaJson.aplicacionesPago || [])
-    .filter((a) => a.pago && a.pago.estado !== 'cancelado')
-    .reduce((acc, a) => acc + Math.round(Number(a.monto_aplicado) * 100), 0)
-  const aplicado = aplicadoC / 100
+  const aplicado = round4(
+    (facturaJson.aplicacionesPago || [])
+      .filter((a) => a.pago && a.pago.estado !== 'cancelado')
+      .reduce((acc, a) => acc + Number(a.monto_aplicado), 0)
+  )
   return {
     ...facturaJson,
     aplicado,
-    saldo: Math.round((Number(facturaJson.total) - aplicado) * 100) / 100
+    saldo: round4(Number(facturaJson.total) - aplicado)
   }
 }
 
@@ -238,12 +245,54 @@ const crearLineasCalculadas = async (orden, lineas, transaction) => {
 
 const persistirLineas = async (facturaId, lineas, transaction) => {
   const now = new Date()
+  // tipo_factor autoritativo desde los impuestos de la OC (por id); el detalle
+  // calculado también lo trae, se usa como respaldo si no hay match en OC.
+  const impuestoIds = [
+    ...new Set(
+      lineas.flatMap((linea) =>
+        (linea.impuestosDetalle || []).map((i) => i.concepto_orden_impuesto_id).filter(Boolean)
+      )
+    )
+  ]
+  const factorPorImpuestoId = new Map()
+  if (impuestoIds.length) {
+    const impuestosOC = await ConceptoOrdenImpuesto.findAll({
+      where: { id: impuestoIds },
+      attributes: ['id', 'tipo_factor'],
+      transaction
+    })
+    for (const impuestoOC of impuestosOC) {
+      factorPorImpuestoId.set(impuestoOC.id, impuestoOC.tipo_factor)
+    }
+  }
   for (const linea of lineas) {
+    // Dedupe por (codigo, naturaleza) = (tipo_impuesto, naturaleza) del detalle:
+    // el unique de la tabla es (concepto_factura_id, tipo_impuesto, naturaleza).
+    const detalleUnico = new Map()
+    for (const impuesto of linea.impuestosDetalle || []) {
+      const clave = `${impuesto.tipo_impuesto}|${impuesto.naturaleza ?? 'traslado'}`
+      const previo = detalleUnico.get(clave)
+      if (previo) {
+        previo.importe = round4(Number(previo.importe) + Number(impuesto.importe))
+      } else {
+        detalleUnico.set(clave, {
+          ...impuesto,
+          tipo_factor:
+            factorPorImpuestoId.get(impuesto.concepto_orden_impuesto_id) ??
+            impuesto.tipo_factor ??
+            (impuesto.exento ? 'exento' : 'tasa')
+        })
+      }
+    }
+    const detalle = [...detalleUnico.values()]
     const concepto = await ConceptoFactura.create(
       {
         factura_id: facturaId,
         concepto_orden_id: linea.concepto_orden_id,
-        concepto_orden_impuesto_id: linea.impuestosDetalle[0]?.concepto_orden_impuesto_id ?? null,
+        // FK legacy de un solo impuesto: solo se fija si el grupo deduplicado es único;
+        // con varios impuestos no se atribuye al primero (sería engañoso).
+        concepto_orden_impuesto_id:
+          detalle.length === 1 ? (detalle[0].concepto_orden_impuesto_id ?? null) : null,
         cantidad: linea.cantidad,
         precio_unitario: linea.precio_unitario,
         impuestos: linea.traslado,
@@ -257,9 +306,9 @@ const persistirLineas = async (facturaId, lineas, transaction) => {
       },
       { transaction }
     )
-    if (linea.impuestosDetalle.length) {
+    if (detalle.length) {
       await ConceptoFacturaImpuesto.bulkCreate(
-        linea.impuestosDetalle.map((impuesto) => ({
+        detalle.map((impuesto) => ({
           ...impuesto,
           concepto_factura_id: concepto.id,
           created_at: now,
@@ -429,16 +478,37 @@ export async function listFacturas(query, userId) {
     ]
   }
 
-  const { rows, count } = await FacturaProveedor.findAndCountAll({
+  // Paginar IDs primero (sin joins a conceptos/aplicaciones que multiplican filas):
+  // el limit/offset de findAndCountAll con subQuery:false recortaba filas del JOIN.
+  // El join a proveedor solo hace falta para buscar por razón social.
+  const includeBusqueda = query.search
+    ? [{ model: Proveedor, as: 'proveedor', attributes: ['id'] }]
+    : []
+  const count = await FacturaProveedor.count({
     where,
-    include: facturaInclude,
+    include: includeBusqueda,
+    distinct: true
+  })
+  const paginaIds = await FacturaProveedor.findAll({
+    where,
+    attributes: ['id'],
+    include: includeBusqueda,
     order,
     limit,
     offset,
-    distinct: true,
-    subQuery: false
+    distinct: true
   })
-  return { rows: rows.map((r) => conSaldo(r.toJSON())), count, page, limit }
+  const ids = paginaIds.map((r) => r.id)
+  const rows = ids.length
+    ? await FacturaProveedor.findAll({
+        where: { id: { [Op.in]: ids } },
+        include: facturaInclude,
+        order
+      })
+    : []
+  const porId = new Map(rows.map((r) => [r.id, r]))
+  const ordenadas = ids.map((id) => porId.get(id)).filter(Boolean)
+  return { rows: ordenadas.map((r) => conSaldo(r.toJSON())), count, page, limit }
 }
 
 const comprometidoPorConceptoOrden = async (conceptoIds, transaction) => {
@@ -624,8 +694,6 @@ export async function createFactura(data, userId) {
       await getUserEmpresa(orden.solicitud.empresa_id, userId)
       validarFacturaContraOrden(data, orden)
       await assertCondicionActivaSiExiste(data.condicion_pago_id)
-      await assertRegimenExiste(data.regimen_fiscal_emisor_id)
-      await assertRegimenExiste(data.regimen_fiscal_receptor_id)
 
       const lineas = await crearLineasCalculadas(orden, data.conceptos || [], transaction)
       const totales = calcularTotales(lineas)
@@ -639,15 +707,24 @@ export async function createFactura(data, userId) {
           transaction
         })
       ])
+      // null explícito se respeta; undefined cae al régimen de proveedor/empresa.
+      const regimenEmisorId =
+        data.regimen_fiscal_emisor_id !== undefined
+          ? data.regimen_fiscal_emisor_id
+          : (proveedorFiscal?.regimen_fiscal_id ?? null)
+      const regimenReceptorId =
+        data.regimen_fiscal_receptor_id !== undefined
+          ? data.regimen_fiscal_receptor_id
+          : (empresaFiscal?.regimen_fiscal_id ?? null)
+      await assertRegimenExiste(regimenEmisorId)
+      await assertRegimenExiste(regimenReceptorId)
 
       const factura = await FacturaProveedor.create(
         {
           empresa_id: orden.solicitud.empresa_id,
           proveedor_id: orden.proveedor_id,
-          regimen_fiscal_emisor_id:
-            data.regimen_fiscal_emisor_id ?? proveedorFiscal?.regimen_fiscal_id ?? null,
-          regimen_fiscal_receptor_id:
-            data.regimen_fiscal_receptor_id ?? empresaFiscal?.regimen_fiscal_id ?? null,
+          regimen_fiscal_emisor_id: regimenEmisorId,
+          regimen_fiscal_receptor_id: regimenReceptorId,
           orden_compra_id: orden.id,
           condicion_pago_id: data.condicion_pago_id ?? null,
           serie: data.serie,
@@ -683,18 +760,31 @@ export async function createFactura(data, userId) {
 export async function updateFactura(id, data, userId) {
   try {
     await sequelize.transaction(async (transaction) => {
+      const inicial = await FacturaProveedor.findByPk(id, {
+        attributes: ['id', 'orden_compra_id'],
+        transaction
+      })
+      if (!inicial) throw new NotFoundError('Factura no encontrada', { id })
+      if (!inicial.orden_compra_id) {
+        throw new ValidationError('La factura no tiene orden de compra')
+      }
+      // Lock de la orden primero (mismo orden que approve/send): evita deadlock cruzado.
+      const orden = await cargarOrdenConSolicitud(inicial.orden_compra_id, transaction)
+      await getUserEmpresa(orden.solicitud.empresa_id, userId)
+
       const factura = await FacturaProveedor.findByPk(id, {
         transaction,
         lock: transaction.LOCK.UPDATE
       })
       if (!factura) throw new NotFoundError('Factura no encontrada', { id })
+      if (Number(factura.orden_compra_id) !== Number(orden.id)) {
+        throw new ValidationError('La factura no pertenece a la orden indicada')
+      }
       await getUserEmpresa(factura.empresa_id, userId)
 
       if (!['borrador', 'rechazada'].includes(factura.estado)) {
         throw new ConflictError('Solo se pueden editar facturas en borrador o rechazada')
       }
-      const orden = await cargarOrdenConSolicitud(factura.orden_compra_id, transaction)
-      await getUserEmpresa(orden.solicitud.empresa_id, userId)
       if (!['generada', 'enviada', 'completada'].includes(orden.estado)) {
         throw new ConflictError('Solo se pueden facturar ordenes generadas, enviadas o completadas')
       }
@@ -705,8 +795,16 @@ export async function updateFactura(id, data, userId) {
       if (data.condicion_pago_id !== undefined) {
         await assertCondicionActivaSiExiste(data.condicion_pago_id)
       }
-      await assertRegimenExiste(data.regimen_fiscal_emisor_id)
-      await assertRegimenExiste(data.regimen_fiscal_receptor_id)
+      const regimenEmisorFinal =
+        data.regimen_fiscal_emisor_id !== undefined
+          ? data.regimen_fiscal_emisor_id
+          : factura.regimen_fiscal_emisor_id
+      const regimenReceptorFinal =
+        data.regimen_fiscal_receptor_id !== undefined
+          ? data.regimen_fiscal_receptor_id
+          : factura.regimen_fiscal_receptor_id
+      await assertRegimenExiste(regimenEmisorFinal)
+      await assertRegimenExiste(regimenReceptorFinal)
       const fechaEmision = data.fecha_emision ?? factura.fecha_emision
       const fechaVencimiento = data.fecha_vencimiento ?? factura.fecha_vencimiento
       if (fechaVencimiento < fechaEmision) {
@@ -766,39 +864,33 @@ export async function updateFactura(id, data, userId) {
   }
 }
 
-const findPresupuestoDestino = async (solicitud, centroCostoId, transaction) => {
+// Pool destino FIFO (misma semántica que presupuestos.filasPool): filas del periodo
+// exacto en orden de id; si no hay ninguna, las anuales (mes=0). Nunca mezcla periodos.
+const findPresupuestosDestino = async (solicitud, centroCostoId, transaction) => {
   const fecha = solicitud.fecha_requerida || solicitud.fecha_solicitud
   const anio = Number(String(fecha).slice(0, 4))
   const mes = Number(String(fecha).slice(5, 7))
-  const mensual = await PresupuestoCentroCosto.findOne({
-    where: {
-      empresa_id: solicitud.empresa_id,
-      centro_costo_id: centroCostoId,
-      anio,
-      mes,
-      activo: true
-    },
-    order: [
-      ['monto_asignado', 'DESC'],
-      ['id', 'ASC']
-    ],
-    transaction
+  const base = {
+    empresa_id: solicitud.empresa_id,
+    centro_costo_id: centroCostoId,
+    anio,
+    activo: true
+  }
+  let filas = await PresupuestoCentroCosto.findAll({
+    where: { ...base, mes },
+    order: [['id', 'ASC']],
+    transaction,
+    lock: transaction.LOCK.UPDATE
   })
-  if (mensual) return mensual
-  return PresupuestoCentroCosto.findOne({
-    where: {
-      empresa_id: solicitud.empresa_id,
-      centro_costo_id: centroCostoId,
-      anio,
-      mes: 0,
-      activo: true
-    },
-    order: [
-      ['monto_asignado', 'DESC'],
-      ['id', 'ASC']
-    ],
-    transaction
-  })
+  if (!filas.length && mes !== 0) {
+    filas = await PresupuestoCentroCosto.findAll({
+      where: { ...base, mes: 0 },
+      order: [['id', 'ASC']],
+      transaction,
+      lock: transaction.LOCK.UPDATE
+    })
+  }
+  return filas
 }
 
 const aplicarCostoReal = async (factura, orden, userId, transaction) => {
@@ -828,9 +920,15 @@ const aplicarCostoReal = async (factura, orden, userId, transaction) => {
       where: { concepto_solicitud_id: conceptoCotizacion.concepto_solicitud_id },
       transaction
     })
-    if (!distribuciones.length) continue
-
     const baseMonto = round4(Number(concepto.importe))
+    if (!distribuciones.length) {
+      if (baseMonto > 0) {
+        throw new ValidationError(
+          'El concepto de la factura no tiene distribución por centro de costo'
+        )
+      }
+      continue
+    }
     for (const distribucion of distribuciones) {
       const monto = round2(
         baseMonto * Number(orden.tipo_cambio_mxn) * (Number(distribucion.porcentaje) / 100)
@@ -849,6 +947,10 @@ const aplicarCostoReal = async (factura, orden, userId, transaction) => {
   for (const [centroCostoId, monto] of totales) {
     const redondeado = round2(monto)
     if (redondeado <= 0) continue
+    await assertPresupuestoConfigurado(
+      { empresaId: orden.solicitud.empresa_id, centroCostoId, anio, mes },
+      transaction
+    )
     const comentario = `Factura ${factura.serie}-${factura.folio} (${factura.id})`
     const aplicados = await registrarConversionRealPool(
       {
@@ -868,24 +970,47 @@ const aplicarCostoReal = async (factura, orden, userId, transaction) => {
       : 0
     const restante = round2(redondeado - convertido)
     if (restante > 0) {
-      const destino = await findPresupuestoDestino(orden.solicitud, centroCostoId, transaction)
-      if (!destino) {
-        if (aplicados === null) continue
-        throw new ValidationError('El monto real excede el compromiso y el presupuesto disponible')
+      // Sin vivo (aplicados null/vacío) ni destino en el pool: no aprobar en silencio
+      // ni inflar costoReal; la aprobación debe tronar.
+      const destinos = await findPresupuestosDestino(orden.solicitud, centroCostoId, transaction)
+      if (!destinos.length) {
+        throw new ValidationError(
+          `El centro de costo #${centroCostoId} no tiene presupuesto del periodo para aplicar el monto real ${redondeado}`
+        )
       }
-      await registrarMovimiento(
-        {
-          presupuesto_id: destino.id,
-          tipo: 'comprometido_a_real',
-          orden_compra_id: orden.id,
-          entidad: 'orden',
-          entidad_id: orden.id,
-          monto: restante,
-          usuario_id: userId,
-          comentario
-        },
-        transaction
-      )
+      let restantePorAplicar = restante
+      for (const destino of destinos) {
+        if (restantePorAplicar <= 0) break
+        // Capacidad comprometido_a_real de la fila: comprometido + disponible
+        // (= asignado - reservado - real), porcionada FIFO entre las filas del pool.
+        const capacidad = round2(
+          Number(destino.monto_asignado) -
+            Number(destino.monto_reservado) -
+            Number(destino.monto_real)
+        )
+        if (capacidad <= 0) continue
+        const porcion = round2(Math.min(capacidad, restantePorAplicar))
+        if (porcion <= 0) continue
+        await registrarMovimiento(
+          {
+            presupuesto_id: destino.id,
+            tipo: 'comprometido_a_real',
+            orden_compra_id: orden.id,
+            entidad: 'orden',
+            entidad_id: orden.id,
+            monto: porcion,
+            usuario_id: userId,
+            comentario
+          },
+          transaction
+        )
+        restantePorAplicar = round2(restantePorAplicar - porcion)
+      }
+      if (restantePorAplicar > 0) {
+        throw new ValidationError(
+          `El centro de costo #${centroCostoId} se pasa de su presupuesto: faltan ${restantePorAplicar} del monto real ${redondeado}`
+        )
+      }
     }
     costoReal = round2(costoReal + redondeado)
   }
@@ -966,67 +1091,80 @@ const assertPuedeDecidir = (factura, userId, puedeAprobarPermiso, accion) => {
 }
 
 export async function approveFactura(id, userId, puedeAprobarPermiso = false) {
-  const costoReal = await sequelize.transaction(async (transaction) => {
-    const inicial = await FacturaProveedor.findByPk(id, {
-      attributes: ['id', 'orden_compra_id'],
-      transaction
-    })
-    if (!inicial) throw new NotFoundError('Factura no encontrada', { id })
-    if (!inicial.orden_compra_id) {
-      throw new ValidationError('La factura no tiene orden de compra')
-    }
+  const costoReal = await sequelize.transaction(
+    { isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED },
+    async (transaction) => {
+      const inicial = await FacturaProveedor.findByPk(id, {
+        attributes: ['id', 'orden_compra_id'],
+        transaction
+      })
+      if (!inicial) throw new NotFoundError('Factura no encontrada', { id })
+      if (!inicial.orden_compra_id) {
+        throw new ValidationError('La factura no tiene orden de compra')
+      }
 
-    const orden = await cargarOrdenConSolicitud(inicial.orden_compra_id, transaction, true)
-    await getUserEmpresa(orden.solicitud.empresa_id, userId)
+      const orden = await cargarOrdenConSolicitud(inicial.orden_compra_id, transaction, true)
+      await getUserEmpresa(orden.solicitud.empresa_id, userId)
 
-    const factura = await FacturaProveedor.findByPk(id, {
-      transaction,
-      lock: transaction.LOCK.UPDATE
-    })
-    if (!factura) throw new NotFoundError('Factura no encontrada', { id })
-    if (Number(factura.orden_compra_id) !== Number(orden.id)) {
-      throw new ValidationError('La factura no pertenece a la orden indicada')
-    }
-    if (factura.estado !== 'pendiente_revision') {
-      throw new ConflictError('Solo se pueden aprobar facturas pendientes de revision')
-    }
-    assertPuedeDecidir(factura, userId, puedeAprobarPermiso, 'aprobar')
-    if (!['generada', 'enviada', 'completada'].includes(orden.estado)) {
-      throw new ConflictError(
-        'Solo se pueden aprobar facturas de ordenes generadas, enviadas o completadas'
+      const factura = await FacturaProveedor.findByPk(id, {
+        transaction,
+        lock: transaction.LOCK.UPDATE
+      })
+      if (!factura) throw new NotFoundError('Factura no encontrada', { id })
+      if (Number(factura.orden_compra_id) !== Number(orden.id)) {
+        throw new ValidationError('La factura no pertenece a la orden indicada')
+      }
+      if (factura.estado !== 'pendiente_revision') {
+        throw new ConflictError('Solo se pueden aprobar facturas pendientes de revision')
+      }
+      assertPuedeDecidir(factura, userId, puedeAprobarPermiso, 'aprobar')
+      if (!['generada', 'enviada', 'completada'].includes(orden.estado)) {
+        throw new ConflictError(
+          'Solo se pueden aprobar facturas de ordenes generadas, enviadas o completadas'
+        )
+      }
+      if (orden.facturacion_cerrada_en) {
+        throw new ConflictError('La facturacion de la orden ya fue cerrada')
+      }
+
+      await validarCantidadesAprobacion(factura, orden, transaction)
+      const costo = await aplicarCostoReal(factura, orden, userId, transaction)
+
+      await factura.update(
+        {
+          estado: 'aprobada',
+          revisado_por: userId,
+          fecha_revision: new Date(),
+          updated_at: new Date()
+        },
+        { transaction }
       )
+      await escribirHistorialFactura(
+        factura.id,
+        'pendiente_revision',
+        'aprobada',
+        userId,
+        'Factura aprobada',
+        transaction
+      )
+      return costo
     }
-    if (orden.facturacion_cerrada_en) {
-      throw new ConflictError('La facturacion de la orden ya fue cerrada')
-    }
-
-    await validarCantidadesAprobacion(factura, orden, transaction)
-    const costo = await aplicarCostoReal(factura, orden, userId, transaction)
-
-    await factura.update(
-      {
-        estado: 'aprobada',
-        revisado_por: userId,
-        fecha_revision: new Date(),
-        updated_at: new Date()
-      },
-      { transaction }
-    )
-    await escribirHistorialFactura(
-      factura.id,
-      'pendiente_revision',
-      'aprobada',
-      userId,
-      'Factura aprobada',
-      transaction
-    )
-    return costo
-  })
+  )
   return { ...(await getFactura(id, userId)), costo_real: costoReal }
 }
 
 export async function rejectFactura(id, userId, motivo, puedeAprobarPermiso = false) {
   await sequelize.transaction(async (transaction) => {
+    const inicial = await FacturaProveedor.findByPk(id, {
+      attributes: ['id', 'orden_compra_id'],
+      transaction
+    })
+    if (!inicial) throw new NotFoundError('Factura no encontrada', { id })
+    // Lock de la orden primero (mismo orden que approve/send) cuando la factura tiene orden.
+    if (inicial.orden_compra_id) {
+      const orden = await cargarOrdenConSolicitud(inicial.orden_compra_id, transaction, true)
+      await getUserEmpresa(orden.solicitud.empresa_id, userId)
+    }
     const factura = await FacturaProveedor.findByPk(id, {
       transaction,
       lock: transaction.LOCK.UPDATE
@@ -1061,6 +1199,16 @@ export async function rejectFactura(id, userId, motivo, puedeAprobarPermiso = fa
 
 export async function cancelFactura(id, userId, motivo) {
   await sequelize.transaction(async (transaction) => {
+    const inicial = await FacturaProveedor.findByPk(id, {
+      attributes: ['id', 'orden_compra_id'],
+      transaction
+    })
+    if (!inicial) throw new NotFoundError('Factura no encontrada', { id })
+    // Lock de la orden primero (mismo orden que approve/send) cuando la factura tiene orden.
+    if (inicial.orden_compra_id) {
+      const orden = await cargarOrdenConSolicitud(inicial.orden_compra_id, transaction, true)
+      await getUserEmpresa(orden.solicitud.empresa_id, userId)
+    }
     const factura = await FacturaProveedor.findByPk(id, {
       transaction,
       lock: transaction.LOCK.UPDATE
@@ -1110,7 +1258,7 @@ export async function cerrarFacturacionOrden(ordenId, userId) {
     const abiertas = await FacturaProveedor.count({
       where: {
         orden_compra_id: orden.id,
-        estado: { [Op.in]: ['borrador', 'pendiente_revision'] }
+        estado: { [Op.in]: ['borrador', 'pendiente_revision', 'rechazada'] }
       },
       transaction
     })
@@ -1163,112 +1311,123 @@ export async function cerrarFacturacionOrden(ordenId, userId) {
 }
 
 export async function sendFactura(id, userId) {
-  await sequelize.transaction(async (transaction) => {
-    const inicial = await FacturaProveedor.findByPk(id, {
-      attributes: ['id', 'orden_compra_id'],
-      transaction
-    })
-    if (!inicial) throw new NotFoundError('Factura no encontrada', { id })
-    if (!inicial.orden_compra_id) throw new ValidationError('La factura no tiene orden de compra')
-    // Lock de la orden primero (mismo orden que approveFactura): serializa envíos concurrentes
-    const orden = await cargarOrdenConSolicitud(inicial.orden_compra_id, transaction, true)
-    await getUserEmpresa(orden.solicitud.empresa_id, userId)
-    const factura = await FacturaProveedor.findByPk(id, {
-      transaction,
-      lock: transaction.LOCK.UPDATE
-    })
-    if (!factura) throw new NotFoundError('Factura no encontrada', { id })
-    if (Number(factura.orden_compra_id) !== Number(orden.id)) {
-      throw new ValidationError('La factura no pertenece a la orden indicada')
-    }
-    if (factura.estado !== 'borrador') {
-      throw new ConflictError('Solo se pueden enviar facturas en borrador')
-    }
-    if (Number(factura.total) <= 0) {
-      throw new ValidationError('La factura debe tener total > 0')
-    }
+  await sequelize.transaction(
+    { isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED },
+    async (transaction) => {
+      const inicial = await FacturaProveedor.findByPk(id, {
+        attributes: ['id', 'orden_compra_id'],
+        transaction
+      })
+      if (!inicial) throw new NotFoundError('Factura no encontrada', { id })
+      if (!inicial.orden_compra_id) throw new ValidationError('La factura no tiene orden de compra')
+      // Lock de la orden primero (mismo orden que approveFactura): serializa envíos concurrentes
+      const orden = await cargarOrdenConSolicitud(inicial.orden_compra_id, transaction, true)
+      await getUserEmpresa(orden.solicitud.empresa_id, userId)
+      const factura = await FacturaProveedor.findByPk(id, {
+        transaction,
+        lock: transaction.LOCK.UPDATE
+      })
+      if (!factura) throw new NotFoundError('Factura no encontrada', { id })
+      if (Number(factura.orden_compra_id) !== Number(orden.id)) {
+        throw new ValidationError('La factura no pertenece a la orden indicada')
+      }
+      if (factura.estado !== 'borrador') {
+        throw new ConflictError('Solo se pueden enviar facturas en borrador')
+      }
+      if (Number(factura.total) <= 0) {
+        throw new ValidationError('La factura debe tener total > 0')
+      }
 
-    const conceptos = await ConceptoFactura.findAll({
-      where: { factura_id: factura.id },
-      transaction
-    })
-    if (conceptos.length === 0) {
-      throw new ValidationError('La factura debe tener al menos un concepto')
-    }
+      const conceptos = await ConceptoFactura.findAll({
+        where: { factura_id: factura.id },
+        transaction
+      })
+      if (conceptos.length === 0) {
+        throw new ValidationError('La factura debe tener al menos un concepto')
+      }
 
-    if (orden.facturacion_cerrada_en) {
-      throw new ConflictError('La facturacion de la orden ya fue cerrada')
-    }
+      if (!['generada', 'enviada', 'completada'].includes(orden.estado)) {
+        throw new ConflictError(
+          'Solo se pueden enviar facturas de ordenes generadas, enviadas o completadas'
+        )
+      }
+      if (orden.facturacion_cerrada_en) {
+        throw new ConflictError('La facturacion de la orden ya fue cerrada')
+      }
 
-    const [recibidos] = await sequelize.query(
-      `SELECT cr.concepto_orden_id, COALESCE(SUM(cr.cantidad_recibida), 0) AS recibido
+      const [recibidos] = await sequelize.query(
+        `SELECT cr.concepto_orden_id, COALESCE(SUM(cr.cantidad_recibida), 0) AS recibido
        FROM conceptos_recepcion cr
        JOIN recepciones r ON r.id = cr.recepcion_id
        WHERE r.orden_compra_id = :ordenId
          AND r.estado <> 'rechazada'
          AND r.deleted_at IS NULL
        GROUP BY cr.concepto_orden_id`,
-      { replacements: { ordenId: orden.id }, transaction }
-    )
-    const recibidoPorConcepto = new Map(
-      recibidos.map((row) => [Number(row.concepto_orden_id), Number(row.recibido)])
-    )
-    const [comprometidos] = await sequelize.query(
-      `SELECT cf.concepto_orden_id, COALESCE(SUM(cf.cantidad), 0) AS cantidad
+        { replacements: { ordenId: orden.id }, transaction }
+      )
+      const recibidoPorConcepto = new Map(
+        recibidos.map((row) => [Number(row.concepto_orden_id), Number(row.recibido)])
+      )
+      const [comprometidos] = await sequelize.query(
+        `SELECT cf.concepto_orden_id, COALESCE(SUM(cf.cantidad), 0) AS cantidad
        FROM conceptos_factura cf
        JOIN facturas_proveedor f ON f.id = cf.factura_id
        WHERE f.orden_compra_id = :ordenId
          AND f.estado IN ('aprobada', 'pendiente_revision')
          AND f.id <> :facturaId
        GROUP BY cf.concepto_orden_id`,
-      { replacements: { ordenId: orden.id, facturaId: factura.id }, transaction }
-    )
-    const comprometidoPorConcepto = new Map(
-      comprometidos.map((row) => [Number(row.concepto_orden_id), Number(row.cantidad)])
-    )
-    const conceptosOrden = await ConceptoOrdenCompra.findAll({
-      where: { orden_compra_id: orden.id },
-      attributes: ['id', 'cantidad', 'descripcion'],
-      transaction
-    })
-    const ordenadoPorConcepto = new Map(
-      conceptosOrden.map((concepto) => [concepto.id, Number(concepto.cantidad)])
-    )
-    const descripcionPorConcepto = new Map(
-      conceptosOrden.map((concepto) => [concepto.id, concepto.descripcion])
-    )
-    for (const concepto of conceptos) {
-      const cantidad = Number(concepto.cantidad)
-      const recibido = recibidoPorConcepto.get(concepto.concepto_orden_id) || 0
-      const ordenado = ordenadoPorConcepto.get(concepto.concepto_orden_id) || 0
-      const descripcion = descripcionPorConcepto.get(concepto.concepto_orden_id) || 'concepto'
-      if (cantidad > recibido) {
-        throw new ValidationError(
-          `La cantidad facturada (${cantidad}) excede la cantidad recibida (${recibido}) en "${descripcion}". Se recibió menos de lo ordenado (${ordenado}); ajusta la cantidad en Editar antes de enviar.`
-        )
+        { replacements: { ordenId: orden.id, facturaId: factura.id }, transaction }
+      )
+      const comprometidoPorConcepto = new Map(
+        comprometidos.map((row) => [Number(row.concepto_orden_id), Number(row.cantidad)])
+      )
+      const conceptosOrden = await ConceptoOrdenCompra.findAll({
+        where: { orden_compra_id: orden.id },
+        attributes: ['id', 'cantidad', 'descripcion'],
+        transaction
+      })
+      const ordenadoPorConcepto = new Map(
+        conceptosOrden.map((concepto) => [concepto.id, Number(concepto.cantidad)])
+      )
+      const descripcionPorConcepto = new Map(
+        conceptosOrden.map((concepto) => [concepto.id, concepto.descripcion])
+      )
+      for (const concepto of conceptos) {
+        const cantidad = Number(concepto.cantidad)
+        const recibido = recibidoPorConcepto.get(concepto.concepto_orden_id) || 0
+        const ordenado = ordenadoPorConcepto.get(concepto.concepto_orden_id) || 0
+        const descripcion = descripcionPorConcepto.get(concepto.concepto_orden_id) || 'concepto'
+        if (cantidad > recibido) {
+          throw new ValidationError(
+            `La cantidad facturada (${cantidad}) excede la cantidad recibida (${recibido}) en "${descripcion}". Se recibió menos de lo ordenado (${ordenado}); ajusta la cantidad en Editar antes de enviar.`
+          )
+        }
+        if (cantidad > ordenado) {
+          throw new ValidationError(
+            `La cantidad facturada (${cantidad}) excede la cantidad ordenada (${ordenado}) en "${descripcion}".`
+          )
+        }
+        const comprometido = comprometidoPorConcepto.get(concepto.concepto_orden_id) || 0
+        if (round4(comprometido + cantidad) > round4(recibido)) {
+          throw new ValidationError(
+            `La cantidad facturada acumulada (${round4(comprometido + cantidad)}) excede la cantidad recibida (${recibido}) en "${descripcion}". Se recibió menos de lo ordenado (${ordenado}); ajusta la cantidad en Editar antes de enviar.`
+          )
+        }
       }
-      if (cantidad > ordenado) {
-        throw new ValidationError(
-          `La cantidad facturada (${cantidad}) excede la cantidad ordenada (${ordenado}) en "${descripcion}".`
-        )
-      }
-      const comprometido = comprometidoPorConcepto.get(concepto.concepto_orden_id) || 0
-      if (round4(comprometido + cantidad) > round4(recibido)) {
-        throw new ValidationError(
-          `La cantidad facturada acumulada (${round4(comprometido + cantidad)}) excede la cantidad recibida (${recibido}) en "${descripcion}". Se recibió menos de lo ordenado (${ordenado}); ajusta la cantidad en Editar antes de enviar.`
-        )
-      }
-    }
 
-    await factura.update({ estado: 'pendiente_revision', updated_at: new Date() }, { transaction })
-    await escribirHistorialFactura(
-      factura.id,
-      'borrador',
-      'pendiente_revision',
-      userId,
-      'Factura enviada a revision',
-      transaction
-    )
-  })
+      await factura.update(
+        { estado: 'pendiente_revision', updated_at: new Date() },
+        { transaction }
+      )
+      await escribirHistorialFactura(
+        factura.id,
+        'borrador',
+        'pendiente_revision',
+        userId,
+        'Factura enviada a revision',
+        transaction
+      )
+    }
+  )
   return getFactura(id, userId)
 }

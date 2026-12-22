@@ -14,6 +14,7 @@ import { ordenesRouter } from '../modules/compras/routes/ordenes.routes.js'
 import { recepcionesRouter } from '../modules/compras/routes/recepciones.routes.js'
 import { createRecepcion } from '../modules/compras/services/recepciones.service.js'
 import { Recepcion } from '../models/recepciones.js'
+import { MetodoPago } from '../models/metodos_pago.js'
 import { Rol } from '../models/roles.js'
 import { Permiso } from '../models/permisos.js'
 import { RolPermiso } from '../models/rol_permisos.js'
@@ -21,6 +22,7 @@ import { Usuario } from '../models/usuarios.js'
 import { Empresa } from '../models/empresas.js'
 import { UsuarioEmpresa } from '../models/usuario_empresas.js'
 import { CentroCosto } from '../models/centros_costos.js'
+import { PresupuestoCentroCosto } from '../models/presupuestos_centro_costo.js'
 import { Proveedor } from '../models/proveedores.js'
 import { Producto } from '../models/productos.js'
 import { UnidadMedida } from '../models/unidades_medidas.js'
@@ -28,6 +30,8 @@ import { CondicionPago } from '../models/condiciones_pago.js'
 import { Temporada } from '../models/temporadas.js'
 import { Almacen } from '../models/almacenes.js'
 
+const metodoPagoId = async () =>
+  (await MetodoPago.findOne({ where: { activo: true }, order: [['id', 'ASC']] }))?.id
 const describeDb = process.env.RUN_DB_TESTS === '1' ? describe : describe.skip
 
 const cookiePair = (setCookie, name) => {
@@ -63,6 +67,14 @@ describeDb('recepciones HTTP', () => {
       empresa_id: empresa.id,
       clave: `RC${suffix % 10000}`,
       nombre: `Rcp Centro ${suffix}`
+    })
+    await PresupuestoCentroCosto.create({
+      empresa_id: empresa.id,
+      centro_costo_id: centro.id,
+      anio: 2026,
+      mes: 0,
+      grupo: '',
+      monto_asignado: 10000000
     })
     const unidad = await UnidadMedida.create({
       codigo: `RCP${suffix % 10000000}`,
@@ -224,6 +236,7 @@ describeDb('recepciones HTTP', () => {
         method: 'POST',
         headers: S,
         body: JSON.stringify({
+          metodo_pago_id: await metodoPagoId(),
           cotizacion_id: cot.id,
           fecha_orden: '2026-12-12',
           conceptos: [{ concepto_cotizacion_id: cot.conceptos[0].id, cantidad }]
@@ -276,7 +289,7 @@ describeDb('recepciones HTTP', () => {
         headers: recS,
         body: JSON.stringify({
           orden_compra_id: orden.id,
-          fecha_recepcion: '2026-12-11',
+          fecha_recepcion: '2026-12-12',
           conceptos: [{ concepto_orden_id: linea.id, cantidad_recibida: 1 }]
         })
       })
@@ -288,7 +301,7 @@ describeDb('recepciones HTTP', () => {
         headers: S,
         body: JSON.stringify({
           orden_compra_id: orden.id,
-          fecha_recepcion: '2026-12-11',
+          fecha_recepcion: '2026-12-12',
           conceptos: [
             { concepto_orden_id: linea.id, cantidad_recibida: 1 },
             { concepto_orden_id: linea.id, cantidad_recibida: 1 }
@@ -303,7 +316,7 @@ describeDb('recepciones HTTP', () => {
         headers: S,
         body: JSON.stringify({
           orden_compra_id: orden.id,
-          fecha_recepcion: '2026-12-11',
+          fecha_recepcion: '2026-12-12',
           conceptos: [
             { concepto_orden_id: linea.id, cantidad_recibida: 0, cantidad_rechazada: 10000000000 }
           ]
@@ -317,7 +330,7 @@ describeDb('recepciones HTTP', () => {
         headers: S,
         body: JSON.stringify({
           orden_compra_id: orden.id,
-          fecha_recepcion: '2026-12-11',
+          fecha_recepcion: '2026-12-12',
           observaciones: 'parcial',
           conceptos: [{ concepto_orden_id: linea.id, cantidad_recibida: 5, cantidad_rechazada: 4 }]
         })
@@ -339,7 +352,7 @@ describeDb('recepciones HTTP', () => {
         headers: S,
         body: JSON.stringify({
           orden_compra_id: orden.id,
-          fecha_recepcion: '2026-12-11',
+          fecha_recepcion: '2026-12-12',
           conceptos: [{ concepto_orden_id: linea.id, cantidad_recibida: 4 }]
         })
       })
@@ -404,7 +417,7 @@ describeDb('recepciones HTTP', () => {
           await fetch(`${base}/api/recepciones`, {
             method: 'POST',
             headers: limS,
-            body: JSON.stringify({ orden_compra_id: orden.id, fecha_recepcion: '2026-12-11' })
+            body: JSON.stringify({ orden_compra_id: orden.id, fecha_recepcion: '2026-12-12' })
           })
         ).status
       ).toBe(403)
@@ -418,7 +431,7 @@ describeDb('recepciones HTTP', () => {
             headers: forS,
             body: JSON.stringify({
               orden_compra_id: orden.id,
-              fecha_recepcion: '2026-12-11',
+              fecha_recepcion: '2026-12-12',
               conceptos: [{ concepto_orden_id: linea.id, cantidad_recibida: 1 }]
             })
           })
@@ -438,6 +451,14 @@ describeDb('recepciones HTTP', () => {
       empresa_id: empresa.id,
       clave: `RG${suffix % 10000}`,
       nombre: `Rcp Centro G ${suffix}`
+    })
+    await PresupuestoCentroCosto.create({
+      empresa_id: empresa.id,
+      centro_costo_id: centro.id,
+      anio: 2026,
+      mes: 0,
+      grupo: '',
+      monto_asignado: 10000000
     })
     const unidad = await UnidadMedida.create({
       codigo: `RCG${suffix % 10000000}`,
@@ -588,6 +609,7 @@ describeDb('recepciones HTTP', () => {
         method: 'POST',
         headers: S,
         body: JSON.stringify({
+          metodo_pago_id: await metodoPagoId(),
           cotizacion_id: cot.id,
           fecha_orden: '2026-12-12',
           conceptos: [{ concepto_cotizacion_id: cot.conceptos[0].id, cantidad }]
@@ -628,7 +650,7 @@ describeDb('recepciones HTTP', () => {
             headers: S,
             body: JSON.stringify({
               orden_compra_id: ordenA.id,
-              fecha_recepcion: '2026-12-11',
+              fecha_recepcion: '2026-12-12',
               conceptos: [{ concepto_orden_id: lineaA.id, cantidad_recibida: 6 }]
             })
           })
@@ -642,7 +664,7 @@ describeDb('recepciones HTTP', () => {
         headers: S,
         body: JSON.stringify({
           orden_compra_id: ordenA.id,
-          fecha_recepcion: '2026-12-11',
+          fecha_recepcion: '2026-12-12',
           conceptos: [{ concepto_orden_id: lineaA.id, cantidad_recibida: 5 }]
         })
       })
@@ -663,7 +685,7 @@ describeDb('recepciones HTTP', () => {
         headers: S,
         body: JSON.stringify({
           orden_compra_id: ordenA.id,
-          fecha_recepcion: '2026-12-11',
+          fecha_recepcion: '2026-12-12',
           conceptos: [{ concepto_orden_id: lineaA.id, cantidad_recibida: 5 }]
         })
       })
@@ -677,7 +699,7 @@ describeDb('recepciones HTTP', () => {
             headers: S,
             body: JSON.stringify({
               orden_compra_id: ordenA.id,
-              fecha_recepcion: '2026-12-11',
+              fecha_recepcion: '2026-12-12',
               conceptos: [
                 { concepto_orden_id: lineaA.id, cantidad_recibida: 0, cantidad_rechazada: 4 }
               ]
@@ -704,7 +726,7 @@ describeDb('recepciones HTTP', () => {
         headers: S,
         body: JSON.stringify({
           orden_compra_id: ordenA.id,
-          fecha_recepcion: '2026-12-11',
+          fecha_recepcion: '2026-12-12',
           estado: 'completa',
           conceptos: [{ concepto_orden_id: lineaA.id, cantidad_recibida: 1 }]
         })
@@ -737,7 +759,7 @@ describeDb('recepciones HTTP', () => {
         headers: S,
         body: JSON.stringify({
           orden_compra_id: ordenB.id,
-          fecha_recepcion: '2026-12-11',
+          fecha_recepcion: '2026-12-12',
           conceptos: [{ concepto_orden_id: lineaA.id, cantidad_recibida: 1 }]
         })
       })
@@ -764,7 +786,7 @@ describeDb('recepciones HTTP', () => {
         headers: S,
         body: JSON.stringify({
           orden_compra_id: ordenB.id,
-          fecha_recepcion: '2026-12-11',
+          fecha_recepcion: '2026-12-12',
           conceptos: [
             {
               concepto_orden_id: detB.conceptos[0].id,
@@ -817,7 +839,7 @@ describeDb('recepciones HTTP', () => {
         headers: S,
         body: JSON.stringify({
           orden_compra_id: ordenB.id,
-          fecha_recepcion: '2026-12-11',
+          fecha_recepcion: '2026-12-12',
           conceptos: [{ concepto_orden_id: detB.conceptos[0].id, cantidad_recibida: 1 }]
         })
       })
@@ -837,7 +859,7 @@ describeDb('recepciones HTTP', () => {
           await sequelize.query(
             `INSERT INTO recepciones
             (orden_compra_id, folio, fecha_recepcion, recibido_por, estado, created_at, updated_at)
-           VALUES (:orden, :folio, '2026-12-11', :usuario, 'parcial', NOW(), NOW())`,
+           VALUES (:orden, :folio, '2026-12-12', :usuario, 'parcial', NOW(), NOW())`,
             { replacements: { orden: ordenB.id, folio: values.folio, usuario: admin.id } }
           )
           return createRecepcionOriginal(values, options)
@@ -846,7 +868,7 @@ describeDb('recepciones HTTP', () => {
         const retry = await createRecepcion(
           {
             orden_compra_id: ordenA.id,
-            fecha_recepcion: '2026-12-11',
+            fecha_recepcion: '2026-12-12',
             conceptos: [{ concepto_orden_id: lineaA.id, cantidad_recibida: 1 }]
           },
           admin.id
@@ -870,7 +892,7 @@ describeDb('recepciones HTTP', () => {
         body: JSON.stringify({
           orden_compra_id: ordenAlm.id,
           almacen_id: almacenOk.id,
-          fecha_recepcion: '2026-12-11',
+          fecha_recepcion: '2026-12-12',
           conceptos: [{ concepto_orden_id: ordenAlm.conceptos[0].id, cantidad_recibida: 1 }]
         })
       })
@@ -892,7 +914,7 @@ describeDb('recepciones HTTP', () => {
         body: JSON.stringify({
           orden_compra_id: ordenAlm.id,
           almacen_id: almacenAjeno.id,
-          fecha_recepcion: '2026-12-11',
+          fecha_recepcion: '2026-12-12',
           conceptos: [{ concepto_orden_id: ordenAlm.conceptos[0].id, cantidad_recibida: 1 }]
         })
       })

@@ -31,24 +31,11 @@
   }
 
   const load = async () => {
-    if (!state.empresaId) {
-      tbody.innerHTML = ''
-      window.paginacion.actualizar({
-        infoId: 'centros-page',
-        prevId: 'centros-prev',
-        nextId: 'centros-next',
-        page: 1,
-        total: 0,
-        limit: state.limit
-      })
-      state.total = 0
-      return
-    }
     const params = new URLSearchParams({
       page: state.page,
-      limit: state.limit,
-      empresa_id: state.empresaId
+      limit: state.limit
     })
+    if (state.empresaId) params.set('empresa_id', state.empresaId)
     if (state.search) params.set('search', state.search)
     if (state.activo) params.set('activo', state.activo)
     const data = await readJson(await window.apiFetch(`/api/centros-costos?${params}`))
@@ -86,6 +73,10 @@
   const openCreate = () => {
     form.reset()
     document.getElementById('centro-id').value = ''
+    const selEmpresa = document.getElementById('centro-empresa')
+    document.getElementById('centro-empresa-wrap').style.display = ''
+    selEmpresa.required = true
+    selEmpresa.value = state.empresaId ? String(state.empresaId) : ''
     dialog.showModal()
   }
 
@@ -96,6 +87,8 @@
     document.getElementById('centro-clave').value = centro.data.clave
     document.getElementById('centro-nombre').value = centro.data.nombre
     document.getElementById('centro-activo').checked = centro.data.activo
+    document.getElementById('centro-empresa-wrap').style.display = 'none'
+    document.getElementById('centro-empresa').required = false
     dialog.showModal()
   }
 
@@ -115,7 +108,7 @@
         )
         toast('Centro actualizado')
       } else {
-        payload.empresa_id = state.empresaId
+        payload.empresa_id = Number(document.getElementById('centro-empresa').value)
         await readJson(
           await window.apiFetch('/api/centros-costos', { method: 'POST', body: payload })
         )
@@ -129,10 +122,6 @@
   })
 
   document.getElementById('centros-nuevo').addEventListener('click', () => {
-    if (!state.empresaId) {
-      toast('Selecciona una empresa primero', false)
-      return
-    }
     openCreate()
   })
   document.getElementById('centro-cancelar').addEventListener('click', () => dialog.close())
@@ -190,9 +179,12 @@
     .apiFetch('/api/empresas/opciones')
     .then(readJson)
     .then((data) => {
-      empresaSelect.innerHTML = data.data
-        .map((e) => `<option value="${e.id}">${escapeHtml(e.nombre)}</option>`)
-        .join('')
+      empresaSelect.innerHTML =
+        '<option value="">Todas las empresas</option>' +
+        data.data.map((e) => `<option value="${e.id}">${escapeHtml(e.nombre)}</option>`).join('')
+      document.getElementById('centro-empresa').innerHTML =
+        '<option value="">Selecciona una empresa</option>' +
+        data.data.map((e) => `<option value="${e.id}">${escapeHtml(e.nombre)}</option>`).join('')
       if (data.data.length) {
         state.empresaId = data.data[0].id
         empresaSelect.value = String(data.data[0].id)

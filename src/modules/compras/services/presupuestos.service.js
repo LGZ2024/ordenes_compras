@@ -86,9 +86,10 @@ export async function createPresupuesto(data, userId) {
         centro_costo_id: ids[0],
         monto_asignado: total
       })
-      return withDisponible(
-        await PresupuestoCentroCosto.findByPk(presu.id, { include: presuInclude })
-      )
+      // Contrato uniforme: la creación siempre responde array de presupuestos
+      return [
+        withDisponible(await PresupuestoCentroCosto.findByPk(presu.id, { include: presuInclude }))
+      ]
     }
     const cuota = round4Presu(total / ids.length)
     const creados = await sequelize.transaction(async (transaction) => {
@@ -140,7 +141,11 @@ export async function updatePresupuesto(id, data, userId) {
 
     Object.assign(presu, data)
     presu.updated_at = new Date()
-    await presu.save({ transaction })
+    try {
+      await presu.save({ transaction })
+    } catch (error) {
+      throw toConflict(error, 'Ya existe un presupuesto para ese centro, periodo y grupo')
+    }
     const actualizado = await PresupuestoCentroCosto.findByPk(presu.id, {
       include: presuInclude,
       transaction
@@ -161,6 +166,7 @@ export async function deletePresupuesto(id, userId) {
       transaction,
       lock: transaction.LOCK.UPDATE
     })
+    if (!actual) throw new NotFoundError('Presupuesto no encontrado', { id })
     const movimientos = await MovimientoPresupuesto.count({
       where: { presupuesto_id: actual.id },
       transaction
@@ -173,20 +179,32 @@ export async function deletePresupuesto(id, userId) {
   })
 }
 
-export async function listMovimientosPresupuesto(presupuestoId, userId) {
+export async function listMovimientosPresupuesto(presupuestoId, userId, query = {}) {
   const presupuesto = await PresupuestoCentroCosto.findByPk(presupuestoId)
   if (!presupuesto) {
     throw new NotFoundError('Presupuesto no encontrado', { id: presupuestoId })
   }
   await assertEmpresaAsignada(presupuesto.empresa_id, userId)
 
-  const movimientos = await MovimientoPresupuesto.findAll({
-    where: { presupuesto_id: presupuesto.id },
-    include: [{ model: Usuario, as: 'usuario', attributes: ['id', 'nombre_completo'] }],
-    order: [['created_at', 'DESC']]
+  const { page, limit, offset, order } = parseListQuery(query, {
+    allowedFilters: [],
+    allowedSorts: ['id', 'created_at'],
+    defaultSort: [
+      ['created_at', 'DESC'],
+      ['id', 'DESC']
+    ]
   })
 
-  return movimientos.map((movimiento) => ({
+  const { rows, count } = await MovimientoPresupuesto.findAndCountAll({
+    where: { presupuesto_id: presupuesto.id },
+    include: [{ model: Usuario, as: 'usuario', attributes: ['id', 'nombre_completo'] }],
+    order,
+    limit,
+    offset,
+    distinct: true
+  })
+
+  const rowsMapped = rows.map((movimiento) => ({
     id: movimiento.id,
     tipo: movimiento.tipo,
     presupuesto_id: movimiento.presupuesto_id,
@@ -203,6 +221,8 @@ export async function listMovimientosPresupuesto(presupuestoId, userId) {
     comentario: movimiento.comentario,
     created_at: movimiento.created_at
   }))
+
+  return { rows: rowsMapped, count, page, limit }
 }
 
 const MOVIMIENTO_MENSAJES = {
@@ -290,28 +310,53 @@ const disponibleDe = (fila) =>
   Number(fila.monto_comprometido) -
   Number(fila.monto_real)
 
-// Filas activas del pool: periodo exacto; si no hay ninguna, anual (mes=0). Nunca mezcla periodos.
+// Filas activas del pool: primero el periodo exacto (FIFO) y, si se agota sin
+// cubrir el monto, continúa con las anuales (mes=0) también en FIFO.
 const filasPool = async ({ empresaId, centroCostoId, anio, mes }, transaction) => {
   const base = { empresa_id: empresaId, centro_costo_id: centroCostoId, anio, activo: true }
-  let filas = await PresupuestoCentroCosto.findAll({
+  const exactas = await PresupuestoCentroCosto.findAll({
     where: { ...base, mes },
     order: [['id', 'ASC']],
     transaction,
     lock: transaction.LOCK.UPDATE
   })
-  if (!filas.length && mes !== 0) {
-    filas = await PresupuestoCentroCosto.findAll({
-      where: { ...base, mes: 0 },
-      order: [['id', 'ASC']],
-      transaction,
-      lock: transaction.LOCK.UPDATE
-    })
+  if (mes === 0) return exactas
+  const anuales = await PresupuestoCentroCosto.findAll({
+    where: { ...base, mes: 0 },
+    order: [['id', 'ASC']],
+    transaction,
+    lock: transaction.LOCK.UPDATE
+  })
+  return [...exactas, ...anuales]
+}
+
+const etiquetaCentro = async (centroCostoId, transaction) => {
+  const centro = await CentroCosto.findByPk(centroCostoId, {
+    attributes: ['clave', 'nombre'],
+    transaction
+  })
+  return centro ? `${centro.clave} (${centro.nombre})` : `centro #${centroCostoId}`
+}
+
+// Todo centro con distribución debe tener presupuesto del periodo (mes exacto o anual).
+// Sin filas -> error claro con el centro; el monto que excede se reporta en el pool.
+export async function assertPresupuestoConfigurado(
+  { empresaId, centroCostoId, anio, mes },
+  transaction
+) {
+  const filas = await filasPool({ empresaId, centroCostoId, anio, mes }, transaction)
+  if (!filas.length) {
+    const etiqueta = await etiquetaCentro(centroCostoId, transaction)
+    const periodo = mes ? `${anio}-${String(mes).padStart(2, '0')}` : `${anio} (anual)`
+    throw new ValidationError(
+      `El centro de costo ${etiqueta} no tiene presupuesto configurado para ${periodo}`
+    )
   }
   return filas
 }
 
 // Consumo nuevo (reservado/comprometido) repartido FIFO entre las filas del pool.
-// Devuelve [] si el centro no tiene presupuesto (el caller decide omitir, como hoy).
+// Devuelve [] si el centro no tiene presupuesto (el caller valida antes con assertPresupuestoConfigurado).
 export async function registrarMovimientoPool(
   {
     empresaId,
@@ -355,7 +400,13 @@ export async function registrarMovimientoPool(
     restante = round4Presu(restante - porcion)
   }
   if (restante > 0) {
-    throw new ValidationError('El movimiento excede el presupuesto disponible')
+    const etiqueta = await etiquetaCentro(centroCostoId, transaction)
+    const disponibleTotal = round4Presu(
+      filas.reduce((acc, f) => acc + Math.max(disponibleDe(f), 0), 0)
+    )
+    throw new ValidationError(
+      `El centro de costo ${etiqueta} se pasa de su presupuesto: disponible ${disponibleTotal}, solicitado ${round4Presu(monto)}, faltan ${restante}`
+    )
   }
   return aplicados
 }

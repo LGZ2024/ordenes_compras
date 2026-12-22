@@ -3,7 +3,11 @@ import logger from '../utils/logger.js'
 
 export const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: process.env.NODE_ENV === 'development' ? 1000 : 100,
+  max: process.env.NODE_ENV === 'development' ? 3000 : 1500,
+  keyGenerator: (req) => {
+    const userId = req.currentUser?.id ?? req.user?.id ?? req.session?.user?.id
+    return userId ? `user:${userId}` : req.ip || 'unknown'
+  },
   message: {
     error: 'Demasiadas peticiones, por favor intente más tarde',
     message: 'Demasiadas peticiones, por favor intente más tarde'
@@ -23,6 +27,12 @@ export const apiLimiter = rateLimit({
 export const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: process.env.NODE_ENV === 'development' ? 20 : 5,
+  keyGenerator: (req) => {
+    const usuario = String(req.body?.user ?? req.body?.username ?? '')
+      .trim()
+      .toLowerCase()
+    return `${req.ip || 'unknown'}${usuario ? `:${usuario}` : ''}`
+  },
   skip: () => process.env.NODE_ENV === 'test',
   message: {
     error: 'Demasiados intentos de inicio de sesión, intente más tarde',

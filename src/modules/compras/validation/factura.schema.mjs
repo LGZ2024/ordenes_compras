@@ -36,8 +36,12 @@ const impuestoDetalleInput = z
 const conceptoInput = z
   .object({
     concepto_orden_id: conceptoOrdenId,
-    cantidad: z.number().positive('cantidad debe ser > 0').max(9999999999.9999),
-    precio_unitario: z.number().positive('precio_unitario debe ser > 0').max(9999999999.9999),
+    cantidad: z.number().positive('cantidad debe ser > 0').max(9999999999.9999).multipleOf(0.0001),
+    precio_unitario: z
+      .number()
+      .positive('precio_unitario debe ser > 0')
+      .max(9999999999.9999)
+      .multipleOf(0.0001),
     impuestosDetalle: z.array(impuestoDetalleInput).optional().default([])
   })
   .strict()

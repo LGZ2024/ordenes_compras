@@ -1,3 +1,4 @@
+import sequelize from '../../db/db.js'
 import { Rol } from '../../models/roles.js'
 import { Permiso } from '../../models/permisos.js'
 import { Modulo } from '../../models/modulos.js'
@@ -49,24 +50,33 @@ export async function otorgarPermisosAdmin() {
     return 0
   }
   let otorgados = 0
-  for (const { permiso: nombre, descripcion } of CATALOGO_PERMISOS) {
-    const [moduloNombre, accionNombre] = nombre.split(':')
-    const [modulo] = await Modulo.findOrCreate({
-      where: { nombre: moduloNombre },
-      defaults: { descripcion: `Módulo ${moduloNombre}` }
-    })
-    const [accion] = await Accion.findOrCreate({ where: { nombre: accionNombre } })
-    const [permiso] = await Permiso.findOrCreate({
-      where: { nombre },
-      defaults: { descripcion }
-    })
-    await PermisoAccion.findOrCreate({
-      where: { permiso_id: permiso.id, modulo_id: modulo.id, accion_id: accion.id }
-    })
-    const [, creado] = await RolPermiso.findOrCreate({
-      where: { rol_id: admin.id, permiso_id: permiso.id }
-    })
-    if (creado) otorgados += 1
-  }
+  await sequelize.transaction(async (transaction) => {
+    for (const { permiso: nombre, descripcion } of CATALOGO_PERMISOS) {
+      const [moduloNombre, accionNombre] = nombre.split(':')
+      const [modulo] = await Modulo.findOrCreate({
+        where: { nombre: moduloNombre },
+        defaults: { descripcion: `Módulo ${moduloNombre}` },
+        transaction
+      })
+      const [accion] = await Accion.findOrCreate({
+        where: { nombre: accionNombre },
+        transaction
+      })
+      const [permiso] = await Permiso.findOrCreate({
+        where: { nombre },
+        defaults: { descripcion },
+        transaction
+      })
+      await PermisoAccion.findOrCreate({
+        where: { permiso_id: permiso.id, modulo_id: modulo.id, accion_id: accion.id },
+        transaction
+      })
+      const [, creado] = await RolPermiso.findOrCreate({
+        where: { rol_id: admin.id, permiso_id: permiso.id },
+        transaction
+      })
+      if (creado) otorgados += 1
+    }
+  })
   return otorgados
 }

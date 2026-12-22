@@ -33,8 +33,14 @@ const createTransporter = () => {
   return transporter
 }
 
+let transporterUnico = null
+const obtenerTransporter = () => {
+  if (!transporterUnico) transporterUnico = createTransporter()
+  return transporterUnico
+}
+
 const sendMail = async (message) => {
-  const transporter = createTransporter()
+  const transporter = obtenerTransporter()
 
   try {
     const info = await transporter.sendMail(message)

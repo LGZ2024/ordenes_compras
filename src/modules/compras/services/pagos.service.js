@@ -94,8 +94,18 @@ const pagoInclude = [
   }
 ]
 
-const centavos = (n) => Math.round(Number(n) * 100)
-const desdeCentavos = (n) => n / 100
+// Montos escalados por decimales_moneda (2 en MXN/USD/GBP/CHF, 4 en BHD/KWD, etc.)
+// en vez de centavos fijos: DECIMAL(14,4) no debe perder precisión sub-centavo.
+const decMoneda = (valor, fallback = 2) => {
+  if (valor === null || valor === undefined || valor === '') return fallback
+  const dec = Number(valor)
+  return Number.isInteger(dec) && dec >= 0 && dec <= 4 ? dec : fallback
+}
+const escalaMoneda = (dec) => 10 ** decMoneda(dec)
+const round4 = (n) => Math.round(Number(n || 0) * 10000) / 10000
+const aEscalado = (n, dec) => Math.round(Number(n || 0) * escalaMoneda(dec))
+const desdeEscalado = (n, dec) => n / escalaMoneda(dec)
+const eqMonto = (a, b, dec = 2) => aEscalado(a, dec) === aEscalado(b, dec)
 
 const writeHistorial = (pagoId, anterior, nuevo, userId, comentario, transaction) =>
   HistorialEstado.create(
@@ -133,16 +143,16 @@ const nextFolio = async (empresaId, transaction) => {
   return `PAG-${year}-${String(max + 1).padStart(4, '0')}`
 }
 
-// Saldos en centavos enteros (sin drift float); se calculan con locks ya tomados por el caller.
-const aplicadoDePago = async (pagoId, transaction) => {
+// Saldos en unidades escaladas enteras (sin drift float); se calculan con locks ya tomados por el caller.
+const aplicadoDePago = async (pagoId, transaction, dec) => {
   const [rows] = await sequelize.query(
     'SELECT COALESCE(SUM(monto_aplicado), 0) AS aplicado FROM aplicaciones_pago WHERE pago_id = :pagoId',
     { replacements: { pagoId }, transaction }
   )
-  return centavos(rows[0].aplicado)
+  return aEscalado(round4(rows[0].aplicado), dec)
 }
 
-const saldoFacturaCentavos = async (factura, transaction) => {
+const saldoFacturaEscalado = async (factura, transaction, dec) => {
   const [rows] = await sequelize.query(
     `SELECT COALESCE(SUM(ap.monto_aplicado), 0) AS aplicado
      FROM aplicaciones_pago ap
@@ -150,7 +160,7 @@ const saldoFacturaCentavos = async (factura, transaction) => {
      WHERE ap.factura_id = :facturaId AND p.estado <> 'cancelado'`,
     { replacements: { facturaId: factura.id }, transaction }
   )
-  return centavos(factura.total) - centavos(rows[0].aplicado)
+  return aEscalado(factura.total, dec) - aEscalado(round4(rows[0].aplicado), dec)
 }
 
 const cargarPagoConLock = async (id, userId, transaction) => {
@@ -165,11 +175,13 @@ export async function getPago(id, userId, transaction) {
   if (!pago) throw new NotFoundError('Pago no encontrado', { id })
   await assertEmpresaAsignada(pago.empresa_id, userId)
   const historial = await loadHistorial(id, transaction)
-  const aplicado = await aplicadoDePago(id, transaction)
+  const dec = decMoneda(pago.decimales_moneda)
+  const aplicado = await aplicadoDePago(id, transaction, dec)
   return {
     ...pago.toJSON(),
     historial,
-    saldo_por_aplicar: desdeCentavos(centavos(pago.monto) - aplicado)
+    saldo_por_aplicar:
+      pago.estado === 'cancelado' ? 0 : desdeEscalado(aEscalado(pago.monto, dec) - aplicado, dec)
   }
 }
 
@@ -198,6 +210,7 @@ export async function createPago(data, userId) {
   await assertEmpresaAsignada(data.empresa_id, userId)
   const proveedor = await Proveedor.findByPk(data.proveedor_id)
   if (!proveedor) throw new NotFoundError('Proveedor no encontrado', { id: data.proveedor_id })
+  if (!proveedor.activo) throw new ValidationError('El proveedor está inactivo')
   await assertMetodoPagoActivo(data.metodo_pago_id)
 
   const { tipo_cambio_mxn: tipoCambio, decimales: decimalesMoneda } =
@@ -245,8 +258,9 @@ export async function updatePago(id, data, userId) {
       throw new ConflictError('Solo se puede editar un pago en borrador')
     }
     if (data.monto !== undefined) {
-      const aplicado = await aplicadoDePago(pago.id, transaction)
-      if (centavos(data.monto) < aplicado) {
+      const dec = decMoneda(pago.decimales_moneda)
+      const aplicado = await aplicadoDePago(pago.id, transaction, dec)
+      if (aEscalado(data.monto, dec) < aplicado) {
         throw new ConflictError('El monto no puede ser menor al total aplicado')
       }
     }
@@ -258,6 +272,7 @@ export async function updatePago(id, data, userId) {
     }
     pago.updated_at = new Date()
     await pago.save({ transaction })
+    await writeHistorial(pago.id, pago.estado, pago.estado, userId, 'Pago actualizado', transaction)
     return getPago(pago.id, userId, transaction)
   })
 }
@@ -290,17 +305,18 @@ export async function aplicarPago(id, data, userId) {
     if (existente) {
       throw new ConflictError('La factura ya está aplicada en este pago')
     }
-    const montoC = centavos(data.monto_aplicado)
-    const saldoFactura = await saldoFacturaCentavos(factura, transaction)
-    const saldoPago = centavos(pago.monto) - (await aplicadoDePago(pago.id, transaction))
-    if (montoC > saldoFactura || montoC > saldoPago) {
+    const dec = decMoneda(pago.decimales_moneda, decMoneda(factura.decimales_moneda))
+    const montoEsc = aEscalado(data.monto_aplicado, dec)
+    const saldoFactura = await saldoFacturaEscalado(factura, transaction, dec)
+    const saldoPago = aEscalado(pago.monto, dec) - (await aplicadoDePago(pago.id, transaction, dec))
+    if (montoEsc > saldoFactura || montoEsc > saldoPago) {
       throw new ConflictError('La aplicación excede el saldo de la factura o del pago')
     }
     await AplicacionPago.create(
       {
         pago_id: pago.id,
         factura_id: factura.id,
-        monto_aplicado: desdeCentavos(montoC),
+        monto_aplicado: desdeEscalado(montoEsc, dec),
         created_by: userId
       },
       { transaction }
@@ -321,6 +337,11 @@ export async function quitarAplicacion(pagoId, aplicacionId, userId) {
       lock: transaction.LOCK.UPDATE
     })
     if (!aplicacion) throw new NotFoundError('Aplicación no encontrada', { id: aplicacionId })
+    // Orden de locks pago→factura (igual que aplicarPago) antes de modificar saldos
+    await FacturaProveedor.findByPk(aplicacion.factura_id, {
+      transaction,
+      lock: transaction.LOCK.UPDATE
+    })
     await aplicacion.destroy({ transaction })
     return getPago(pago.id, userId, transaction)
   })
@@ -332,8 +353,9 @@ export async function procesarPago(id, userId) {
     if (pago.estado !== 'borrador') {
       throw new ConflictError('Solo se puede procesar un pago en borrador')
     }
-    const aplicado = await aplicadoDePago(pago.id, transaction)
-    if (aplicado !== centavos(pago.monto)) {
+    const dec = decMoneda(pago.decimales_moneda)
+    const aplicado = await aplicadoDePago(pago.id, transaction, dec)
+    if (!eqMonto(desdeEscalado(aplicado, dec), pago.monto, dec)) {
       throw new ConflictError('El pago debe estar aplicado completamente para procesarse')
     }
     const anterior = pago.estado
@@ -353,6 +375,19 @@ export async function cancelarPago(id, motivo, userId) {
     if (!['borrador', 'procesado'].includes(pago.estado)) {
       throw new ConflictError('El pago ya está cancelado')
     }
+    // Orden de locks pago→factura (igual que aplicarPago) antes de liberar saldos
+    const aplicaciones = await AplicacionPago.findAll({
+      where: { pago_id: pago.id },
+      attributes: ['factura_id'],
+      transaction
+    })
+    const facturaIds = [...new Set(aplicaciones.map((a) => String(a.factura_id)))].sort()
+    for (const facturaId of facturaIds) {
+      await FacturaProveedor.findByPk(facturaId, {
+        transaction,
+        lock: transaction.LOCK.UPDATE
+      })
+    }
     const anterior = pago.estado
     pago.estado = 'cancelado'
     pago.cancelado_por = userId
@@ -368,17 +403,34 @@ export async function cancelarPago(id, motivo, userId) {
 export async function listFacturasDisponibles(query, userId) {
   const scope = await empresaScope(userId, query.empresa_id)
   if (scope.vacio) return []
-  if (!query.proveedor_id || !query.moneda) {
+  const limit = Math.min(Math.max(1, Number.parseInt(query.limit, 10) || 100), 500)
+  const porFacturaId = Boolean(query.factura_id)
+  if (!porFacturaId && (!query.proveedor_id || !query.moneda)) {
     throw new ValidationError('proveedor_id y moneda son requeridos')
+  }
+  const condiciones = []
+  if (!porFacturaId) {
+    condiciones.push({ proveedor_id: Number(query.proveedor_id) })
+    // Facturas legacy sin moneda capturada cuentan como MXN (igual que aplicarPago)
+    condiciones.push(
+      query.moneda === 'MXN'
+        ? { [Op.or]: [{ moneda: 'MXN' }, { moneda: null }] }
+        : { moneda: query.moneda }
+    )
+    if (query.search) {
+      condiciones.push({
+        [Op.or]: [
+          { serie: { [Op.like]: `%${query.search}%` } },
+          { folio: { [Op.like]: `%${query.search}%` } }
+        ]
+      })
+    }
   }
   const facturas = await FacturaProveedor.findAll({
     where: {
       empresa_id: scope.ids,
-      proveedor_id: Number(query.proveedor_id),
-      // Facturas legacy sin moneda capturada cuentan como MXN (igual que aplicarPago)
-      ...(query.moneda === 'MXN'
-        ? { [Op.or]: [{ moneda: 'MXN' }, { moneda: null }] }
-        : { moneda: query.moneda }),
+      ...(porFacturaId ? { id: query.factura_id } : {}),
+      ...(condiciones.length ? { [Op.and]: condiciones } : {}),
       estado: 'aprobada'
     },
     order: [['fecha_vencimiento', 'ASC']],
@@ -418,13 +470,16 @@ export async function listFacturasDisponibles(query, userId) {
   })
   return facturas
     .map((factura) => {
-      const aplicado = (factura.aplicacionesPago || [])
+      const dec = decMoneda(factura.decimales_moneda)
+      const aplicadoRaw = (factura.aplicacionesPago || [])
         .filter((a) => a.pago && a.pago.estado !== 'cancelado')
-        .reduce((acc, a) => acc + centavos(a.monto_aplicado), 0)
-      const saldoC = centavos(factura.total) - aplicado
+        .reduce((acc, a) => acc + Number(a.monto_aplicado || 0), 0)
+      const saldoEsc = aEscalado(factura.total, dec) - aEscalado(round4(aplicadoRaw), dec)
       const json = factura.toJSON()
       delete json.aplicacionesPago
-      return { ...json, saldo: desdeCentavos(saldoC) }
+      return { json: { ...json, saldo: desdeEscalado(saldoEsc, dec) }, saldoEsc }
     })
-    .filter((f) => f.saldo > 0)
+    .filter((f) => f.saldoEsc > 0)
+    .slice(0, limit)
+    .map((f) => f.json)
 }

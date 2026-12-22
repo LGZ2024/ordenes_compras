@@ -18,6 +18,12 @@ import { descontarExistenciaEnTx } from './inventario.service.js'
 import { sumarExistencia } from './existencias.service.js'
 import { assertCantidadPorUnidad } from '../../../shared/utils/cantidadPorUnidad.js'
 
+const escapeLike = (value) =>
+  String(value ?? '')
+    .replaceAll('\\', '\\\\')
+    .replaceAll('%', '\\%')
+    .replaceAll('_', '\\_')
+
 const usuarioAttrs = ['id', 'usuario', 'nombre_completo']
 const headerInclude = [
   { model: Almacen, as: 'almacenOrigen', attributes: ['id', 'codigo', 'nombre', 'empresa_id'] },
@@ -151,7 +157,7 @@ export async function listSolicitudesInventario(query, userId) {
   })
   if (scope.vacio) return { rows: [], count: 0, page, limit }
   where.empresa_id = scope.ids
-  if (query.search) where.folio = { [Op.like]: `%${query.search}%` }
+  if (query.search) where.folio = { [Op.like]: `%${escapeLike(query.search)}%` }
 
   const { rows, count } = await SolicitudInventario.findAndCountAll({
     where,
@@ -165,74 +171,88 @@ export async function listSolicitudesInventario(query, userId) {
 
 export async function createSolicitudInventario(data, userId) {
   await assertEmpresaAsignada(data.empresa_id, userId)
-  const almacenOrigen = await buscarAlmacenEmpresa(
-    data.almacen_origen_id,
-    data.empresa_id,
-    'almacén origen'
-  )
-
-  let almacenDestino = null
-  let centroCosto = null
-  if (data.tipo === 'consumo_interno') {
-    if (data.almacen_destino_id != null) {
-      throw new ValidationError('El consumo interno no lleva almacén destino')
-    }
-    if (data.centro_costo_id == null) {
-      throw new ValidationError('El consumo interno requiere un centro de costo')
-    }
-    centroCosto = await buscarCentroEmpresa(data.centro_costo_id, data.empresa_id)
-  } else if (data.tipo === 'traspaso') {
-    if (data.centro_costo_id != null) {
-      throw new ValidationError('El traspaso no lleva centro de costo')
-    }
-    if (data.almacen_destino_id == null) {
-      throw new ValidationError('El traspaso requiere un almacén destino')
-    }
-    // El destino puede ser de cualquier empresa (traspaso inter-empresa)
-    almacenDestino = await buscarAlmacenActivo(data.almacen_destino_id, 'almacén destino')
-    if (almacenDestino.id === almacenOrigen.id) {
-      throw new ValidationError('El almacén destino debe ser distinto del origen')
-    }
-  } else {
-    const etiqueta = data.tipo === 'ajuste' ? 'El ajuste' : 'La merma'
-    if (data.almacen_destino_id != null) {
-      throw new ValidationError(`${etiqueta} no lleva almacén destino`)
-    }
-    if (data.centro_costo_id != null) {
-      throw new ValidationError(`${etiqueta} no lleva centro de costo`)
-    }
-  }
-
-  const productoIds = data.detalles.map((d) => d.producto_id)
-  if (new Set(productoIds).size !== productoIds.length) {
-    throw new ValidationError('No se puede repetir un producto en la solicitud')
-  }
-  const productos = await Producto.findAll({
-    where: {
-      id: productoIds,
-      activo: true,
-      controla_inventario: true
-    },
-    attributes: ['id', 'nombre'],
-    include: [
-      {
-        model: UnidadMedida,
-        as: 'unidadMedida',
-        attributes: ['permite_decimales', 'nombre']
-      }
-    ]
-  })
-  if (productos.length !== productoIds.length) {
-    throw new ValidationError('Todo producto debe ser inventariable y activo')
-  }
-  const productoPorId = new Map(productos.map((p) => [p.id, p]))
-  for (const detalle of data.detalles) {
-    assertCantidadPorUnidad(productoPorId.get(detalle.producto_id), detalle.cantidad_solicitada)
-  }
 
   for (let attempt = 0; attempt < 5; attempt += 1) {
     try {
       return await sequelize.transaction(async (transaction) => {
+        const almacenOrigen = await buscarAlmacenEmpresa(
+          data.almacen_origen_id,
+          data.empresa_id,
+          'almacén origen',
+          transaction
+        )
+
+        let almacenDestino = null
+        let centroCosto = null
+        if (data.tipo === 'consumo_interno') {
+          if (data.almacen_destino_id != null) {
+            throw new ValidationError('El consumo interno no lleva almacén destino')
+          }
+          if (data.centro_costo_id == null) {
+            throw new ValidationError('El consumo interno requiere un centro de costo')
+          }
+          centroCosto = await buscarCentroEmpresa(
+            data.centro_costo_id,
+            data.empresa_id,
+            transaction
+          )
+        } else if (data.tipo === 'traspaso') {
+          if (data.centro_costo_id != null) {
+            throw new ValidationError('El traspaso no lleva centro de costo')
+          }
+          if (data.almacen_destino_id == null) {
+            throw new ValidationError('El traspaso requiere un almacén destino')
+          }
+          // El destino puede ser de cualquier empresa (traspaso inter-empresa)
+          almacenDestino = await buscarAlmacenActivo(
+            data.almacen_destino_id,
+            'almacén destino',
+            transaction
+          )
+          if (almacenDestino.id === almacenOrigen.id) {
+            throw new ValidationError('El almacén destino debe ser distinto del origen')
+          }
+        } else {
+          const etiqueta = data.tipo === 'ajuste' ? 'El ajuste' : 'La merma'
+          if (data.almacen_destino_id != null) {
+            throw new ValidationError(`${etiqueta} no lleva almacén destino`)
+          }
+          if (data.centro_costo_id != null) {
+            throw new ValidationError(`${etiqueta} no lleva centro de costo`)
+          }
+        }
+
+        const productoIds = data.detalles.map((d) => d.producto_id)
+        if (new Set(productoIds).size !== productoIds.length) {
+          throw new ValidationError('No se puede repetir un producto en la solicitud')
+        }
+        const productos = await Producto.findAll({
+          where: {
+            id: productoIds,
+            activo: true,
+            controla_inventario: true
+          },
+          attributes: ['id', 'nombre'],
+          include: [
+            {
+              model: UnidadMedida,
+              as: 'unidadMedida',
+              attributes: ['permite_decimales', 'nombre']
+            }
+          ],
+          transaction
+        })
+        if (productos.length !== productoIds.length) {
+          throw new ValidationError('Todo producto debe ser inventariable y activo')
+        }
+        const productoPorId = new Map(productos.map((p) => [p.id, p]))
+        for (const detalle of data.detalles) {
+          assertCantidadPorUnidad(
+            productoPorId.get(detalle.producto_id),
+            detalle.cantidad_solicitada
+          )
+        }
+
         const folio = await nextFolio(data.empresa_id, transaction)
         const solicitud = await SolicitudInventario.create(
           {
@@ -290,13 +310,20 @@ const cargarConLock = async (id, userId, transaction) => {
 const revalidarReferencias = async (solicitud, transaction) => {
   const origen = await Almacen.findByPk(solicitud.almacen_origen_id, { transaction })
   if (!origen?.activo) throw new ValidationError('El almacén origen está inactivo')
+  if (origen.empresa_id !== solicitud.empresa_id) {
+    throw new ValidationError('El almacén origen no pertenece a la empresa de la solicitud')
+  }
   if (solicitud.tipo === 'traspaso') {
+    // El destino puede ser de otra empresa (traspaso inter-empresa): solo se exige activo.
     const destino = await Almacen.findByPk(solicitud.almacen_destino_id, { transaction })
     if (!destino?.activo) throw new ValidationError('El almacén destino está inactivo')
   }
   if (solicitud.tipo === 'consumo_interno') {
     const centro = await CentroCosto.findByPk(solicitud.centro_costo_id, { transaction })
     if (!centro?.activo) throw new ValidationError('El centro de costo está inactivo')
+    if (centro.empresa_id !== solicitud.empresa_id) {
+      throw new ValidationError('El centro de costo no pertenece a la empresa de la solicitud')
+    }
   }
   const detalles = await SolicitudInventarioDetalle.findAll({
     where: { solicitud_id: solicitud.id },
@@ -387,11 +414,12 @@ export async function despacharSolicitudInventario(id, body, userId) {
     }
     const detalles = await cargarDetalles(solicitud.id, transaction)
     const pedido = mapaCantidades(detalles, body)
-    // Detalle omitido en el despacho = 0 (no se surte lo no indicado)
-    const lineas = detalles.map((detalle) => ({
-      detalle,
-      cantidad: pedido.has(detalle.id) ? pedido.get(detalle.id) : 0
-    }))
+    // Detalle omitido ≠ cantidad 0: en ajuste, omitido se salta por completo
+    // (solo un 0 explícito significa existencia deseada 0). En otros tipos,
+    // omitido no surte nada, igual que un 0 explícito.
+    const lineas = detalles
+      .filter((detalle) => pedido.has(detalle.id))
+      .map((detalle) => ({ detalle, cantidad: pedido.get(detalle.id) }))
     for (const { detalle, cantidad } of lineas) {
       if (!(cantidad >= 0)) {
         throw new ValidationError('La cantidad despachada no puede ser negativa')
@@ -476,9 +504,17 @@ export async function despacharSolicitudInventario(id, body, userId) {
     solicitud.estado =
       solicitud.tipo === 'traspaso'
         ? 'en_transito'
-        : lineas.every((l) => l.cantidad === Number(l.detalle.cantidad_solicitada))
-          ? 'completada'
-          : 'completada_parcial'
+        : solicitud.tipo === 'ajuste'
+          ? // Ajuste: completada cuando todas las líneas presentes se procesaron
+            // (la cantidad es existencia deseada, no compara contra lo solicitado).
+            lineas.length
+            ? 'completada'
+            : 'completada_parcial'
+          : detalles.every(
+                (detalle) => (pedido.get(detalle.id) ?? 0) === Number(detalle.cantidad_solicitada)
+              )
+            ? 'completada'
+            : 'completada_parcial'
     solicitud.despachado_por = userId
     solicitud.fecha_despacho = new Date()
     solicitud.updated_by = userId
@@ -538,6 +574,7 @@ export async function recibirSolicitudInventario(id, body, userId) {
       throw new ValidationError('Debe recibir al menos un detalle')
     }
 
+    await revalidarReferencias(solicitud, transaction)
     const almacenDestino = await Almacen.findByPk(solicitud.almacen_destino_id, { transaction })
     if (!almacenDestino?.activo) {
       throw new ValidationError('El almacén destino está inactivo')
@@ -553,7 +590,7 @@ export async function recibirSolicitudInventario(id, body, userId) {
           costo_unitario_mxn: surtido?.costo_unitario_mxn ?? null,
           solicitud_inventario_detalle_id: detalle.id,
           etapa_solicitud: 'recepcion_traspaso',
-          centro_costo_id: solicitud.centro_costo_id ?? null,
+          centro_costo_id: null,
           usuario_id: userId,
           comentario: null
         },
@@ -592,8 +629,10 @@ export async function recibirSolicitudInventario(id, body, userId) {
 export async function cancelarSolicitudInventario(id, motivo, userId) {
   return sequelize.transaction(async (transaction) => {
     const solicitud = await cargarConLock(id, userId, transaction)
-    if (!['pendiente_aprobacion', 'aprobada'].includes(solicitud.estado)) {
-      throw new ConflictError('Solo se puede cancelar una solicitud pendiente o aprobada')
+    if (!['pendiente_aprobacion', 'aprobada', 'en_transito'].includes(solicitud.estado)) {
+      throw new ConflictError(
+        'Solo se puede cancelar una solicitud pendiente, aprobada o en tránsito'
+      )
     }
     const detalles = await SolicitudInventarioDetalle.findAll({
       where: { solicitud_id: solicitud.id },
@@ -606,7 +645,8 @@ export async function cancelarSolicitudInventario(id, motivo, userId) {
           transaction
         })
       : 0
-    if (conMovimientos > 0) {
+    // en_transito: se cancela sin recepción; el stock ya descontado en el surtido no regresa.
+    if (solicitud.estado !== 'en_transito' && conMovimientos > 0) {
       throw new ConflictError('La solicitud ya tiene movimientos; no se puede cancelar')
     }
     const anterior = solicitud.estado

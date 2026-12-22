@@ -143,7 +143,7 @@ describeDb('presupuestos HTTP', () => {
         })
       )
       expect(created.status).toBe(201)
-      const presu = (await created.json()).data
+      const presu = (await created.json()).data[0]
       expect(Number(presu.disponible)).toBe(5000)
 
       // duplicate (empresa, centro, anio, mes) -> 409
@@ -497,7 +497,7 @@ describeDb('presupuestos HTTP', () => {
         })
       )
       expect(created2.status).toBe(201)
-      const presu2 = (await created2.json()).data
+      const presu2 = (await created2.json()).data[0]
       const delOk = await fetch(`${base}/api/presupuestos/${presu2.id}`, {
         method: 'DELETE',
         headers: adminS.headers
@@ -608,7 +608,8 @@ describeDb('presupuestos HTTP', () => {
         })
       )
       expect(res.status).toBe(201)
-      return (await res.json()).data
+      const creado = (await res.json()).data
+      return Array.isArray(creado) ? creado[0] : creado
     }
 
     let n = 0
@@ -712,7 +713,7 @@ describeDb('presupuestos HTTP', () => {
       ).json()
       expect(Number(presuAnualAfter.data.monto_reservado)).toBe(200)
 
-      // 3) sin presupuesto -> aprueba sin movimiento (centro sin ninguna asignacion)
+      // 3) sin presupuesto -> 400 (todo centro debe tener presupuesto configurado)
       const solSinPresu = await crearSolicitud({ producto_id: producto.id })
       const putSinPresu = await fetch(`${base}/api/solicitudes/${solSinPresu.id}/distribuciones`, {
         method: 'PUT',
@@ -732,13 +733,17 @@ describeDb('presupuestos HTTP', () => {
         method: 'POST',
         headers: S
       })
-      expect(aprobar3.status).toBe(200)
+      expect(aprobar3.status).toBe(400)
+      const solSinPresuAfter = await (
+        await fetch(`${base}/api/solicitudes/${solSinPresu.id}`, { headers: S })
+      ).json()
+      expect(solSinPresuAfter.data.estado).toBe('pendiente_revision')
       const [[countMov]] = await sequelize.query(
         `SELECT COUNT(*) AS n FROM movimientos_presupuesto WHERE entidad = 'solicitud' AND entidad_id = ${solSinPresu.id}`
       )
       expect(Number(countMov.n)).toBe(0)
 
-      // 4) excede -> error + rollback completo
+      // 4) excede el mes pero cabe en mensual+anual -> aprueba con cargo FIFO dividido
       const presuChico = await crearPresupuesto(centroR2.id, 2026, 12, 150)
       const solExcede = await crearSolicitud({ producto_id: producto.id })
       // repartir al centro chico para que caiga en ese presupuesto
@@ -757,15 +762,19 @@ describeDb('presupuestos HTTP', () => {
         method: 'POST',
         headers: S
       })
-      expect(aprobar4.status).toBe(400)
+      expect(aprobar4.status).toBe(200)
       const solExcedeAfter = await (
         await fetch(`${base}/api/solicitudes/${solExcede.id}`, { headers: S })
       ).json()
-      expect(solExcedeAfter.data.estado).toBe('pendiente_revision')
+      expect(solExcedeAfter.data.estado).toBe('aprobada')
       const presuChicoAfter = await (
         await fetch(`${base}/api/presupuestos/${presuChico.id}`, { headers: S })
       ).json()
-      expect(Number(presuChicoAfter.data.monto_reservado)).toBe(0)
+      expect(Number(presuChicoAfter.data.monto_reservado)).toBe(150)
+      const presuAnualAfter4 = await (
+        await fetch(`${base}/api/presupuestos/${presuAnual.id}`, { headers: S })
+      ).json()
+      expect(Number(presuAnualAfter4.data.monto_reservado)).toBe(250)
 
       // 5) con cotización: precio estimado nulo aprueba sin reserva (el precio va en cotización)
       const solSinPrecio = await crearSolicitud({ producto_id: producto.id, precio_estimado: null })
@@ -1050,7 +1059,7 @@ describeDb('presupuestos HTTP', () => {
         })
       })
       expect(presuRes2.status).toBe(201)
-      const presu2 = (await presuRes2.json()).data
+      const presu2 = (await presuRes2.json()).data[0]
 
       const [resize, reserva] = await Promise.all([
         fetch(`${base}/api/presupuestos/${presu2.id}`, {
@@ -1304,7 +1313,7 @@ describeDb('presupuestos HTTP', () => {
         })
       })
       expect(presuRes.status).toBe(201)
-      const presu = (await presuRes.json()).data
+      const presu = (await presuRes.json()).data[0]
 
       const mov = (tipo, monto) =>
         sequelize.transaction((transaction) =>

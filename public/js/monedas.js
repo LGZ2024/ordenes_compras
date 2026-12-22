@@ -85,12 +85,18 @@
     document.getElementById('moneda-tipo-cambio').value =
       moneda.data.tipo_cambio_mxn != null ? Number(moneda.data.tipo_cambio_mxn).toFixed(4) : ''
     document.getElementById('moneda-activo').checked = moneda.data.activo
+    dialog.dataset.editing = codigo
     dialog.showModal()
   }
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault()
     const codigoOriginal = dialog.dataset.editing || ''
+    const decimalesRaw = document.getElementById('moneda-decimales').value.trim()
+    if (decimalesRaw === '') {
+      toast('Decimales es obligatorio', false)
+      return
+    }
     const payload = {
       codigo: document.getElementById('moneda-codigo').value.toUpperCase(),
       nombre: document.getElementById('moneda-nombre').value,
@@ -99,7 +105,7 @@
         const v = document.getElementById('moneda-tipo-cambio').value
         return v === '' ? null : Number(Number(v).toFixed(4))
       })(),
-      decimales: Number(document.getElementById('moneda-decimales').value),
+      decimales: Number(decimalesRaw),
       activo: document.getElementById('moneda-activo').checked
     }
 
@@ -138,7 +144,6 @@
     const edit = event.target.closest('[data-edit]')
     const deactivate = event.target.closest('[data-deactivate]')
     if (edit) {
-      dialog.dataset.editing = edit.dataset.edit
       openEdit(edit.dataset.edit).catch((error) => toast(error.message, false))
     }
     if (deactivate) {

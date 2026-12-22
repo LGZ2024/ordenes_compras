@@ -51,6 +51,9 @@ export async function resolverMonedaYTipoCambio(codigo) {
 }
 
 export async function createMoneda(data) {
+  if (String(data.codigo || '').toUpperCase() === 'MXN' && data.activo === false) {
+    throw new ValidationError('La moneda MXN no se puede desactivar')
+  }
   if (data.codigo === 'MXN') data.tipo_cambio_mxn = 1
   else if (!(Number(data.tipo_cambio_mxn) > 0)) {
     throw new ValidationError('tipo_cambio_mxn es requerido para monedas distintas de MXN')
@@ -68,6 +71,9 @@ export async function updateMoneda(codigo, data) {
     throw new ValidationError('El código de la moneda no se puede cambiar')
   }
   delete data.codigo
+  if (moneda.codigo === 'MXN' && data.activo === false) {
+    throw new ValidationError('La moneda MXN no se puede desactivar')
+  }
   if (moneda.codigo === 'MXN') data.tipo_cambio_mxn = 1
   else if (data.tipo_cambio_mxn === null) {
     throw new ValidationError('tipo_cambio_mxn es requerido para monedas distintas de MXN')

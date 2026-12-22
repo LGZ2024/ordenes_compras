@@ -20,6 +20,8 @@ export function crearServicioAdjuntos(config) {
     fkCampo,
     carpeta,
     estadosSubida,
+    estadosEliminacion = ['borrador'],
+    alEliminar,
     cargar,
     validarXml,
     tiposPermitidos = ['pdf', 'xml']
@@ -114,7 +116,8 @@ export function crearServicioAdjuntos(config) {
     }
   }
 
-  async function eliminar(entidadId, documentoId, userId) {
+  async function eliminar(entidadId, documentoId, userId, opciones = {}) {
+    const motivo = String(opciones.motivo || '').trim()
     let rutaAbsoluta = null
     await sequelize.transaction(async (transaction) => {
       const { entidad, documento } = await cargarDocumento(
@@ -124,8 +127,17 @@ export function crearServicioAdjuntos(config) {
         transaction,
         true
       )
-      if (entidad.estado !== 'borrador') {
-        throw new ConflictError('Solo se pueden eliminar documentos en estado borrador')
+      if (!estadosEliminacion.includes(entidad.estado)) {
+        throw new ConflictError(
+          `Solo se pueden eliminar documentos en estado ${estadosEliminacion.join(' o ')}`
+        )
+      }
+      // Fuera de borrador la baja de evidencia exige motivo (y hook de auditoría si la entidad lo define)
+      if (entidad.estado !== 'borrador' && !motivo) {
+        throw new ValidationError('El motivo es obligatorio para eliminar este documento')
+      }
+      if (alEliminar && entidad.estado !== 'borrador') {
+        await alEliminar(transaction, entidad, documento, userId, motivo)
       }
       rutaAbsoluta = rutaAbsolutaDe(documento.ruta_relativa)
       await documento.destroy({ transaction })
@@ -149,8 +161,11 @@ export function enviarDescarga(
   { inline = true } = {}
 ) {
   const nombreAscii = nombreDescarga.replace(/[^\x20-\x7E"]/g, '_').replaceAll('"', '')
+  // XML inline se renderiza como HTML/script en el navegador (XSS): siempre attachment.
+  const esXml = /xml/i.test(mime || '') || /\.xml$/i.test(nombreDescarga || '')
+  const disposicion = inline && !esXml ? 'inline' : 'attachment'
   res.set('Content-Type', mime)
-  res.set('Content-Disposition', `${inline ? 'inline' : 'attachment'}; filename="${nombreAscii}"`)
+  res.set('Content-Disposition', `${disposicion}; filename="${nombreAscii}"`)
   res.set('X-Content-Type-Options', 'nosniff')
   return res.sendFile(rutaAbsoluta)
 }

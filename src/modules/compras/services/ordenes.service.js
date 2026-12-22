@@ -20,10 +20,13 @@ import { Empresa } from '../../../models/empresas.js'
 import { Rol } from '../../../models/roles.js'
 import { Permiso } from '../../../models/permisos.js'
 import { Usuario } from '../../../models/usuarios.js'
-import { registrarMovimiento, registrarMovimientoPool } from './presupuestos.service.js'
+import {
+  assertPresupuestoConfigurado,
+  registrarMovimiento,
+  registrarMovimientoPool
+} from './presupuestos.service.js'
 import { parseListQuery } from '../../../shared/utils/listQuery.js'
 import { assertEmpresaAsignada, empresaScope } from '../../../shared/utils/empresaAccess.js'
-import { toConflict } from '../../../shared/utils/toConflict.js'
 import {
   ConflictError,
   ForbiddenError,
@@ -43,8 +46,12 @@ import { asegurarPrecioReferenciaProveedor } from '../../catalogs/services/prove
 import { resolverMonedaYTipoCambio } from '../../catalogs/services/monedas.service.js'
 import { UnidadMedida } from '../../../models/unidades_medidas.js'
 import { FacturaProveedor } from '../../../models/facturas_proveedor.js'
+import { Producto } from '../../../models/productos.js'
+import { Servicio } from '../../../models/servicios.js'
+import { mulDivRound, mulRound, round4Exact } from '../../../shared/utils/decimalExacto.js'
 
-const round4 = (value) => Number(value.toFixed(4))
+// Redondeo exacto BigInt (paridad ROUND half-up de MySQL); los productos usan mulRound/mulDivRound
+const round4 = round4Exact
 
 const ordenInclude = [
   {
@@ -129,7 +136,8 @@ const estatusFacturaDeOrden = (facturas) => {
   if (hayAprobada && hayPendiente) return 'mixta'
   if (hayAprobada) return 'facturada'
   if (facturas.some((f) => f.estado === 'pendiente_revision')) return 'en_revision'
-  if (facturas.some((f) => ['borrador', 'rechazada'].includes(f.estado))) return 'registrada'
+  // Solo borrador cuenta como registrada; rechazada sola cae a 'pendiente'
+  if (facturas.some((f) => f.estado === 'borrador')) return 'registrada'
   return 'pendiente'
 }
 
@@ -207,7 +215,7 @@ export async function getOrden(id, userId, transaction) {
     transaction
   })
   const [conEstatus] = await adjuntarEstatusFactura([orden.toJSON()])
-  // Reparto por centro de costo (vía concepto de cotización → concepto de solicitud)
+  // Reparto por centro de costo (vía concepto de cotización �  concepto de solicitud)
   const ccIds = [
     ...new Set((conEstatus.conceptos || []).map((c) => c.concepto_cotizacion_id).filter(Boolean))
   ]
@@ -249,7 +257,8 @@ const buildConceptosOrden = async (
   cotizacion,
   ordenId,
   transaction,
-  monedaReferencia = cotizacion.moneda
+  monedaReferencia = cotizacion.moneda,
+  impuestosPropiosPorCc = null
 ) => {
   let subtotal = 0
   let impuestosTotal = 0
@@ -266,25 +275,59 @@ const buildConceptosOrden = async (
     if (!(Number(item.cantidad) > 0 && Number(item.cantidad) <= Number(cc.cantidad))) {
       throw new ValidationError('La cantidad no puede exceder la cantidad cotizada')
     }
-    const unidadItem = cc.unidad_medida_id
+    let unidadItem = cc.unidad_medida_id
       ? await UnidadMedida.findByPk(cc.unidad_medida_id, { transaction })
       : null
+    if (!unidadItem) {
+      // Fallback: sin unidad en el concepto, manda la unidad del producto/servicio
+      const ref =
+        cc.tipo_concepto === 'producto' && cc.producto_id
+          ? await Producto.findByPk(cc.producto_id, {
+              include: [
+                {
+                  model: UnidadMedida,
+                  as: 'unidadMedida',
+                  attributes: ['id', 'codigo', 'nombre', 'permite_decimales']
+                }
+              ],
+              transaction
+            })
+          : cc.tipo_concepto === 'servicio' && cc.servicio_id
+            ? await Servicio.findByPk(cc.servicio_id, {
+                include: [
+                  {
+                    model: UnidadMedida,
+                    as: 'unidadMedida',
+                    attributes: ['id', 'codigo', 'nombre', 'permite_decimales']
+                  }
+                ],
+                transaction
+              })
+            : null
+      unidadItem = ref?.unidadMedida ?? null
+    }
     assertCantidadPorUnidad({ nombre: cc.descripcion, unidadMedida: unidadItem }, item.cantidad)
 
     // Redondeo half-up a4 dec exacto (paridad ROUND de MySQL): el producto se
-    // computa en enteros (cant2dec × precio4dec = unidades de1e-6) y se redondea
-    // con +50/100 → enteros de1e-4. Evita el caso half-case0.25×1.0002=0.25005
-    // donde ROUND(MySQL)=0.2501 pero toFixed(JS)=0.2500 → CHECK violation →500.
+    // computa en enteros (cant2dec � precio4dec = unidades de1e-6) y se redondea
+    // con +50/100 �  enteros de1e-4. Evita el caso half-case0.25�1.0002=0.25005
+    // donde ROUND(MySQL)=0.2501 pero toFixed(JS)=0.2500 �  CHECK violation � 500.
     const cantInt = BigInt(Math.round(Number(item.cantidad) * 100))
     const precioInt = BigInt(Math.round(Number(cc.precio_unitario) * 10000))
     const base4 = (cantInt * precioInt + 50n) / 100n
     const base = Number(base4) / 10000
     const ratio = Number(item.cantidad) / Number(cc.cantidad)
-    // Impuestos capturados en la orden (payload) tienen prioridad; sin payload se
-    // prorratean los de la cotización (legacy).
-    const payloadImpuestos = Array.isArray(item.impuestos) ? item.impuestos : null
+    // Impuestos capturados en la orden (payload) tienen prioridad; en edición sin
+    // payload se conservan/prorratean los propios de la orden; sin ninguno, los de la cotización.
+    const propiosImpuestos = !Array.isArray(item.impuestos)
+      ? (impuestosPropiosPorCc?.get(cc.id) ?? null)
+      : null
+    const payloadImpuestos = Array.isArray(item.impuestos) ? item.impuestos : propiosImpuestos
     const ccImpuestos = payloadImpuestos
-      ? payloadImpuestos.map((imp) => ({ ...imp, id: null }))
+      ? payloadImpuestos.map((imp) => ({
+          ...imp,
+          id: imp.id ?? imp.concepto_cotizacion_impuesto_id ?? null
+        }))
       : await ConceptoCotizacionImpuesto.findAll({
           where: { concepto_cotizacion_id: cc.id },
           transaction
@@ -297,9 +340,9 @@ const buildConceptosOrden = async (
       const baseCalculada = payloadImpuestos ? base : round4(Number(imp.base) * ratio)
       let importe = 0
       if (imp.tipo_factor === 'tasa') {
-        importe = round4((baseCalculada * Number(imp.tasa_cuota)) / 100)
+        importe = mulDivRound(baseCalculada, Number(imp.tasa_cuota), 100)
       } else if (imp.tipo_factor === 'cuota') {
-        importe = round4(Number(item.cantidad) * Number(imp.tasa_cuota))
+        importe = mulRound(Number(item.cantidad), Number(imp.tasa_cuota))
       }
       if (imp.tipo_impuesto === 'retencion') {
         retencionesSum += importe
@@ -372,12 +415,78 @@ const buildConceptosOrden = async (
   }
 }
 
+// Validación upfront de duplicados (antes de tocar DB): mismo concepto dos veces
+// o misma combinación de impuesto (código, tipo, factor) dentro de un concepto �  400
+const assertSinDuplicadosConceptos = (items, campoId) => {
+  const lista = items || []
+  const ids = lista.map((item) => Number(item[campoId]))
+  if (new Set(ids).size !== ids.length) {
+    throw new ValidationError('No se puede repetir el mismo concepto en la orden')
+  }
+  for (const item of lista) {
+    if (!Array.isArray(item.impuestos)) continue
+    const claves = new Set()
+    for (const imp of item.impuestos) {
+      const clave = `${imp.codigo_impuesto}|${imp.tipo_impuesto}|${imp.tipo_factor}`
+      if (claves.has(clave)) {
+        throw new ValidationError(
+          'No se pueden repetir impuestos con el mismo código, tipo y factor en un concepto'
+        )
+      }
+      claves.add(clave)
+    }
+  }
+}
+
+// Quien crea la orden queda como aprobador nivel 1: sin permiso de aprobar la orden nacería muerta
+const assertCreadorPuedeAprobar = async (userId, transaction) => {
+  const creador = await Usuario.findByPk(userId, { attributes: ['id', 'rol_id'], transaction })
+  const permiso =
+    creador?.rol_id != null
+      ? await Permiso.findOne({
+          where: { nombre: 'ordenes:aprobar' },
+          include: [
+            {
+              model: Rol,
+              as: 'roles',
+              where: { id: creador.rol_id },
+              through: { attributes: [] },
+              required: true
+            }
+          ],
+          transaction
+        })
+      : null
+  if (!permiso) {
+    throw new ValidationError(
+      'El creador de la orden será el aprobador de nivel 1 y debe tener el permiso ordenes:aprobar'
+    )
+  }
+}
+
+// Mapea UNIQUE de la orden por constraint (folio se reintenta antes; aquí ya es terminal)
+const mapearUniqueOrden = (error) => {
+  if (error?.name !== 'SequelizeUniqueConstraintError') return error
+  const texto = `${Object.keys(error.fields || {}).join(' ')} ${error.parent?.sqlMessage || ''}`
+  if (/cotizacion_orden_activa|uq_orden_cotizacion_activa/.test(texto)) {
+    return new ConflictError('La cotización ya tiene una orden de compra activa')
+  }
+  if (/concepto_orden|impuesto_orden|cotizacion_impuesto_id/.test(texto)) {
+    return new ValidationError('Hay impuestos duplicados en un concepto de la orden')
+  }
+  if (/folio/.test(texto)) {
+    return new ConflictError('No se pudo generar el folio, intente de nuevo')
+  }
+  return new ConflictError('Conflicto de unicidad al crear la orden, intente de nuevo')
+}
+
 export async function createOrden(data, userId) {
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  assertSinDuplicadosConceptos(data.conceptos, 'concepto_cotizacion_id')
+  for (let attempt = 0; attempt < 8; attempt += 1) {
     try {
       return await sequelize.transaction(async (transaction) => {
-        // Orden de locks global solicitud→quote→(lecturas): evita deadlock con
-        // decidirAprobacion/seleccionar (review: lock-order inversion →1213 →500)
+        // Orden de locks global solicitud� quote� (lecturas): evita deadlock con
+        // decidirAprobacion/seleccionar (review: lock-order inversion � 1213 � 500)
         const quoteInicial = await Cotizacion.findByPk(data.cotizacion_id, {
           attributes: ['id', 'solicitud_id'],
           transaction
@@ -401,6 +510,11 @@ export async function createOrden(data, userId) {
           throw new NotFoundError('Cotización no encontrada', { id: data.cotizacion_id })
         }
         await assertEmpresaAsignada(cotizacion.solicitud.empresa_id, userId)
+        await assertCreadorPuedeAprobar(userId, transaction)
+        const proveedorOrden = await Proveedor.findByPk(cotizacion.proveedor_id, { transaction })
+        if (!proveedorOrden?.activo) {
+          throw new ValidationError('El proveedor está inactivo')
+        }
 
         if (cotizacion.estado !== 'seleccionada') {
           throw new ValidationError(
@@ -432,13 +546,10 @@ export async function createOrden(data, userId) {
         if (condicionFinalId == null) {
           throw new ValidationError('condicion_pago_id es requerido para generar la orden')
         }
-        if (data.condicion_pago_id != null) {
-          const condicionPago = await CondicionPago.findByPk(data.condicion_pago_id, {
-            transaction
-          })
-          if (!condicionPago?.activo) {
-            throw new ValidationError('La condición de pago no existe o está inactiva')
-          }
+        // Activa siempre, venga del payload o del fallback legacy de la cotización
+        const condicionPagoFinal = await CondicionPago.findByPk(condicionFinalId, { transaction })
+        if (!condicionPagoFinal?.activo) {
+          throw new ValidationError('La condición de pago no existe o está inactiva')
         }
         let monedaFinal = cotizacion.moneda
         let decimalesFinal = cotizacion.decimales_moneda ?? null
@@ -449,7 +560,10 @@ export async function createOrden(data, userId) {
           decimalesFinal = resuelta.decimales
           tipoCambioFinal = resuelta.tipo_cambio_mxn
         }
-        const metodoFinal = data.metodo_pago_id ?? solicitud.metodo_pago_id ?? null
+        const metodoFinal = data.metodo_pago_id ?? null
+        if (metodoFinal == null) {
+          throw new ValidationError('metodo_pago_id es requerido para generar la orden')
+        }
         await assertMetodoPagoActivo(metodoFinal, transaction)
 
         const folio = await nextFolioOrden(transaction)
@@ -504,16 +618,26 @@ export async function createOrden(data, userId) {
         return getOrden(orden.id, userId, transaction)
       })
     } catch (error) {
-      // Reintentar en transacción nueva: con REPEATABLE-READ la consulta MAX+1
-      // conserva snapshot viejo; repetir dentro de la misma tx reutiliza el folio.
-      if (error?.name === 'SequelizeUniqueConstraintError' && attempt === 0) continue
-      throw toConflict(error, 'No se pudo generar el folio, intente de nuevo')
+      // Reintentar en transacción nueva solo si el conflicto fue el folio: con
+      // REPEATABLE-READ la consulta MAX+1 conserva snapshot viejo; repetir dentro
+      // de la misma tx reutiliza el folio. Otros UNIQUE se mapean por constraint.
+      const textoUnique = `${Object.keys(error.fields || {}).join(' ')} ${error.parent?.sqlMessage || ''}`
+      const esFolio =
+        /folio/.test(textoUnique) &&
+        !/cotizacion_orden_activa|concepto_orden|impuesto_orden/.test(textoUnique)
+      if (error?.name === 'SequelizeUniqueConstraintError' && attempt < 7 && esFolio) {
+        continue
+      }
+      throw mapearUniqueOrden(error)
     }
   }
   throw new ConflictError('No se pudo generar el folio, intente de nuevo')
 }
 
 export async function createOrdenDesdeSolicitudDirecta(data, userId) {
+  // Para compensación si createOrden falla (ver catch abajo): ¿la interna nació en esta llamada?
+  let internaCreada = false
+  let solicitudEstadoPreInterna = null
   const cotizacionInterna = await sequelize.transaction(async (transaction) => {
     const solicitud = await SolicitudCompra.findByPk(data.solicitud_id, {
       include: [{ model: ConceptoSolicitud, as: 'conceptos' }],
@@ -530,6 +654,10 @@ export async function createOrdenDesdeSolicitudDirecta(data, userId) {
     }
     if (solicitud.proveedor_id == null) {
       throw new ValidationError('proveedor_id es requerido en solicitud directa')
+    }
+    const proveedorDirecta = await Proveedor.findByPk(solicitud.proveedor_id, { transaction })
+    if (!proveedorDirecta?.activo) {
+      throw new ValidationError('El proveedor está inactivo')
     }
     const ordenActiva = await OrdenCompra.findOne({
       where: {
@@ -559,9 +687,40 @@ export async function createOrdenDesdeSolicitudDirecta(data, userId) {
       where: { solicitud_id: solicitud.id, numero_cotizacion: numeroCotizacion },
       transaction
     })
+    // Interna stale de un intento interrumpido (proveedor distinto al actual o
+    // estado no seleccionado): se purga y se recrea con los datos vigentes
+    if (
+      cotizacion &&
+      (cotizacion.estado !== 'seleccionada' || cotizacion.proveedor_id !== solicitud.proveedor_id)
+    ) {
+      const ccIdsHuerf = (
+        await ConceptoCotizacion.findAll({
+          where: { cotizacion_id: cotizacion.id },
+          attributes: ['id'],
+          transaction
+        })
+      ).map((c) => c.id)
+      if (ccIdsHuerf.length) {
+        await ConceptoCotizacionImpuesto.destroy({
+          where: { concepto_cotizacion_id: ccIdsHuerf },
+          transaction
+        })
+      }
+      await ConceptoCotizacion.destroy({
+        where: { cotizacion_id: cotizacion.id },
+        force: true,
+        transaction
+      })
+      await cotizacion.destroy({ force: true, transaction })
+      cotizacion = null
+    }
     if (!cotizacion) {
+      internaCreada = true
       const subtotal = round4(
-        conceptos.reduce((acc, c) => acc + Number(c.cantidad) * Number(c.precio_estimado), 0)
+        conceptos.reduce(
+          (acc, c) => acc + mulRound(Number(c.cantidad), Number(c.precio_estimado)),
+          0
+        )
       )
       cotizacion = await Cotizacion.create(
         {
@@ -596,7 +755,7 @@ export async function createOrdenDesdeSolicitudDirecta(data, userId) {
           precio_unitario: c.precio_estimado,
           impuestos: 0,
           retenciones: 0,
-          total: round4(Number(c.cantidad) * Number(c.precio_estimado))
+          total: mulRound(Number(c.cantidad), Number(c.precio_estimado))
         })),
         { transaction }
       )
@@ -612,30 +771,49 @@ export async function createOrdenDesdeSolicitudDirecta(data, userId) {
           transaction
         )
       }
-      // Impuestos: primero el payload de la orden; si no viene ninguno, los capturados en la solicitud (legacy)
+      // Impuestos por concepto: si el payload trae la llave 'impuestos' manda el payload
+      // (aunque venga vacía); solo los conceptos sin llave caen a los de la solicitud (legacy)
       const payloadPorConcepto = new Map(
         (data.conceptos || [])
           .filter((c) => c.impuestos !== undefined)
           .map((c) => [Number(c.concepto_solicitud_id), c.impuestos || []])
       )
-      let impuestosFuente = []
-      if (payloadPorConcepto.size) {
-        impuestosFuente = [...payloadPorConcepto.entries()].flatMap(([sid, imps]) =>
-          imps.map((imp) => ({ ...imp, concepto_solicitud_id: sid }))
-        )
-      } else {
+      // Pertenencia dentro de la tx, ANTES de construir impuestos (evita cc undefined �  TypeError)
+      const idsSolicitud = new Set(conceptos.map((c) => Number(c.id)))
+      for (const sid of payloadPorConcepto.keys()) {
+        if (!idsSolicitud.has(sid)) {
+          throw new ValidationError('Un concepto indicado no pertenece a la solicitud')
+        }
+      }
+      const necesitaFallbackDb = conceptos.some((c) => !payloadPorConcepto.has(Number(c.id)))
+      const dbImpsPorSolicitud = new Map()
+      if (necesitaFallbackDb) {
         const dbImps = await ConceptoSolicitudImpuesto.findAll({
           where: { concepto_solicitud_id: conceptos.map((c) => c.id) },
           transaction
         })
-        impuestosFuente = dbImps.map((imp) => ({
-          concepto_solicitud_id: imp.concepto_solicitud_id,
-          codigo_impuesto: imp.codigo_impuesto,
-          tipo_impuesto: imp.tipo_impuesto,
-          tipo_factor: imp.tipo_factor,
-          tasa_cuota: imp.tasa_cuota
-        }))
+        for (const imp of dbImps) {
+          const clave = Number(imp.concepto_solicitud_id)
+          const lista = dbImpsPorSolicitud.get(clave) || []
+          lista.push({
+            concepto_solicitud_id: imp.concepto_solicitud_id,
+            codigo_impuesto: imp.codigo_impuesto,
+            tipo_impuesto: imp.tipo_impuesto,
+            tipo_factor: imp.tipo_factor,
+            tasa_cuota: imp.tasa_cuota
+          })
+          dbImpsPorSolicitud.set(clave, lista)
+        }
       }
+      const impuestosFuente = conceptos.flatMap((c) => {
+        if (payloadPorConcepto.has(Number(c.id))) {
+          return (payloadPorConcepto.get(Number(c.id)) || []).map((imp) => ({
+            ...imp,
+            concepto_solicitud_id: c.id
+          }))
+        }
+        return dbImpsPorSolicitud.get(Number(c.id)) || []
+      })
       if (impuestosFuente.length) {
         const cotPorSolicitud = new Map(
           conceptosCotizacionCreados.map((cc) => [cc.concepto_solicitud_id, cc])
@@ -643,12 +821,15 @@ export async function createOrdenDesdeSolicitudDirecta(data, userId) {
         const creadosImp = await ConceptoCotizacionImpuesto.bulkCreate(
           impuestosFuente.map((imp) => {
             const cc = cotPorSolicitud.get(imp.concepto_solicitud_id)
-            const base = round4(Number(cc.cantidad) * Number(cc.precio_unitario))
+            if (!cc) {
+              throw new ValidationError('Un concepto indicado no pertenece a la solicitud')
+            }
+            const base = mulRound(Number(cc.cantidad), Number(cc.precio_unitario))
             let importe = 0
             if (imp.tipo_factor === 'tasa') {
-              importe = round4((base * Number(imp.tasa_cuota || 0)) / 100)
+              importe = mulDivRound(base, Number(imp.tasa_cuota || 0), 100)
             } else if (imp.tipo_factor === 'cuota') {
-              importe = round4(Number(cc.cantidad) * Number(imp.tasa_cuota || 0))
+              importe = mulRound(Number(cc.cantidad), Number(imp.tasa_cuota || 0))
             }
             return {
               concepto_cotizacion_id: cc.id,
@@ -702,6 +883,7 @@ export async function createOrdenDesdeSolicitudDirecta(data, userId) {
     }
     if (solicitud.estado === 'aprobada') {
       const anterior = solicitud.estado
+      solicitudEstadoPreInterna = anterior
       solicitud.estado = 'proveedor_seleccionado'
       await solicitud.save({ transaction })
       await writeHistorialOrden(
@@ -734,26 +916,62 @@ export async function createOrdenDesdeSolicitudDirecta(data, userId) {
       throw new ValidationError('Un concepto indicado no pertenece a la solicitud')
     }
   }
-  const ordenCreada = await createOrden(
-    {
-      cotizacion_id: cotizacionInterna.id,
-      fecha_orden: data.fecha_orden,
-      fecha_entrega: data.fecha_entrega ?? null,
-      metodo_pago_id: data.metodo_pago_id,
-      condicion_pago_id: data.condicion_pago_id,
-      moneda: data.moneda,
-      conceptos: conceptosCotizacion.map((c) => ({
-        concepto_cotizacion_id: c.id,
-        cantidad: cantidadPorSolicitud.get(Number(c.concepto_solicitud_id)) ?? Number(c.cantidad)
-      }))
-    },
-    userId
-  )
-  await OrdenCompra.update(
-    { metodo_pago_id: data.metodo_pago_id },
-    { where: { id: ordenCreada.id } }
-  )
-  return { ...ordenCreada, metodo_pago_id: data.metodo_pago_id }
+  let ordenCreada
+  try {
+    ordenCreada = await createOrden(
+      {
+        cotizacion_id: cotizacionInterna.id,
+        fecha_orden: data.fecha_orden,
+        fecha_entrega: data.fecha_entrega ?? null,
+        metodo_pago_id: data.metodo_pago_id,
+        condicion_pago_id: data.condicion_pago_id,
+        moneda: data.moneda,
+        conceptos: conceptosCotizacion.map((c) => ({
+          concepto_cotizacion_id: c.id,
+          cantidad: cantidadPorSolicitud.get(Number(c.concepto_solicitud_id)) ?? Number(c.cantidad)
+        }))
+      },
+      userId
+    )
+  } catch (error) {
+    // Atomicidad por compensación: createOrden maneja su propia tx (con reintentos de
+    // folio), así que acoplar una tx externa a ambas operaciones sería demasiado invasivo.
+    // Si la interna nació en esta llamada y la orden falló, se borra la interna y se
+    // restaura el estado previo de la solicitud para no dejarla bloqueada.
+    if (internaCreada) {
+      try {
+        await sequelize.transaction(async (transaction) => {
+          const ccIds = conceptosCotizacion.map((c) => c.id)
+          if (ccIds.length) {
+            await ConceptoCotizacionImpuesto.destroy({
+              where: { concepto_cotizacion_id: ccIds },
+              transaction
+            })
+            await ConceptoCotizacion.destroy({ where: { id: ccIds }, force: true, transaction })
+          }
+          await cotizacionInterna.destroy({ force: true, transaction })
+          if (solicitudEstadoPreInterna) {
+            const sol = await SolicitudCompra.findByPk(cotizacionInterna.solicitud_id, {
+              transaction,
+              lock: transaction.LOCK.UPDATE
+            })
+            if (sol && sol.estado === 'proveedor_seleccionado') {
+              sol.estado = solicitudEstadoPreInterna
+              sol.updated_at = new Date()
+              await sol.save({ transaction })
+            }
+          }
+        })
+      } catch (cleanupError) {
+        logger.error('No se pudo compensar la cotización interna tras fallar la orden directa', {
+          cotizacionId: cotizacionInterna.id,
+          error: cleanupError.message
+        })
+      }
+    }
+    throw error
+  }
+  return ordenCreada
 }
 
 export async function listOrdenes(query, userId) {
@@ -783,11 +1001,13 @@ export async function listOrdenes(query, userId) {
     where[Op.or] = [{ folio: { [Op.like]: term } }, { solicitud_id: foliosMatch.map((s) => s.id) }]
   }
 
+  // distinct: el join hasMany (conceptos) inflaría el count de paginación
   const { rows, count } = await OrdenCompra.findAndCountAll({
     where,
     order,
     limit,
     offset,
+    distinct: true,
     include: ordenInclude
   })
   return {
@@ -823,11 +1043,27 @@ export async function updateOrden(id, data, userId) {
     if (data.fecha_entrega !== undefined) orden.fecha_entrega = data.fecha_entrega
 
     if (data.conceptos) {
+      assertSinDuplicadosConceptos(data.conceptos, 'concepto_cotizacion_id')
+      // Impuestos propios actuales de la orden: si el payload no trae 'impuestos' para un
+      // concepto se conservan/prorratean estos, no los defaults de la cotización
       const conceptosPrevios = await ConceptoOrdenCompra.findAll({
         where: { orden_compra_id: orden.id },
-        attributes: ['id'],
+        attributes: ['id', 'concepto_cotizacion_id'],
+        include: [{ model: ConceptoOrdenImpuesto, as: 'impuestosDetalle' }],
         transaction
       })
+      const impuestosPropiosPorCc = new Map(
+        conceptosPrevios.map((c) => [
+          c.concepto_cotizacion_id,
+          (c.impuestosDetalle || []).map((imp) => ({
+            codigo_impuesto: imp.codigo_impuesto,
+            tipo_impuesto: imp.tipo_impuesto,
+            tipo_factor: imp.tipo_factor,
+            tasa_cuota: imp.tasa_cuota != null ? Number(imp.tasa_cuota) : null,
+            concepto_cotizacion_impuesto_id: imp.concepto_cotizacion_impuesto_id ?? null
+          }))
+        ])
+      )
       const previosIds = conceptosPrevios.map((c) => c.id)
       if (previosIds.length) {
         await ConceptoOrdenImpuesto.destroy({
@@ -846,7 +1082,8 @@ export async function updateOrden(id, data, userId) {
         cotizacion,
         orden.id,
         transaction,
-        orden.moneda
+        orden.moneda,
+        impuestosPropiosPorCc
       )
       Object.assign(orden, totales)
     }
@@ -956,10 +1193,18 @@ const compromisoPresupuestal = async (orden, userId, transaction) => {
       where: { concepto_solicitud_id: cc.concepto_solicitud_id },
       transaction
     })
-    if (!dists.length) continue
     const baseMonto =
-      round4(Number(conceptoOrden.cantidad) * Number(conceptoOrden.precio_unitario)) +
+      mulRound(Number(conceptoOrden.cantidad), Number(conceptoOrden.precio_unitario)) +
       Number(conceptoOrden.impuestos)
+    if (!dists.length) {
+      // Sin distribución no hay a dónde comprometer: fallar explícito, nunca skip silencioso
+      if (baseMonto > 0) {
+        throw new ValidationError(
+          'El concepto de la orden no tiene distribución por centro de costo para comprometer el presupuesto'
+        )
+      }
+      continue
+    }
     for (const dist of dists) {
       const monto = baseMonto * Number(orden.tipo_cambio_mxn) * (Number(dist.porcentaje) / 100)
       totales.set(dist.centro_costo_id, (totales.get(dist.centro_costo_id) || 0) + monto)
@@ -971,6 +1216,10 @@ const compromisoPresupuestal = async (orden, userId, transaction) => {
   for (const [centroCostoId, monto] of totales) {
     const redondeado = Math.round(monto * 100) / 100
     if (redondeado > 0) {
+      await assertPresupuestoConfigurado(
+        { empresaId: orden.solicitud.empresa_id, centroCostoId, anio, mes },
+        transaction
+      )
       await registrarMovimientoPool(
         {
           empresaId: orden.solicitud.empresa_id,
@@ -987,6 +1236,8 @@ const compromisoPresupuestal = async (orden, userId, transaction) => {
         },
         transaction
       )
+      // assertPresupuestoConfigurado (arriba) ya tronó si el centro no tiene
+      // presupuesto; si hay filas pero no alcanzan, el pool lanza por exceder.
     }
   }
 }
@@ -1038,13 +1289,17 @@ export async function decidirAprobacion(ordenId, nivel, data, userId) {
       throw new ConflictError('La decision de aprobacion no permite esta transicion')
     }
 
-    const [anterioresNoAprobados] = await sequelize.query(
-      `SELECT COUNT(*) AS n FROM orden_aprobaciones
-       WHERE orden_compra_id = :orden AND nivel < :nivel AND estado <> 'aprobada'`,
-      { replacements: { orden: orden.id, nivel }, transaction }
-    )
-    if (Number(anterioresNoAprobados[0].n) > 0) {
-      throw new ConflictError('Primero deben aprobarse los niveles anteriores de la orden')
+    // Cada nivel inferior debe EXISTIR y estar aprobado (un nivel faltante no cuenta como aprobado)
+    const anteriores = await OrdenAprobacion.findAll({
+      where: { orden_compra_id: orden.id, nivel: { [Op.lt]: nivel } },
+      attributes: ['nivel', 'estado'],
+      transaction
+    })
+    const estadoPorNivel = new Map(anteriores.map((a) => [Number(a.nivel), a.estado]))
+    for (let n = 1; n < nivel; n += 1) {
+      if (estadoPorNivel.get(n) !== 'aprobada') {
+        throw new ConflictError('Primero deben aprobarse los niveles anteriores de la orden')
+      }
     }
 
     aprobacion.estado = data.estado
@@ -1084,7 +1339,7 @@ export async function decidirAprobacion(ordenId, nivel, data, userId) {
       { replacements: { orden: orden.id }, transaction }
     )
     if (Number(pendientes[0].n) === 0) {
-      // Última aprobación -> generar + compromiso presupuestal (mismo tx)
+      // �altima aprobación -> generar + compromiso presupuestal (mismo tx)
       const anterior = orden.estado
       orden.estado = 'generada'
       orden.updated_at = new Date()
@@ -1271,14 +1526,15 @@ const construirDatosOrden = async (orden) => {
           nombre: empresa.razon_social || empresa.nombre,
           rfc: empresa.rfc || null,
           regimenFiscal: empresaRegimen
-            ? `${empresaRegimen.codigo} — ${empresaRegimen.nombre}`
+            ? `${empresaRegimen.codigo} � ${empresaRegimen.nombre}`
             : null
         }
       : null,
     proveedor: orden.proveedor.razon_social,
     proveedorDetalle: orden.proveedor,
-    condicion: condicion?.nombre || orden.solicitud?.condicionPago?.nombre || null,
-    metodoPago: orden.metodoPago?.nombre || orden.solicitud?.metodoPago?.nombre || null,
+    // Solo lo que porta la orden: sin fallback a solicitud/cotización (el gate de envío bloquea si falta)
+    condicion: condicion?.nombre || null,
+    metodoPago: orden.metodoPago?.nombre || null,
     temporada: orden.solicitud?.temporada?.temporada || null,
     cotizacionNumero: orden.cotizacion?.numero_cotizacion || null,
     cotizacionVigencia: orden.cotizacion?.fecha_vigencia || null,
@@ -1286,6 +1542,7 @@ const construirDatosOrden = async (orden) => {
     elaboradoPor: elaborador?.nombre_completo || null,
     aprobadoPor: aprobacionAprobada?.aprobador?.nombre_completo || null,
     moneda: orden.moneda,
+    decimalesMoneda: orden.decimales_moneda ?? null,
     conceptos: (orden.conceptos || []).map((c) => ({
       descripcion: c.descripcion,
       unidad: c.unidadMedida?.nombre || c.unidadMedida?.codigo || null,
@@ -1314,12 +1571,10 @@ export async function enviarOrdenProveedor(ordenId, userId) {
   if (!['generada', 'enviada'].includes(orden.estado)) {
     throw new ConflictError('Solo se puede enviar la orden en estado generada o enviada')
   }
-  if (
-    orden.solicitud?.requiere_cotizacion === false &&
-    (!orden.metodo_pago_id || !orden.condicion_pago_id || !orden.moneda)
-  ) {
+  // Gate para TODAS las órdenes (directas y desde cotización)
+  if (!orden.metodo_pago_id || !orden.condicion_pago_id || !orden.moneda) {
     throw new ValidationError(
-      'La orden directa requiere método de pago, condición de pago y moneda antes de enviarse al proveedor'
+      'La orden requiere método de pago, condición de pago y moneda antes de enviarse al proveedor'
     )
   }
   if (!orden.proveedor?.correo) {
@@ -1327,93 +1582,124 @@ export async function enviarOrdenProveedor(ordenId, userId) {
   }
 
   const data = await construirDatosOrden(orden)
-
   const pdf = await generarOrdenPdf(data)
-  // Lock de la orden durante el envío: dos clics concurrentes se serializan (sin correos duplicados)
-  return await sequelize.transaction(async (transaction) => {
+
+  // Idempotencia bajo lock: solo desde 'generada' se marca 'enviada' en una tx corta
+  // y el SMTP va fuera, ya commiteado. Si ya estaba 'enviada' se devuelve el estado
+  // actual sin reenviar (dos clics concurrentes nunca duplican el correo).
+  const yaEnviada = await sequelize.transaction(async (transaction) => {
     const ordenBloqueada = await OrdenCompra.findByPk(orden.id, {
       transaction,
       lock: transaction.LOCK.UPDATE
     })
-    if (!ordenBloqueada || !['generada', 'enviada'].includes(ordenBloqueada.estado)) {
+    if (!ordenBloqueada) throw new NotFoundError('Orden no encontrada', { id: orden.id })
+    if (ordenBloqueada.estado === 'enviada') return true
+    if (ordenBloqueada.estado !== 'generada') {
       throw new ConflictError('Solo se puede enviar la orden en estado generada o enviada')
     }
-    let resultado
-    try {
-      resultado = await enviarCorreo({
-        type: 'ordenCompra',
-        email: orden.proveedor.correo,
-        folio: orden.folio,
-        nombre: orden.proveedor.razon_social,
-        data,
-        attachments: [{ filename: `OrdenCompra-${orden.folio}.pdf`, content: pdf }]
-      })
-    } catch (error) {
-      throw new InternalServerError(`No se pudo enviar el correo al proveedor: ${error.message}`)
+    ordenBloqueada.estado = 'enviada'
+    ordenBloqueada.updated_at = new Date()
+    await ordenBloqueada.save({ transaction })
+    await writeHistorialOrden(
+      'orden_compra',
+      orden.id,
+      'generada',
+      'enviada',
+      userId,
+      'Correo enviado al proveedor',
+      transaction
+    )
+    const solicitud = await SolicitudCompra.findByPk(ordenBloqueada.solicitud_id, {
+      transaction,
+      lock: transaction.LOCK.UPDATE
+    })
+    if (solicitud && solicitud.estado === 'orden_generada') {
+      solicitud.estado = 'enviada_proveedor'
+      solicitud.updated_at = new Date()
+      await solicitud.save({ transaction })
+      await writeHistorialOrden(
+        'solicitud',
+        solicitud.id,
+        'orden_generada',
+        'enviada_proveedor',
+        userId,
+        'Orden enviada al proveedor',
+        transaction
+      )
     }
-
-    try {
-      await sequelize.transaction({ transaction }, async (transaction) => {
-        // Correo enviado desde `generada` ⇒ la orden queda `enviada` automáticamente
-        // (mismo efecto que Marcar enviada manual, que sigue para envíos fuera del sistema).
-        if (orden.estado === 'generada') {
-          const ordenLock = await OrdenCompra.findByPk(orden.id, {
-            transaction,
-            lock: transaction.LOCK.UPDATE
-          })
-          if (ordenLock && ordenLock.estado === 'generada') {
-            ordenLock.estado = 'enviada'
-            ordenLock.updated_at = new Date()
-            await ordenLock.save({ transaction })
-            await writeHistorialOrden(
-              'orden_compra',
-              orden.id,
-              'generada',
-              'enviada',
-              userId,
-              'Correo enviado al proveedor',
-              transaction
-            )
-            const solicitud = await SolicitudCompra.findByPk(ordenLock.solicitud_id, {
-              transaction,
-              lock: transaction.LOCK.UPDATE
-            })
-            if (solicitud && solicitud.estado === 'orden_generada') {
-              solicitud.estado = 'enviada_proveedor'
-              solicitud.updated_at = new Date()
-              await solicitud.save({ transaction })
-              await writeHistorialOrden(
-                'solicitud',
-                solicitud.id,
-                'orden_generada',
-                'enviada_proveedor',
-                userId,
-                'Orden enviada al proveedor',
-                transaction
-              )
-            }
-            return
-          }
-        }
-        await writeHistorialOrden(
-          'orden_compra',
-          orden.id,
-          orden.estado,
-          orden.estado,
-          userId,
-          'Correo enviado al proveedor',
-          transaction
-        )
-      })
-    } catch (error) {
-      // el correo ya salió: no fallar la petición ni provocar reenvíos
-      logger.error('Historial de correo al proveedor no registrado', {
-        ordenId: orden.id,
-        error: error.message
-      })
-    }
-    return { success: true, messageId: resultado.messageId }
+    return false
   })
+  if (yaEnviada) {
+    return { success: true, alreadySent: true }
+  }
+
+  let resultado
+  try {
+    resultado = await enviarCorreo({
+      type: 'ordenCompra',
+      email: orden.proveedor.correo,
+      folio: orden.folio,
+      nombre: orden.proveedor.razon_social,
+      data,
+      attachments: [{ filename: `OrdenCompra-${orden.folio}.pdf`, content: pdf }]
+    })
+  } catch (error) {
+    // Compensación: el correo no salió, la orden regresa a 'generada' para reintentar
+    let compensacionFallida = null
+    await sequelize
+      .transaction(async (transaction) => {
+        const ordenBloqueada = await OrdenCompra.findByPk(orden.id, {
+          transaction,
+          lock: transaction.LOCK.UPDATE
+        })
+        if (ordenBloqueada && ordenBloqueada.estado === 'enviada') {
+          ordenBloqueada.estado = 'generada'
+          ordenBloqueada.updated_at = new Date()
+          await ordenBloqueada.save({ transaction })
+          await writeHistorialOrden(
+            'orden_compra',
+            orden.id,
+            'enviada',
+            'generada',
+            userId,
+            'Correo al proveedor fallido: la orden regresa a generada para reintentar',
+            transaction
+          )
+        }
+        const solicitud = await SolicitudCompra.findByPk(orden.solicitud_id, {
+          transaction,
+          lock: transaction.LOCK.UPDATE
+        })
+        if (solicitud && solicitud.estado === 'enviada_proveedor') {
+          solicitud.estado = 'orden_generada'
+          solicitud.updated_at = new Date()
+          await solicitud.save({ transaction })
+          await writeHistorialOrden(
+            'solicitud',
+            solicitud.id,
+            'enviada_proveedor',
+            'orden_generada',
+            userId,
+            'Reversión por correo fallido al proveedor',
+            transaction
+          )
+        }
+      })
+      .catch((compError) => {
+        compensacionFallida = compError
+        logger.error('No se pudo revertir la orden tras fallar el correo al proveedor', {
+          ordenId: orden.id,
+          error: compError.message
+        })
+      })
+    throw new InternalServerError(
+      `No se pudo enviar el correo al proveedor: ${error.message}` +
+        (compensacionFallida
+          ? '. Además falló la reversión automática: la orden quedó marcada como enviada y podría no haberse enviado; revísala manualmente antes de reenviar.'
+          : '')
+    )
+  }
+  return { success: true, messageId: resultado.messageId }
 }
 
 export async function cancelarOrden(id, userId) {
@@ -1639,36 +1925,4 @@ export async function ordenesOpcionesSolicitudes(userId) {
     )
   }
   return resultado
-}
-
-export async function ordenesAprobadoresOpciones(empresaId, userId) {
-  await assertEmpresaAsignada(empresaId, userId)
-  return Usuario.findAll({
-    where: { activo: true },
-    attributes: ['id', 'usuario', 'nombre_completo'],
-    include: [
-      {
-        model: Empresa,
-        as: 'empresas',
-        where: { id: empresaId },
-        required: true,
-        attributes: []
-      },
-      {
-        model: Rol,
-        as: 'rol',
-        required: true,
-        include: [
-          {
-            model: Permiso,
-            as: 'permisos',
-            where: { nombre: 'ordenes:aprobar' },
-            required: true,
-            attributes: []
-          }
-        ]
-      }
-    ],
-    order: [['nombre_completo', 'ASC']]
-  })
 }

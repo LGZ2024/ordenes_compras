@@ -20,6 +20,7 @@ import { validateJSON } from '../shared/middleware/validateJsonMiddleware.js'
 import { error404, errorHandler } from '../shared/middleware/error500Middleware.js'
 import { correlationMiddleware } from '../shared/middleware/correlationMiddleware.js'
 import { requestContextMiddleware } from '../shared/middleware/requestContextMiddleware.js'
+import { unlink } from 'node:fs/promises'
 import fileUpload from 'express-fileupload'
 import { hstsMiddleware } from '../shared/middleware/hsts.js'
 import { csrfProtection } from '../shared/middleware/csrf.js'
@@ -212,7 +213,6 @@ export const startServer = async (options) => {
     res.set('Surrogate-Control', 'no-store')
     next()
   })
-  app.use(validateJSON)
   app.use(corsMiddleware())
   app.disable('x-powered-by')
 
@@ -228,6 +228,31 @@ export const startServer = async (options) => {
     })
   )
 
+  // Limpieza de temporales de upload que sigan en disco al terminar la respuesta
+  // (archivos ya movidos/consumidos no existen en la ruta temporal: ENOENT se ignora)
+  app.use((req, res, next) => {
+    const tempPaths = []
+    const collect = (file) => {
+      if (!file) return
+      if (Array.isArray(file)) return file.forEach(collect)
+      if (file.tempFilePath) tempPaths.push(file.tempFilePath)
+    }
+    collect(req.files)
+    if (tempPaths.length) {
+      let limpiado = false
+      const limpiar = () => {
+        if (limpiado) return
+        limpiado = true
+        for (const tempPath of tempPaths) {
+          unlink(tempPath).catch(() => {})
+        }
+      }
+      res.once('finish', limpiar)
+      res.once('close', limpiar)
+    }
+    next()
+  })
+
   app.use(express.json({ limit: '10mb' }))
   app.use(
     express.urlencoded({
@@ -235,6 +260,8 @@ export const startServer = async (options) => {
       extended: true
     })
   )
+  // Después de los parsers: solo ahí puede atrapar SyntaxError de JSON inválido
+  app.use(validateJSON)
 
   app.use('/api/usuarios', usuariosModuleRouter)
   app.use('/api/empresas', empresasOpcionesRouter)

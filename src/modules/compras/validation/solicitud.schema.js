@@ -2,6 +2,19 @@ import { z } from 'zod'
 import { idSchema, requireAtLeastOneKey } from '../../users/validation/common.schema.js'
 import { fechaIsoSchema } from '../../../shared/validation/date.schema.js'
 
+const escalarValido = (valor, decimales) => {
+  const factor = 10 ** decimales
+  return Math.abs(valor * factor - Math.round(valor * factor)) < 0.01
+}
+
+const porcentajeSchema = z
+  .number()
+  .gt(0)
+  .max(100)
+  .refine((valor) => escalarValido(valor, 2), {
+    message: 'porcentaje debe tener máximo 2 decimales'
+  })
+
 const impuestoSolicitudSchema = z
   .object({
     codigo_impuesto: z.string().trim().min(1).max(10),
@@ -25,14 +38,28 @@ const conceptoSchema = z
     tipo_concepto: z.enum(['producto', 'servicio']),
     producto_id: idSchema.nullish(),
     servicio_id: idSchema.nullish(),
-    cantidad: z.number().positive(),
+    cantidad: z
+      .number()
+      .positive()
+      .max(9999999999.99)
+      .refine((valor) => escalarValido(valor, 2), {
+        message: 'cantidad debe tener máximo 2 decimales'
+      }),
     unidad_medida_id: idSchema.nullable().optional(),
-    precio_estimado: z.number().min(0).nullable().optional(),
+    precio_estimado: z
+      .number()
+      .min(0)
+      .max(9999999999.9999)
+      .refine((valor) => escalarValido(valor, 4), {
+        message: 'precio_estimado debe tener máximo 4 decimales'
+      })
+      .nullable()
+      .optional(),
     distribuciones: z
       .array(
         z.object({
           centro_costo_id: idSchema,
-          porcentaje: z.number().gt(0).max(100)
+          porcentaje: porcentajeSchema
         })
       )
       .min(1)
@@ -42,8 +69,8 @@ const conceptoSchema = z
       .string()
       .trim()
       .regex(/^[A-Z]{3}$/)
-      .default('MXN'),
-    tipo_cambio_mxn_estimado: z.number().gt(0).default(1)
+      .optional(),
+    tipo_cambio_mxn_estimado: z.number().gt(0).optional()
   })
   .refine(
     (concepto) =>
@@ -57,8 +84,25 @@ const conceptoSchema = z
   )
   .refine(
     (concepto) =>
-      concepto.moneda_estimacion !== 'MXN' || Number(concepto.tipo_cambio_mxn_estimado) === 1,
+      concepto.moneda_estimacion !== 'MXN' ||
+      concepto.tipo_cambio_mxn_estimado == null ||
+      Number(concepto.tipo_cambio_mxn_estimado) === 1,
     { message: 'El tipo de cambio de estimación en MXN debe ser 1' }
+  )
+  .refine(
+    (concepto) => {
+      const vistos = new Set()
+      for (const imp of concepto.impuestos || []) {
+        const clave = `${imp.codigo_impuesto}|${imp.tipo_impuesto}|${imp.tipo_factor}`
+        if (vistos.has(clave)) return false
+        vistos.add(clave)
+      }
+      return true
+    },
+    {
+      message:
+        'Impuestos duplicados en el mismo concepto (codigo_impuesto, tipo_impuesto, tipo_factor)'
+    }
   )
 
 export const distribucionesSchema = z.object({
@@ -67,7 +111,7 @@ export const distribucionesSchema = z.object({
       z.object({
         concepto_solicitud_id: idSchema,
         centro_costo_id: idSchema,
-        porcentaje: z.number().gt(0).max(100)
+        porcentaje: porcentajeSchema
       })
     )
     .min(1)
@@ -77,7 +121,7 @@ const repartoCentrosSchema = z
   .array(
     z.object({
       centro_costo_id: idSchema,
-      porcentaje: z.number().gt(0).max(100)
+      porcentaje: porcentajeSchema
     })
   )
   .min(1)
@@ -99,6 +143,59 @@ const flujoDirectoRefine = (data, ctx) => {
         code: 'custom',
         path: ['conceptos', index, 'precio_estimado'],
         message: 'precio_estimado debe ser mayor a 0 en solicitud directa sin cotización'
+      })
+    }
+  })
+}
+
+const refineTipoYFechas = (data, ctx) => {
+  const esperado =
+    data.tipo === 'material' ? 'producto' : data.tipo === 'servicio' ? 'servicio' : null
+  if (esperado) {
+    ;(data.conceptos || []).forEach((concepto, index) => {
+      if (concepto.tipo_concepto !== esperado) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['conceptos', index, 'tipo_concepto'],
+          message: `El tipo de concepto debe ser ${esperado} cuando el tipo de solicitud es ${data.tipo}`
+        })
+      }
+    })
+  }
+  if (data.fecha_solicitud && data.fecha_requerida && data.fecha_requerida < data.fecha_solicitud) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['fecha_requerida'],
+      message: 'fecha_requerida debe ser mayor o igual a fecha_solicitud'
+    })
+  }
+}
+
+const refineConCotizacion = (data, ctx, { soloExplicito = false } = {}) => {
+  if (data.requiere_cotizacion === false) return
+  if (soloExplicito && data.requiere_cotizacion !== true) return
+  for (const campo of [
+    'proveedor_id',
+    'metodo_pago_id',
+    'condicion_pago_id',
+    'moneda',
+    'tipo_cambio_mxn'
+  ]) {
+    if (data[campo] != null) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [campo],
+        message: `${campo} no aplica en solicitud con cotización; omítelo`
+      })
+    }
+  }
+  ;(data.conceptos || []).forEach((concepto, index) => {
+    if (concepto.impuestos?.length) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['conceptos', index, 'impuestos'],
+        message:
+          'Los impuestos no aplican en solicitud con cotización; se capturan en la cotización'
       })
     }
   })
@@ -127,7 +224,11 @@ export const createSolicitudSchema = z
     conceptos: z.array(conceptoSchema).min(1),
     distribuciones: repartoCentrosSchema.optional()
   })
-  .superRefine(flujoDirectoRefine)
+  .superRefine((data, ctx) => {
+    flujoDirectoRefine(data, ctx)
+    refineTipoYFechas(data, ctx)
+    refineConCotizacion(data, ctx)
+  })
 
 export const updateSolicitudSchema = z
   .object({
@@ -154,6 +255,8 @@ export const updateSolicitudSchema = z
   })
   .refine(requireAtLeastOneKey, { message: 'Debe enviar al menos un campo' })
   .superRefine((data, ctx) => {
+    refineTipoYFechas(data, ctx)
+    refineConCotizacion(data, ctx, { soloExplicito: true })
     if (data.requiere_cotizacion !== false) return
     if (data.proveedor_id === null) {
       ctx.addIssue({

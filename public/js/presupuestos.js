@@ -311,8 +311,14 @@
   })
 
   const openMovimientos = async (id, etiqueta) => {
-    const data = await readJson(await window.apiFetch(`/api/presupuestos/${id}/movimientos`))
+    const data = await readJson(
+      await window.apiFetch(`/api/presupuestos/${id}/movimientos?page=1&limit=500`)
+    )
     document.getElementById('movimientos-titulo').textContent = `Movimientos — ${etiqueta}`
+    if ((data.total || 0) > data.data.length) {
+      document.getElementById('movimientos-titulo').textContent +=
+        ` (mostrando ${data.data.length} de ${data.total})`
+    }
     document.querySelector('#movimientos-table tbody').innerHTML = data.data
       .map(
         (m) => `

@@ -1,4 +1,5 @@
 import { Op } from 'sequelize'
+import sequelize from '../../../db/db.js'
 import { RegimenFiscal } from '../../../models/regimenes_fiscales.js'
 import { Proveedor } from '../../../models/proveedores.js'
 import { Empresa } from '../../../models/empresas.js'
@@ -57,14 +58,37 @@ export async function updateRegimenFiscal(id, data) {
     (data.codigo !== undefined && data.codigo !== regimen.codigo) ||
     (data.tipo_persona !== undefined && data.tipo_persona !== regimen.tipo_persona)
   if (cambiaIdentidad) {
-    const [enProveedores, enEmpresas, enFacturasEmisor, enFacturasReceptor] = await Promise.all([
-      Proveedor.count({ where: { regimen_fiscal_id: regimen.id } }),
-      Empresa.count({ where: { regimen_fiscal_id: regimen.id } }),
-      FacturaProveedor.count({ where: { regimen_fiscal_emisor_id: regimen.id } }),
-      FacturaProveedor.count({ where: { regimen_fiscal_receptor_id: regimen.id } })
-    ])
-    if (enProveedores + enEmpresas + enFacturasEmisor + enFacturasReceptor > 0) {
-      throw new ValidationError('El régimen fiscal está en uso; no se puede cambiar código ni tipo')
+    try {
+      return await sequelize.transaction(async (transaction) => {
+        const bloqueado = await RegimenFiscal.findByPk(id, { transaction, lock: true })
+        if (!bloqueado) throw new NotFoundError('Régimen fiscal no encontrado', { id })
+        const [enProveedores, enEmpresas, enFacturasEmisor, enFacturasReceptor] = await Promise.all(
+          [
+            Proveedor.count({ where: { regimen_fiscal_id: regimen.id }, transaction }),
+            Empresa.count({ where: { regimen_fiscal_id: regimen.id }, transaction }),
+            FacturaProveedor.count({
+              where: { regimen_fiscal_emisor_id: regimen.id },
+              transaction
+            }),
+            FacturaProveedor.count({
+              where: { regimen_fiscal_receptor_id: regimen.id },
+              transaction
+            })
+          ]
+        )
+        if (enProveedores + enEmpresas + enFacturasEmisor + enFacturasReceptor > 0) {
+          throw new ValidationError(
+            'El régimen fiscal está en uso; no se puede cambiar código ni tipo'
+          )
+        }
+        Object.assign(bloqueado, data)
+        bloqueado.updated_at = new Date()
+        await bloqueado.save({ transaction })
+        return bloqueado
+      })
+    } catch (error) {
+      if (error instanceof ValidationError || error instanceof NotFoundError) throw error
+      throw toConflict(error, 'Ya existe ese código para ese tipo de persona')
     }
   }
   Object.assign(regimen, data)

@@ -4,7 +4,7 @@ import { Empresa } from '../../../models/empresas.js'
 import { parseListQuery } from '../../../shared/utils/listQuery.js'
 import { toConflict } from '../../../shared/utils/toConflict.js'
 import { assertEmpresaAsignada, empresaScope } from '../../../shared/utils/empresaAccess.js'
-import { NotFoundError } from '../../../shared/utils/CustomError.js'
+import { NotFoundError, ValidationError } from '../../../shared/utils/CustomError.js'
 
 const centroInclude = [{ model: Empresa, as: 'empresa', attributes: ['id', 'nombre'] }]
 
@@ -44,8 +44,16 @@ export async function getCentroCosto(id, userId) {
   return centro
 }
 
+const assertEmpresaActiva = async (empresaId) => {
+  const empresa = await Empresa.findByPk(empresaId)
+  if (!empresa) throw new ValidationError('La empresa no existe')
+  if (!empresa.activo) throw new ValidationError('La empresa está inactiva')
+  return empresa
+}
+
 export async function createCentroCosto(data, userId) {
   await assertEmpresaAsignada(data.empresa_id, userId)
+  await assertEmpresaActiva(data.empresa_id)
   try {
     const centro = await CentroCosto.create(data)
     return getCentroCosto(centro.id, userId)

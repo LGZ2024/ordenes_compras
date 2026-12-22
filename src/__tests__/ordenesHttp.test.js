@@ -13,20 +13,23 @@ import { presupuestosRouter } from '../modules/compras/routes/presupuestos.route
 import { ordenesRouter } from '../modules/compras/routes/ordenes.routes.js'
 import { recepcionesRouter } from '../modules/compras/routes/recepciones.routes.js'
 import { Rol } from '../models/roles.js'
+import { MetodoPago } from '../models/metodos_pago.js'
 import { Permiso } from '../models/permisos.js'
 import { RolPermiso } from '../models/rol_permisos.js'
 import { Usuario } from '../models/usuarios.js'
 import { Empresa } from '../models/empresas.js'
 import { UsuarioEmpresa } from '../models/usuario_empresas.js'
 import { CentroCosto } from '../models/centros_costos.js'
+import { PresupuestoCentroCosto } from '../models/presupuestos_centro_costo.js'
 import { Proveedor } from '../models/proveedores.js'
 import { Producto } from '../models/productos.js'
 import { Temporada } from '../models/temporadas.js'
 import { UnidadMedida } from '../models/unidades_medidas.js'
 import { OrdenCompra } from '../models/ordenes_compra.js'
 import { CondicionPago } from '../models/condiciones_pago.js'
-import { MetodoPago } from '../models/metodos_pago.js'
 
+const metodoPagoId = async () =>
+  (await MetodoPago.findOne({ where: { activo: true }, order: [['id', 'ASC']] }))?.id
 const describeDb = process.env.RUN_DB_TESTS === '1' ? describe : describe.skip
 
 const cookiePair = (setCookie, name) => {
@@ -63,6 +66,14 @@ describeDb('ordenes HTTP', () => {
       empresa_id: empresa.id,
       clave: `OR${suffix % 10000}`,
       nombre: `Ord Centro ${suffix}`
+    })
+    await PresupuestoCentroCosto.create({
+      empresa_id: empresa.id,
+      centro_costo_id: centro.id,
+      anio: 2026,
+      mes: 0,
+      grupo: '',
+      monto_asignado: 10000000
     })
     const unidad = await UnidadMedida.create({
       codigo: `ORDU${suffix % 10000000}`,
@@ -113,7 +124,6 @@ describeDb('ordenes HTTP', () => {
     const limited = await makeUser('ord-lim', [])
     const foreign = await makeUser('ord-for', PERMS, [empresaB.id])
     const approverOnly = await makeUser('ord-approver-only', ['ordenes:aprobar'], [empresa.id])
-    const sinPermisoAprob = await makeUser('ord-user', ['ordenes:gestionar'], [empresa.id])
 
     const app = express()
     app.use(cookieParser())
@@ -251,6 +261,7 @@ describeDb('ordenes HTTP', () => {
         method: 'POST',
         headers: S,
         body: JSON.stringify({
+          metodo_pago_id: await metodoPagoId(),
           cotizacion_id: cot.id,
           fecha_orden: '2026-12-12',
           conceptos: [{ concepto_cotizacion_id: ccId, cantidad: 5 }]
@@ -347,6 +358,7 @@ describeDb('ordenes HTTP', () => {
           method: 'POST',
           headers: S,
           body: JSON.stringify({
+            metodo_pago_id: await metodoPagoId(),
             cotizacion_id: retryTarget.cot.id,
             fecha_orden: '2026-12-12',
             conceptos: [{ concepto_cotizacion_id: retryTarget.cot.conceptos[0].id, cantidad: 5 }]
@@ -387,6 +399,7 @@ describeDb('ordenes HTTP', () => {
         method: 'POST',
         headers: S,
         body: JSON.stringify({
+          metodo_pago_id: await metodoPagoId(),
           cotizacion_id: quoteLibre.id,
           fecha_orden: '2026-12-12',
           conceptos: [{ concepto_cotizacion_id: quoteLibre.conceptos[0].id, cantidad: 1 }]
@@ -400,6 +413,7 @@ describeDb('ordenes HTTP', () => {
         method: 'POST',
         headers: S,
         body: JSON.stringify({
+          metodo_pago_id: await metodoPagoId(),
           cotizacion_id: cotVig.id,
           fecha_orden: '2026-12-12',
           conceptos: [{ concepto_cotizacion_id: cotVig.conceptos[0].id, cantidad: 1 }]
@@ -412,6 +426,7 @@ describeDb('ordenes HTTP', () => {
         method: 'POST',
         headers: S,
         body: JSON.stringify({
+          metodo_pago_id: await metodoPagoId(),
           cotizacion_id: cot.id,
           fecha_orden: '2026-12-13',
           conceptos: [{ concepto_cotizacion_id: ccId, cantidad: 1 }]
@@ -474,6 +489,7 @@ describeDb('ordenes HTTP', () => {
         method: 'POST',
         headers: S,
         body: JSON.stringify({
+          metodo_pago_id: await metodoPagoId(),
           cotizacion_id: quoteC.id,
           fecha_orden: '2026-12-12',
           conceptos: [{ concepto_cotizacion_id: quoteC.conceptos[0].id, cantidad: 1 }]
@@ -487,6 +503,7 @@ describeDb('ordenes HTTP', () => {
         method: 'POST',
         headers: S,
         body: JSON.stringify({
+          metodo_pago_id: await metodoPagoId(),
           cotizacion_id: cotVig.id,
           fecha_orden: '2026-12-12',
           conceptos: [{ concepto_cotizacion_id: 999999, cantidad: 1 }]
@@ -500,6 +517,7 @@ describeDb('ordenes HTTP', () => {
         method: 'POST',
         headers: S,
         body: JSON.stringify({
+          metodo_pago_id: await metodoPagoId(),
           cotizacion_id: cotCap.id,
           fecha_orden: '2026-12-12',
           conceptos: [{ concepto_cotizacion_id: cotCap.conceptos[0].id, cantidad: 11 }]
@@ -513,6 +531,7 @@ describeDb('ordenes HTTP', () => {
         method: 'POST',
         headers: S,
         body: JSON.stringify({
+          metodo_pago_id: await metodoPagoId(),
           cotizacion_id: cotPrice.id,
           fecha_orden: '2026-12-12',
           conceptos: [
@@ -551,6 +570,7 @@ describeDb('ordenes HTTP', () => {
         method: 'POST',
         headers: S,
         body: JSON.stringify({
+          metodo_pago_id: await metodoPagoId(),
           cotizacion_id: cotRet.id,
           fecha_orden: '2026-12-12',
           conceptos: [{ concepto_cotizacion_id: cotRet.conceptos[0].id, cantidad: 5 }]
@@ -576,6 +596,7 @@ describeDb('ordenes HTTP', () => {
         method: 'POST',
         headers: S,
         body: JSON.stringify({
+          metodo_pago_id: await metodoPagoId(),
           cotizacion_id: cotCuota.id,
           fecha_orden: '2026-12-12',
           conceptos: [{ concepto_cotizacion_id: cotCuota.conceptos[0].id, cantidad: 5 }]
@@ -600,6 +621,7 @@ describeDb('ordenes HTTP', () => {
         method: 'POST',
         headers: S,
         body: JSON.stringify({
+          metodo_pago_id: await metodoPagoId(),
           cotizacion_id: cotEx.id,
           fecha_orden: '2026-12-12',
           conceptos: [{ concepto_cotizacion_id: cotEx.conceptos[0].id, cantidad: 5 }]
@@ -618,6 +640,7 @@ describeDb('ordenes HTTP', () => {
         method: 'POST',
         headers: S,
         body: JSON.stringify({
+          metodo_pago_id: await metodoPagoId(),
           cotizacion_id: cotEdge.id,
           fecha_orden: '2026-12-12',
           conceptos: [{ concepto_cotizacion_id: cotEdge.conceptos[0].id, cantidad: 0.25 }]
@@ -634,6 +657,7 @@ describeDb('ordenes HTTP', () => {
         method: 'POST',
         headers: S,
         body: JSON.stringify({
+          metodo_pago_id: await metodoPagoId(),
           cotizacion_id: cotFrac.id,
           fecha_orden: '2026-12-12',
           conceptos: [{ concepto_cotizacion_id: cotFrac.conceptos[0].id, cantidad: 0.005 }]
@@ -658,6 +682,7 @@ describeDb('ordenes HTTP', () => {
         method: 'POST',
         headers: forS,
         body: JSON.stringify({
+          metodo_pago_id: await metodoPagoId(),
           cotizacion_id: cot.id,
           fecha_orden: '2026-12-12',
           conceptos: [{ concepto_cotizacion_id: ccId, cantidad: 1 }]
@@ -668,6 +693,7 @@ describeDb('ordenes HTTP', () => {
         method: 'POST',
         headers: limS,
         body: JSON.stringify({
+          metodo_pago_id: await metodoPagoId(),
           cotizacion_id: cot.id,
           fecha_orden: '2026-12-12',
           conceptos: [{ concepto_cotizacion_id: ccId, cantidad: 1 }]
@@ -804,45 +830,16 @@ describeDb('ordenes HTTP', () => {
       ).json()
       expect(searchRes.data.some((r) => r.id === edgeData.id)).toBe(true)
 
-      // ============ G) aprobadores-opciones ============
-      // sinPermisoAprob tiene ordenes:gestionar en empresa → candidatos excluidos si no tienen aprobar
+      // ============ G) aprobadores-opciones RETIRADO ============
+      // La asignación manual de aprobadores ya no existe (creador = nivel 1);
+      // la ruta fue eliminada y el segmento cae en /:id sin resolver candidatos
       const apReq = await fetch(
         `${base}/api/ordenes/aprobadores-opciones?empresa_id=${empresa.id}`,
         {
           headers: S
         }
       )
-      expect(apReq.status).toBe(200)
-      const candidatos = (await apReq.json()).data
-      expect(candidatos.some((u) => u.id === sinPermisoAprob.id)).toBe(false)
-      expect(candidatos.some((u) => u.id === admin.id)).toBe(true)
-      // inactivo excluido
-      await sinPermisoAprob.update({ activo: false })
-      const apTras = await (
-        await fetch(`${base}/api/ordenes/aprobadores-opciones?empresa_id=${empresa.id}`, {
-          headers: S
-        })
-      ).json()
-      expect(apTras.data.some((u) => u.id === sinPermisoAprob.id)).toBe(false)
-      await sinPermisoAprob.update({ activo: true })
-      // otra empresa →403
-      const crossAp = await fetch(
-        `${base}/api/ordenes/aprobadores-opciones?empresa_id=${empresaB.id}`,
-        { headers: S, redirect: 'manual' }
-      )
-      expect(crossAp.status).toBe(403)
-      // sin empresa_id →400
-      const noEmp = await fetch(`${base}/api/ordenes/aprobadores-opciones`, {
-        headers: S,
-        redirect: 'manual'
-      })
-      expect(noEmp.status).toBe(400)
-      // caller sin permiso →403
-      const limAp = await fetch(
-        `${base}/api/ordenes/aprobadores-opciones?empresa_id=${empresa.id}`,
-        { headers: limS, redirect: 'manual' }
-      )
-      expect(limAp.status).toBe(403)
+      expect([400, 404]).toContain(apReq.status)
 
       // ============ H) quote con orden activa ============
       // quoteC ya está seleccionada: re-seleccionarla ->409 (estado fuera de borrador/recibida)
@@ -1075,6 +1072,7 @@ describeDb('ordenes HTTP', () => {
         method: 'POST',
         headers: S,
         body: JSON.stringify({
+          metodo_pago_id: await metodoPagoId(),
           cotizacion_id: cot.id,
           fecha_orden: '2026-12-12',
           conceptos: [{ concepto_cotizacion_id: cot.conceptos[0].id, cantidad: 10 }]
@@ -1111,7 +1109,7 @@ describeDb('ordenes HTTP', () => {
         })
       })
       expect(presuRes.status).toBe(201)
-      const presu = (await presuRes.json()).data
+      const presu = (await presuRes.json()).data[0]
 
       const { sol, orden } = await preparar(S)
 
@@ -1269,7 +1267,7 @@ describeDb('ordenes HTTP', () => {
         headers: S,
         body: JSON.stringify({
           orden_compra_id: orden.id,
-          fecha_recepcion: '2026-12-11',
+          fecha_recepcion: '2026-12-12',
           conceptos: detPre.conceptos.map((c) => ({
             concepto_orden_id: c.id,
             cantidad_recibida: Number(c.cantidad)

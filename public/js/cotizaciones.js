@@ -6,7 +6,8 @@
     estado: '',
     total: 0,
     detalleId: null,
-    editingId: null
+    editingId: null,
+    quoteCurrency: 'MXN'
   }
   const priceReferences = { producto: new Map(), servicio: new Map() }
   let priceReferencesRequest = 0
@@ -27,6 +28,12 @@
     recibida: 'Recibida',
     seleccionada: 'Seleccionada',
     rechazada: 'Rechazada'
+  }
+  const ESTADO_TONOS = {
+    borrador: 'gris',
+    recibida: 'ambar',
+    seleccionada: 'azul',
+    rechazada: 'rojo'
   }
 
   const escapeHtml = (value) =>
@@ -99,7 +106,7 @@
         <td>${escapeHtml(row.solicitud ? row.solicitud.folio : '')}</td>
         <td>${escapeHtml(row.proveedor ? row.proveedor.razon_social : '')}</td>
         <td>${money(row.total, row.moneda, row.decimales_moneda)}</td>
-        <td>${escapeHtml(ESTADOS[row.estado] || row.estado)}</td>
+        <td>${window.estadoPill(ESTADOS[row.estado] || row.estado, ESTADO_TONOS[row.estado])}</td>
         <td>
           <button type="button" data-ver="${row.id}">Ver</button>
           ${canManage && row.estado === 'borrador' ? `<button type="button" data-editar="${row.id}">Editar</button>` : ''}
@@ -130,14 +137,6 @@
     if (!item) return `#${id}`
     const code = item.sku || item.codigo || ''
     return code ? `${code} — ${item.nombre}` : item.nombre
-  }
-
-  const updateSustitutoBadge = (div) => {
-    const badge = div.querySelector('[data-sustituto]')
-    if (!badge) return
-    const solRef = div.querySelector('.accion-fila').dataset.solRefId
-    const actual = window.comboCatalogo.idDe(div.querySelector('[data-con-ref-input]'))
-    badge.hidden = !solRef || !actual || String(actual) === String(solRef)
   }
 
   let refListSeqCot = 0
@@ -185,10 +184,8 @@
           cantInput.min = entera ? '1' : '0.01'
         }
       }
-      updateSustitutoBadge(div)
       renderPriceSuggestion(div)
     })
-    updateSustitutoBadge(div)
   }
 
   const refreshRefOptions = () => {
@@ -224,7 +221,6 @@
         </label>
         <button type="button" data-con-quitar>Quitar</button>
       </div>
-      <span class="sustituto-badge" data-sustituto hidden>Sustituto</span>
       <div class="cotizacion-precio-referencia" data-precio-referencia aria-live="polite"></div>`
     cont.appendChild(div)
 
@@ -271,8 +267,9 @@
         Number(row.querySelector('[data-con-precio]').value || 0)
     }
     subtotal = round4(subtotal)
-    document.getElementById('live-subtotal').textContent = money(subtotal, 'MXN')
-    document.getElementById('live-total').textContent = money(subtotal, 'MXN')
+    const monedaLive = String(state.quoteCurrency || 'MXN').toUpperCase()
+    document.getElementById('live-subtotal').textContent = money(subtotal, monedaLive)
+    document.getElementById('live-total').textContent = money(subtotal, monedaLive)
   }
 
   const renderPriceSuggestion = (row) => {
@@ -280,7 +277,8 @@
     if (!container) return
     container.replaceChildren()
 
-    const quoteCurrency = 'MXN'
+    // Moneda real de la cotización en edición (en creación, MXN por defecto del servidor)
+    const quoteCurrency = String(state.quoteCurrency || 'MXN').toUpperCase()
     const priceInput = row.querySelector('[data-con-precio]')
     const appliedCurrency = priceInput.dataset.referenceCurrency
     if (appliedCurrency && appliedCurrency !== quoteCurrency) {
@@ -425,6 +423,7 @@
     form.reset()
     proveedorRefs = { producto: [], servicio: [] }
     state.editingId = cot?.id ?? null
+    state.quoteCurrency = String(cot?.moneda || 'MXN').toUpperCase()
     const editando = Boolean(cot)
     document.getElementById('cotizacion-dialog-title').textContent = editando
       ? 'Editar cotización'

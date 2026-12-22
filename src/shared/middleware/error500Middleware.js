@@ -4,7 +4,14 @@ import { envs } from '../../config/env.mjs'
 import { mensajeDeDetalles } from './validateSchema.js'
 
 export const error404 = async (req, res, _next) => {
-  res.status(404).render('errorPage', {
+  const url = req.originalUrl || req.path || ''
+  if (url.startsWith('/api/') || url === '/api') {
+    return res.status(404).json({
+      error: 'NOT_FOUND',
+      message: 'La página que buscas no fue encontrada.'
+    })
+  }
+  return res.status(404).render('errorPage', {
     codeError: '404',
     title: '404 - Página no encontrada',
     errorMsg: 'La página que buscas no fue encontrada.'

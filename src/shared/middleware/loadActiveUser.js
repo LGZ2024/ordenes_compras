@@ -1,9 +1,21 @@
 import { Usuario } from '../../models/usuarios.js'
 import { Rol } from '../../models/roles.js'
 
+const responderError = (req, res, status, code, message) => {
+  const url = req.originalUrl || req.path || ''
+  if (url.startsWith('/api/') || url === '/api' || typeof res.render !== 'function') {
+    return res.status(status).json({ error: code, message })
+  }
+  return res.status(status).render('errorSesion', {
+    codeError: status,
+    title: `${status} - ${message}`,
+    errorMsg: message
+  })
+}
+
 export async function loadActiveUser(req, res, next) {
   if (!req.user?.id) {
-    return res.status(401).json({ error: 'AUTH_ERROR', message: 'No autenticado' })
+    return responderError(req, res, 401, 'AUTH_ERROR', 'No autenticado')
   }
 
   try {
@@ -11,10 +23,10 @@ export async function loadActiveUser(req, res, next) {
       include: [{ model: Rol, as: 'rol' }]
     })
     if (!usuario || !usuario.activo || !usuario.rol?.activo) {
-      return res.status(403).json({ error: 'ACCESO_DENEGADO', message: 'Usuario inactivo' })
+      return responderError(req, res, 403, 'ACCESO_DENEGADO', 'Usuario inactivo')
     }
     if ((req.user.tv ?? 0) !== (usuario.token_version ?? 0)) {
-      return res.status(401).json({ error: 'AUTH_ERROR', message: 'Sesión cerrada' })
+      return responderError(req, res, 401, 'AUTH_ERROR', 'Sesión cerrada')
     }
     req.currentUser = usuario
     req.userRole = usuario.rol.nombre

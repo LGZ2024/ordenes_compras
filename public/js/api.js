@@ -35,12 +35,23 @@
   }
 
   // Paginación estándar: "Página X de Y · Z registros" + extremos deshabilitados
+  // Píldora de estado para celdas de tabla: tono semántico compartido (ver app.css)
+  window.estadoPill = (texto, tono) => {
+    const esc = String(texto ?? '')
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&#39;')
+    return `<span class="estado-pill estado-${tono || 'gris'}">${esc}</span>`
+  }
+
   window.paginacion = {
     actualizar({ infoId, prevId, nextId, page, total, limit }) {
-      const pagina = Math.max(1, Number(page) || 1)
       const lim = Math.max(1, Number(limit) || 10)
       const tot = Math.max(0, Number(total) || 0)
       const totalPaginas = Math.max(1, Math.ceil(tot / lim))
+      const pagina = Math.min(Math.max(1, Number(page) || 1), totalPaginas)
       const info = infoId ? document.getElementById(infoId) : null
       if (info)
         info.textContent = `Página ${pagina} de ${totalPaginas} · ${tot} registro${tot === 1 ? '' : 's'}`
@@ -57,8 +68,8 @@
     const resolver = (input) => {
       if (!input) return null
       const items = input._comboItems || []
-      const texto = (input.value || '').trim().toLowerCase()
-      const item = texto ? items.find((i) => i.label.toLowerCase() === texto) : null
+      const texto = normaliza(input.value || '')
+      const item = texto ? items.find((i) => normaliza(i.label) === texto) : null
       input._comboItem = item || null
       input.dataset.comboId = item ? String(item.id) : ''
       return item

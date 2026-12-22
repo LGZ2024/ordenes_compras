@@ -31,24 +31,11 @@
   }
 
   const load = async () => {
-    if (!state.empresaId) {
-      tbody.innerHTML = ''
-      window.paginacion.actualizar({
-        infoId: 'almacenes-page',
-        prevId: 'almacenes-prev',
-        nextId: 'almacenes-next',
-        page: 1,
-        total: 0,
-        limit: state.limit
-      })
-      state.total = 0
-      return
-    }
     const params = new URLSearchParams({
       page: state.page,
-      limit: state.limit,
-      empresa_id: state.empresaId
+      limit: state.limit
     })
+    if (state.empresaId) params.set('empresa_id', state.empresaId)
     if (state.search) params.set('search', state.search)
     if (state.activo) params.set('activo', state.activo)
     const data = await readJson(await window.apiFetch(`/api/almacenes?${params}`))
@@ -86,6 +73,10 @@
   const openCreate = () => {
     form.reset()
     document.getElementById('almacen-id').value = ''
+    const selEmpresa = document.getElementById('almacen-empresa')
+    document.getElementById('almacen-empresa-wrap').style.display = ''
+    selEmpresa.required = true
+    selEmpresa.value = state.empresaId ? String(state.empresaId) : ''
     dialog.showModal()
   }
 
@@ -97,6 +88,8 @@
     document.getElementById('almacen-nombre').value = almacen.data.nombre
     document.getElementById('almacen-activo').checked = almacen.data.activo
     document.getElementById('almacen-default').checked = Boolean(almacen.data.es_default)
+    document.getElementById('almacen-empresa-wrap').style.display = 'none'
+    document.getElementById('almacen-empresa').required = false
     dialog.showModal()
   }
 
@@ -117,7 +110,7 @@
         )
         toast('Almacén actualizado')
       } else {
-        payload.empresa_id = state.empresaId
+        payload.empresa_id = Number(document.getElementById('almacen-empresa').value)
         await readJson(await window.apiFetch('/api/almacenes', { method: 'POST', body: payload }))
         toast('Almacén creado')
       }
@@ -129,10 +122,6 @@
   })
 
   document.getElementById('almacenes-nuevo').addEventListener('click', () => {
-    if (!state.empresaId) {
-      toast('Selecciona una empresa primero', false)
-      return
-    }
     openCreate()
   })
   document.getElementById('almacen-cancelar').addEventListener('click', () => dialog.close())
@@ -190,9 +179,12 @@
     .apiFetch('/api/empresas/opciones')
     .then(readJson)
     .then((data) => {
-      empresaSelect.innerHTML = data.data
-        .map((e) => `<option value="${e.id}">${escapeHtml(e.nombre)}</option>`)
-        .join('')
+      empresaSelect.innerHTML =
+        '<option value="">Todas las empresas</option>' +
+        data.data.map((e) => `<option value="${e.id}">${escapeHtml(e.nombre)}</option>`).join('')
+      document.getElementById('almacen-empresa').innerHTML =
+        '<option value="">Selecciona una empresa</option>' +
+        data.data.map((e) => `<option value="${e.id}">${escapeHtml(e.nombre)}</option>`).join('')
       if (data.data.length) {
         state.empresaId = data.data[0].id
         empresaSelect.value = String(data.data[0].id)

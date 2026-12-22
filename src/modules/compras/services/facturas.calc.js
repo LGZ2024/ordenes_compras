@@ -1,22 +1,25 @@
+import { mulDivRound, mulRound, round4Exact } from '../../../shared/utils/decimalExacto.js'
+
 const toNumber = (value) => {
   const number = Number(value)
   return Number.isFinite(number) ? number : 0
 }
 
-export const round4 = (value) => Math.round((toNumber(value) + Number.EPSILON) * 10000) / 10000
+// Half-up exacto (string/BigInt vía decimalExacto): 1.005 -> 1.01, 2.675 -> 2.68.
+export const round4 = (value) => round4Exact(value, 4)
 
-export const round2 = (value) => Math.round((toNumber(value) + Number.EPSILON) * 100) / 100
+export const round2 = (value) => round4Exact(value, 2)
 
 const importeImpuesto = ({ base, cantidad, tasa, exento, tipoFactor }) => {
   if (exento || tipoFactor === 'exento') return 0
-  if (tipoFactor === 'cuota') return round4(cantidad * tasa)
-  return round4((base * tasa) / 100)
+  if (tipoFactor === 'cuota') return mulRound(cantidad, tasa)
+  return mulDivRound(base, tasa, 100)
 }
 
 export function calcularLinea(concepto, { impuestosOC = [] } = {}) {
   const cantidad = toNumber(concepto.cantidad)
   const precioUnitario = toNumber(concepto.precio_unitario)
-  const base = round4(cantidad * precioUnitario)
+  const base = mulRound(cantidad, precioUnitario)
   const detalle = Array.isArray(concepto.impuestosDetalle) ? concepto.impuestosDetalle : []
 
   let impuestosDetalle
@@ -32,6 +35,7 @@ export function calcularLinea(concepto, { impuestosOC = [] } = {}) {
       return {
         concepto_orden_impuesto_id: impuesto.concepto_orden_impuesto_id ?? null,
         tipo_impuesto: impuesto.tipo_impuesto,
+        tipo_factor: tipoFactor,
         naturaleza: impuesto.naturaleza ?? 'traslado',
         tasa_o_cuota: tasa,
         exento,
@@ -45,6 +49,7 @@ export function calcularLinea(concepto, { impuestosOC = [] } = {}) {
       return {
         concepto_orden_impuesto_id: impuesto.id,
         tipo_impuesto: impuesto.codigo_impuesto,
+        tipo_factor: impuesto.tipo_factor,
         naturaleza: impuesto.tipo_impuesto,
         tasa_o_cuota: tasa,
         exento,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals'
-import { csrfProtection } from '../shared/middleware/csrf.js'
+import { csrfProtection, emitirTokenCsrf } from '../shared/middleware/csrf.js'
 
 const makeRes = () => {
   const res = { statusCalls: [], jsonCalls: [] }
@@ -33,7 +33,24 @@ describe('csrfProtection response shape', () => {
     expect(res.jsonCalls[0]).toHaveProperty('message')
   })
 
-  it('accepts matching tokens', () => {
+  it('accepts matching signed tokens', () => {
+    const token = emitirTokenCsrf()
+    const req = {
+      cookies: { csrf_token: token },
+      headers: { 'x-csrf-token': token },
+      method: 'POST',
+      originalUrl: '/api/test'
+    }
+    const res = makeRes()
+    let nextCalled = false
+    csrfProtection(req, res, () => {
+      nextCalled = true
+    })
+    expect(nextCalled).toBe(true)
+    expect(res.statusCalls).toHaveLength(0)
+  })
+
+  it('rejects matching but unsigned tokens (cookie fixation)', () => {
     const req = {
       cookies: { csrf_token: 'same-value' },
       headers: { 'x-csrf-token': 'same-value' },
@@ -45,7 +62,7 @@ describe('csrfProtection response shape', () => {
     csrfProtection(req, res, () => {
       nextCalled = true
     })
-    expect(nextCalled).toBe(true)
-    expect(res.statusCalls).toHaveLength(0)
+    expect(nextCalled).toBe(false)
+    expect(res.statusCalls).toEqual([403])
   })
 })

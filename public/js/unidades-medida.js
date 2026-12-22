@@ -68,6 +68,7 @@
   const openCreate = () => {
     form.reset()
     document.getElementById('unidad-id').value = ''
+    document.getElementById('unidad-codigo').readOnly = false
     dialog.showModal()
   }
 
@@ -76,6 +77,7 @@
     form.reset()
     document.getElementById('unidad-id').value = unidad.data.id
     document.getElementById('unidad-codigo').value = unidad.data.codigo
+    document.getElementById('unidad-codigo').readOnly = true
     document.getElementById('unidad-nombre').value = unidad.data.nombre
     document.getElementById('unidad-activo').checked = unidad.data.activo
     document.getElementById('unidad-permite-decimales').checked =

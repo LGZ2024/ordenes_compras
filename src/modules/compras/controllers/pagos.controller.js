@@ -13,7 +13,8 @@ import { created, paginated, success, updated } from '../../../shared/utils/resp
 
 export const pagosController = {
   async list(req, res) {
-    const { rows, count, page, limit } = await listPagos(req.query, req.currentUser.id)
+    const query = req.validatedQuery ?? req.query
+    const { rows, count, page, limit } = await listPagos(query, req.currentUser.id)
     return paginated(res, rows, count, page, limit)
   },
 
@@ -62,6 +63,7 @@ export const pagosController = {
   },
 
   async disponibles(req, res) {
-    return success(res, await listFacturasDisponibles(req.query, req.currentUser.id))
+    const query = req.validatedQuery ?? req.query
+    return success(res, await listFacturasDisponibles(query, req.currentUser.id))
   }
 }

@@ -31,6 +31,7 @@ import { Producto } from '../models/productos.js'
 import { UnidadMedida } from '../models/unidades_medidas.js'
 import { Almacen } from '../models/almacenes.js'
 import { CentroCosto } from '../models/centros_costos.js'
+import { PresupuestoCentroCosto } from '../models/presupuestos_centro_costo.js'
 import { Servicio } from '../models/servicios.js'
 import { errorHandler } from '../shared/middleware/error500Middleware.js'
 
@@ -201,7 +202,12 @@ describeDb('global catalogs HTTP', () => {
       // opciones payload shape
       const unidadesData = (await unidadesOps.json()).data
       expect(unidadesData.length).toBeGreaterThanOrEqual(8)
-      expect(Object.keys(unidadesData[0]).sort()).toEqual(['codigo', 'id', 'nombre'])
+      expect(Object.keys(unidadesData[0]).sort()).toEqual([
+        'codigo',
+        'id',
+        'nombre',
+        'permite_decimales'
+      ])
       const monedasData = (await monedasOps.json()).data
       expect(monedasData.length).toBeGreaterThanOrEqual(1)
       expect(monedasData.some((m) => m.codigo === 'MXN')).toBe(true)
@@ -664,6 +670,14 @@ describeDb('global catalogs HTTP', () => {
         empresa_id: empresaA.id,
         clave: `CE${suffix % 10000}`,
         nombre: `Centro E2E ${suffix}`
+      })
+      await PresupuestoCentroCosto.create({
+        empresa_id: empresaA.id,
+        centro_costo_id: centroA2.id,
+        anio: 2026,
+        mes: 0,
+        grupo: '',
+        monto_asignado: 10000000
       })
       const servA = await Servicio.create({
         empresa_id: empresaA.id,

@@ -22,6 +22,16 @@
     enviada_proveedor: 'Enviada a proveedor',
     completada: 'Completada'
   }
+  const ESTADO_TONOS = {
+    pendiente_revision: 'ambar',
+    aprobada: 'verde',
+    rechazada: 'rojo',
+    en_cotizacion: 'ambar',
+    proveedor_seleccionado: 'azul',
+    orden_generada: 'azul',
+    enviada_proveedor: 'azul',
+    completada: 'verde'
+  }
 
   const escapeHtml = (value) =>
     String(value ?? '')
@@ -75,7 +85,7 @@
         <td>${escapeHtml(row.solicitante ? row.solicitante.nombre_completo : '')}</td>
         <td>${escapeHtml(row.empresa ? row.empresa.nombre : '')}</td>
         <td title="${escapeHtml(row.centros_resumen || '')}">${escapeHtml(row.centros_resumen || (row.centroCosto ? row.centroCosto.clave : ''))}</td>
-        <td>${escapeHtml(ESTADOS[row.estado] || row.estado)}</td>
+        <td>${window.estadoPill(ESTADOS[row.estado] || row.estado, ESTADO_TONOS[row.estado])}</td>
         <td>
           <button type="button" data-ver="${row.id}">Ver</button>
           ${
@@ -192,7 +202,7 @@
         <datalist data-con-ref-list id="sol-ref-list-${refListSeq}"></datalist>
         <input type="text" data-con-descripcion placeholder="Descripción" value="${escapeHtml(fila.descripcion || '')}" required>
         <input type="number" data-con-cantidad placeholder="Cant." min="0.01" step="0.01" value="${fila.cantidad ?? ''}" required>
-        <input type="number" data-con-precio placeholder="${esDirecta ? 'Precio *' : 'Precio est.'}" min="0" step="0.0001" value="${fila.precio_estimado || 0}" ${esDirecta ? 'required' : ''}>
+        <input type="number" data-con-precio placeholder="${esDirecta ? 'Precio *' : 'Precio est.'}" min="0" step="0.0001" value="${fila.precio_estimado ?? ''}" ${esDirecta ? 'required' : ''}>
         <select data-con-unidad></select>
         <button type="button" data-con-quitar>Quitar</button>
       </div>
@@ -276,7 +286,14 @@
     const opcionesHtml = tipoConceptoOptions()
     document.querySelectorAll('#solicitud-conceptos [data-con-tipo]').forEach((select) => {
       select.innerHTML = opcionesHtml
-      fillRefOptions(select.closest('.accion-fila'), select.value).catch(() => {})
+      const row = select.closest('.accion-fila')
+      const refInput = row?.querySelector('[data-con-ref-input]')
+      if (refInput) {
+        refInput.value = ''
+        refInput.dataset.comboId = ''
+        refInput._comboItem = null
+      }
+      fillRefOptions(row, select.value).catch(() => {})
     })
   }
 
@@ -312,6 +329,21 @@
     </div>`
 
   const loadCentrosDistribucion = async (empresaId) => {
+    const cards = [...document.querySelectorAll('.concepto-card')]
+    const tieneRepartoCustom = cards.some((card) => {
+      const filas = [...card.querySelectorAll('[data-con-reparto] .reparto-fila')]
+      if (!filas.length) return false
+      if (filas.length !== 1) return true
+      const centro = filas[0].querySelector('[data-rep-centro]')?.value
+      const pct = Number(filas[0].querySelector('[data-rep-pct]')?.value)
+      return pct !== 100 || String(centro) !== String(centrosDisponibles[0]?.id || '')
+    })
+    if (tieneRepartoCustom) {
+      const confirmado = confirm(
+        'Cambiar la empresa reemplazará la distribución de centros de costo de los conceptos. ¿Continuar?'
+      )
+      if (!confirmado) return
+    }
     if (!empresaId) {
       centrosDisponibles = []
       document.querySelectorAll('[data-con-reparto] .reparto-rows').forEach((box) => {
@@ -640,17 +672,14 @@
       temporada_id: Number(document.getElementById('solicitud-temporada').value),
       centro_costo_id: conceptos[0]?.distribuciones?.[0]?.centro_costo_id ?? null,
       requiere_cotizacion: !esDirecta,
-      proveedor_id: esDirecta && proveedorValor ? Number(proveedorValor) : null,
-      metodo_pago_id: null,
-      condicion_pago_id: null,
-      moneda: null,
-      tipo_cambio_mxn: null,
       tipo: document.getElementById('solicitud-tipo').value,
       fecha_solicitud: document.getElementById('solicitud-fecha').value,
       fecha_requerida: document.getElementById('solicitud-requerida').value || null,
       descripcion: document.getElementById('solicitud-descripcion').value,
       conceptos
     }
+    // Omitir vacíos: null en PATCH limpia en backend; undefined conserva lo guardado.
+    if (esDirecta && proveedorValor) payload.proveedor_id = Number(proveedorValor)
 
     // Validar distribución por concepto
     const repartoValidacion = validateRepartoConceptos()
@@ -730,7 +759,7 @@
     } else {
       renderRepartoLectura(sol.data)
     }
-    detalle.showModal()
+    if (!detalle.open) detalle.showModal()
   }
 
   const repartoCentros = []
@@ -959,6 +988,7 @@
         })
       )
       toast('Reparto guardado')
+      if (detalle.open) detalle.close()
       await openDetalle(state.detalleId)
     } catch (error) {
       toast(error.message, false)

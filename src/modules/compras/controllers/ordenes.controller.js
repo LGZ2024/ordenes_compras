@@ -10,11 +10,9 @@ import {
   getOrden,
   getOrdenPdf,
   listOrdenes,
-  ordenesAprobadoresOpciones,
   ordenesOpcionesSolicitudes,
   updateOrden
 } from '../services/ordenes.service.js'
-import { aprobadoresOpcionesSchema } from '../validation/orden.schema.js'
 import { created, paginated, removed, success, updated } from '../../../shared/utils/response.js'
 
 export const ordenesController = {
@@ -98,23 +96,5 @@ export const ordenesController = {
 
   async opcionesSolicitudes(req, res) {
     return success(res, await ordenesOpcionesSolicitudes(req.currentUser.id))
-  },
-
-  async aprobadoresOpciones(req, res) {
-    const parsed = aprobadoresOpcionesSchema.safeParse(req.query)
-    if (!parsed.success) {
-      return res.status(400).json({
-        error: 'VALIDATION_ERROR',
-        message: 'Datos inválidos',
-        details: parsed.error.issues.map((issue) => ({
-          field: issue.path?.join('.'),
-          message: issue.message
-        }))
-      })
-    }
-    return success(
-      res,
-      await ordenesAprobadoresOpciones(parsed.data.empresa_id, req.currentUser.id)
-    )
   }
 }

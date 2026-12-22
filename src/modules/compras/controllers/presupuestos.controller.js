@@ -40,6 +40,11 @@ export const presupuestosController = {
   },
 
   async movimientos(req, res) {
-    return success(res, await listMovimientosPresupuesto(req.params.id, req.currentUser.id))
+    const { rows, count, page, limit } = await listMovimientosPresupuesto(
+      req.params.id,
+      req.currentUser.id,
+      req.query
+    )
+    return paginated(res, rows, count, page, limit)
   }
 }

@@ -84,12 +84,7 @@
 
   const openCreate = async () => {
     form.reset()
-    document.getElementById('proveedor-id')?.remove()
-    const idInput = document.createElement('input')
-    idInput.type = 'hidden'
-    idInput.id = 'proveedor-id'
-    form.prepend(idInput)
-    idInput.value = ''
+    document.getElementById('proveedor-id').value = ''
     const opciones = await readJson(await window.apiFetch('/api/condiciones-pago/opciones'))
     document.getElementById('proveedor-condicion').innerHTML =
       '<option value="">Sin condición</option>' +
@@ -348,7 +343,6 @@
           const id = Number(item.id)
           const code = item.sku || item.codigo || ''
           const base = code ? `${code} — ${item.nombre}` : item.nombre
-          const origen = item.empresa ? ` (${item.empresa.nombre})` : ''
           let sufijo = ''
           let disabled = false
           if (idsActivos.has(id)) {
@@ -357,7 +351,7 @@
           } else if (idsBaja.has(id)) {
             sufijo = ' — precio dado de baja'
           }
-          return `<option value="${item.id}"${disabled ? ' disabled' : ''}>${escapeHtml(base + origen + sufijo)}</option>`
+          return `<option value="${item.id}"${disabled ? ' disabled' : ''}>${escapeHtml(base + sufijo)}</option>`
         })
         .join('')
   }
@@ -373,16 +367,19 @@
     preciosForm.reset()
     document.getElementById('precios-tipo').value = preciosState.tipo
     preciosState.editId = null
-    document.getElementById('precios-editando').value = ''
     document.getElementById('precios-guardar').textContent = 'Guardar precio'
     document.getElementById('precios-producto').disabled = false
+    const minimaEl = document.getElementById('precios-minima')
+    const esServicio = preciosState.tipo === 'servicio'
+    minimaEl.disabled = esServicio
+    const minimaLabel = minimaEl.closest('label')
+    if (minimaLabel) minimaLabel.style.display = esServicio ? 'none' : ''
   }
 
   const openPrecios = async (proveedorId, nombre) => {
     preciosState.proveedorId = proveedorId
     preciosState.tipo = 'producto'
     resetPreciosForm()
-    document.getElementById('precios-proveedor').value = proveedorId
     document.getElementById('precios-title').textContent = `Precios — ${nombre}`
     document.getElementById('precios-tipo').value = 'producto'
     await loadPreciosRows()
@@ -467,7 +464,6 @@
         )
         if (!row) return
         preciosState.editId = row.producto_id ?? row.servicio_id
-        document.getElementById('precios-editando').value = preciosState.editId
         document.getElementById('precios-precio').value = row.precio_unitario ?? ''
         document.getElementById('precios-moneda').value = row.moneda || 'MXN'
         document.getElementById('precios-dias').value = row.dias_entrega ?? ''

@@ -36,6 +36,7 @@ export default ({ mode }) => {
     // Agregar optimizaciones para producción
     optimization: {
       minimize: isProduction,
+      nodeEnv: false,
       moduleIds: 'deterministic',
       splitChunks: {
         chunks: 'all'

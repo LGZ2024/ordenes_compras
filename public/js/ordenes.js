@@ -45,6 +45,23 @@
     completa: 'Completa',
     rechazada: 'Rechazada'
   }
+  const ESTADO_TONOS = {
+    borrador: 'gris',
+    pendiente_aprobacion: 'ambar',
+    generada: 'azul',
+    enviada: 'azul',
+    completada: 'verde',
+    rechazada: 'rojo',
+    cancelada: 'rojo'
+  }
+  const FACTURA_TONOS = {
+    pendiente: 'ambar',
+    registrada: 'azul',
+    en_revision: 'ambar',
+    mixta: 'teal',
+    facturada: 'verde'
+  }
+  const RECEPCION_TONOS = { parcial: 'teal', completa: 'verde', rechazada: 'rojo' }
 
   const escapeHtml = (value) =>
     String(value ?? '')
@@ -266,10 +283,13 @@
         <td>${escapeHtml(row.folio)}</td>
         <td>${escapeHtml(row.solicitud ? row.solicitud.folio : '')}</td>
         <td>${escapeHtml(row.proveedor ? row.proveedor.razon_social : '')}</td>
-        <td>${escapeHtml(row.metodoPago?.nombre || row.solicitud?.metodoPago?.nombre || '—')}</td>
+        <td>${escapeHtml(row.metodoPago?.nombre || '—')}</td>
         <td>${money(row.total, row.moneda, row.decimales_moneda)}</td>
-        <td>${escapeHtml(ESTADOS[row.estado] || row.estado)}</td>
-        <td>${escapeHtml(ESTADOS_FACTURA[row.factura_estatus] || 'Pendiente de factura')}</td>
+        <td>${window.estadoPill(ESTADOS[row.estado] || row.estado, ESTADO_TONOS[row.estado])}</td>
+        <td>${window.estadoPill(
+          ESTADOS_FACTURA[row.factura_estatus] || 'Pendiente de factura',
+          FACTURA_TONOS[row.factura_estatus] || 'ambar'
+        )}</td>
         <td><button type="button" data-ver="${row.id}">Ver</button></td>
       </tr>`
       )
@@ -387,9 +407,10 @@
           <strong>Impuestos — ${escapeHtml(l.c.descripcion)}</strong>
           <div class="concepto-impuesto-head"><span>Código</span><span>Tipo</span><span>Factor</span><span>Tasa / Cuota</span><span></span></div>
           <div data-imp-rows>${
+            // Sin detalle previo: estado vacío (no precargar IVA por defecto); se agrega con el botón
             l.c.impuestosDetalle?.length
               ? l.c.impuestosDetalle.map((imp) => filaImpuestoOrdenHtml(imp)).join('')
-              : filaImpuestoOrdenHtml()
+              : ''
           }</div>
           <button type="button" class="orden-add-impuesto" data-ord-add-imp="${l.c.id}">+ Impuesto</button>
         </div>`
@@ -534,12 +555,9 @@
     document.getElementById('orden-detalle').dataset.ordenId = String(o.id)
     const campo = (etiqueta, valor) =>
       `<div class="detalle-campo"><span class="etiqueta">${etiqueta}</span><span class="valor">${valor}</span></div>`
-    const metodoPagoLabel = o.metodoPago?.nombre || o.solicitud?.metodoPago?.nombre || '—'
-    const condicionPagoLabel =
-      o.condicionPago?.nombre ||
-      o.solicitud?.condicionPago?.nombre ||
-      o.cotizacion?.condicionPago?.nombre ||
-      '—'
+    // Solo lo que porta la orden (sin fallback a solicitud/cotización)
+    const metodoPagoLabel = o.metodoPago?.nombre || '—'
+    const condicionPagoLabel = o.condicionPago?.nombre || '—'
     document.getElementById('detalle-ord-info').innerHTML = `
       <div class="detalle-grid">
         ${campo('Solicitud', escapeHtml(o.solicitud ? o.solicitud.folio : '—'))}
@@ -585,7 +603,11 @@
     const porCentroOrd = new Map()
     for (const c of o.conceptos || []) {
       for (const d of c.distribuciones || []) {
-        const monto = round4Preview((Number(c.total) * Number(d.porcentaje || 0)) / 100)
+        // Base de compromiso (paridad backend): cantidad×precio + impuestos, sin retenciones
+        const baseReparto =
+          round4Preview(Number(c.cantidad || 0) * Number(c.precio_unitario || 0)) +
+          Number(c.impuestos || 0)
+        const monto = round4Preview((baseReparto * Number(d.porcentaje || 0)) / 100)
         const centroLabel = d.centroCosto
           ? `${d.centroCosto.clave} — ${d.centroCosto.nombre}`
           : `Centro #${d.centro_costo_id}`
@@ -643,9 +665,10 @@
           ? rcs.data
               .map(
                 (rc) =>
-                  `<li>${escapeHtml(rc.folio)} — <strong>${escapeHtml(
-                    ESTADOS_RECEPCION[rc.estado] || rc.estado
-                  )}</strong> (${escapeHtml(
+                  `<li>${escapeHtml(rc.folio)} — ${window.estadoPill(
+                    ESTADOS_RECEPCION[rc.estado] || rc.estado,
+                    RECEPCION_TONOS[rc.estado]
+                  )} (${escapeHtml(
                     rc.recibidoPor ? rc.recibidoPor.nombre_completo : `#${rc.recibido_por}`
                   )})</li>`
               )
@@ -687,7 +710,7 @@
     if (rechazarBtn) rechazarBtn.style.display = decidible ? '' : 'none'
     renderDocumentosOrden(o)
 
-    detalle.showModal()
+    if (!detalle.open) detalle.showModal()
   }
 
   const decidir = async (estado) => {
@@ -742,6 +765,13 @@
   document.getElementById('ord-enviar-proveedor').addEventListener('click', async () => {
     const o = state.detalle
     if (!o) return
+    if (!o.proveedor?.correo) {
+      toast(
+        'El proveedor no tiene correo registrado: captura su correo antes de enviar la orden',
+        false
+      )
+      return
+    }
     if (!confirm(`¿Enviar la orden ${o.folio} al correo del proveedor?`)) return
     const btn = document.getElementById('ord-enviar-proveedor')
     btn.disabled = true
@@ -880,14 +910,16 @@
       if (!ordenId) return
       if (!confirm(`¿Cerrar facturación de la orden ${ordenId}?`)) return
       try {
-        const r = await window.apiFetch(`/api/facturas/ordenes/${ordenId}/cerrar-facturacion`, {
-          method: 'POST'
-        })
-        toast(r.mensaje || 'Facturación cerrada')
+        await readJson(
+          await window.apiFetch(`/api/facturas/ordenes/${ordenId}/cerrar-facturacion`, {
+            method: 'POST'
+          })
+        )
+        toast('Facturación cerrada')
         // Recargar detalle después de cerrar
         await pintarDetalle(Number(facturarCerrarBtn.dataset.ordenId))
       } catch (err) {
-        toast(err.mensaje || 'Error al cerrar facturación', false)
+        toast(err.message || 'Error al cerrar facturación', false)
       }
     })
   }

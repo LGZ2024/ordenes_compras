@@ -1,5 +1,11 @@
-const money = (value, moneda) =>
-  Number(value ?? 0).toLocaleString('es-MX', { style: 'currency', currency: moneda })
+const money = (value, moneda, decimalesMoneda) =>
+  Number(value ?? 0).toLocaleString('es-MX', {
+    style: 'currency',
+    currency: moneda,
+    ...(decimalesMoneda != null
+      ? { minimumFractionDigits: decimalesMoneda, maximumFractionDigits: decimalesMoneda }
+      : {})
+  })
 
 const escapeHtml = (value) =>
   String(value ?? '')
@@ -8,7 +14,7 @@ const escapeHtml = (value) =>
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
 
-export const ordenCompraTemplate = ({ folio, data }) => ({
+export const ordenCompraTemplate = ({ folio, data = {} }) => ({
   from: '"Grupo LG" <mezclas.rancho@portalrancho.com.mx>',
   subject: `Orden de Compra ${escapeHtml(folio)}`,
   html: `<body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 700px; margin: 0 auto; padding: 20px;">
@@ -42,14 +48,14 @@ export const ordenCompraTemplate = ({ folio, data }) => ({
                 </tr>
             </thead>
             <tbody>
-                ${data.conceptos
+                ${(Array.isArray(data.conceptos) ? data.conceptos : [])
                   .map(
                     (c) => `
                 <tr style="border-bottom: 1px solid #e0e0e0;">
                     <td style="padding: 8px;">${escapeHtml(c.descripcion)}</td>
                     <td style="padding: 8px; text-align: right;">${c.cantidad}</td>
-                    <td style="padding: 8px; text-align: right;">${money(c.precioUnitario, data.moneda)}</td>
-                    <td style="padding: 8px; text-align: right;">${money(c.total, data.moneda)}</td>
+                    <td style="padding: 8px; text-align: right;">${money(c.precioUnitario, data.moneda, data.decimalesMoneda)}</td>
+                    <td style="padding: 8px; text-align: right;">${money(c.total, data.moneda, data.decimalesMoneda)}</td>
                 </tr>`
                   )
                   .join('')}
@@ -57,10 +63,10 @@ export const ordenCompraTemplate = ({ folio, data }) => ({
         </table>
 
         <div style="text-align: right; margin-top: 16px; font-size: 14px;">
-            <p style="margin: 4px 0;"><strong>Subtotal:</strong> ${money(data.subtotal, data.moneda)}</p>
-            <p style="margin: 4px 0;"><strong>Impuestos:</strong> ${money(data.impuestos, data.moneda)}</p>
-            <p style="margin: 4px 0;"><strong>Retenciones:</strong> ${money(data.retenciones, data.moneda)}</p>
-            <p style="margin: 8px 0 0; font-size: 16px;"><strong>Total:</strong> <b>${money(data.total, data.moneda)}</b></p>
+            <p style="margin: 4px 0;"><strong>Subtotal:</strong> ${money(data.subtotal, data.moneda, data.decimalesMoneda)}</p>
+            <p style="margin: 4px 0;"><strong>Impuestos:</strong> ${money(data.impuestos, data.moneda, data.decimalesMoneda)}</p>
+            <p style="margin: 4px 0;"><strong>Retenciones:</strong> ${money(data.retenciones, data.moneda, data.decimalesMoneda)}</p>
+            <p style="margin: 8px 0 0; font-size: 16px;"><strong>Total:</strong> <b>${money(data.total, data.moneda, data.decimalesMoneda)}</b></p>
         </div>
 
         <p style="margin-top: 20px;">El documento en PDF va adjunto a este correo.</p>

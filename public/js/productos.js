@@ -71,15 +71,9 @@
   }
 
   const fillDialogSelects = async () => {
-    const [unidades, monedas] = await Promise.all([
-      window.apiFetch('/api/unidades-medida/opciones').then(readJson),
-      window.apiFetch('/api/monedas/opciones').then(readJson)
-    ])
+    const unidades = await readJson(await window.apiFetch('/api/unidades-medida/opciones'))
     document.getElementById('producto-unidad').innerHTML = unidades.data
       .map((u) => `<option value="${u.id}">${escapeHtml(u.nombre)}</option>`)
-      .join('')
-    document.getElementById('producto-moneda').innerHTML = monedas.data
-      .map((m) => `<option value="${m.codigo}">${escapeHtml(m.codigo)}</option>`)
       .join('')
   }
 
@@ -113,9 +107,7 @@
       data.unidad_medida_id,
       `${data.unidadMedida?.nombre || data.unidad_medida_id} (inactiva)`
     )
-    ensureOption('producto-moneda', data.moneda, `${data.moneda} (inactiva)`)
     document.getElementById('producto-unidad').value = data.unidad_medida_id
-    document.getElementById('producto-moneda').value = data.moneda
     document.getElementById('producto-clasificacion').value = data.clasificacion
     document.getElementById('producto-inventario').checked = data.controla_inventario
     document.getElementById('producto-activo').checked = data.activo
@@ -130,7 +122,6 @@
       nombre: document.getElementById('producto-nombre').value,
       descripcion: document.getElementById('producto-descripcion').value || null,
       unidad_medida_id: Number(document.getElementById('producto-unidad').value),
-      moneda: document.getElementById('producto-moneda').value,
       clasificacion: document.getElementById('producto-clasificacion').value,
       controla_inventario: document.getElementById('producto-inventario').checked,
       activo: document.getElementById('producto-activo').checked

@@ -26,6 +26,11 @@ const modelConfig = {
     allowNull: false,
     defaultValue: 'traslado'
   },
+  tipo_factor: {
+    type: DataTypes.ENUM('tasa', 'cuota', 'exento'),
+    allowNull: false,
+    defaultValue: 'tasa'
+  },
   tasa_o_cuota: {
     type: DataTypes.DECIMAL(10, 4),
     allowNull: false

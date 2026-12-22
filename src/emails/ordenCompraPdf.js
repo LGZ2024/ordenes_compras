@@ -1,7 +1,13 @@
 import PDFDocument from 'pdfkit'
 
-const money = (value, moneda) =>
-  Number(value ?? 0).toLocaleString('es-MX', { style: 'currency', currency: moneda })
+const money = (value, moneda, decimalesMoneda) =>
+  Number(value ?? 0).toLocaleString('es-MX', {
+    style: 'currency',
+    currency: moneda,
+    ...(decimalesMoneda != null
+      ? { minimumFractionDigits: decimalesMoneda, maximumFractionDigits: decimalesMoneda }
+      : {})
+  })
 
 const COLUMNAS = [
   { titulo: 'Descripción', x: 40, width: 200 },
@@ -19,7 +25,7 @@ export const generarOrdenPdf = (orden) =>
     doc.on('end', () => resolve(Buffer.concat(chunks)))
     doc.on('error', reject)
 
-    const { moneda } = orden
+    const { moneda, decimalesMoneda } = orden
     const margenInferior = () => doc.page.maxY()
 
     doc
@@ -65,7 +71,7 @@ export const generarOrdenPdf = (orden) =>
     if (orden.fechaRequerida) doc.text(`Fecha requerida: ${orden.fechaRequerida}`)
     if (orden.temporada) doc.text(`Temporada: ${orden.temporada}`)
     doc.text(
-      `Moneda: ${orden.moneda}${Number(orden.tipoCambio) > 1 ? ` · Tipo de cambio ${orden.tipoCambio}` : ''}`
+      `Moneda: ${orden.moneda}${orden.moneda !== 'MXN' && Number(orden.tipoCambio) > 0 ? ` · Tipo de cambio ${orden.tipoCambio}` : ''}`
     )
     if (orden.condicion) doc.text(`Condición de pago: ${orden.condicion}`)
     if (orden.metodoPago) doc.text(`Método de pago: ${orden.metodoPago}`)
@@ -100,17 +106,16 @@ export const generarOrdenPdf = (orden) =>
         y = encabezadoTabla(doc.page.margins.top)
         doc.font('Helvetica').fontSize(10)
       }
-      doc.text(
-        concepto.unidad ? `${concepto.descripcion} (${concepto.unidad})` : concepto.descripcion,
-        40,
-        y,
-        { width: 200 }
-      )
+      const descripcionFila = concepto.unidad
+        ? `${concepto.descripcion} (${concepto.unidad})`
+        : concepto.descripcion
+      doc.text(descripcionFila, 40, y, { width: 200 })
       doc.text(String(concepto.cantidad), 245, y, { width: 50 })
-      doc.text(money(concepto.precioUnitario, moneda), 300, y, { width: 75 })
-      doc.text(money(concepto.impuestos ?? 0, moneda), 380, y, { width: 80 })
-      doc.text(money(concepto.total, moneda), 465, y, { width: 85 })
-      y += 18
+      doc.text(money(concepto.precioUnitario, moneda, decimalesMoneda), 300, y, { width: 75 })
+      doc.text(money(concepto.impuestos ?? 0, moneda, decimalesMoneda), 380, y, { width: 80 })
+      doc.text(money(concepto.total, moneda, decimalesMoneda), 465, y, { width: 85 })
+      // Avanzar según la altura real si la descripción se parte en varias líneas
+      y += Math.max(18, doc.heightOfString(descripcionFila, { width: 200 }) + 2)
     }
 
     if (y > margenInferior() - 110) {
@@ -119,16 +124,19 @@ export const generarOrdenPdf = (orden) =>
     }
     y += 10
     doc.font('Helvetica-Bold').fontSize(10)
-    doc.text(`Subtotal: ${money(orden.subtotal, moneda)}`, 340, y, { width: 210, align: 'right' })
-    doc.text(`Impuestos: ${money(orden.impuestos, moneda)}`, 340, (y += 16), {
+    doc.text(`Subtotal: ${money(orden.subtotal, moneda, decimalesMoneda)}`, 340, y, {
       width: 210,
       align: 'right'
     })
-    doc.text(`Retenciones: ${money(orden.retenciones, moneda)}`, 340, (y += 16), {
+    doc.text(`Impuestos: ${money(orden.impuestos, moneda, decimalesMoneda)}`, 340, (y += 16), {
       width: 210,
       align: 'right'
     })
-    doc.fontSize(12).text(`Total: ${money(orden.total, moneda)}`, 340, (y += 20), {
+    doc.text(`Retenciones: ${money(orden.retenciones, moneda, decimalesMoneda)}`, 340, (y += 16), {
+      width: 210,
+      align: 'right'
+    })
+    doc.fontSize(12).text(`Total: ${money(orden.total, moneda, decimalesMoneda)}`, 340, (y += 20), {
       width: 210,
       align: 'right'
     })

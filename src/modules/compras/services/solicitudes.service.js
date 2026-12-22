@@ -18,7 +18,7 @@ import { assertTemporadaActiva } from '../../catalogs/services/temporadas.servic
 import { resolverMonedaYTipoCambio } from '../../catalogs/services/monedas.service.js'
 import { asegurarPrecioReferenciaProveedor } from '../../catalogs/services/proveedores.service.js'
 import { Proveedor } from '../../../models/proveedores.js'
-import { registrarMovimientoPool } from './presupuestos.service.js'
+import { assertPresupuestoConfigurado, registrarMovimientoPool } from './presupuestos.service.js'
 import { parseListQuery } from '../../../shared/utils/listQuery.js'
 import { assertEmpresaAsignada, empresaScope } from '../../../shared/utils/empresaAccess.js'
 import { toConflict } from '../../../shared/utils/toConflict.js'
@@ -123,6 +123,61 @@ const assertPreciosDirecta = (conceptos) => {
   }
 }
 
+const assertImpuestosSinDuplicados = (conceptos) => {
+  for (const concepto of conceptos || []) {
+    const vistos = new Set()
+    for (const imp of concepto.impuestos || []) {
+      const clave = `${imp.codigo_impuesto}|${imp.tipo_impuesto}|${imp.tipo_factor}`
+      if (vistos.has(clave)) {
+        throw new ValidationError(
+          'Impuestos duplicados en el mismo concepto (codigo_impuesto, tipo_impuesto, tipo_factor)'
+        )
+      }
+      vistos.add(clave)
+    }
+  }
+}
+
+const assertTipoCoincide = (tipo, conceptos) => {
+  if (!tipo || !conceptos?.length) return
+  const esperado = tipo === 'material' ? 'producto' : tipo === 'servicio' ? 'servicio' : null
+  if (!esperado) return
+  if (conceptos.some((concepto) => concepto.tipo_concepto !== esperado)) {
+    throw new ValidationError(
+      `El tipo de concepto debe ser ${esperado} cuando el tipo de solicitud es ${tipo}`
+    )
+  }
+}
+
+const resolverMonedasConceptos = async (conceptos, monedaFallback) => {
+  const cache = new Map()
+  const resueltos = []
+  for (const concepto of conceptos || []) {
+    const codigo = concepto.moneda_estimacion ?? monedaFallback ?? 'MXN'
+    const clave = String(codigo).trim().toUpperCase()
+    if (!cache.has(clave)) {
+      cache.set(clave, await resolverMonedaYTipoCambio(clave))
+    }
+    const resuelta = cache.get(clave)
+    resueltos.push({
+      moneda: resuelta.moneda.codigo,
+      tipo_cambio_mxn: resuelta.tipo_cambio_mxn,
+      decimales: resuelta.decimales
+    })
+  }
+  return resueltos
+}
+
+const esFolioUniqueError = (error) => {
+  if (error?.name !== 'SequelizeUniqueConstraintError') return false
+  const fields = error.fields ? Object.keys(error.fields) : null
+  if (fields?.length) return fields.includes('folio')
+  const texto = `${error.parent?.sqlMessage || ''} ${error.parent?.message || ''} ${error.message || ''}`
+  if (texto.includes('uq_solicitudes_folio')) return true
+  if (texto.includes('uq_')) return false
+  return true
+}
+
 const sinDistribuciones = ({ distribuciones: _distribuciones, impuestos: _impuestos, ...resto }) =>
   resto
 
@@ -169,7 +224,7 @@ const assertRepartoValido = async (reparto, empresaId) => {
 }
 
 // Catálogos globales: todo renglón referenciado debe ser producto/servicio ACTIVO (sin importar empresa)
-const assertCatalogoPropio = async (conceptos, _empresaId) => {
+const assertCatalogoPropio = async (conceptos, _empresaId, transaction) => {
   const productoIds = [
     ...new Set(
       conceptos
@@ -188,7 +243,8 @@ const assertCatalogoPropio = async (conceptos, _empresaId) => {
   ]
   if (productoIds.length) {
     const encontrados = await Producto.count({
-      where: { id: productoIds, activo: true }
+      where: { id: productoIds, activo: true },
+      transaction
     })
     if (encontrados !== productoIds.length) {
       throw new ValidationError('El producto no esta activo o no existe')
@@ -196,13 +252,28 @@ const assertCatalogoPropio = async (conceptos, _empresaId) => {
   }
   if (servicioIds.length) {
     const encontrados = await Servicio.count({
-      where: { id: servicioIds, activo: true }
+      where: { id: servicioIds, activo: true },
+      transaction
     })
     if (encontrados !== servicioIds.length) {
       throw new ValidationError('El servicio no esta activo o no existe')
     }
   }
-  await assertCantidadesPorUnidad(conceptos)
+  const unidadIds = [
+    ...new Set(
+      (conceptos || []).map((concepto) => concepto.unidad_medida_id).filter((id) => id != null)
+    )
+  ]
+  if (unidadIds.length) {
+    const encontradas = await UnidadMedida.count({
+      where: { id: unidadIds, activo: true },
+      transaction
+    })
+    if (encontradas !== unidadIds.length) {
+      throw new ValidationError('La unidad de medida no está activa o no existe')
+    }
+  }
+  await assertCantidadesPorUnidad(conceptos, { transaction })
 }
 
 const nextFolio = async (transaction) => {
@@ -228,7 +299,7 @@ export async function listSolicitudes(query, userId) {
   })
 
   if (query.search) {
-    const term = `%${query.search}%`
+    const term = `%${String(query.search).replace(/[\\%_]/g, '\\$&')}%`
     where[Op.or] = [{ folio: { [Op.like]: term } }, { descripcion: { [Op.like]: term } }]
   }
 
@@ -287,6 +358,8 @@ export async function getSolicitud(id, userId, transaction) {
 }
 
 export async function createSolicitud(data, userId) {
+  assertImpuestosSinDuplicados(data.conceptos)
+  assertTipoCoincide(data.tipo, data.conceptos)
   await assertEmpresaAsignada(data.empresa_id, userId)
   await assertCentroDeEmpresa(data.centro_costo_id, data.empresa_id)
   await assertCatalogoPropio(data.conceptos, data.empresa_id)
@@ -302,6 +375,11 @@ export async function createSolicitud(data, userId) {
     }
   }
   const requiereCotizacion = data.requiere_cotizacion !== false
+  if (requiereCotizacion && (data.conceptos || []).some((c) => c.impuestos?.length)) {
+    throw new ValidationError(
+      'Los impuestos no aplican en solicitud con cotización; se capturan en la cotización'
+    )
+  }
   const proveedorId = requiereCotizacion ? null : (data.proveedor_id ?? null)
   const metodoPago = requiereCotizacion ? null : (data.metodo_pago_id ?? null)
   if (metodoPago != null) await assertMetodoPagoActivo(metodoPago)
@@ -323,9 +401,43 @@ export async function createSolicitud(data, userId) {
     }
   }
 
-  for (let attempt = 0; attempt < 5; attempt += 1) {
+  for (let attempt = 0; attempt < 12; attempt += 1) {
     try {
       return await sequelize.transaction(async (transaction) => {
+        // Revalidaciones dentro de la tx: un cambio concurrente de catálogos
+        // (centro/producto/temporada/proveedor/moneda inactivos) no debe persistir.
+        assertImpuestosSinDuplicados(data.conceptos)
+        assertTipoCoincide(data.tipo, data.conceptos)
+        await assertEmpresaAsignada(data.empresa_id, userId)
+        await assertCentroDeEmpresa(data.centro_costo_id, data.empresa_id)
+        await assertCatalogoPropio(data.conceptos, data.empresa_id, transaction)
+        if (data.distribuciones) {
+          await assertRepartoValido(data.distribuciones, data.empresa_id)
+        }
+        for (const concepto of data.conceptos) {
+          if (concepto.distribuciones?.length) {
+            await assertRepartoValido(concepto.distribuciones, data.empresa_id)
+          }
+        }
+        await assertTemporadaActiva(data.temporada_id)
+        if (metodoPago != null) await assertMetodoPagoActivo(metodoPago)
+        if (!requiereCotizacion) {
+          await assertProveedorDirecta(proveedorId)
+          assertPreciosDirecta(data.conceptos)
+          if (condicionPagoId != null) await assertCondicionPagoActiva(condicionPagoId)
+          if (data.moneda) {
+            // Capturar la revalidación in-tx: la cabecera creada usa estos valores
+            // (si hubo retry de folio, no se persiste el snapshot pre-tx stale)
+            const resueltaTx = await assertMonedaDirecta(data.moneda)
+            monedaDirecta = resueltaTx.moneda.codigo
+            tipoCambioDirecta = resueltaTx.tipo_cambio_mxn
+            decimalesDirecta = resueltaTx.decimales
+          }
+        }
+        const monedasResueltas = await resolverMonedasConceptos(
+          data.conceptos,
+          requiereCotizacion ? null : monedaDirecta
+        )
         const folio = await nextFolio(transaction)
         const solicitud = await SolicitudCompra.create(
           {
@@ -350,14 +462,10 @@ export async function createSolicitud(data, userId) {
           { transaction }
         )
         const conceptosCreados = await ConceptoSolicitud.bulkCreate(
-          data.conceptos.map((concepto) => ({
+          data.conceptos.map((concepto, idx) => ({
             ...sinDistribuciones(concepto),
-            ...(requiereCotizacion || !monedaDirecta
-              ? {}
-              : {
-                  moneda_estimacion: monedaDirecta,
-                  tipo_cambio_mxn_estimado: tipoCambioDirecta
-                }),
+            moneda_estimacion: monedasResueltas[idx].moneda,
+            tipo_cambio_mxn_estimado: monedasResueltas[idx].tipo_cambio_mxn,
             solicitud_id: solicitud.id
           })),
           { transaction }
@@ -383,7 +491,7 @@ export async function createSolicitud(data, userId) {
                 referenciaId:
                   conceptosCreados[idx].producto_id || conceptosCreados[idx].servicio_id,
                 precioUnitario: data.conceptos[idx].precio_estimado,
-                moneda: monedaDirecta
+                moneda: monedasResueltas[idx].moneda
               },
               transaction
             )
@@ -400,7 +508,12 @@ export async function createSolicitud(data, userId) {
         return getSolicitud(solicitud.id, userId, transaction)
       })
     } catch (error) {
-      if (error?.name === 'SequelizeUniqueConstraintError' && attempt < 4) continue
+      if (esFolioUniqueError(error) && attempt < 11) continue
+      if (error?.name === 'SequelizeUniqueConstraintError') {
+        throw new ValidationError(
+          'Datos duplicados: revisa los impuestos y la distribución por centro de costo de cada concepto'
+        )
+      }
       throw toConflict(error, 'No se pudo generar el folio, intente de nuevo')
     }
   }
@@ -412,8 +525,9 @@ export async function updateSolicitud(id, data, userId) {
   if (!solicitud) throw new NotFoundError('Solicitud no encontrada', { id })
   await assertEmpresaAsignada(solicitud.empresa_id, userId)
 
-  const empresaId = data.empresa_id ?? solicitud.empresa_id
-  const centroId = data.centro_costo_id ?? solicitud.centro_costo_id
+  const empresaId = data.empresa_id !== undefined ? data.empresa_id : solicitud.empresa_id
+  const centroId =
+    data.centro_costo_id !== undefined ? data.centro_costo_id : solicitud.centro_costo_id
   if (data.empresa_id !== undefined || data.centro_costo_id !== undefined) {
     await assertEmpresaAsignada(empresaId, userId)
     await assertCentroDeEmpresa(centroId, empresaId)
@@ -426,10 +540,22 @@ export async function updateSolicitud(id, data, userId) {
       await assertRepartoValido(concepto.distribuciones, empresaId)
     }
   }
-  const requiereCotizacion = (data.requiere_cotizacion ?? solicitud.requiere_cotizacion) !== false
+  assertImpuestosSinDuplicados(data.conceptos)
+  assertTipoCoincide(data.tipo !== undefined ? data.tipo : solicitud.tipo, data.conceptos)
+  const requiereCotizacion =
+    (data.requiere_cotizacion !== undefined
+      ? data.requiere_cotizacion
+      : solicitud.requiere_cotizacion) !== false
+  if (requiereCotizacion && (data.conceptos || []).some((c) => c.impuestos?.length)) {
+    throw new ValidationError(
+      'Los impuestos no aplican en solicitud con cotización; se capturan en la cotización'
+    )
+  }
   const proveedorId = requiereCotizacion
     ? null
-    : (data.proveedor_id ?? solicitud.proveedor_id ?? null)
+    : data.proveedor_id !== undefined
+      ? data.proveedor_id
+      : (solicitud.proveedor_id ?? null)
   if (!requiereCotizacion) {
     await assertProveedorDirecta(proveedorId)
     if (data.conceptos) {
@@ -443,18 +569,23 @@ export async function updateSolicitud(id, data, userId) {
       assertPreciosDirecta(guardados)
     }
   }
-  const temporadaId = data.temporada_id ?? solicitud.temporada_id ?? null
-  await assertTemporadaActiva(temporadaId)
+  if (
+    data.temporada_id != null &&
+    Number(data.temporada_id) !== Number(solicitud.temporada_id ?? 0)
+  ) {
+    await assertTemporadaActiva(data.temporada_id)
+  }
   const metodoPago = requiereCotizacion
     ? null
-    : (data.metodo_pago_id ?? solicitud.metodo_pago_id ?? null)
+    : data.metodo_pago_id !== undefined
+      ? data.metodo_pago_id
+      : (solicitud.metodo_pago_id ?? null)
   if (metodoPago != null) await assertMetodoPagoActivo(metodoPago)
   const condicionPagoId = requiereCotizacion
     ? null
-    : (data.condicion_pago_id ?? solicitud.condicion_pago_id ?? null)
-  let monedaDirecta = null
-  let tipoCambioDirecta = null
-  let decimalesDirecta = null
+    : data.condicion_pago_id !== undefined
+      ? data.condicion_pago_id
+      : (solicitud.condicion_pago_id ?? null)
   if (!requiereCotizacion) {
     // Método/condición/moneda ya no se exigen en la solicitud (se capturan en la orden);
     // si vienen informados se validan como antes.
@@ -464,12 +595,9 @@ export async function updateSolicitud(id, data, userId) {
     ) {
       await assertCondicionPagoActiva(condicionPagoId)
     }
-    const monedaEfectiva = data.moneda ?? solicitud.moneda ?? null
+    const monedaEfectiva = data.moneda !== undefined ? data.moneda : (solicitud.moneda ?? null)
     if (monedaEfectiva) {
-      const resuelta = await assertMonedaDirecta(monedaEfectiva)
-      monedaDirecta = resuelta.moneda.codigo
-      tipoCambioDirecta = resuelta.tipo_cambio_mxn
-      decimalesDirecta = resuelta.decimales
+      await assertMonedaDirecta(monedaEfectiva)
     }
   }
 
@@ -479,6 +607,7 @@ export async function updateSolicitud(id, data, userId) {
       transaction,
       lock: transaction.LOCK.UPDATE
     })
+    if (!actual) throw new NotFoundError('Solicitud no encontrada', { id })
     // Re-check de empresa tras el lock: si cambió entre la lectura previa y aquí →403
     await assertEmpresaAsignada(actual.empresa_id, userId)
     if (actual.estado !== 'pendiente_revision') {
@@ -495,37 +624,141 @@ export async function updateSolicitud(id, data, userId) {
       )
     }
     const centroAnterior = actual.centro_costo_id
+    const eraConCotizacion = actual.requiere_cotizacion !== false
+    // Snapshots desde la fila BLOQUEADA (no la lectura pre-lock): undefined = conservar, null = limpiar.
+    const requiereLocked =
+      (data.requiere_cotizacion !== undefined
+        ? data.requiere_cotizacion
+        : actual.requiere_cotizacion) !== false
+    const proveedorLocked = requiereLocked
+      ? null
+      : data.proveedor_id !== undefined
+        ? data.proveedor_id
+        : (actual.proveedor_id ?? null)
+    const metodoLocked = requiereLocked
+      ? null
+      : data.metodo_pago_id !== undefined
+        ? data.metodo_pago_id
+        : (actual.metodo_pago_id ?? null)
+    const condicionLocked = requiereLocked
+      ? null
+      : data.condicion_pago_id !== undefined
+        ? data.condicion_pago_id
+        : (actual.condicion_pago_id ?? null)
+    const temporadaLocked =
+      data.temporada_id !== undefined ? data.temporada_id : (actual.temporada_id ?? null)
+    let monedaLocked = null
+    let tipoCambioLocked = null
+    let decimalesLocked = null
+    if (!requiereLocked) {
+      await assertProveedorDirecta(proveedorLocked)
+      if (metodoLocked != null) await assertMetodoPagoActivo(metodoLocked)
+      if (
+        condicionLocked != null &&
+        Number(condicionLocked) !== Number(actual.condicion_pago_id ?? 0)
+      ) {
+        await assertCondicionPagoActiva(condicionLocked)
+      }
+      const monedaEfectivaLocked = data.moneda !== undefined ? data.moneda : (actual.moneda ?? null)
+      if (monedaEfectivaLocked) {
+        const resuelta = await assertMonedaDirecta(monedaEfectivaLocked)
+        monedaLocked = resuelta.moneda.codigo
+        tipoCambioLocked = resuelta.tipo_cambio_mxn
+        decimalesLocked = resuelta.decimales
+      }
+    }
+    if (
+      data.temporada_id != null &&
+      Number(data.temporada_id) !== Number(actual.temporada_id ?? 0)
+    ) {
+      await assertTemporadaActiva(data.temporada_id)
+    }
+    assertImpuestosSinDuplicados(data.conceptos)
+    if (requiereLocked && (data.conceptos || []).some((c) => c.impuestos?.length)) {
+      throw new ValidationError(
+        'Los impuestos no aplican en solicitud con cotización; se capturan en la cotización'
+      )
+    }
+    assertTipoCoincide(data.tipo !== undefined ? data.tipo : actual.tipo, data.conceptos)
     const fields = { ...data }
     delete fields.conceptos
     delete fields.distribuciones
+    for (const clave of Object.keys(fields)) {
+      if (fields[clave] === undefined) delete fields[clave]
+    }
+    const monedaPreviaLocked = actual.moneda
     Object.assign(actual, fields)
-    actual.requiere_cotizacion = requiereCotizacion
-    actual.proveedor_id = proveedorId
-    actual.metodo_pago_id = metodoPago
-    actual.condicion_pago_id = condicionPagoId
-    actual.moneda = monedaDirecta
-    actual.decimales_moneda = decimalesDirecta
-    actual.tipo_cambio_mxn = tipoCambioDirecta
-    actual.temporada_id = temporadaId
+    actual.requiere_cotizacion = requiereLocked
+    actual.proveedor_id = proveedorLocked
+    actual.metodo_pago_id = metodoLocked
+    actual.condicion_pago_id = condicionLocked
+    actual.moneda = monedaLocked
+    actual.decimales_moneda = decimalesLocked
+    actual.tipo_cambio_mxn = tipoCambioLocked
+    actual.temporada_id = temporadaLocked
     actual.updated_at = new Date()
     await actual.save({ transaction })
-    if (!requiereCotizacion && !data.conceptos && monedaDirecta) {
-      await ConceptoSolicitud.update(
-        {
-          moneda_estimacion: monedaDirecta,
-          tipo_cambio_mxn_estimado: tipoCambioDirecta
-        },
-        { where: { solicitud_id: actual.id }, transaction }
-      )
+    const revalidarGuardados =
+      !requiereLocked &&
+      (eraConCotizacion || data.requiere_cotizacion !== undefined || data.moneda !== undefined)
+    if (!data.conceptos && (revalidarGuardados || data.tipo !== undefined)) {
+      // Sin conceptos nuevos: revalida los guardados (update→directa) y el tipo efectivo.
+      const guardados = await ConceptoSolicitud.findAll({
+        where: { solicitud_id: actual.id },
+        transaction
+      })
+      assertTipoCoincide(actual.tipo, guardados)
+      if (revalidarGuardados) {
+        assertPreciosDirecta(guardados)
+        await assertCatalogoPropio(guardados, actual.empresa_id, transaction)
+        const monedaHeaderOverride =
+          data.moneda !== undefined && data.moneda !== monedaPreviaLocked ? data.moneda : null
+        for (const guardado of guardados) {
+          const codigo = monedaHeaderOverride ?? guardado.moneda_estimacion ?? 'MXN'
+          const resuelta = await resolverMonedaYTipoCambio(codigo)
+          await ConceptoSolicitud.update(
+            {
+              moneda_estimacion: resuelta.moneda.codigo,
+              tipo_cambio_mxn_estimado: resuelta.tipo_cambio_mxn
+            },
+            { where: { id: guardado.id }, transaction }
+          )
+        }
+      }
     }
 
     const reparto = data.distribuciones ?? [
       { centro_costo_id: actual.centro_costo_id, porcentaje: 100 }
     ]
 
+    // Reparto revalidado bajo lock contra la empresa vigente (no solo pre-lock)
+    const filasRepartoEntrante = data.conceptos
+      ? data.conceptos.flatMap((c) => c.distribuciones ?? reparto)
+      : (data.distribuciones ?? [])
+    const centroIdsReparto = [
+      ...new Set(filasRepartoEntrante.map((d) => Number(d.centro_costo_id)))
+    ]
+    if (centroIdsReparto.length) {
+      const centrosOk = await CentroCosto.findAll({
+        where: { id: centroIdsReparto, empresa_id: actual.empresa_id, activo: true },
+        attributes: ['id'],
+        transaction
+      })
+      if (centrosOk.length !== centroIdsReparto.length) {
+        throw new ValidationError(
+          'Un centro de costo del reparto no pertenece a la empresa o está inactivo'
+        )
+      }
+    }
+
     if (data.conceptos) {
       // Contra la empresa vigente post-assign y bajo lock (review: stale-empresa edge)
-      await assertCatalogoPropio(data.conceptos, actual.empresa_id)
+      await assertCatalogoPropio(data.conceptos, actual.empresa_id, transaction)
+      assertTipoCoincide(actual.tipo, data.conceptos)
+      const monedasResueltas = await resolverMonedasConceptos(
+        data.conceptos,
+        requiereLocked ? null : monedaLocked
+      )
       const conceptosPrevios = await ConceptoSolicitud.findAll({
         where: { solicitud_id: actual.id },
         attributes: ['id'],
@@ -544,14 +777,10 @@ export async function updateSolicitud(id, data, userId) {
         transaction
       })
       const conceptosCreados = await ConceptoSolicitud.bulkCreate(
-        data.conceptos.map((concepto) => ({
+        data.conceptos.map((concepto, idx) => ({
           ...sinDistribuciones(concepto),
-          ...(requiereCotizacion || !monedaDirecta
-            ? {}
-            : {
-                moneda_estimacion: monedaDirecta,
-                tipo_cambio_mxn_estimado: tipoCambioDirecta
-              }),
+          moneda_estimacion: monedasResueltas[idx].moneda,
+          tipo_cambio_mxn_estimado: monedasResueltas[idx].tipo_cambio_mxn,
           solicitud_id: actual.id
         })),
         { transaction }
@@ -567,8 +796,20 @@ export async function updateSolicitud(id, data, userId) {
         ),
         { transaction }
       )
-      if (!requiereCotizacion) {
+      if (!requiereLocked) {
         await persistirImpuestosSolicitud(conceptosCreados, data.conceptos, transaction)
+        for (let idx = 0; idx < conceptosCreados.length; idx += 1) {
+          await asegurarPrecioReferenciaProveedor(
+            {
+              proveedorId: proveedorLocked,
+              tipoConcepto: conceptosCreados[idx].tipo_concepto,
+              referenciaId: conceptosCreados[idx].producto_id || conceptosCreados[idx].servicio_id,
+              precioUnitario: data.conceptos[idx].precio_estimado,
+              moneda: monedasResueltas[idx].moneda
+            },
+            transaction
+          )
+        }
       }
     } else if (data.distribuciones) {
       // Reemplaza el reparto de todos los conceptos vigentes con el enviado
@@ -633,6 +874,7 @@ export async function deleteSolicitud(id, userId) {
       transaction,
       lock: transaction.LOCK.UPDATE
     })
+    if (!actual) throw new NotFoundError('Solicitud no encontrada', { id })
     // Re-check de empresa tras el lock: si cambió entre la lectura previa y aquí →403
     await assertEmpresaAsignada(actual.empresa_id, userId)
     if (actual.estado !== 'pendiente_revision') {
@@ -712,6 +954,25 @@ async function reservarPresupuestoSolicitud(solicitud, userId, transaction) {
     distsPorConcepto.get(key).push(distribucion)
   }
 
+  // Reserva con impuestos traslado persistidos (directa): base + Σ traslado
+  // (exento importa 0; retenciones no suman, paridad con buildConceptosOrden).
+  // Sin impuestos persistidos (con cotización) se reserva solo la base.
+  const impuestosTraslado = await ConceptoSolicitudImpuesto.findAll({
+    where: {
+      concepto_solicitud_id: conceptosConPrecio.map((concepto) => concepto.id),
+      tipo_impuesto: 'traslado'
+    },
+    attributes: ['concepto_solicitud_id', 'importe'],
+    transaction
+  })
+  const trasladoPorConcepto = new Map()
+  for (const imp of impuestosTraslado) {
+    trasladoPorConcepto.set(
+      imp.concepto_solicitud_id,
+      (trasladoPorConcepto.get(imp.concepto_solicitud_id) || 0) + Number(imp.importe)
+    )
+  }
+
   const fecha = solicitud.fecha_requerida || solicitud.fecha_solicitud
   const anio = Number(String(fecha).slice(0, 4))
   const mes = Number(String(fecha).slice(5, 7))
@@ -722,12 +983,12 @@ async function reservarPresupuestoSolicitud(solicitud, userId, transaction) {
     if (Math.abs(suma - 100) > 0.001) {
       throw new ValidationError('El reparto de centros de costo debe sumar 100%')
     }
+    const baseConcepto =
+      Number(concepto.cantidad) * Number(concepto.precio_estimado) +
+      (trasladoPorConcepto.get(concepto.id) || 0)
+    const tipoCambioConcepto = Number(concepto.tipo_cambio_mxn_estimado) || 1
     for (const distribucion of dists) {
-      const monto =
-        Number(concepto.cantidad) *
-        Number(concepto.precio_estimado) *
-        Number(concepto.tipo_cambio_mxn_estimado) *
-        (Number(distribucion.porcentaje) / 100)
+      const monto = baseConcepto * tipoCambioConcepto * (Number(distribucion.porcentaje) / 100)
       totalesPorCentro.set(
         distribucion.centro_costo_id,
         (totalesPorCentro.get(distribucion.centro_costo_id) || 0) + monto
@@ -738,6 +999,10 @@ async function reservarPresupuestoSolicitud(solicitud, userId, transaction) {
   for (const [centroCostoId, monto] of totalesPorCentro) {
     const redondeado = Math.round(monto * 100) / 100
     if (redondeado > 0) {
+      await assertPresupuestoConfigurado(
+        { empresaId: solicitud.empresa_id, centroCostoId, anio, mes },
+        transaction
+      )
       await registrarMovimientoPool(
         {
           empresaId: solicitud.empresa_id,
@@ -769,6 +1034,7 @@ export async function setDistribuciones(id, data, userId) {
       transaction,
       lock: transaction.LOCK.UPDATE
     })
+    if (!actual) throw new NotFoundError('Solicitud no encontrada', { id })
     if (actual.estado !== 'pendiente_revision') {
       throw new ConflictError(
         'La distribucion solo puede cambiarse mientras la solicitud esta pendiente'

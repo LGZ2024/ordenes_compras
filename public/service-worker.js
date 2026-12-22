@@ -1,7 +1,7 @@
 /* eslint-disable no-undef */
 
-const CACHE_NAME = 'ordenes-compra-v180'
-const VERSION = '1.1.80' // Añadir control de versión
+const CACHE_NAME = 'ordenes-compra-v187'
+const VERSION = '1.1.87' // Añadir control de versión
 
 const STATIC_ASSETS = [
   '/',
@@ -49,6 +49,31 @@ self.addEventListener('fetch', (event) => {
 
   if (event.request.mode === 'navigate') {
     event.respondWith(fetch(event.request).catch(() => caches.match('/offline.html')))
+    return
+  }
+
+  // JS/CSS: network-first (nunca cache-first eterno); fallback a caché sin red
+  let pathname = ''
+  try {
+    pathname = new URL(event.request.url).pathname
+  } catch {}
+  if (
+    event.request.method === 'GET' &&
+    (pathname.endsWith('.js') || pathname.endsWith('.css'))
+  ) {
+    event.respondWith(
+      fetch(event.request)
+        .then((fetchResponse) => {
+          if (fetchResponse && fetchResponse.status === 200 && fetchResponse.type === 'basic') {
+            caches
+              .open(CACHE_NAME)
+              .then((cache) => cache.put(event.request, fetchResponse.clone()))
+              .catch(() => {})
+          }
+          return fetchResponse
+        })
+        .catch(() => caches.match(event.request))
+    )
     return
   }
 

@@ -9,8 +9,11 @@
     tab: 'existencias',
     movPage: 1,
     movLimit: 10,
+    movTotal: 0,
     filas: []
   }
+  let existLoadSeq = 0
+  let movLoadSeq = 0
   const main = document.querySelector('[data-view="inventario-view"]')
   const canGestionar = main?.dataset.canGestionar === 'true'
   const tbody = document.querySelector('#inventario-table tbody')
@@ -61,18 +64,27 @@
     return data
   }
 
+  // Sin escapeHtml: el combo inserta la etiqueta con textContent/value.
   const prodLabel = (p) => {
     if (!p) return '—'
     const code = p.sku || ''
-    return escapeHtml(code ? `${code} — ${p.nombre}` : p.nombre)
+    return code ? `${code} — ${p.nombre}` : p.nombre
   }
 
   const loadMovimientos = async () => {
+    const seq = ++movLoadSeq
     const params = new URLSearchParams({ page: state.movPage, limit: state.movLimit })
     if (state.empresaId) params.set('empresa_id', state.empresaId)
     if (state.almacenId) params.set('almacen_id', state.almacenId)
     if (state.search) params.set('search', state.search)
     const data = await readJson(await window.apiFetch(`/api/inventario/movimientos?${params}`))
+    if (seq !== movLoadSeq) return
+    state.movTotal = data.total
+    const maxPageMov = Math.max(1, Math.ceil(state.movTotal / state.movLimit))
+    if (state.movPage > maxPageMov) {
+      state.movPage = maxPageMov
+      return loadMovimientos()
+    }
     movTbody.innerHTML = data.data
       .map(
         (row) => `
@@ -107,10 +119,13 @@
     }
   })
   document.getElementById('invmov-next')?.addEventListener('click', () => {
-    state.movPage += 1
-    loadMovimientos().catch((error) => toast(error.message, false))
+    if (state.movPage * state.movLimit < state.movTotal) {
+      state.movPage += 1
+      loadMovimientos().catch((error) => toast(error.message, false))
+    }
   })
   const load = async () => {
+    const seq = ++existLoadSeq
     const params = new URLSearchParams({
       page: state.page,
       limit: state.limit
@@ -119,6 +134,7 @@
     if (state.almacenId) params.set('almacen_id', state.almacenId)
     if (state.search) params.set('search', state.search)
     const data = await readJson(await window.apiFetch(`/api/inventario/existencias?${params}`))
+    if (seq !== existLoadSeq) return
     state.total = data.total
     const maxPage = Math.max(1, Math.ceil(state.total / state.limit))
     if (state.page > maxPage) {
@@ -210,8 +226,17 @@
     }
   }
 
+  const aplicarTipoAjuste = () => {
+    const tipo = document.getElementById('ajuste-tipo')?.value
+    const wrap =
+      document.getElementById('ajuste-costo-wrap') ||
+      document.getElementById('ajuste-costo')?.closest('label')
+    if (wrap) wrap.style.display = tipo === 'ajuste_positivo' ? '' : 'none'
+  }
+
   const openAjuste = (almacenId, productoId) => {
     form.reset()
+    aplicarTipoAjuste()
     stepPorUnidadFila(almacenId, productoId, 'ajuste-cantidad')
     document.getElementById('ajuste-almacen').value = almacenId
     document.getElementById('ajuste-producto').value = productoId
@@ -254,16 +279,20 @@
     salidaDialog.showModal()
   }
 
+  document.getElementById('ajuste-tipo')?.addEventListener('change', aplicarTipoAjuste)
+
   form.addEventListener('submit', async (event) => {
     event.preventDefault()
+    const ajusteTipo = document.getElementById('ajuste-tipo').value
     const payload = {
       almacen_id: Number(document.getElementById('ajuste-almacen').value),
       producto_id: Number(document.getElementById('ajuste-producto').value),
-      tipo: document.getElementById('ajuste-tipo').value,
+      tipo: ajusteTipo,
       cantidad: Number(document.getElementById('ajuste-cantidad').value),
-      costo_unitario_mxn: document.getElementById('ajuste-costo').value
-        ? Number(document.getElementById('ajuste-costo').value)
-        : null,
+      costo_unitario_mxn:
+        ajusteTipo === 'ajuste_positivo' && document.getElementById('ajuste-costo').value
+          ? Number(document.getElementById('ajuste-costo').value)
+          : null,
       comentario: document.getElementById('ajuste-comentario').value.trim() || null
     }
     try {
@@ -307,8 +336,10 @@
   const movDialog = document.getElementById('movimiento-dialog')
   const movForm = document.getElementById('movimiento-form')
 
-  // Solo productos con existencia mayor a 0 en el almacén origen seleccionado
+  // Descuento: solo productos con existencia > 0 en el almacén origen.
+  // Entrada/ajuste positivo: productos inventariables aunque la existencia sea 0 o no haya fila.
   let productosMovCache = []
+  let movProdSeq = 0
 
   let movRefSeq = 0
 
@@ -331,15 +362,20 @@
       }
     })
     const origenId = document.getElementById('mov-origen')?.value || ''
+    const tipoMovActual = document.getElementById('mov-tipo')?.value || ''
+    const esEntradaMov = tipoMovActual === 'entrada' || tipoMovActual === 'ajuste_positivo'
     input.disabled = !origenId
     input.placeholder = !origenId
       ? 'Selecciona almacén origen primero'
       : productosMovCache.length
         ? 'Buscar producto...'
-        : 'Sin productos en existencia en este almacén'
+        : esEntradaMov
+          ? 'Sin productos inventariables disponibles'
+          : 'Sin productos en existencia en este almacén'
   }
 
   const loadMovimientoProductos = async () => {
+    const seq = ++movProdSeq
     const origenId = document.getElementById('mov-origen')?.value || ''
     if (!origenId) {
       productosMovCache = []
@@ -349,29 +385,47 @@
       })
       return
     }
-    const porProducto = new Map()
-    let page = 1
-    let total = Infinity
-    while ((page - 1) * 500 < total) {
-      const paramsExist = new URLSearchParams({ almacen_id: origenId, page, limit: 500 })
-      if (state.empresaId) paramsExist.set('empresa_id', state.empresaId)
-      const data = await readJson(
-        await window.apiFetch(`/api/inventario/existencias?${paramsExist}`)
+    const tipoMov = document.getElementById('mov-tipo')?.value || ''
+    const esEntradaMov = tipoMov === 'entrada' || tipoMov === 'ajuste_positivo'
+    if (esEntradaMov) {
+      // Sin exigir fila de existencia: el backend crea la fila al sumar.
+      const url = state.empresaId
+        ? `/api/productos/opciones?empresa_id=${state.empresaId}`
+        : '/api/productos/opciones'
+      const data = await readJson(await window.apiFetch(url))
+      if (seq !== movProdSeq) return
+      productosMovCache = (data.data || []).filter(
+        (p) => p && p.activo !== false && p.controla_inventario !== false
       )
-      total = data.total || 0
-      for (const row of data.data || []) {
-        if (
-          Number(row.cantidad_existente) > 0 &&
-          row.producto &&
-          !porProducto.has(Number(row.producto_id))
-        ) {
-          porProducto.set(Number(row.producto_id), row.producto)
+    } else {
+      const porProducto = new Map()
+      let page = 1
+      let total = Infinity
+      while ((page - 1) * 500 < total) {
+        const paramsExist = new URLSearchParams({ almacen_id: origenId, page, limit: 500 })
+        if (state.empresaId) paramsExist.set('empresa_id', state.empresaId)
+        const data = await readJson(
+          await window.apiFetch(`/api/inventario/existencias?${paramsExist}`)
+        )
+        if (seq !== movProdSeq) return
+        total = data.total || 0
+        for (const row of data.data || []) {
+          if (
+            Number(row.cantidad_existente) > 0 &&
+            row.producto &&
+            row.producto.activo !== false &&
+            row.producto.controla_inventario !== false &&
+            !porProducto.has(Number(row.producto_id))
+          ) {
+            porProducto.set(Number(row.producto_id), row.producto)
+          }
         }
+        if (!data.data?.length) break
+        page += 1
       }
-      if (!data.data?.length) break
-      page += 1
+      if (seq !== movProdSeq) return
+      productosMovCache = [...porProducto.values()]
     }
-    productosMovCache = [...porProducto.values()]
     // Re-consultar al final: incluye filas agregadas mientras la carga estaba en curso
     document
       .querySelectorAll('#mov-detalles [data-mov-prod-input]')
@@ -485,6 +539,7 @@
     addMovimientoRow()
     document.getElementById('mov-tipo').value = 'entrada'
     aplicarTipoMov()
+    await loadMovimientoOpciones().catch(() => {})
     if (state.almacenId) {
       document.getElementById('mov-origen').value = String(state.almacenId)
     }
@@ -496,7 +551,10 @@
     movDialog.showModal()
   }
 
-  document.getElementById('mov-tipo')?.addEventListener('change', aplicarTipoMov)
+  document.getElementById('mov-tipo')?.addEventListener('change', () => {
+    aplicarTipoMov()
+    loadMovimientoProductos().catch((error) => toast(error.message, false))
+  })
   document.getElementById('mov-origen')?.addEventListener('change', (event) => {
     loadMovimientoProductos().catch((error) => toast(error.message, false))
     const almacen = almacenesMovPorId.get(Number(event.target.value))
@@ -513,16 +571,25 @@
   document.getElementById('mov-cancelar')?.addEventListener('click', () => movDialog.close())
   document.getElementById('inventario-nuevo-mov')?.addEventListener('click', openMovimiento)
 
+  let movSubmitEnCurso = false
+
   movForm?.addEventListener('submit', async (event) => {
     event.preventDefault()
+    if (movSubmitEnCurso) return
     const tipo = document.getElementById('mov-tipo').value
-    const detalles = [...document.querySelectorAll('#mov-detalles .accion-fila')].map((fila) => ({
-      producto_id: window.comboCatalogo.idDe(fila.querySelector('[data-mov-prod-input]')),
-      cantidad: Number(fila.querySelector('[data-mov-cant]').value),
-      costo_unitario_mxn: fila.querySelector('[data-mov-costo]').value
-        ? Number(fila.querySelector('[data-mov-costo]').value)
-        : null
-    }))
+    const conCostoMov = tipo === 'entrada' || tipo === 'ajuste_positivo'
+    const detalles = [...document.querySelectorAll('#mov-detalles .accion-fila')].map((fila) => {
+      const detalle = {
+        producto_id: window.comboCatalogo.idDe(fila.querySelector('[data-mov-prod-input]')),
+        cantidad: Number(fila.querySelector('[data-mov-cant]').value)
+      }
+      if (conCostoMov) {
+        detalle.costo_unitario_mxn = fila.querySelector('[data-mov-costo]').value
+          ? Number(fila.querySelector('[data-mov-costo]').value)
+          : null
+      }
+      return detalle
+    })
     if (!detalles.length || detalles.some((d) => !d.producto_id || !(d.cantidad > 0))) {
       toast('Selecciona un producto de la lista y completa la cantidad en cada renglón', false)
       return
@@ -541,6 +608,9 @@
       comentario: document.getElementById('mov-comentario').value.trim() || null,
       detalles
     }
+    const submitBtn = event.target.querySelector('button[type="submit"]')
+    movSubmitEnCurso = true
+    if (submitBtn) submitBtn.disabled = true
     try {
       await readJson(
         await window.apiFetch('/api/inventario/movimientos-directos', { method: 'POST', body })
@@ -550,6 +620,9 @@
       await load()
     } catch (error) {
       toast(error.message, false)
+    } finally {
+      movSubmitEnCurso = false
+      if (submitBtn) submitBtn.disabled = false
     }
   })
 
@@ -572,6 +645,7 @@
     searchTimer = setTimeout(() => {
       state.search = event.target.value.trim()
       state.page = 1
+      state.movPage = 1
       load().catch((error) => toast(error.message, false))
     }, 300)
   })

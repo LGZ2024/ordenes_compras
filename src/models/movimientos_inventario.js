@@ -17,14 +17,7 @@ const modelConfig = {
     allowNull: false
   },
   tipo: {
-    type: DataTypes.ENUM(
-      'entrada',
-      'salida',
-      'ajuste_positivo',
-      'ajuste_negativo',
-      'devolucion_proveedor',
-      'merma'
-    ),
+    type: DataTypes.ENUM('entrada', 'salida', 'ajuste_positivo', 'ajuste_negativo', 'merma'),
     allowNull: false
   },
   cantidad: {

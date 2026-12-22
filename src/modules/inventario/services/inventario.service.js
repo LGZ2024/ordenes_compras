@@ -23,10 +23,16 @@ const almacenInclude = (empresaIds) => ({
   include: [{ model: Empresa, as: 'empresa', attributes: ['id', 'nombre'] }]
 })
 
+const escapeLike = (value) =>
+  String(value ?? '')
+    .replaceAll('\\', '\\\\')
+    .replaceAll('%', '\\%')
+    .replaceAll('_', '\\_')
+
 const productoInclude = {
   model: Producto,
   as: 'producto',
-  attributes: ['id', 'sku', 'nombre', 'unidad_medida_id'],
+  attributes: ['id', 'sku', 'nombre', 'unidad_medida_id', 'activo', 'controla_inventario'],
   include: [
     {
       model: UnidadMedida,
@@ -58,7 +64,7 @@ export async function listExistencias(query, userId) {
   if (scope.vacio) return { rows: [], count: 0, page, limit }
 
   if (query.search) {
-    const term = `%${query.search}%`
+    const term = `%${escapeLike(query.search)}%`
     const encontrados = await Producto.findAll({
       where: { [Op.or]: [{ nombre: { [Op.like]: term } }, { sku: { [Op.like]: term } }] },
       attributes: ['id']
@@ -104,7 +110,7 @@ export async function listMovimientos(query, userId) {
   if (scope.vacio) return { rows: [], count: 0, page, limit }
 
   if (query.search) {
-    const term = `%${query.search}%`
+    const term = `%${escapeLike(query.search)}%`
     const encontrados = await Producto.findAll({
       where: { [Op.or]: [{ nombre: { [Op.like]: term } }, { sku: { [Op.like]: term } }] },
       attributes: ['id']
@@ -130,6 +136,12 @@ export async function listMovimientos(query, userId) {
   return { rows, count, page, limit }
 }
 
+const assertProductoInventariable = (producto) => {
+  if (!producto.activo || !producto.controla_inventario) {
+    throw new ValidationError('El producto debe ser inventariable y estar activo')
+  }
+}
+
 const resolverAlmacenProducto = async (data, userId, transaction) => {
   const almacen = await Almacen.findByPk(data.almacen_id, { transaction })
   if (!almacen) throw new NotFoundError('Almacén no encontrado', { id: data.almacen_id })
@@ -147,14 +159,9 @@ const resolverAlmacenProducto = async (data, userId, transaction) => {
     transaction
   })
   if (!producto) throw new NotFoundError('Producto no encontrado', { id: data.producto_id })
+  assertProductoInventariable(producto)
   assertCantidadPorUnidad(producto, data.cantidad)
   return { almacen, producto }
-}
-
-const assertProductoInventariable = (producto) => {
-  if (!producto.activo || !producto.controla_inventario) {
-    throw new ValidationError('El producto debe ser inventariable y estar activo')
-  }
 }
 
 const validarCentroCosto = async (centroCostoId, empresaId, transaction) => {
@@ -227,13 +234,23 @@ export async function registrarAjuste(data, userId) {
 
     let movimiento
     if (data.tipo === 'ajuste_positivo') {
+      let costoMovimiento = data.costo_unitario_mxn ?? null
+      if (costoMovimiento == null) {
+        const existencia = await InventarioExistencia.findOne({
+          where: { almacen_id: almacen.id, producto_id: producto.id },
+          lock: transaction.LOCK.UPDATE,
+          transaction
+        })
+        costoMovimiento =
+          existencia?.costo_promedio_mxn != null ? Number(existencia.costo_promedio_mxn) : null
+      }
       movimiento = await MovimientoInventario.create(
         {
           almacen_id: almacen.id,
           producto_id: producto.id,
           tipo: data.tipo,
           cantidad,
-          costo_unitario_mxn: data.costo_unitario_mxn ?? null,
+          costo_unitario_mxn: costoMovimiento,
           concepto_recepcion_id: null,
           centro_costo_id: centroCostoId,
           comentario: data.comentario ?? null,
@@ -241,13 +258,7 @@ export async function registrarAjuste(data, userId) {
         },
         { transaction }
       )
-      await sumarExistencia(
-        almacen.id,
-        producto.id,
-        cantidad,
-        transaction,
-        data.costo_unitario_mxn ?? null
-      )
+      await sumarExistencia(almacen.id, producto.id, cantidad, transaction, costoMovimiento)
     } else {
       movimiento = await descontarExistenciaEnTx(transaction, {
         almacen,
@@ -361,12 +372,26 @@ export async function registrarTraspasoDirecto(data, userId) {
       transaction
     )
     assertProductoInventariable(producto)
+    assertCantidadPorUnidad(producto, data.cantidad)
     const almacenDestino = await Almacen.findByPk(data.almacen_destino_id, { transaction })
     if (!almacenDestino?.activo) {
       throw new ValidationError('El almacén destino no existe o está inactivo')
     }
     if (almacenDestino.id === almacenOrigen.id) {
       throw new ValidationError('El almacén destino debe ser distinto del origen')
+    }
+    // Pre-lock ordenado de ambas existencias: traspasos inversos concurrentes
+    // (A→B y B→A) adquieren los locks en el mismo orden y no se deadlockean
+    const paresExistencia = [
+      { almacen_id: almacenOrigen.id, producto_id: producto.id },
+      { almacen_id: almacenDestino.id, producto_id: producto.id }
+    ].sort((a, b) => a.almacen_id - b.almacen_id || a.producto_id - b.producto_id)
+    for (const par of paresExistencia) {
+      await InventarioExistencia.findOne({
+        where: par,
+        lock: transaction.LOCK.UPDATE,
+        transaction
+      })
     }
     const cantidad = Math.round(Number(data.cantidad) * 100) / 100
     const salida = await descontarExistenciaEnTx(transaction, {
@@ -408,7 +433,7 @@ export async function registrarTraspasoDirecto(data, userId) {
 }
 
 // Lote multi-producto (sin solicitud): todos los renglones en una sola transacción
-export async function registrarMovimientoDirectoLote(data, userId) {
+async function registrarMovimientoDirectoLoteTx(data, userId) {
   const productoIds = data.detalles.map((d) => d.producto_id)
   if (new Set(productoIds).size !== productoIds.length) {
     throw new ValidationError('No se puede repetir un producto en el movimiento')
@@ -458,7 +483,12 @@ export async function registrarMovimientoDirectoLote(data, userId) {
     }
 
     const movimientoIds = []
-    for (const detalle of data.detalles) {
+    // Orden de locks determinista por (almacen_id, producto_id): mismo almacén en todo el lote
+    // (origen y, en traspaso, destino en ese orden) y producto ascendente.
+    const detallesOrdenados = [...data.detalles].sort(
+      (a, b) => Number(a.producto_id) - Number(b.producto_id)
+    )
+    for (const detalle of detallesOrdenados) {
       const producto = productoPorId.get(detalle.producto_id)
       const cantidad = Math.round(Number(detalle.cantidad) * 100) / 100
       const costoD = detalle.costo_unitario_mxn != null ? Number(detalle.costo_unitario_mxn) : null
@@ -507,19 +537,29 @@ export async function registrarMovimientoDirectoLote(data, userId) {
           centroCostoId: null
         })
       } else if (data.tipo === 'ajuste_positivo') {
+        let costoMovimiento = costoD
+        if (costoMovimiento == null) {
+          const existencia = await InventarioExistencia.findOne({
+            where: { almacen_id: almacenOrigen.id, producto_id: producto.id },
+            lock: transaction.LOCK.UPDATE,
+            transaction
+          })
+          costoMovimiento =
+            existencia?.costo_promedio_mxn != null ? Number(existencia.costo_promedio_mxn) : null
+        }
         movimiento = await MovimientoInventario.create(
           {
             almacen_id: almacenOrigen.id,
             producto_id: producto.id,
             tipo: 'ajuste_positivo',
             cantidad,
-            costo_unitario_mxn: costoD,
+            costo_unitario_mxn: costoMovimiento,
             comentario: data.comentario ?? null,
             usuario_id: userId
           },
           { transaction }
         )
-        await sumarExistencia(almacenOrigen.id, producto.id, cantidad, transaction, costoD)
+        await sumarExistencia(almacenOrigen.id, producto.id, cantidad, transaction, costoMovimiento)
       } else if (data.tipo === 'ajuste_negativo') {
         movimiento = await descontarExistenciaEnTx(transaction, {
           almacen: almacenOrigen,
@@ -571,4 +611,20 @@ export async function registrarMovimientoDirectoLote(data, userId) {
       movimiento_ids: movimientoIds
     }
   })
+}
+
+// El lote lockea origen→destino por producto: contra un traspaso directo inverso
+// puede deadlockear. Se reintenta la tx completa ante deadlock (1213).
+export async function registrarMovimientoDirectoLote(data, userId) {
+  for (let intento = 0; intento < 3; intento += 1) {
+    try {
+      return await registrarMovimientoDirectoLoteTx(data, userId)
+    } catch (error) {
+      const esDeadlock =
+        error?.parent?.code === 'ER_LOCK_DEADLOCK' ||
+        error?.parent?.errno === 1213 ||
+        /deadlock/i.test(error?.parent?.sqlMessage || error?.message || '')
+      if (!esDeadlock || intento === 2) throw error
+    }
+  }
 }

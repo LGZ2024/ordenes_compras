@@ -93,6 +93,7 @@ describe('facturas.calc', () => {
         concepto_orden_impuesto_id: 10,
         tipo_impuesto: 'IVA',
         naturaleza: 'traslado',
+        tipo_factor: 'tasa',
         tasa_o_cuota: 16,
         exento: false,
         importe: 32

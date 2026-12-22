@@ -6,14 +6,20 @@ import { UnidadMedida } from '../../../models/unidades_medidas.js'
 import { Moneda } from '../../../models/monedas.js'
 import { NotFoundError, ValidationError } from '../../../shared/utils/CustomError.js'
 
-const assertRefsActivas = async (data) => {
-  if (data.unidad_medida_id != null) {
+const assertRefsActivas = async (data, actual = null) => {
+  if (
+    data.unidad_medida_id != null &&
+    (!actual || Number(data.unidad_medida_id) !== Number(actual.unidad_medida_id ?? 0))
+  ) {
     const unidad = await UnidadMedida.findByPk(data.unidad_medida_id)
     if (!unidad || !unidad.activo) {
       throw new ValidationError('La unidad de medida no existe o está inactiva')
     }
   }
-  if (data.moneda) {
+  if (
+    data.moneda &&
+    (!actual || String(data.moneda).toUpperCase() !== String(actual.moneda || '').toUpperCase())
+  ) {
     const moneda = await Moneda.findByPk(data.moneda)
     if (!moneda || !moneda.activo) {
       throw new ValidationError('La moneda no existe o está inactiva')
@@ -22,7 +28,9 @@ const assertRefsActivas = async (data) => {
 }
 
 // Catálogo global: sin empresa (todas las empresas pueden usar cualquier servicio)
-const servicioInclude = []
+const servicioInclude = [
+  { model: UnidadMedida, as: 'unidadMedida', attributes: ['id', 'codigo', 'nombre'] }
+]
 
 export async function listServicios(query, _userId) {
   const { page, limit, offset, where, order } = parseListQuery(query, {
@@ -66,8 +74,8 @@ export async function createServicio(data, userId) {
 }
 
 export async function updateServicio(id, data, userId) {
-  await assertRefsActivas(data)
   const servicio = await getServicio(id, userId)
+  await assertRefsActivas(data, servicio)
   Object.assign(servicio, data)
   servicio.updated_at = new Date()
   try {

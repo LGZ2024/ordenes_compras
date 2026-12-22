@@ -52,6 +52,9 @@
       <dialog id="almacen-dialog" class="dlg dlg-sm"><form id="almacen-form" method="dialog"><div class="dlg-header"><h3>Almacén</h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
           <p class="leyenda-campos">* Campo obligatorio</p>
           <input type="hidden" id="almacen-id">
+          <label class="req" id="almacen-empresa-wrap">Empresa
+            <select id="almacen-empresa" required></select>
+          </label>
           <label class="req">Código
             <input type="text" id="almacen-codigo" required maxlength="30">
           </label>

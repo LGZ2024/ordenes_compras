@@ -31,7 +31,9 @@ export const pagoDocumentosController = {
   async eliminar(req, res) {
     return updated(
       res,
-      await eliminarDocumento(req.params.id, req.params.documentoId, req.currentUser.id),
+      await eliminarDocumento(req.params.id, req.params.documentoId, req.currentUser.id, {
+        motivo: req.body?.motivo
+      }),
       'Documento eliminado'
     )
   }

@@ -5,6 +5,7 @@ import sequelize from '../db/db.js'
 import { setupAssociations } from '../config/modelAssociations.js'
 import { Empresa } from '../models/empresas.js'
 import { CentroCosto } from '../models/centros_costos.js'
+import { PresupuestoCentroCosto } from '../models/presupuestos_centro_costo.js'
 import { Usuario } from '../models/usuarios.js'
 import { Rol } from '../models/roles.js'
 import { Proveedor } from '../models/proveedores.js'
@@ -39,6 +40,14 @@ describeDb('backfill unidades', () => {
       empresa_id: empresa.id,
       clave: `BF${suffix % 10000}`,
       nombre: `BF Centro ${suffix}`
+    })
+    await PresupuestoCentroCosto.create({
+      empresa_id: empresa.id,
+      centro_costo_id: centro.id,
+      anio: 2026,
+      mes: 0,
+      grupo: '',
+      monto_asignado: 10000000
     })
     const proveedor = await Proveedor.create({ razon_social: `BF Prov ${suffix}` })
     const unidadCitada = await UnidadMedida.create({
@@ -133,6 +142,7 @@ describeDb('backfill unidades', () => {
       await unidadProducto.destroy({ force: true })
       await unidadCitada.destroy({ force: true })
       await proveedor.destroy({ force: true })
+      await PresupuestoCentroCosto.destroy({ where: { centro_costo_id: centro.id } })
       await centro.destroy({ force: true })
       await UsuarioEmpresa.destroy({ where: { usuario_id: user.id, empresa_id: empresa.id } })
       await empresa.destroy({ force: true })

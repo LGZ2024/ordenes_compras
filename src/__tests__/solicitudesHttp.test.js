@@ -16,6 +16,7 @@ import { Usuario } from '../models/usuarios.js'
 import { Empresa } from '../models/empresas.js'
 import { UsuarioEmpresa } from '../models/usuario_empresas.js'
 import { CentroCosto } from '../models/centros_costos.js'
+import { PresupuestoCentroCosto } from '../models/presupuestos_centro_costo.js'
 import { UnidadMedida } from '../models/unidades_medidas.js'
 import { Producto } from '../models/productos.js'
 import { Proveedor } from '../models/proveedores.js'
@@ -70,6 +71,20 @@ describeDb('solicitudes HTTP', () => {
       clave: `CB${suffix % 10000}`,
       nombre: `Centro B ${suffix}`
     })
+    // Todo centro aprobado requiere presupuesto del periodo (anual cubre cualquier mes)
+    for (const [empresaId, centroId] of [
+      [empresaA.id, centroA.id],
+      [empresaB.id, centroB.id]
+    ]) {
+      await PresupuestoCentroCosto.create({
+        empresa_id: empresaId,
+        centro_costo_id: centroId,
+        anio: 2026,
+        mes: 0,
+        grupo: '',
+        monto_asignado: 10000000
+      })
+    }
     const unidad = await UnidadMedida.create({
       codigo: `SOLU${suffix % 10000000}`,
       nombre: `Unidad Sol ${suffix}`
@@ -457,6 +472,14 @@ describeDb('solicitudes HTTP', () => {
         clave: `CAF${suffix % 10000}`,
         nombre: `Centro Flujo ${suffix}`
       })
+      await PresupuestoCentroCosto.create({
+        empresa_id: empresaA.id,
+        centro_costo_id: centroFlujo.id,
+        anio: 2026,
+        mes: 0,
+        grupo: '',
+        monto_asignado: 10000000
+      })
       const conCotizacionSinPrecio = await fetch(`${base}/api/solicitudes`, {
         method: 'POST',
         headers: userS.headers,
@@ -800,6 +823,14 @@ describeDb('solicitudes HTTP', () => {
         empresa_id: empresaA.id,
         clave: `CA2${suffix % 10000}`,
         nombre: `Centro A2 ${suffix}`
+      })
+      await PresupuestoCentroCosto.create({
+        empresa_id: empresaA.id,
+        centro_costo_id: centroA2.id,
+        anio: 2026,
+        mes: 0,
+        grupo: '',
+        monto_asignado: 10000000
       })
       const solMultiRes = await fetch(`${base}/api/solicitudes`, {
         method: 'POST',

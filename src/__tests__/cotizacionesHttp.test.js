@@ -17,6 +17,7 @@ import { Usuario } from '../models/usuarios.js'
 import { Empresa } from '../models/empresas.js'
 import { UsuarioEmpresa } from '../models/usuario_empresas.js'
 import { CentroCosto } from '../models/centros_costos.js'
+import { PresupuestoCentroCosto } from '../models/presupuestos_centro_costo.js'
 import { Proveedor } from '../models/proveedores.js'
 import { Producto } from '../models/productos.js'
 import { Temporada } from '../models/temporadas.js'
@@ -68,6 +69,19 @@ describeDb('cotizaciones HTTP', () => {
       clave: `CB${suffix % 10000}`,
       nombre: `Centro Cot B ${suffix}`
     })
+    for (const [empresaId, centroId] of [
+      [empresaA.id, centroA.id],
+      [empresaB.id, centroB.id]
+    ]) {
+      await PresupuestoCentroCosto.create({
+        empresa_id: empresaId,
+        centro_costo_id: centroId,
+        anio: 2026,
+        mes: 0,
+        grupo: '',
+        monto_asignado: 10000000
+      })
+    }
     const proveedor = await Proveedor.create({ razon_social: `Cot Prov ${suffix}` })
     let provN = 0
     const nuevoProveedor = () => Proveedor.create({ razon_social: `Cot Prov ${suffix} ${++provN}` })

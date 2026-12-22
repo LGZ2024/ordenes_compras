@@ -14,7 +14,12 @@ export function parseListQuery(
     }
   }
 
-  let order = []
+  const fallbackOrder = defaultSort
+    ? typeof defaultSort === 'string'
+      ? [[defaultSort, 'ASC']]
+      : defaultSort
+    : [['id', 'ASC']]
+  let order = fallbackOrder
   if (query.sort) {
     const raw = String(query.sort)
     const descending = raw.startsWith('-')
@@ -22,10 +27,6 @@ export function parseListQuery(
     if (allowedSorts.includes(field)) {
       order = [[field, descending ? 'DESC' : 'ASC']]
     }
-  } else if (defaultSort) {
-    order = typeof defaultSort === 'string' ? [[defaultSort, 'ASC']] : defaultSort
-  } else {
-    order = [['id', 'ASC']]
   }
 
   return { page, limit, offset, where, order }

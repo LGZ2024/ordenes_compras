@@ -5,10 +5,13 @@ import { authenticate } from '../../../shared/middleware/authMiddleware.js'
 import { loadActiveUser } from '../../../shared/middleware/loadActiveUser.js'
 import { requirePermission } from '../../../shared/middleware/requirePermission.js'
 import { validateSchema } from '../../../shared/middleware/validateSchema.js'
+import { validateQuerySchema } from '../../../shared/middleware/validateQuerySchema.js'
 import {
   aplicarPagoSchema,
   cancelarPagoSchema,
   createPagoSchema,
+  facturasDisponiblesQuerySchema,
+  listPagosQuerySchema,
   updatePagoSchema
 } from '../validation/pago.schema.js'
 
@@ -19,9 +22,15 @@ pagosRouter.use(authenticate, loadActiveUser)
 pagosRouter.get(
   '/facturas-disponibles',
   requirePermission('pagos:gestionar'),
+  validateQuerySchema(facturasDisponiblesQuerySchema),
   pagosController.disponibles
 )
-pagosRouter.get('/', requirePermission('pagos:gestionar'), pagosController.list)
+pagosRouter.get(
+  '/',
+  requirePermission('pagos:gestionar'),
+  validateQuerySchema(listPagosQuerySchema),
+  pagosController.list
+)
 pagosRouter.post(
   '/',
   requirePermission('pagos:gestionar'),

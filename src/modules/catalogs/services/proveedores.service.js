@@ -116,7 +116,6 @@ export async function deactivateProveedor(id, userId) {
   const proveedor = await getProveedor(id)
   proveedor.activo = false
   proveedor.updated_at = new Date()
-  proveedor.deleted_by = null
   if (userId !== undefined) proveedor.updated_by = userId
   await proveedor.save()
   return proveedor
@@ -132,24 +131,19 @@ export async function asegurarPrecioReferenciaProveedor(
   const esServicio = tipoConcepto === 'servicio'
   const Modelo = esServicio ? ProveedorServicio : ProveedorProducto
   const campoRef = esServicio ? 'servicio_id' : 'producto_id'
-  const [fila, creado] = await Modelo.findOrCreate({
-    where: { proveedor_id: proveedorId, [campoRef]: referenciaId },
-    defaults: {
-      precio_unitario: Number(precioUnitario),
-      moneda: moneda || 'MXN',
-      dias_entrega: diasEntrega ?? null,
-      activo: true
-    },
-    transaction
-  })
-  if (!creado) {
-    fila.precio_unitario = Number(precioUnitario)
-    fila.moneda = moneda || fila.moneda || 'MXN'
-    if (diasEntrega != null) fila.dias_entrega = diasEntrega
-    fila.activo = true
-    fila.updated_at = new Date()
-    await fila.save({ transaction })
+  // Upsert atómico (INSERT ... ON DUPLICATE KEY UPDATE): sin ventana de carrera
+  // entre findOrCreate y la fila concurrente bajo REPEATABLE READ.
+  // moneda solo se manda si viene: en alta usa default 'MXN' del modelo;
+  // en actualización conserva la moneda guardada.
+  const valores = {
+    proveedor_id: proveedorId,
+    [campoRef]: referenciaId,
+    precio_unitario: Number(precioUnitario),
+    activo: true
   }
+  if (moneda) valores.moneda = moneda
+  if (diasEntrega != null) valores.dias_entrega = diasEntrega
+  const [fila] = await Modelo.upsert(valores, { transaction })
   return fila
 }
 

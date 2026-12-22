@@ -66,6 +66,7 @@
   const openCreate = () => {
     form.reset()
     document.getElementById('temporada-id').value = ''
+    document.getElementById('temporada-nombre').readOnly = false
     dialog.showModal()
   }
 
@@ -74,6 +75,7 @@
     form.reset()
     document.getElementById('temporada-id').value = temporada.data.id
     document.getElementById('temporada-nombre').value = temporada.data.temporada
+    document.getElementById('temporada-nombre').readOnly = true
     document.getElementById('temporada-activo').checked = temporada.data.activo
     dialog.showModal()
   }

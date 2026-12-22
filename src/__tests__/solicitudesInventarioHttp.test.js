@@ -15,6 +15,7 @@ import { Usuario } from '../models/usuarios.js'
 import { Empresa } from '../models/empresas.js'
 import { UsuarioEmpresa } from '../models/usuario_empresas.js'
 import { CentroCosto } from '../models/centros_costos.js'
+import { PresupuestoCentroCosto } from '../models/presupuestos_centro_costo.js'
 import { Producto } from '../models/productos.js'
 import { UnidadMedida } from '../models/unidades_medidas.js'
 import { Almacen } from '../models/almacenes.js'
@@ -54,10 +55,26 @@ describeDb('solicitudes internas de inventario HTTP', () => {
       clave: `ISC${suffix % 10000}`,
       nombre: `InvSol Centro ${suffix}`
     })
+    await PresupuestoCentroCosto.create({
+      empresa_id: empresa.id,
+      centro_costo_id: centro.id,
+      anio: 2026,
+      mes: 0,
+      grupo: '',
+      monto_asignado: 10000000
+    })
     const centroB = await CentroCosto.create({
       empresa_id: empresaB.id,
       clave: `ISCB${suffix % 10000}`,
       nombre: `InvSol Centro B ${suffix}`
+    })
+    await PresupuestoCentroCosto.create({
+      empresa_id: empresaB.id,
+      centro_costo_id: centroB.id,
+      anio: 2026,
+      mes: 0,
+      grupo: '',
+      monto_asignado: 10000000
     })
     const unidad = await UnidadMedida.create({
       codigo: `INVSU${suffix % 10000000}`,

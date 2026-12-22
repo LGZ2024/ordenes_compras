@@ -2,7 +2,14 @@ import { mensajeDeDetalles } from './validateSchema.js'
 
 export const validateQuerySchema = (schema) => (req, res, next) => {
   try {
-    req.query = schema.parse(req.query)
+    const parsed = schema.parse(req.query)
+    req.validatedQuery = parsed
+    try {
+      // Express 5: req.query es getter sin setter; se sombrea con defineProperty si es posible
+      Object.defineProperty(req, 'query', { value: parsed, configurable: true, writable: true })
+    } catch {
+      // fallback: consumidores deben leer req.validatedQuery ?? req.query
+    }
     next()
   } catch (error) {
     const details = error.issues?.map((e) => ({

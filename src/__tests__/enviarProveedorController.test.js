@@ -15,7 +15,6 @@ jest.unstable_mockModule('../modules/compras/services/ordenes.service.js', () =>
   getOrden: jest.fn(),
   getOrdenPdf: jest.fn(),
   listOrdenes: jest.fn(),
-  ordenesAprobadoresOpciones: jest.fn(),
   ordenesOpcionesSolicitudes: jest.fn(),
   updateOrden: jest.fn()
 }))

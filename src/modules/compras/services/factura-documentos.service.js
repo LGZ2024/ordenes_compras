@@ -19,7 +19,9 @@ const servicio = crearServicioAdjuntos({
   },
   validarXml: async ({ entidad, buffer }, transaction) => {
     const uuidXml = extraerUuidXml(buffer)
-    if (!uuidXml) return
+    if (!uuidXml) {
+      throw new ValidationError('El XML no contiene un UUID CFDI válido')
+    }
     if (entidad.uuid_cfdi && uuidXml !== String(entidad.uuid_cfdi).toUpperCase()) {
       throw new ValidationError('El UUID del XML no coincide con el UUID de la factura')
     }

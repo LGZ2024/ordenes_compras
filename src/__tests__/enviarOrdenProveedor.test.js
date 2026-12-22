@@ -4,6 +4,7 @@ import { setupAssociations } from '../config/modelAssociations.js'
 import { cleanupFixtures } from '../modules/users/tests/helpers/cleanup.js'
 import { Empresa } from '../models/empresas.js'
 import { CentroCosto } from '../models/centros_costos.js'
+import { PresupuestoCentroCosto } from '../models/presupuestos_centro_costo.js'
 import { Usuario } from '../models/usuarios.js'
 import { Rol } from '../models/roles.js'
 import { UsuarioEmpresa } from '../models/usuario_empresas.js'
@@ -11,6 +12,8 @@ import { Proveedor } from '../models/proveedores.js'
 import { SolicitudCompra } from '../models/solicitudes_compras.js'
 import { HistorialEstado } from '../models/historial_estados.js'
 import { OrdenCompra } from '../models/ordenes_compra.js'
+import { MetodoPago } from '../models/metodos_pago.js'
+import { CondicionPago } from '../models/condiciones_pago.js'
 
 const describeDb = process.env.RUN_DB_TESTS === '1' ? describe : describe.skip
 
@@ -41,6 +44,14 @@ describeDb('enviarOrdenProveedor', () => {
       clave: `EP${suffix % 10000}`,
       nombre: `EnvProv Centro ${suffix}`
     })
+    await PresupuestoCentroCosto.create({
+      empresa_id: empresa.id,
+      centro_costo_id: centro.id,
+      anio: 2026,
+      mes: 0,
+      grupo: '',
+      monto_asignado: 10000000
+    })
     const proveedor = await Proveedor.create({
       razon_social: `EnvProv Prov ${suffix}`,
       correo: 'prov@test.mx'
@@ -60,31 +71,49 @@ describeDb('enviarOrdenProveedor', () => {
       `INSERT INTO cotizaciones (solicitud_id, proveedor_id, numero_version, tipo_cambio_mxn, estado, created_at, updated_at)
        VALUES (${solicitud.id}, ${proveedor.id}, 1, 1, 'seleccionada', NOW(), NOW())`
     )
+    const [metodoPago] = await MetodoPago.findOrCreate({
+      where: { nombre: 'Transferencia' },
+      defaults: { nombre: 'Transferencia' }
+    })
+    const condicionPago = await CondicionPago.create({
+      nombre: `EnvProv condición ${suffix}`,
+      dias_credito: 30
+    })
     const [orden] = await sequelize.query(
       `INSERT INTO ordenes_compra
-         (folio, solicitud_id, proveedor_id, cotizacion_id, fecha_orden, subtotal, impuestos,
+         (folio, solicitud_id, proveedor_id, cotizacion_id, metodo_pago_id, condicion_pago_id,
+          fecha_orden, subtotal, impuestos,
           retenciones, total, moneda, tipo_cambio_mxn, estado, elaborado_por, created_at, updated_at)
-       VALUES ('OC-EP-${suffix}', ${solicitud.id}, ${proveedor.id}, ${cot}, '2026-12-16',
+       VALUES ('OC-EP-${suffix}', ${solicitud.id}, ${proveedor.id}, ${cot}, ${metodoPago.id},
+         ${condicionPago.id}, '2026-12-16',
          0, 0, 0, 0, 'MXN', 1, 'generada', ${user.id}, NOW(), NOW())`
     )
 
     try {
-      // historial falla después del envío -> igual éxito (no reenviar)
+      // historial falla dentro de la tx de marcado -> aborta todo, no se envía correo
       const spyHist = jest.spyOn(HistorialEstado, 'create').mockRejectedValue(new Error('db down'))
-      const ok = await enviarOrdenProveedor(orden, user.id)
-      expect(ok).toEqual({ success: true, messageId: 'mock-message-id' })
-      expect(enviarCorreoMock).toHaveBeenCalledTimes(1)
+      await expect(enviarOrdenProveedor(orden, user.id)).rejects.toThrow('db down')
+      expect(enviarCorreoMock).toHaveBeenCalledTimes(0)
+      expect((await OrdenCompra.findByPk(orden)).estado).toBe('generada')
       spyHist.mockRestore()
 
-      // SMTP falla -> error envuelto y claro (no crudo)
+      // SMTP falla -> error envuelto y la orden se compensa a 'generada' para reintentar
       enviarCorreoMock.mockRejectedValueOnce(new Error('SMTP down'))
       await expect(enviarOrdenProveedor(orden, user.id)).rejects.toThrow(
         'No se pudo enviar el correo al proveedor: SMTP down'
       )
+      expect(enviarCorreoMock).toHaveBeenCalledTimes(1)
+      expect((await OrdenCompra.findByPk(orden)).estado).toBe('generada')
 
       // correo exitoso desde generada -> enviada automática (+ solicitud)
       const ok2 = await enviarOrdenProveedor(orden, user.id)
-      expect(ok2.success).toBe(true)
+      expect(ok2).toEqual({ success: true, messageId: 'mock-message-id' })
+      expect(enviarCorreoMock).toHaveBeenCalledTimes(2)
+
+      // segundo envío sobre estado 'enviada' -> idempotente, sin reenviar
+      const ok3 = await enviarOrdenProveedor(orden, user.id)
+      expect(ok3).toEqual({ success: true, alreadySent: true })
+      expect(enviarCorreoMock).toHaveBeenCalledTimes(2)
       const ordenTrasEnvio = await OrdenCompra.findByPk(orden)
       expect(ordenTrasEnvio.estado).toBe('enviada')
       const solTrasEnvio = await SolicitudCompra.findByPk(solicitud.id)
@@ -100,11 +129,13 @@ describeDb('enviarOrdenProveedor', () => {
       await sequelize.query(`DELETE FROM cotizaciones WHERE id = ${cot}`)
       await solicitud.destroy({ force: true })
       await proveedor.destroy({ force: true })
+      await PresupuestoCentroCosto.destroy({ where: { centro_costo_id: centro.id } })
       await centro.destroy({ force: true })
       await HistorialEstado.destroy({ where: { usuario_id: user.id } })
       await UsuarioEmpresa.destroy({ where: { usuario_id: user.id, empresa_id: empresa.id } })
       await empresa.destroy({ force: true })
       await user.destroy({ force: true })
+      await condicionPago.destroy({ force: true })
       await rol.destroy({ force: true })
     }
   })

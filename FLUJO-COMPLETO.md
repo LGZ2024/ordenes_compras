@@ -337,15 +337,19 @@ Cada concepto se reparte entre centros de costo (`distribuciones_centro_costo`):
 1. La solicitud pasa a `aprobada`, se registra la aprobación nivel 1
    (`solicitud_aprobaciones`, único nivel) y el historial.
 2. **Reserva presupuestal**: por cada concepto se calcula
-   `cantidad × precio_estimado × tipo_cambio × %reparto` y se registra un
-   movimiento `reservado` contra el presupuesto destino (§5.3).
+   `(cantidad × precio_estimado + impuestos traslado) × tipo_cambio × %reparto`
+   y se registra un movimiento `reservado` contra el presupuesto destino (§5.3).
+   En flujo directo suma los impuestos traslado persistidos del concepto; en
+   con-cotización (sin impuestos persistidos) solo la base.
    - Todos los conceptos deben tener `precio_estimado`: si falta uno, la
      aprobación aborta con `400` (el precio es opcional al crear, obligatorio
      de facto al aprobar).
-   - Si el centro no tiene presupuesto del periodo, ese concepto simplemente
-     no genera movimiento; no hay error.
-   - Si hay presupuesto pero no alcanza el disponible, la aprobación falla y
-     se revierte el cambio de estado.
+   - **Presupuesto obligatorio por centro**: si el centro no tiene presupuesto
+     del periodo (mensual o anual), la aprobación aborta con `400` nombrando
+     el centro (`assertPresupuestoConfigurado`). Todo centro con distribución
+     debe tener presupuesto configurado antes de operar.
+   - Si hay presupuesto pero no alcanza el disponible, la aprobación falla con
+     centro, disponible, solicitado y faltante, y se revierte el estado.
 
 ### 4.4 Qué queda bloqueado tras decidir
 
@@ -373,7 +377,7 @@ con saldos, se rechaza con `409`. Borrar exige cero movimientos.
 | Endpoint | Permiso | Nota |
 |---|---|---|
 | `GET /api/presupuestos` | gestionar | Filtros: año, activo |
-| `POST /api/presupuestos` | gestionar | Exige empresa+centro válidos; duplicado de periodo → 409 |
+| `POST /api/presupuestos` | gestionar | Exige empresa+centro válidos; duplicado de periodo → 409; respuesta siempre arreglo de presupuestos creados (1 o multi-centro, monto dividido en partes iguales en multi) |
 | `GET /api/presupuestos/:id`, `GET /:id/movimientos` | gestionar | Detalle y libro de movimientos |
 | `PATCH /api/presupuestos/:id` | gestionar | Solo monto y/o activo |
 | `DELETE /api/presupuestos/:id` | gestionar | Solo si no tiene movimientos |
@@ -387,17 +391,22 @@ bloqueo de fila y verificación de saldo.
 | Tipo | Efecto | Disparador |
 |---|---|---|
 | `reservado` | reservado += | Aprobar la solicitud (§4.3) |
-| `liberacion_reserva` | reservado −= | Última aprobación de la orden (§6.3) |
-| `comprometido` | comprometido += | Última aprobación de la orden (§6.3) |
+| `liberacion_reserva` | reservado −= | Última aprobación de la orden (§7.3) |
+| `comprometido` | comprometido += | Última aprobación de la orden (§7.3) |
 | `comprometido_a_real` | comprometido −=, real += | Aprobar la factura (§9.2) |
 | `liberacion_compromiso` | comprometido −= | Cerrar facturación de la orden (§9.3) |
 | `reserva_a_compromiso` | reservado −=, comprometido += | Definido, sin uso actual (ver §11) |
 
 ### 5.3 Presupuesto destino
 
-Para un concepto se busca primero el presupuesto **mensual activo** de
-empresa+centro para el año/mes de `fecha_requerida || fecha_solicitud`; si no
-existe, el **anual** (`mes = 0`). Sin destino no hay movimiento ni error.
+Para un concepto se arma el pool del periodo de `fecha_requerida ||
+fecha_solicitud`: primero las filas **mensuales activas** de empresa+centro en
+FIFO y, si el disponible del mes no alcanza, continúa con las **anuales**
+(`mes = 0`) también en FIFO. **Sin destino (cero filas) hay error** en los tres
+disparadores (reserva §4.3, compromiso §7.3 y costo real §9.2): todo centro con
+distribución debe tener presupuesto configurado (`assertPresupuestoConfigurado`),
+y al exceder el disponible el error nombra centro, disponible, solicitado y
+faltante.
 
 ---
 
@@ -598,10 +607,10 @@ borrador ──enviar-aprobacion──> pendiente_aprobacion ──última aprob
 
 | | `POST /:id/enviar` | `POST /:id/enviar-proveedor` |
 |---|---|---|
-| Estado | `generada → enviada` | **Sin cambio** (`generada` o `enviada`) |
+| Estado | `generada → enviada` | `generada → enviada` en tx corta previa al envío; si el SMTP falla, revierte a `generada` (con historial de reversión); si ya estaba `enviada`, responde `alreadySent` sin reenviar |
 | Efecto | Marca interna; solicitud → `enviada_proveedor` | Genera PDF adjunto y envía correo al proveedor |
-| Requisitos | — | Proveedor con `correo` capturado; reenviable |
-| Historial | Transición de estado | «Correo enviado al proveedor» (mismo estado) |
+| Requisitos | — | Método, condición y moneda capturados en la orden + proveedor con `correo` (la UI avisa si falta) |
+| Historial | Transición de estado | «Correo enviado al proveedor»; si el SMTP falla también queda el de reversión a `generada` |
 
 El PDF (pdfkit) lleva folio, proveedor, condición de pago, moneda, conceptos,
 subtotal/impuestos/retenciones/total y se descarga con `GET /:id/pdf` como
@@ -762,6 +771,7 @@ estado del pago), `cancelado` (terminal).
 | Aplicar | `POST /:id/aplicar` | Pago `borrador`; monto ≤ saldo de la factura y ≤ saldo del pago; sin duplicar (pago, factura) |
 | Quitar aplicación | `DELETE /:id/aplicaciones/:aplicacionId` | Solo en `borrador` |
 | Procesar | `POST /:id/procesar` | Exige el pago 100 % aplicado |
+| Eliminar comprobante | `DELETE /:id/documentos/:documentoId` | En `borrador` libre; en `procesado` exige `motivo` y deja asiento en el historial del pago |
 | Cancelar | `POST /:id/cancelar` (+motivo) | Desde `borrador` o `procesado`; sus aplicaciones dejan de contar y el saldo de la factura se reabre |
 
 Notas: aplicar en `borrador` ya **reserva** saldo (una factura con pagos
@@ -871,7 +881,11 @@ Endpoints individuales equivalentes: `POST /entradas`, `POST /mermas`,
 `POST /salidas`, `POST /ajustes`, `POST /traspasos-directos` y el lote
 `POST /movimientos-directos`; las filas Ajuste/Salida de la tabla de
 existencias usan los individuales. Por renglón, la salida por renglón de
-existencia registra el ajuste/salida sin pasar por solicitud.
+existencia registra el ajuste/salida sin pasar por solicitud. Para
+`entrada`/`ajuste_positivo` también se pueden elegir productos **sin**
+existencia previa (los tipos que descuentan siempre exigen saldo > 0). El
+traspaso bloquea ambas existencias en orden `(almacén, producto)` y el lote
+reintenta la transacción completa ante deadlock (1213).
 
 ### 10.6 Cantidades enteras vs. decimales (por unidad de medida)
 
@@ -992,3 +1006,46 @@ Variantes frecuentes:
 Montaje general de API y vistas: `src/server/server.mjs:238-262` y
 `src/server/viewRoutes.js`. Asociaciones entre modelos:
 `src/config/modelAssociations.js`.
+
+---
+
+## 14. Registro de cambios · auditoría dic 2026
+
+Auditoría exhaustiva + re-auditorías de verificación (264 hallazgos cerrados;
+suite completa verde al 2026-12-22). Resumen operativo de lo que cambió
+respecto al texto previo de este documento:
+
+- **Presupuesto duro por centro (§4.3, §5.3):** sin presupuesto del periodo
+  (mensual o anual) ya no se aprueba nada con reparto a ese centro; el error
+  nombra centro, disponible, solicitado y faltante. El pool FIFO continúa del
+  mes al anual cuando el mes se agota.
+- **Método de pago por catálogo:** `metodos_pago` (Transferencia, Depósito,
+  Efectivo, Cheque, Tarjeta, Otro) con FK `metodo_pago_id` en solicitud, orden
+  y pago; permiso `metodos_pago:gestionar`.
+- **Pagos en un paso (§9.4):** el alta puede aplicar factura y subir
+  comprobantes encadenando crear → aplicar → subir → procesar si quedó
+  aplicado al 100 %, con guarda anti doble envío. Borrar comprobante de pago
+  `procesado` exige motivo y deja historial.
+- **Órdenes:** correo a proveedor idempotente (`alreadySent`) con compensación
+  e historial de reversión si el SMTP falla; orden directa con compensación y
+  purga de cotización interna stale; PDF con decimales de la moneda y TC si
+  no es MXN. Ruta `aprobadores-opciones` eliminada: quien crea la orden es el
+  aprobador nivel 1 (y debe tener `ordenes:aprobar`).
+- **Seguridad/transversal:** CSRF firmado HMAC (fail-closed en producción sin
+  secreto), rate limit por usuario/IP, upload temporal limpio tras respuesta,
+  404 API en JSON, XML adjunto siempre como descarga (nunca inline).
+- **Inventario:** en despacho de ajuste, renglón omitido ya no equivale a
+  existencia deseada 0; traspaso con pre-lock ordenado y lote con retry ante
+  deadlock; centro de costo obligatorio solo en salida/consumo.
+- **Dinero/cantidades:** redondeo decimal exacto half-up (BigInt) en
+  cotización, orden y factura; validación de enteros por unidad
+  (`unidades.permite_decimales`) en todo el flujo.
+- **Migraciones al desplegar (en orden):** `20261218100000` (concepto_cotizacion_impuesto_id
+  nullable), `20261218110000` (facturas.created_by), `20261218120000`
+  (unidades.permite_decimales), `20261218140000` (catálogo metodos_pago),
+  `20261218160000` (tipo_factor en detalle de factura), `20261218200000`
+  (enum movimientos sin `devolucion_proveedor`). Service Worker v183.
+- **Estado al 2026-12-22:** HEAD `a4e5523` (`modulo de pago aplicado`, rama
+  `main`) con cambios de auditoría aún sin commitear en working tree. En BD
+  local, 13 de 23 centros no tenían presupuesto activo: con la regla dura,
+  esos centros frenan aprobaciones hasta crearles presupuesto en el módulo.

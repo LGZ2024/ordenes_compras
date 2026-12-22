@@ -33,6 +33,15 @@
     completada_parcial: 'Completada parcial',
     cancelada: 'Cancelada'
   }
+  const ESTADO_TONOS = {
+    pendiente_aprobacion: 'ambar',
+    aprobada: 'verde',
+    rechazada: 'rojo',
+    en_transito: 'azul',
+    completada: 'verde',
+    completada_parcial: 'teal',
+    cancelada: 'rojo'
+  }
   const TIPOS = {
     consumo_interno: 'Consumo interno',
     traspaso: 'Traspaso',
@@ -75,7 +84,10 @@
     return data.data
   }
 
+  let solLoadSeq = 0
+
   const load = async () => {
+    const seq = ++solLoadSeq
     const params = new URLSearchParams({
       page: state.page,
       limit: state.limit
@@ -85,6 +97,7 @@
     if (state.estado) params.set('estado', state.estado)
     if (state.tipo) params.set('tipo', state.tipo)
     const data = await readJson(await window.apiFetch(`/api/inventario/solicitudes?${params}`))
+    if (seq !== solLoadSeq) return
     state.total = data.total
     const maxPage = Math.max(1, Math.ceil(state.total / state.limit))
     if (state.page > maxPage) {
@@ -116,7 +129,7 @@
               : '—'
         )}</td>
         <td>${escapeHtml(row.solicitante ? row.solicitante.nombre_completo : '')}</td>
-        <td>${escapeHtml(ESTADOS[row.estado] || row.estado)}</td>
+        <td>${window.estadoPill(ESTADOS[row.estado] || row.estado, ESTADO_TONOS[row.estado])}</td>
         <td><button type="button" data-ver="${row.id}">Ver</button></td>
       </tr>`
       )
@@ -224,6 +237,13 @@
     return escapeHtml(p.controla_inventario ? base : `${base} (no inventariable)`)
   }
 
+  const actualizarQuitarSolinv = () => {
+    const botones = [...document.querySelectorAll('#solinv-detalles button[data-quitar]')]
+    botones.forEach((btn) => {
+      btn.disabled = botones.length <= 1
+    })
+  }
+
   const addDetalleRow = () => {
     const cont = document.getElementById('solinv-detalles')
     const div = document.createElement('div')
@@ -237,6 +257,7 @@
       </div>`
     cont.appendChild(div)
     enlazarFilaSolinv(div.querySelector('[data-prod-input]'))
+    actualizarQuitarSolinv()
   }
 
   const aplicarTipoCrear = () => {
@@ -264,8 +285,11 @@
     dialog.showModal()
   }
 
+  let solSubmitEnCurso = false
+
   form.addEventListener('submit', async (event) => {
     event.preventDefault()
+    if (solSubmitEnCurso) return
     const rows = [...document.querySelectorAll('#solinv-detalles .accion-fila')]
     const detalles = rows.map((row) => ({
       producto_id: window.comboCatalogo.idDe(row.querySelector('[data-prod-input]')),
@@ -289,6 +313,9 @@
       comentario: document.getElementById('solinv-comentario').value.trim() || null,
       detalles
     }
+    const submitBtn = event.target.querySelector('button[type="submit"]')
+    solSubmitEnCurso = true
+    if (submitBtn) submitBtn.disabled = true
     try {
       await readJson(
         await window.apiFetch('/api/inventario/solicitudes', { method: 'POST', body: payload })
@@ -298,6 +325,9 @@
       await load()
     } catch (error) {
       toast(error.message, false)
+    } finally {
+      solSubmitEnCurso = false
+      if (submitBtn) submitBtn.disabled = false
     }
   })
 
@@ -317,6 +347,7 @@
       const tarjeta = event.target.closest('.concepto-card')
       const fila = event.target.closest('.accion-fila')
       ;(tarjeta || fila)?.remove()
+      actualizarQuitarSolinv()
     }
   })
   document.getElementById('solinv-cancelar').addEventListener('click', () => dialog.close())
@@ -395,7 +426,9 @@
     document.getElementById('solinv-recibir').style.display =
       puedeGestionar && r.estado === 'en_transito' ? '' : 'none'
     document.getElementById('solinv-cancelar-sol').style.display =
-      puedeGestionar && (pendiente || r.estado === 'aprobada') ? '' : 'none'
+      puedeGestionar && (pendiente || r.estado === 'aprobada' || r.estado === 'en_transito')
+        ? ''
+        : 'none'
     if (!detalle.open) detalle.showModal()
   }
 
@@ -405,8 +438,10 @@
       toast(mensaje)
       await pintarDetalle(state.detalle.id)
       await load()
+      return true
     } catch (error) {
       toast(error.message, false)
+      return false
     }
   }
 
@@ -456,12 +491,12 @@
   })
   document.getElementById('despacho-form').addEventListener('submit', async (event) => {
     event.preventDefault()
-    document.getElementById('despacho-dialog').close()
-    await trasAccion(
+    const ok = await trasAccion(
       'despachar',
       { detalles: leerCantidades('despacho-filas') },
       'Despacho registrado'
     )
+    if (ok) document.getElementById('despacho-dialog').close()
   })
   document.getElementById('despacho-cancelar').addEventListener('click', () => {
     document.getElementById('despacho-dialog').close()
@@ -476,12 +511,12 @@
   })
   document.getElementById('recepcion-inv-form').addEventListener('submit', async (event) => {
     event.preventDefault()
-    document.getElementById('recepcion-inv-dialog').close()
-    await trasAccion(
+    const ok = await trasAccion(
       'recibir',
       { detalles: leerCantidades('recepcion-inv-filas') },
       'Recepción registrada'
     )
+    if (ok) document.getElementById('recepcion-inv-dialog').close()
   })
   document.getElementById('recepcion-inv-cancelar').addEventListener('click', () => {
     document.getElementById('recepcion-inv-dialog').close()

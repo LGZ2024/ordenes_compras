@@ -28,7 +28,7 @@ describe('parseListQuery', () => {
     ).toEqual([['usuario', 'DESC']])
   })
 
-  it('ignores sort fields outside the allowlist', () => {
+  it('falls back to default sort for sort fields outside the allowlist', () => {
     expect(
       parseListQuery(
         { sort: 'password' },
@@ -37,7 +37,7 @@ describe('parseListQuery', () => {
           allowedSorts: ['id']
         }
       ).order
-    ).toEqual([])
+    ).toEqual([['id', 'ASC']])
   })
 
   it('uses the default sort when no sort is requested', () => {

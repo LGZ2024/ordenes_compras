@@ -1,4 +1,5 @@
 import { UsuarioEmpresa } from '../../models/usuario_empresas.js'
+import { Empresa } from '../../models/empresas.js'
 import { ForbiddenError, ValidationError } from './CustomError.js'
 
 export async function empresaIdsDeUsuario(userId) {
@@ -7,7 +8,12 @@ export async function empresaIdsDeUsuario(userId) {
     where: { usuario_id: userId },
     attributes: ['empresa_id']
   })
-  return rows.map((row) => row.empresa_id)
+  if (!rows.length) return []
+  const activas = await Empresa.findAll({
+    where: { id: rows.map((row) => row.empresa_id), activo: true },
+    attributes: ['id']
+  })
+  return activas.map((empresa) => empresa.id)
 }
 
 export async function assertEmpresaAsignada(empresaId, userId) {

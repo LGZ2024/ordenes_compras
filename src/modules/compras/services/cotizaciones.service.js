@@ -15,10 +15,11 @@ import { assertEmpresaAsignada, empresaScope } from '../../../shared/utils/empre
 import { toConflict } from '../../../shared/utils/toConflict.js'
 import { resolverMonedaYTipoCambio } from '../../catalogs/services/monedas.service.js'
 import { asegurarPrecioReferenciaProveedor } from '../../catalogs/services/proveedores.service.js'
+import { mulDivRound, mulRound, round4Exact } from '../../../shared/utils/decimalExacto.js'
 
-const assertCondicionActivaSiExiste = async (condicionPagoId) => {
+const assertCondicionActivaSiExiste = async (condicionPagoId, transaction) => {
   if (condicionPagoId == null) return
-  const condicion = await CondicionPago.findByPk(condicionPagoId)
+  const condicion = await CondicionPago.findByPk(condicionPagoId, { transaction })
   if (!condicion || !condicion.activo) {
     throw new ValidationError('La condición de pago no existe o está inactiva')
   }
@@ -26,7 +27,8 @@ const assertCondicionActivaSiExiste = async (condicionPagoId) => {
 import { ConflictError, NotFoundError, ValidationError } from '../../../shared/utils/CustomError.js'
 import { assertCantidadesPorUnidad } from '../../../shared/utils/cantidadPorUnidad.js'
 
-const round4 = (value) => Number(value.toFixed(4))
+// Redondeo exacto BigInt (paridad ROUND half-up de MySQL); los productos usan mulRound
+const round4 = round4Exact
 
 const cotizacionInclude = [
   { model: SolicitudCompra, as: 'solicitud', attributes: ['id', 'folio', 'estado', 'empresa_id'] },
@@ -66,13 +68,13 @@ const writeHistorial = (entidad, entidadId, anterior, nuevo, userId, comentario,
 
 const importeDeImpuesto = (impuesto, cantidad) => {
   if (impuesto.tipo_factor === 'exento') return 0
-  if (impuesto.tipo_factor === 'cuota') return round4(Number(cantidad || 0) * impuesto.tasa_cuota)
-  return round4((impuesto.base * impuesto.tasa_cuota) / 100)
+  if (impuesto.tipo_factor === 'cuota') return mulRound(cantidad || 0, impuesto.tasa_cuota)
+  return mulDivRound(impuesto.base, impuesto.tasa_cuota, 100)
 }
 
 const buildConceptos = (conceptosInput) =>
   conceptosInput.map((concepto) => {
-    const base = round4(concepto.cantidad * concepto.precio_unitario)
+    const base = mulRound(concepto.cantidad, concepto.precio_unitario)
     // I11: el servidor deriva la base; el `base` del cliente se ignora
     const impuestos = (concepto.impuestos || []).map((impuesto) => ({
       ...impuesto,
@@ -126,6 +128,12 @@ const assertCitasValidas = async (solicitudId, conceptosInput) => {
   if (sinCita.length) {
     throw new ValidationError('Todos los conceptos deben citar un renglón de la solicitud')
   }
+  const citados = conceptosInput.map((concepto) => Number(concepto.concepto_solicitud_id))
+  if (new Set(citados).size !== citados.length) {
+    throw new ValidationError(
+      'No se puede repetir el mismo renglón de la solicitud en la cotización'
+    )
+  }
   const propios = await ConceptoSolicitud.findAll({
     where: { solicitud_id: solicitudId },
     attributes: ['id', 'cantidad', 'tipo_concepto', 'producto_id', 'servicio_id']
@@ -177,7 +185,8 @@ export async function listCotizaciones(query, userId) {
     const term = `%${query.search}%`
     where[Op.or] = [
       { numero_cotizacion: { [Op.like]: term } },
-      { '$proveedor.razon_social$': { [Op.like]: term } }
+      { '$proveedor.razon_social$': { [Op.like]: term } },
+      { '$proveedor.nombre_comercial$': { [Op.like]: term } }
     ]
   }
 
@@ -398,6 +407,8 @@ export async function nuevaVersionCotizacion(id, userId) {
       const { tipo_cambio_mxn: tipoCambioNueva, decimales: decimalesNueva } =
         await resolverMonedaYTipoCambio(anterior.moneda)
       await assertCitasValidas(anterior.solicitud_id, conceptosInput)
+      await assertCantidadesPorUnidad(conceptosInput, { transaction })
+      await assertCondicionActivaSiExiste(anterior.condicion_pago_id, transaction)
       const built = buildConceptos(conceptosInput)
       const subtotal = round4(built.reduce((acc, c) => acc + c.base, 0))
       const impuestos = round4(built.reduce((acc, c) => acc + c.data.impuestos, 0))
@@ -493,8 +504,14 @@ export async function updateCotizacion(id, data, userId) {
     const moneda = String(data.moneda ?? cotizacion.moneda)
       .trim()
       .toUpperCase()
-    const { tipo_cambio_mxn: tipoCambio, decimales: decimalesMoneda } =
-      await resolverMonedaYTipoCambio(moneda)
+    // Solo re-resolver catálogo si la moneda cambia; si no, conservar snapshot guardado
+    const monedaCambia = moneda !== String(cotizacion.moneda || '').toUpperCase()
+    const { tipo_cambio_mxn: tipoCambio, decimales: decimalesMoneda } = monedaCambia
+      ? await resolverMonedaYTipoCambio(moneda)
+      : {
+          tipo_cambio_mxn: cotizacion.tipo_cambio_mxn,
+          decimales: cotizacion.decimales_moneda
+        }
 
     const built = data.conceptos ? buildConceptos(data.conceptos) : null
     const subtotal = built
@@ -586,9 +603,11 @@ export async function deleteCotizacion(id, userId) {
         where: { concepto_cotizacion_id: conceptoIds },
         transaction
       })
-      await ConceptoCotizacion.destroy({ where: { id: conceptoIds }, transaction })
+      await ConceptoCotizacion.destroy({ where: { id: conceptoIds }, force: true, transaction })
     }
-    await cotizacion.destroy({ transaction })
+    // force: el soft-delete dejaría el UNIQUE (solicitud, proveedor, versión) ocupado
+    // e impediría recrear la misma cotización en borrador
+    await cotizacion.destroy({ force: true, transaction })
     return cotizacion
   })
 }
@@ -623,13 +642,15 @@ export async function seleccionarCotizacion(id, userId) {
     }
 
     // Libera el UNIQUE de "una seleccionada por solicitud" y deja historial del demote (I16)
+    // Con lock: dos selecciones concurrentes serializan en vez de chocar con UNIQUE a mitad de tx
     const anteriores = await Cotizacion.findAll({
       where: {
         solicitud_id: cotizacion.solicitud_id,
         estado: 'seleccionada',
         id: { [Op.ne]: cotizacion.id }
       },
-      transaction
+      transaction,
+      lock: transaction.LOCK.UPDATE
     })
     // Guard paridad trg_cotizacion_validacion_bu: ninguna quote ligada a una
     // orden activa puede cambiar de estado (target ni demote)
@@ -778,6 +799,7 @@ export async function solicitudesOpciones(userId) {
   const solicitudes = await SolicitudCompra.findAll({
     where: {
       empresa_id: scope.ids,
+      requiere_cotizacion: true,
       estado: { [Op.in]: ['aprobada', 'en_cotizacion'] }
     },
     order: [['id', 'DESC']],
@@ -796,6 +818,7 @@ export async function solicitudesOpciones(userId) {
           'cantidad',
           'unidad_medida_id',
           'precio_estimado',
+          'moneda_estimacion',
           'tipo_concepto',
           'producto_id',
           'servicio_id'

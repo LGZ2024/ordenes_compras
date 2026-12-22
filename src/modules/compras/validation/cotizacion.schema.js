@@ -13,7 +13,8 @@ const impuestoSchema = z
     tipo_impuesto: z.enum(['traslado', 'retencion']),
     tipo_factor: z.enum(['tasa', 'cuota', 'exento']),
     tasa_cuota: withMaxDecimals(z.number().min(0), 8, 'tasa_cuota').nullable().optional(),
-    base: z.number().min(0)
+    // El servidor deriva la base (cantidad × precio); si viene, se ignora
+    base: z.number().min(0).optional()
   })
   .superRefine((impuesto, ctx) => {
     if (impuesto.tipo_factor === 'exento') {
@@ -66,7 +67,6 @@ export const createCotizacionSchema = z.object({
     .trim()
     .regex(/^[A-Z]{3}$/)
     .optional(),
-  tipo_cambio_mxn: z.number().gt(0).nullable().optional(),
   conceptos: z.array(conceptoSchema).min(1)
 })
 
@@ -82,7 +82,6 @@ export const updateCotizacionSchema = z
       .trim()
       .regex(/^[A-Z]{3}$/)
       .optional(),
-    tipo_cambio_mxn: z.number().gt(0).nullable().optional(),
     conceptos: z.array(conceptoSchema).min(1).optional()
   })
   .refine(requireAtLeastOneKey, { message: 'Debe enviar al menos un campo' })

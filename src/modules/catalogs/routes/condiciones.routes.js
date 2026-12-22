@@ -18,7 +18,8 @@ condicionesRouter.get(
   requireAnyPermission([
     'proveedores:gestionar',
     'cotizaciones:gestionar',
-    'solicitudes:gestionar'
+    'solicitudes:gestionar',
+    'ordenes:gestionar'
   ]),
   condicionesController.opciones
 )

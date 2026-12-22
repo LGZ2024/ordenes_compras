@@ -58,7 +58,6 @@
         <td>${row.id}</td>
         <td>${escapeHtml(row.codigo || '')}</td>
         <td>${escapeHtml(row.nombre)}</td>
-        <td>${escapeHtml(row.moneda || '')}</td>
         <td>${row.activo ? 'Sí' : 'No'}</td>
         <td>
           <button type="button" data-edit="${row.id}">Editar</button>
@@ -70,16 +69,10 @@
   }
 
   const fillDialogSelects = async () => {
-    const [unidades, monedas] = await Promise.all([
-      window.apiFetch('/api/unidades-medida/opciones').then(readJson),
-      window.apiFetch('/api/monedas/opciones').then(readJson)
-    ])
+    const unidades = await readJson(await window.apiFetch('/api/unidades-medida/opciones'))
     document.getElementById('servicio-unidad').innerHTML =
       '<option value="">Sin unidad</option>' +
       unidades.data.map((u) => `<option value="${u.id}">${escapeHtml(u.nombre)}</option>`).join('')
-    document.getElementById('servicio-moneda').innerHTML = monedas.data
-      .map((m) => `<option value="${m.codigo}">${escapeHtml(m.codigo)}</option>`)
-      .join('')
   }
 
   const ensureOption = (selectId, value, label) => {
@@ -108,9 +101,7 @@
     document.getElementById('servicio-nombre').value = data.nombre
     document.getElementById('servicio-descripcion').value = data.descripcion || ''
     ensureOption('servicio-unidad', data.unidad_medida_id, `${data.unidad_medida_id} (inactiva)`)
-    ensureOption('servicio-moneda', data.moneda, `${data.moneda} (inactiva)`)
     document.getElementById('servicio-unidad').value = data.unidad_medida_id ?? ''
-    document.getElementById('servicio-moneda').value = data.moneda
     document.getElementById('servicio-activo').checked = data.activo
     dialog.showModal()
   }
@@ -124,7 +115,6 @@
       nombre: document.getElementById('servicio-nombre').value,
       descripcion: document.getElementById('servicio-descripcion').value || null,
       unidad_medida_id: unidad ? Number(unidad) : null,
-      moneda: document.getElementById('servicio-moneda').value,
       activo: document.getElementById('servicio-activo').checked
     }
 

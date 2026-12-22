@@ -20,6 +20,7 @@
   const detalle = document.getElementById('pago-detalle')
 
   const ESTADOS = { borrador: 'Borrador', procesado: 'Procesado', cancelado: 'Cancelado' }
+  const ESTADO_TONOS = { borrador: 'gris', procesado: 'azul', cancelado: 'rojo' }
 
   const escapeHtml = (value) =>
     String(value ?? '')
@@ -64,7 +65,9 @@
     })
   }
 
+  let loadSeq = 0
   const load = async () => {
+    const seq = (loadSeq += 1)
     await decimalesListos
     if (!state.empresaId) {
       tbody.innerHTML = ''
@@ -87,6 +90,7 @@
     if (state.search) params.set('search', state.search)
     if (state.estado) params.set('estado', state.estado)
     const data = await readJson(await window.apiFetch(`/api/pagos?${params}`))
+    if (seq !== loadSeq) return // respuesta obsoleta: una carga más nueva ya ganó
     state.total = data.total
     const maxPage = Math.max(1, Math.ceil(state.total / state.limit))
     if (state.page > maxPage) {
@@ -110,7 +114,7 @@
         <td>${escapeHtml(row.fecha_pago ? new Date(row.fecha_pago).toLocaleDateString('es-MX') : '')}</td>
         <td>${money(row.monto, row.moneda, row.decimales_moneda)}</td>
         <td>${escapeHtml(row.metodoPago?.nombre || '—')}</td>
-        <td>${escapeHtml(ESTADOS[row.estado] || row.estado)}</td>
+        <td>${window.estadoPill(ESTADOS[row.estado] || row.estado, ESTADO_TONOS[row.estado])}</td>
         <td><button type="button" data-ver="${row.id}">Ver</button></td>
       </tr>`
       )
@@ -220,26 +224,34 @@
   const fillFacturasAlta = async () => {
     pintarPreviewFactura('pago-factura-preview', null)
     const select = document.getElementById('pago-factura-aplicar')
+    select.innerHTML = '<option value="">Cargando…</option>'
+    state.facturasAlta = []
     const proveedorId = document.getElementById('pago-proveedor').value
     const moneda = document.getElementById('pago-moneda').value || 'MXN'
     if (!proveedorId || !state.empresaId) {
       select.innerHTML = '<option value="">Selecciona proveedor y moneda primero</option>'
       return
     }
-    const data = await readJson(
-      await window.apiFetch(
-        `/api/pagos/facturas-disponibles?empresa_id=${state.empresaId}&proveedor_id=${proveedorId}&moneda=${moneda}`
-      )
-    )
-    state.facturasAlta = data.data
-    select.innerHTML =
-      '<option value="">Sin aplicar todavía</option>' +
-      data.data
-        .map(
-          (f) =>
-            `<option value="${f.id}">${escapeHtml(`${f.serie}-${f.folio}${f.ordenCompra?.folio ? ` — ${f.ordenCompra.folio}` : ''} — saldo ${f.saldo}`)}</option>`
+    try {
+      const data = await readJson(
+        await window.apiFetch(
+          `/api/pagos/facturas-disponibles?empresa_id=${state.empresaId}&proveedor_id=${proveedorId}&moneda=${moneda}`
         )
-        .join('')
+      )
+      state.facturasAlta = data.data
+      select.innerHTML =
+        '<option value="">Sin aplicar todavía</option>' +
+        data.data
+          .map(
+            (f) =>
+              `<option value="${f.id}">${escapeHtml(`${f.serie}-${f.folio}${f.ordenCompra?.folio ? ` — ${f.ordenCompra.folio}` : ''} — saldo ${f.saldo}`)}</option>`
+          )
+          .join('')
+    } catch (error) {
+      select.innerHTML = '<option value="">Sin aplicar todavía</option>'
+      state.facturasAlta = []
+      throw error
+    }
   }
 
   const openCreate = async () => {
@@ -253,8 +265,13 @@
     dialog.showModal()
   }
 
+  let creandoPago = false
   form.addEventListener('submit', async (event) => {
     event.preventDefault()
+    if (creandoPago) return // doble clic / reenvío: nunca crear un segundo pago
+    creandoPago = true
+    const submitBtn = form.querySelector('button[type="submit"]')
+    if (submitBtn) submitBtn.disabled = true
     const moneda = document.getElementById('pago-moneda').value || 'MXN'
     const tcVal = document.getElementById('pago-tc').value
     const payload = {
@@ -267,32 +284,27 @@
       metodo_pago_id: Number(document.getElementById('pago-metodo').value),
       referencia_bancaria: document.getElementById('pago-referencia').value.trim() || null
     }
+    let pagoCreado = null
     try {
       const creada = await readJson(
         await window.apiFetch('/api/pagos', { method: 'POST', body: payload })
       )
-      const pagoId = creada.data?.id
+      pagoCreado = creada.data || null
+      const pagoId = pagoCreado?.id
       const facturaAplicarId = document.getElementById('pago-factura-aplicar').value
       let aplicoCompleto = false
       if (facturaAplicarId && pagoId) {
         const montoAplicar =
           Number(document.getElementById('pago-monto-aplicar').value) || payload.monto
-        try {
-          await readJson(
-            await window.apiFetch(`/api/pagos/${pagoId}/aplicar`, {
-              method: 'POST',
-              body: { factura_id: facturaAplicarId, monto_aplicado: montoAplicar }
-            })
-          )
-          aplicoCompleto =
-            Math.round(Number(montoAplicar) * 100) >= Math.round(Number(payload.monto) * 100)
-        } catch (errorAplicar) {
-          toast(`Pago creado, pero no se aplicó la factura: ${errorAplicar.message}`, false)
-          dialog.close()
-          await load()
-          await pintarDetalle(pagoId)
-          return
-        }
+        await readJson(
+          await window.apiFetch(`/api/pagos/${pagoId}/aplicar`, {
+            method: 'POST',
+            body: { factura_id: facturaAplicarId, monto_aplicado: montoAplicar }
+          })
+        )
+        const escala = 10 ** decDe(moneda)
+        aplicoCompleto =
+          Math.round(Number(montoAplicar) * escala) >= Math.round(Number(payload.monto) * escala)
       }
       // Comprobantes capturados en el alta: se suben al crear, en un solo paso
       const archivosAlta = [...(document.getElementById('pago-archivo-alta')?.files || [])]
@@ -306,11 +318,7 @@
           }
         }
         if (fallidos.length) {
-          toast(`Pago creado, pero no se adjuntaron: ${fallidos.join(', ')}`, false)
-          dialog.close()
-          await load()
-          await pintarDetalle(pagoId)
-          return
+          throw new Error(`no se adjuntaron: ${fallidos.join(', ')}`)
         }
       }
       // Con la factura aplicada al 100% ya no hay paso de borrador: se procesa directo
@@ -323,7 +331,21 @@
       dialog.close()
       await load()
     } catch (error) {
-      toast(error.message, false)
+      if (pagoCreado?.id) {
+        // El pago ya existe: cerrar, avisar con folio y recargar (no reenviar)
+        dialog.close()
+        toast(
+          `Pago ${pagoCreado.folio || pagoCreado.id} creado, pero ocurrió un error posterior: ${error.message}`,
+          false
+        )
+        await load().catch(() => {})
+        await pintarDetalle(pagoCreado.id).catch(() => {})
+      } else {
+        toast(error.message, false)
+      }
+    } finally {
+      creandoPago = false
+      if (submitBtn) submitBtn.disabled = false
     }
   })
 
@@ -401,7 +423,7 @@
         <span class="adjunto-fecha">${escapeHtml(d.created_at ? new Date(d.created_at).toLocaleDateString('es-MX') : '')}</span>
         <a class="adjunto-btn" href="/api/pagos/${r.id}/documentos/${d.id}/descargar?inline=1" target="_blank" rel="noopener">Ver</a>
         <a class="adjunto-btn" href="/api/pagos/${r.id}/documentos/${d.id}/descargar?inline=0" target="_blank" rel="noopener">Descargar</a>
-        ${esBorrador ? `<button type="button" class="adjunto-btn adjunto-btn-danger" data-quitar-pago-doc="${d.id}">Quitar</button>` : ''}
+        ${puedeSubir ? `<button type="button" class="adjunto-btn adjunto-btn-danger" data-quitar-pago-doc="${d.id}">Quitar</button>` : ''}
       </div>`
           )
           .join('')
@@ -412,13 +434,23 @@
       r.estado === 'borrador' || r.estado === 'procesado' ? '' : 'none'
     const aplicarForm = document.getElementById('aplicar-form')
     aplicarForm.style.display = esBorrador && Number(r.saldo_por_aplicar) > 0 ? '' : 'none'
-    if (esBorrador) await loadDisponibles(r)
+    if (esBorrador) {
+      try {
+        await loadDisponibles(r)
+      } catch {
+        // Sin disponibles el detalle igual abre (aplicaciones/documentos visibles)
+      }
+    }
     if (!detalle.open) detalle.showModal()
   }
 
   const loadDisponibles = async (pago) => {
     pintarPreviewFactura('aplicar-factura-preview', null)
     const select = document.getElementById('aplicar-factura')
+    // Limpiar opciones del pago anterior antes de cargar: si la carga falla
+    // no deben quedar facturas del pago previo seleccionables
+    select.innerHTML = '<option value="">Seleccionar...</option>'
+    state.disponiblesPago = []
     const data = await readJson(
       await window.apiFetch(
         `/api/pagos/facturas-disponibles?empresa_id=${pago.empresa_id}&proveedor_id=${pago.proveedor_id}&moneda=${pago.moneda}`
@@ -456,10 +488,8 @@
     if (f) {
       const saldo = Number(f.saldo) || 0
       const montoPago = Number(montoPagoInput.value)
-      if (!montoAplicarInput.value) {
-        const sugerido = montoPago > 0 ? Math.min(montoPago, saldo) : saldo
-        montoAplicarInput.value = sugerido ? String(sugerido) : ''
-      }
+      const sugerido = montoPago > 0 ? Math.min(montoPago, saldo) : saldo
+      montoAplicarInput.value = sugerido ? String(sugerido) : ''
       if (montoAplicarInput.value) montoPagoInput.value = montoAplicarInput.value
       montoPagoInput.readOnly = true
     } else {
@@ -516,13 +546,18 @@
     }
   })
 
-  const setupDropzonePago = () => {
-    const wrap = document.getElementById('pago-subir-wrap')
-    const input = document.getElementById('pago-archivo')
-    const etiqueta = document.getElementById('pago-seleccionado')
+  const setupDropzonePago = (wrapId, inputId, etiquetaId) => {
+    const wrap = document.getElementById(wrapId)
+    const input = document.getElementById(inputId)
+    const etiqueta = document.getElementById(etiquetaId)
     if (!wrap || !input || !etiqueta) return
     const refrescar = () => {
-      etiqueta.textContent = input.files?.[0]?.name || 'Sin archivos seleccionados'
+      const archivos = [...(input.files || [])]
+      etiqueta.textContent = !archivos.length
+        ? 'Sin archivos seleccionados'
+        : archivos.length === 1
+          ? archivos[0].name
+          : `${archivos.length} archivos seleccionados`
     }
     input.addEventListener('change', refrescar)
     wrap.addEventListener('dragover', (e) => {
@@ -539,7 +574,8 @@
       }
     })
   }
-  setupDropzonePago()
+  setupDropzonePago('pago-subir-wrap', 'pago-archivo', 'pago-seleccionado')
+  setupDropzonePago('pago-subir-wrap-alta', 'pago-archivo-alta', 'pago-seleccionado-alta')
 
   document.getElementById('pago-archivo-alta')?.addEventListener('change', (event) => {
     const archivos = [...(event.target.files || [])]
@@ -577,10 +613,21 @@
     const btn = event.target.closest('[data-quitar-pago-doc]')
     if (!btn || !state.detalle) return
     const pagoId = state.detalle.id
+    let motivo
+    if (state.detalle.estado === 'procesado') {
+      motivo = window.prompt(
+        'Motivo de eliminar el comprobante de un pago procesado (queda en el historial):'
+      )
+      if (!motivo || !motivo.trim()) {
+        toast('Sin motivo no se elimina un comprobante procesado', false)
+        return
+      }
+    }
     try {
       await readJson(
         await window.apiFetch(`/api/pagos/${pagoId}/documentos/${btn.dataset.quitarPagoDoc}`, {
-          method: 'DELETE'
+          method: 'DELETE',
+          body: motivo ? { motivo: motivo.trim() } : undefined
         })
       )
       toast('Documento eliminado')
@@ -672,12 +719,37 @@
     }
   })
 
+  const empresasListas = window
+    .apiFetch('/api/empresas/opciones')
+    .then(readJson)
+    .then(async (data) => {
+      empresaSelect.innerHTML = data.data
+        .map((e) => `<option value="${e.id}">${escapeHtml(e.nombre)}</option>`)
+        .join('')
+      if (data.data.length) {
+        state.empresaId = data.data[0].id
+        empresaSelect.value = String(data.data[0].id)
+      }
+      await load()
+    })
+    .catch((error) => toast(error.message, false))
+
   // Entrada desde Facturas ("Pagar"): precarga proveedor/moneda/monto-saldo y factura a aplicar
   const pagarFacturaId = new URLSearchParams(window.location.search).get('pagar_factura')
   if (pagarFacturaId) {
     ;(async () => {
-      const res = await readJson(await window.apiFetch(`/api/facturas/${pagarFacturaId}`))
-      const f = res.data
+      await empresasListas
+      const res = await readJson(
+        await window.apiFetch(
+          `/api/pagos/facturas-disponibles?factura_id=${encodeURIComponent(pagarFacturaId)}`
+        )
+      )
+      const f = (res.data || [])[0]
+      if (!f) throw new Error('La factura no está disponible para aplicar un pago')
+      if (f.empresa_id) {
+        state.empresaId = f.empresa_id
+        empresaSelect.value = String(f.empresa_id)
+      }
       await openCreate()
       document.getElementById('pago-proveedor').value = String(f.proveedor_id || '')
       const monSel = document.getElementById('pago-moneda')
@@ -695,26 +767,21 @@
         metodoSelPre.value = String(metodoOrdenIdPre)
       }
       await fillFacturasAlta()
-      document.getElementById('pago-factura-aplicar').value = f.id
+      const selFacturaAlta = document.getElementById('pago-factura-aplicar')
+      // La lista general trae máx. 100 por vencimiento: si la factura origen
+      // quedó fuera, se agrega su opción para no perder la precarga
+      if (![...selFacturaAlta.options].some((o) => o.value === String(f.id))) {
+        if (!state.facturasAlta.some((x) => x.id === f.id)) state.facturasAlta.push(f)
+        selFacturaAlta.insertAdjacentHTML(
+          'beforeend',
+          `<option value="${f.id}">${escapeHtml(`${f.serie}-${f.folio}${f.ordenCompra?.folio ? ` — ${f.ordenCompra.folio}` : ''} — saldo ${f.saldo}`)}</option>`
+        )
+      }
+      selFacturaAlta.value = f.id
       pintarPreviewFactura('pago-factura-preview', f)
       document.getElementById('pago-monto').value = f.saldo ?? ''
       document.getElementById('pago-monto-aplicar').value = f.saldo ?? ''
       document.getElementById('pago-monto').readOnly = true
     })().catch((error) => toast(error.message, false))
   }
-
-  window
-    .apiFetch('/api/empresas/opciones')
-    .then(readJson)
-    .then((data) => {
-      empresaSelect.innerHTML = data.data
-        .map((e) => `<option value="${e.id}">${escapeHtml(e.nombre)}</option>`)
-        .join('')
-      if (data.data.length) {
-        state.empresaId = data.data[0].id
-        empresaSelect.value = String(data.data[0].id)
-      }
-      return load()
-    })
-    .catch((error) => toast(error.message, false))
 })()

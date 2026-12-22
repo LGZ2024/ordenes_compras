@@ -11,6 +11,7 @@ import { errorHandler } from '../shared/middleware/error500Middleware.js'
 import { usuariosModuleRouter } from '../modules/users/routes/index.js'
 import { ordenesRouter } from '../modules/compras/routes/ordenes.routes.js'
 import { pagosRouter } from '../modules/compras/routes/pagos.routes.js'
+import { metodosPagoRouter } from '../modules/catalogs/routes/metodosPago.routes.js'
 import { paths } from '../config/paths.js'
 import { Rol } from '../models/roles.js'
 import { Permiso } from '../models/permisos.js'
@@ -19,6 +20,7 @@ import { Usuario } from '../models/usuarios.js'
 import { Empresa } from '../models/empresas.js'
 import { UsuarioEmpresa } from '../models/usuario_empresas.js'
 import { CentroCosto } from '../models/centros_costos.js'
+import { PresupuestoCentroCosto } from '../models/presupuestos_centro_costo.js'
 import { Proveedor } from '../models/proveedores.js'
 import { Moneda } from '../models/monedas.js'
 import { SolicitudCompra } from '../models/solicitudes_compras.js'
@@ -65,6 +67,14 @@ describeDb('adjuntos orden y pago HTTP', () => {
       empresa_id: empresa.id,
       clave: `AOC${suffix % 10000}`,
       nombre: `AdjOrd Centro ${suffix}`
+    })
+    await PresupuestoCentroCosto.create({
+      empresa_id: empresa.id,
+      centro_costo_id: centro.id,
+      anio: 2026,
+      mes: 0,
+      grupo: '',
+      monto_asignado: 10000000
     })
     const proveedor = await Proveedor.create({ razon_social: `AdjOrd Prov ${suffix}` })
     await Moneda.findOrCreate({ where: { codigo: 'MXN' }, defaults: { nombre: 'Peso mexicano' } })
@@ -168,6 +178,7 @@ describeDb('adjuntos orden y pago HTTP', () => {
     app.use('/api/usuarios', usuariosModuleRouter)
     app.use('/api/ordenes', ordenesRouter)
     app.use('/api/pagos', pagosRouter)
+    app.use('/api/metodos-pago', metodosPagoRouter)
     app.use(errorHandler)
     const server = app.listen(0)
     const base = `http://127.0.0.1:${server.address().port}`
@@ -296,12 +307,15 @@ describeDb('adjuntos orden y pago HTTP', () => {
       ).toBe(404)
 
       // --- Pago: flujo completo y comprobante en procesado ---
+      const metodosPago = (
+        await (await fetch(`${base}/api/metodos-pago/opciones`, { headers: S })).json()
+      ).data
       const pagoRes = await post('/api/pagos', S, {
         empresa_id: empresa.id,
         proveedor_id: proveedor.id,
         fecha_pago: '2026-12-15',
         monto: 100,
-        metodo: 'transferencia',
+        metodo_pago_id: metodosPago[0].id,
         referencia_bancaria: 'REF-ADJ'
       })
       expect(pagoRes.status).toBe(201)
@@ -342,7 +356,21 @@ describeDb('adjuntos orden y pago HTTP', () => {
           headers: S
         }
       )
-      expect(delProcesado.status).toBe(409)
+      // en procesado: sin motivo -> 400; con motivo -> 200 (queda en historial)
+      expect(delProcesado.status).toBe(400)
+      const delProcesadoOk = await fetch(
+        `${base}/api/pagos/${pago.id}/documentos/${docComprobante.id}`,
+        {
+          method: 'DELETE',
+          headers: { ...S, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ motivo: 'comprobante duplicado' })
+        }
+      )
+      expect(delProcesadoOk.status).toBe(200)
+      const detalleTrasDel = await (
+        await fetch(`${base}/api/pagos/${pago.id}`, { headers: S })
+      ).json()
+      expect(detalleTrasDel.data.documentos.length).toBe(1)
       expect(
         (await subir(`/api/pagos/${pago.id}/documentos`, limS, 'x.pdf', pdfBytes)).status
       ).toBe(403)

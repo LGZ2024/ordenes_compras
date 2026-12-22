@@ -19,6 +19,28 @@
     }
   }
 
+  // Si un toast quedó en body antes de abrirse un diálogo, se mueve adentro
+  // al abrirlo (de otro modo queda bajo el backdrop del top layer).
+  const reparentStrayToasts = () => {
+    const abiertos = [...document.querySelectorAll('dialog[open]')]
+    const dialog = abiertos[abiertos.length - 1]
+    if (!dialog) return
+    document
+      .querySelectorAll('body > .Toastify__toast-container, body > .toastify')
+      .forEach((node) => {
+        if (!dialog.contains(node)) dialog.appendChild(node)
+      })
+  }
+  const agendarReparent = () => setTimeout(reparentStrayToasts, 0)
+  document.addEventListener('click', agendarReparent, true)
+  document.addEventListener(
+    'toggle',
+    (event) => {
+      if (event.target instanceof HTMLDialogElement && event.target.open) agendarReparent()
+    },
+    true
+  )
+
   // Si el modal se cierra con un toast adentro (éxito/error), se mueve al body
   // para que siga visible hasta expirar en vez de perderse con el diálogo.
   document.addEventListener(

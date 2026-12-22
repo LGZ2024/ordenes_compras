@@ -169,7 +169,7 @@
             <div class="conceptos-header"><span>Producto *</span><span>Cantidad *</span><span id="mov-costo-head">Costo unit. (MXN)</span><span></span></div>
             <div id="mov-detalles"></div>
             <button type="button" id="mov-agregar-prod">+ Agregar producto</button>
-            <p class="adjuntos-ayuda">Solo productos con existencia en el almacén origen.</p>
+            <p class="adjuntos-ayuda">Con existencia en el almacén origen; en entradas y ajustes positivos, cualquier producto inventariable.</p>
           </fieldset>
           <label class="opt full">Comentario
             <input type="text" id="mov-comentario" maxlength="500">
@@ -208,7 +208,7 @@
           <label class="req">Cantidad
             <input type="number" id="ajuste-cantidad" min="0.01" step="0.01" required>
           </label>
-          <label class="opt">Costo unitario (MXN)
+          <label class="opt" id="ajuste-costo-wrap">Costo unitario (MXN)
             <input type="number" id="ajuste-costo" min="0" step="0.0001">
           </label>
           <label class="opt">Comentario

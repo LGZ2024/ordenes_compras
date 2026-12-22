@@ -121,6 +121,32 @@ const recalcularEstado = async (recepcion, transaction) => {
   return 'completa'
 }
 
+// Tras update/delete de una recepción, las hermanas de la misma orden pueden cambiar
+// de estado (la cobertura acumulada se movió): recalcular todas y persistir cambios.
+const recalcularHermanas = async (ordenId, userId, transaction) => {
+  const hermanas = await Recepcion.findAll({
+    where: { orden_compra_id: ordenId },
+    transaction
+  })
+  for (const hermana of hermanas) {
+    const estado = await recalcularEstado(hermana, transaction)
+    if (estado === hermana.estado) continue
+    const anterior = hermana.estado
+    hermana.estado = estado
+    hermana.updated_at = new Date()
+    await hermana.save({ transaction })
+    await writeHistorialRecepcion(
+      'recepcion',
+      hermana.id,
+      anterior,
+      estado,
+      userId,
+      null,
+      transaction
+    )
+  }
+}
+
 const cargarOrdenEnviada = async (
   ordenId,
   userId,
@@ -144,6 +170,18 @@ const cargarOrdenEnviada = async (
     throw new ConflictError(mensaje)
   }
   return orden
+}
+
+const assertFechaRecepcionValida = (fechaRecepcion, orden) => {
+  const fecha = String(fechaRecepcion ?? '').slice(0, 10)
+  const fechaOrden = String(orden.fecha_orden ?? '').slice(0, 10)
+  if (fechaOrden && fecha < fechaOrden) {
+    throw new ValidationError('La fecha de recepción no puede ser anterior a la fecha de la orden')
+  }
+  const hoy = new Date().toISOString().slice(0, 10)
+  if (fecha > hoy) {
+    throw new ValidationError('La fecha de recepción no puede ser futura')
+  }
 }
 
 const assertAlmacenDeOrden = async (almacenId, orden, transaction) => {
@@ -171,7 +209,7 @@ const assertAlmacenSiInventariables = async ({
   const ids = new Set()
   for (const linea of lineas) {
     const co = conceptosOrden.find((c) => c.id === linea.concepto_orden_id)
-    if (co?.tipo_concepto === 'producto' && co.producto_id && Number(linea.cantidad_recibida) > 0) {
+    if (co?.producto_id && Number(linea.cantidad_recibida) > 0) {
       ids.add(co.producto_id)
     }
   }
@@ -200,9 +238,7 @@ const registrarEntradasInventario = async ({
     .map((creado) => ({ creado, conceptoOrden: ordenPorId.get(creado.concepto_orden_id) }))
     .filter(
       ({ creado, conceptoOrden }) =>
-        conceptoOrden?.tipo_concepto === 'producto' &&
-        conceptoOrden.producto_id &&
-        Number(creado.cantidad_recibida) > 0
+        conceptoOrden?.producto_id && Number(creado.cantidad_recibida) > 0
     )
   if (!candidatas.length) return 0
 
@@ -331,10 +367,11 @@ const recepcionInclude = [
 ]
 
 export async function createRecepcion(data, userId) {
-  for (let intento = 0; intento < 2; intento += 1) {
+  for (let intento = 0; intento < 10; intento += 1) {
     try {
       return await sequelize.transaction(async (transaction) => {
         const orden = await cargarOrdenEnviada(data.orden_compra_id, userId, transaction)
+        assertFechaRecepcionValida(data.fecha_recepcion, orden)
         await assertAlmacenDeOrden(data.almacen_id, orden, transaction)
         const conceptosOrden = await validarLineas(orden, data.conceptos, null, transaction)
         await assertAlmacenSiInventariables({
@@ -395,7 +432,7 @@ export async function createRecepcion(data, userId) {
     } catch (error) {
       // Retry outside transaction: REPEATABLE-READ keeps MAX(folio) snapshot stale
       // after a concurrent insert, so retrying inside the same tx repeats collision.
-      if (esUniqueFolio(error) && intento === 0) continue
+      if (esUniqueFolio(error) && intento < 9) continue
       if (esUniqueFolio(error)) {
         throw new ConflictError('No se pudo generar el folio, intente de nuevo')
       }
@@ -437,6 +474,14 @@ export async function updateRecepcion(id, data, userId) {
         almacenId: data.almacen_id !== undefined ? data.almacen_id : recepcion.almacen_id,
         transaction
       })
+      const existentes = await ConceptoRecepcion.findAll({
+        where: { recepcion_id: recepcion.id },
+        attributes: ['concepto_orden_id', 'observaciones'],
+        transaction
+      })
+      const observacionesPorConcepto = new Map(
+        existentes.map((existente) => [existente.concepto_orden_id, existente.observaciones])
+      )
       await ConceptoRecepcion.destroy({
         where: { recepcion_id: recepcion.id },
         force: true,
@@ -445,6 +490,8 @@ export async function updateRecepcion(id, data, userId) {
       const conceptosCreados = await ConceptoRecepcion.bulkCreate(
         data.conceptos.map((linea) => ({
           ...linea,
+          observaciones:
+            linea.observaciones ?? observacionesPorConcepto.get(linea.concepto_orden_id) ?? null,
           recepcion_id: recepcion.id,
           orden_compra_id: orden.id
         })),
@@ -478,6 +525,7 @@ export async function updateRecepcion(id, data, userId) {
         transaction
       )
     }
+    await recalcularHermanas(recepcion.orden_compra_id, userId, transaction)
 
     return getRecepcion(recepcion.id, userId, transaction)
   })
@@ -496,6 +544,7 @@ export async function deleteRecepcion(id, userId) {
     await assertRecepcionSinInventario(recepcion.id, transaction)
     // sin delete físico (paridad trg_recepciones_validacion_bd): soft-delete
     await recepcion.destroy({ transaction })
+    await recalcularHermanas(recepcion.orden_compra_id, userId, transaction)
     return { id: recepcion.id }
   })
 }
@@ -526,7 +575,14 @@ export async function getRecepcion(id, userId, transaction) {
           {
             model: ConceptoOrdenCompra,
             as: 'conceptoOrden',
-            attributes: ['id', 'descripcion', 'cantidad']
+            attributes: ['id', 'descripcion', 'cantidad', 'unidad_medida_id'],
+            include: [
+              {
+                model: UnidadMedida,
+                as: 'unidadMedida',
+                attributes: ['permite_decimales']
+              }
+            ]
           }
         ]
       }
@@ -543,7 +599,14 @@ export async function getRecepcion(id, userId, transaction) {
     ],
     transaction
   })
-  return { ...recepcion.toJSON(), historial }
+  const conceptoIds = (recepcion.conceptos || []).map((concepto) => concepto.id)
+  const movimientos = conceptoIds.length
+    ? await MovimientoInventario.count({
+        where: { concepto_recepcion_id: conceptoIds },
+        transaction
+      })
+    : 0
+  return { ...recepcion.toJSON(), historial, tiene_movimientos: movimientos > 0 }
 }
 
 export async function listRecepciones(query, userId) {
@@ -644,9 +707,7 @@ export async function recepcionesOpcionesOrdenes(query, userId) {
   const productoIds = [
     ...new Set(
       ordenes.flatMap((o) =>
-        (o.conceptos || [])
-          .filter((c) => c.tipo_concepto === 'producto' && c.producto_id)
-          .map((c) => c.producto_id)
+        (o.conceptos || []).filter((c) => c.producto_id).map((c) => c.producto_id)
       )
     )
   ]
@@ -669,10 +730,7 @@ export async function recepcionesOpcionesOrdenes(query, userId) {
           return {
             ...concepto.toJSON(),
             pendiente: Math.max(0, pendienteC) / 100,
-            controla_inventario:
-              concepto.tipo_concepto === 'producto'
-                ? controlPorProducto.get(concepto.producto_id) === true
-                : false
+            controla_inventario: controlPorProducto.get(concepto.producto_id) === true
           }
         })
         .filter((concepto) => concepto.pendiente > 0)
