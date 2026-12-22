@@ -105,6 +105,10 @@ const modelConfig = {
     type: DataTypes.INTEGER,
     allowNull: true
   },
+  created_by: {
+    type: DataTypes.INTEGER,
+    allowNull: true
+  },
   fecha_revision: {
     type: DataTypes.DATE,
     allowNull: true

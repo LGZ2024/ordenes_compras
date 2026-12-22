@@ -11,6 +11,22 @@ import {
   updateFactura
 } from '../services/facturas.service.js'
 import { created, paginated, success, updated } from '../../../shared/utils/response.js'
+import { Permiso } from '../../../models/permisos.js'
+import { Rol } from '../../../models/roles.js'
+
+const tienePermisoAprobar = async (rolId) =>
+  !!(await Permiso.findOne({
+    where: { nombre: 'facturas:aprobar' },
+    include: [
+      {
+        model: Rol,
+        as: 'roles',
+        where: { id: rolId },
+        through: { attributes: [] },
+        required: true
+      }
+    ]
+  }))
 
 export const facturasController = {
   async opcionesOrdenes(req, res) {
@@ -47,11 +63,26 @@ export const facturasController = {
   },
 
   async approve(req, res) {
-    return success(res, await approveFactura(req.params.id, req.currentUser.id))
+    return success(
+      res,
+      await approveFactura(
+        req.params.id,
+        req.currentUser.id,
+        await tienePermisoAprobar(req.currentUser.rol_id)
+      )
+    )
   },
 
   async reject(req, res) {
-    return success(res, await rejectFactura(req.params.id, req.currentUser.id, req.body.motivo))
+    return success(
+      res,
+      await rejectFactura(
+        req.params.id,
+        req.currentUser.id,
+        req.body.motivo,
+        await tienePermisoAprobar(req.currentUser.rol_id)
+      )
+    )
   },
 
   async cancel(req, res) {

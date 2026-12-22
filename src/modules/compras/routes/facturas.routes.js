@@ -61,12 +61,12 @@ facturasRouter.patch(
 facturasRouter.post('/:id/enviar', requirePermission('facturas:gestionar'), facturasController.send)
 facturasRouter.post(
   '/:id/aprobar',
-  requirePermission('facturas:aprobar'),
+  requireAnyPermission(['facturas:aprobar', 'facturas:gestionar']),
   facturasController.approve
 )
 facturasRouter.post(
   '/:id/rechazar',
-  requirePermission('facturas:aprobar'),
+  requireAnyPermission(['facturas:aprobar', 'facturas:gestionar']),
   validateSchema(motivoSchema),
   facturasController.reject
 )

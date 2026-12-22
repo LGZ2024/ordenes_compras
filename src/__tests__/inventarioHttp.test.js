@@ -646,6 +646,118 @@ describeDb('inventario entradas desde recepcion', () => {
       const filaVal = exList2.data.find((f) => Number(f.producto_id) === productoControl.id)
       expect(Number(filaVal.costo_promedio_mxn)).toBeCloseTo(6.1667, 4)
       expect(Number(filaVal.valor_total)).toBeCloseTo(49.33, 2)
+
+      // --- Movimientos directos sin solicitud: entrada, merma y traspaso ---
+      const postMovDirecto = (ruta, body, headers = S) =>
+        fetch(`${base}/api/inventario/${ruta}`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(body)
+        })
+
+      // entrada directa con costo: 8 @6.1667 + 2 @10 -> 10 @6.9333
+      const entDirecta = await postMovDirecto('entradas', {
+        almacen_id: almacen.id,
+        producto_id: productoControl.id,
+        cantidad: 2,
+        costo_unitario_mxn: 10,
+        comentario: 'entrada manual'
+      })
+      expect(entDirecta.status).toBe(201)
+      expect((await entDirecta.json()).data.tipo).toBe('entrada')
+      ex = await InventarioExistencia.findOne({
+        where: { almacen_id: almacen.id, producto_id: productoControl.id }
+      })
+      expect(Number(ex.cantidad_existente)).toBe(10)
+      expect(Number(ex.costo_promedio_mxn)).toBeCloseTo(6.9334, 4)
+
+      // entrada de producto no inventariable -> 400
+      const entNoInv = await postMovDirecto('entradas', {
+        almacen_id: almacen.id,
+        producto_id: productoNoControl.id,
+        cantidad: 1
+      })
+      expect(entNoInv.status).toBe(400)
+
+      // entrada sin permiso -> 403
+      const entSinPermiso = await postMovDirecto(
+        'entradas',
+        { almacen_id: almacen.id, producto_id: productoControl.id, cantidad: 1 },
+        limS
+      )
+      expect(entSinPermiso.status).toBe(403)
+
+      // merma directa descuenta sin centro de costo (10 -> 9)
+      const mermaOk = await postMovDirecto('mermas', {
+        almacen_id: almacen.id,
+        producto_id: productoControl.id,
+        cantidad: 1,
+        comentario: 'dañado'
+      })
+      expect(mermaOk.status).toBe(201)
+      const mermaData = (await mermaOk.json()).data
+      expect(mermaData.tipo).toBe('merma')
+      expect(mermaData.centro_costo_id).toBeNull()
+      ex = await InventarioExistencia.findOne({
+        where: { almacen_id: almacen.id, producto_id: productoControl.id }
+      })
+      expect(Number(ex.cantidad_existente)).toBe(9)
+
+      // merma mayor al saldo -> 409 sin tocar saldo
+      const mermaExcede = await postMovDirecto('mermas', {
+        almacen_id: almacen.id,
+        producto_id: productoControl.id,
+        cantidad: 99
+      })
+      expect(mermaExcede.status).toBe(409)
+      ex = await InventarioExistencia.findOne({
+        where: { almacen_id: almacen.id, producto_id: productoControl.id }
+      })
+      expect(Number(ex.cantidad_existente)).toBe(9)
+
+      // traspaso directo a almacén de otra empresa: sale del origen y entra al destino al costo promedio
+      const traspasoOk = await postMovDirecto('traspasos-directos', {
+        almacen_origen_id: almacen.id,
+        almacen_destino_id: almacenB.id,
+        producto_id: productoControl.id,
+        cantidad: 3,
+        comentario: 'mover a planta B'
+      })
+      expect(traspasoOk.status).toBe(201)
+      const traspasoData = (await traspasoOk.json()).data
+      expect(traspasoData.salida.tipo).toBe('salida')
+      expect(traspasoData.entrada.tipo).toBe('entrada')
+      ex = await InventarioExistencia.findOne({
+        where: { almacen_id: almacen.id, producto_id: productoControl.id }
+      })
+      expect(Number(ex.cantidad_existente)).toBe(6)
+      const exDestino = await InventarioExistencia.findOne({
+        where: { almacen_id: almacenB.id, producto_id: productoControl.id }
+      })
+      expect(Number(exDestino.cantidad_existente)).toBe(3)
+      expect(Number(exDestino.costo_promedio_mxn)).toBeCloseTo(6.9334, 4)
+
+      // traspaso al mismo almacén -> 400
+      const traspasoMismo = await postMovDirecto('traspasos-directos', {
+        almacen_origen_id: almacen.id,
+        almacen_destino_id: almacen.id,
+        producto_id: productoControl.id,
+        cantidad: 1
+      })
+      expect(traspasoMismo.status).toBe(400)
+
+      // traspaso mayor al saldo -> 409 sin tocar origen ni destino
+      const traspasoExcede = await postMovDirecto('traspasos-directos', {
+        almacen_origen_id: almacen.id,
+        almacen_destino_id: almacenB.id,
+        producto_id: productoControl.id,
+        cantidad: 99
+      })
+      expect(traspasoExcede.status).toBe(409)
+      ex = await InventarioExistencia.findOne({
+        where: { almacen_id: almacen.id, producto_id: productoControl.id }
+      })
+      expect(Number(ex.cantidad_existente)).toBe(6)
     } finally {
       server.close()
     }

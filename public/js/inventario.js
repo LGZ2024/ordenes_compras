@@ -1,5 +1,15 @@
 ;(function () {
-  const state = { page: 1, limit: 10, search: '', total: 0, empresaId: null, almacenId: '' }
+  const state = {
+    page: 1,
+    limit: 10,
+    search: '',
+    total: 0,
+    empresaId: null,
+    almacenId: '',
+    tab: 'existencias'
+  }
+  const main = document.querySelector('[data-view="inventario-view"]')
+  const canGestionar = main?.dataset.canGestionar === 'true'
   const tbody = document.querySelector('#inventario-table tbody')
   const movTbody = document.querySelector('#inventario-movimientos-table tbody')
   const pageLabel = document.getElementById('inventario-page')
@@ -107,14 +117,39 @@
         <td>${moneyMx(row.valor_total)}</td>
         <td>${escapeHtml(row.producto?.unidadMedida ? row.producto.unidadMedida.nombre : '—')}</td>
         <td>
-          <button type="button" data-ajuste="${row.almacen_id}:${row.producto_id}">Ajuste</button>
-          <button type="button" data-salida="${row.almacen_id}:${row.producto_id}">Salida</button>
+          ${
+            canGestionar
+              ? `<button type="button" data-ajuste="${row.almacen_id}:${row.producto_id}">Ajuste</button>
+          <button type="button" data-salida="${row.almacen_id}:${row.producto_id}">Salida</button>`
+              : ''
+          }
         </td>
       </tr>`
       )
       .join('')
-    await loadMovimientos()
+    if (state.tab === 'movimientos') await loadMovimientos()
   }
+
+  const setTab = async (tab) => {
+    state.tab = tab
+    const esMovimientos = tab === 'movimientos'
+    document.getElementById('inv-panel-existencias').hidden = esMovimientos
+    document.getElementById('inv-panel-movimientos').hidden = !esMovimientos
+    const btnExistencias = document.getElementById('inv-tab-existencias')
+    const btnMovimientos = document.getElementById('inv-tab-movimientos')
+    btnExistencias.classList.toggle('activo', !esMovimientos)
+    btnMovimientos.classList.toggle('activo', esMovimientos)
+    btnExistencias.setAttribute('aria-selected', String(!esMovimientos))
+    btnMovimientos.setAttribute('aria-selected', String(esMovimientos))
+    if (esMovimientos) await loadMovimientos()
+  }
+
+  document.getElementById('inv-tab-existencias')?.addEventListener('click', () => {
+    setTab('existencias').catch((error) => toast(error.message, false))
+  })
+  document.getElementById('inv-tab-movimientos')?.addEventListener('click', () => {
+    setTab('movimientos').catch((error) => toast(error.message, false))
+  })
 
   const loadAlmacenes = async () => {
     almacenSelect.innerHTML = '<option value="">Todos los almacenes</option>'
@@ -212,6 +247,132 @@
 
   document.getElementById('salida-cancelar').addEventListener('click', () => salidaDialog.close())
 
+  // --- Movimiento directo sin solicitud (entrada/merma/traspaso/salida/ajuste libres) ---
+  const movDialog = document.getElementById('movimiento-dialog')
+  const movForm = document.getElementById('movimiento-form')
+
+  const loadMovimientoOpciones = async () => {
+    if (!state.empresaId) return
+    const fetchJson = async (url) => readJson(await window.apiFetch(url))
+    const [almsEmp, almsAll, prods, centros] = await Promise.all([
+      fetchJson(`/api/almacenes/opciones?empresa_id=${state.empresaId}`),
+      fetchJson('/api/almacenes/opciones'),
+      fetchJson(`/api/productos/opciones?empresa_id=${state.empresaId}`),
+      fetchJson(`/api/centros-costos/opciones?empresa_id=${state.empresaId}`)
+    ])
+    document.getElementById('mov-origen').innerHTML =
+      '<option value="">Seleccionar...</option>' +
+      almsEmp.data
+        .map((a) => `<option value="${a.id}">${escapeHtml(`${a.codigo} — ${a.nombre}`)}</option>`)
+        .join('')
+    document.getElementById('mov-destino').innerHTML =
+      '<option value="">Seleccionar...</option>' +
+      almsAll.data
+        .map(
+          (a) =>
+            `<option value="${a.id}">${escapeHtml(`${a.codigo} — ${a.nombre}${a.empresa ? ` (${a.empresa.nombre})` : ''}`)}</option>`
+        )
+        .join('')
+    document.getElementById('mov-producto').innerHTML =
+      '<option value="">Seleccionar...</option>' +
+      prods.data
+        .map(
+          (p) =>
+            `<option value="${p.id}"${p.controla_inventario ? '' : ' disabled'}>${prodLabel(p)}${p.controla_inventario ? '' : ' (no inventariable)'}</option>`
+        )
+        .join('')
+    document.getElementById('mov-centro').innerHTML =
+      '<option value="">Seleccionar...</option>' +
+      centros.data
+        .map((c) => `<option value="${c.id}">${escapeHtml(`${c.clave} — ${c.nombre}`)}</option>`)
+        .join('')
+  }
+
+  const aplicarTipoMov = () => {
+    const tipo = document.getElementById('mov-tipo').value
+    const esTraspaso = tipo === 'traspaso'
+    const esSalida = tipo === 'salida'
+    const conCosto = tipo === 'entrada' || tipo === 'ajuste_positivo'
+    document.getElementById('mov-destino-wrap').style.display = esTraspaso ? '' : 'none'
+    document.getElementById('mov-destino').required = esTraspaso
+    document.getElementById('mov-centro-wrap').style.display = esSalida ? '' : 'none'
+    document.getElementById('mov-centro').required = esSalida
+    document.getElementById('mov-costo-wrap').style.display = conCosto ? '' : 'none'
+  }
+
+  const openMovimiento = () => {
+    movForm.reset()
+    document.getElementById('mov-tipo').value = 'entrada'
+    aplicarTipoMov()
+    movDialog.showModal()
+  }
+
+  document.getElementById('mov-tipo')?.addEventListener('change', aplicarTipoMov)
+  document.getElementById('mov-cancelar')?.addEventListener('click', () => movDialog.close())
+  document.getElementById('inventario-nuevo-mov')?.addEventListener('click', openMovimiento)
+
+  movForm?.addEventListener('submit', async (event) => {
+    event.preventDefault()
+    const tipo = document.getElementById('mov-tipo').value
+    const productoId = Number(document.getElementById('mov-producto').value)
+    const origenId = Number(document.getElementById('mov-origen').value)
+    const cantidad = Number(document.getElementById('mov-cantidad').value)
+    const costoVal = document.getElementById('mov-costo').value
+    const costo = costoVal ? Number(costoVal) : null
+    const comentario = document.getElementById('mov-comentario').value.trim() || null
+    let url
+    let body
+    if (tipo === 'entrada') {
+      url = '/api/inventario/entradas'
+      body = {
+        almacen_id: origenId,
+        producto_id: productoId,
+        cantidad,
+        costo_unitario_mxn: costo,
+        comentario
+      }
+    } else if (tipo === 'salida') {
+      url = '/api/inventario/salidas'
+      body = {
+        almacen_id: origenId,
+        producto_id: productoId,
+        centro_costo_id: Number(document.getElementById('mov-centro').value),
+        cantidad,
+        comentario
+      }
+    } else if (tipo === 'merma') {
+      url = '/api/inventario/mermas'
+      body = { almacen_id: origenId, producto_id: productoId, cantidad, comentario }
+    } else if (tipo === 'traspaso') {
+      url = '/api/inventario/traspasos-directos'
+      body = {
+        almacen_origen_id: origenId,
+        almacen_destino_id: Number(document.getElementById('mov-destino').value),
+        producto_id: productoId,
+        cantidad,
+        comentario
+      }
+    } else {
+      url = '/api/inventario/ajustes'
+      body = {
+        almacen_id: origenId,
+        producto_id: productoId,
+        tipo,
+        cantidad,
+        costo_unitario_mxn: costo,
+        comentario
+      }
+    }
+    try {
+      await readJson(await window.apiFetch(url, { method: 'POST', body }))
+      toast('Movimiento registrado')
+      movDialog.close()
+      await load()
+    } catch (error) {
+      toast(error.message, false)
+    }
+  })
+
   tbody.addEventListener('click', (event) => {
     const salidaBtn = event.target.closest('[data-salida]')
     if (salidaBtn) {
@@ -244,6 +405,7 @@
     state.page = 1
     try {
       await loadAlmacenes()
+      loadMovimientoOpciones().catch((error) => toast(error.message, false))
       await load()
     } catch (error) {
       toast(error.message, false)
@@ -272,6 +434,7 @@
         empresaSelect.value = String(data.data[0].id)
       }
       await loadAlmacenes()
+      loadMovimientoOpciones().catch(() => {})
       return load()
     })
     .catch((error) => toast(error.message, false))

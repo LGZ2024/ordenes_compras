@@ -1,6 +1,7 @@
 import logger from '../utils/logger.js'
 import { CustomError } from '../utils/CustomError.js'
 import { envs } from '../../config/env.mjs'
+import { mensajeDeDetalles } from './validateSchema.js'
 
 export const error404 = async (req, res, _next) => {
   res.status(404).render('errorPage', {
@@ -43,33 +44,42 @@ export const errorHandler = (err, req, res, _next) => {
 
   // Error de Sequelize
   if (err.name === 'SequelizeValidationError') {
+    const details = err.errors.map((e) => ({
+      field: e.path,
+      message: e.message
+    }))
     return res.status(400).json(
       withCorrelation({
         error: 'VALIDATION_ERROR',
-        message: 'Error de validación en la base de datos',
-        details: err.errors.map((e) => ({
-          field: e.path,
-          message: e.message
-        }))
+        message: mensajeDeDetalles(details, 'Error de validación en la base de datos'),
+        details
       })
     )
   }
 
   if (err.name === 'SequelizeForeignKeyConstraintError') {
+    const campos = Object.entries(err.fields || {})
+      .map(([campo, valor]) => `${campo} = ${valor}`)
+      .join(', ')
     return res.status(400).json(
       withCorrelation({
         error: 'VALIDATION_ERROR',
-        message: 'Referencia inválida: el registro relacionado no existe',
+        message: `Referencia inválida: el registro relacionado no existe${campos ? ` (${campos})` : ''}`,
         timestamp: new Date().toISOString()
       })
     )
   }
 
   if (err.name === 'SequelizeUniqueConstraintError') {
+    const details = (err.errors || []).map((e) => ({
+      field: e.path,
+      message: `duplicado: ${e.value}`
+    }))
     return res.status(409).json(
       withCorrelation({
         error: 'CONFLICT',
-        message: 'El registro ya existe (valor duplicado)',
+        message: mensajeDeDetalles(details, 'El registro ya existe (valor duplicado)'),
+        details,
         timestamp: new Date().toISOString()
       })
     )

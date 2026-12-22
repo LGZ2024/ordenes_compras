@@ -7,7 +7,7 @@
   <%- include('../partials/topbar') %>
   <div class="app-shell">
     <%- include('../partials/sidebar') %>
-    <main class="app-content" data-view="facturas-view" data-can-gestionar="<%= (locals.viewPermisos || []).includes('facturas:gestionar') %>" data-can-aprobar="<%= (locals.viewPermisos || []).includes('facturas:aprobar') %>">
+    <main class="app-content" data-view="facturas-view" data-user-id="<%= usuario.id %>" data-can-gestionar="<%= (locals.viewPermisos || []).includes('facturas:gestionar') %>" data-can-aprobar="<%= (locals.viewPermisos || []).includes('facturas:aprobar') %>">
       <h1>Facturas de proveedor</h1>
 
       <div class="view-toolbar">
@@ -100,14 +100,9 @@
           font-size: 0.88rem; color: #495057;
         }
         #factura-dialog .factura-totales strong { font-variant-numeric: tabular-nums; color: #212529; }
-        #factura-dialog .factura-impuestos { margin: 0 0 0.6rem 0.25rem; font-size: 0.82rem; color: #495057; }
-        #factura-dialog .factura-impuesto-fila { display: grid; grid-template-columns: 110px 150px 110px auto auto; gap: 8px; align-items: center; margin-bottom: 6px; }
-        #factura-dialog .factura-impuesto-fila input[type="text"],
-        #factura-dialog .factura-impuesto-fila input[type="number"],
-        #factura-dialog .factura-impuesto-fila select { width: 100%; min-width: 0; box-sizing: border-box; }
-        #factura-dialog [data-factura-add-impuesto], #factura-dialog [data-fimp-quitar] {
-          padding: 4px 10px; font-size: 0.8rem; border-radius: 6px; border: 1px solid #ced4da; background: #fff; color: #495057;
-        }
+        #factura-dialog .factura-impuestos-resumen { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 2px 0 0.7rem 0.25rem; font-size: 0.82rem; color: #495057; }
+        #factura-dialog .factura-impuesto-chip { padding: 2px 10px; border: 1px solid #dbe4f0; border-radius: 999px; background: #eef4fb; color: #1a2744; font-weight: 600; }
+        #factura-dialog .factura-impuestos-nota { color: #6c757d; font-size: 0.78rem; }
         #factura-dialog .factura-totales .factura-total-neto { font-size: 1rem; color: #1a2744; }
         #factura-dialog .factura-reparto { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 0.6rem 0.25rem; font-size: 0.82rem; color: #495057; }
         #factura-dialog .factura-reparto-total { text-align: right; font-size: 0.88rem; color: #495057; padding: 2px 0 6px; }
@@ -150,7 +145,6 @@
           #factura-dialog #factura-conceptos .accion-fila { grid-template-columns: repeat(2, minmax(0, 1fr)); }
           #factura-dialog #factura-conceptos .accion-fila > *:first-child { grid-column: 1 / -1; }
           #factura-dialog .factura-head { display: none; }
-          #factura-dialog .factura-impuesto-fila { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
       </style>
 
@@ -168,10 +162,14 @@
                 <select id="factura-orden" required></select>
               </label>
               <label class="opt">Régimen fiscal emisor (proveedor)
-                <input type="text" id="factura-regimen-emisor" class="form-control" readonly placeholder="Se asigna al guardar">
+                <select id="factura-regimen-emisor" class="form-control">
+                  <option value="">Sin régimen</option>
+                </select>
               </label>
               <label class="opt">Régimen fiscal receptor (empresa)
-                <input type="text" id="factura-regimen-receptor" class="form-control" readonly placeholder="Se asigna al guardar">
+                <select id="factura-regimen-receptor" class="form-control">
+                  <option value="">Sin régimen</option>
+                </select>
               </label>
               <label class="req"><span>Serie CFDI <span class="help-tip help-tip-start" tabindex="0" aria-label="Ayuda Serie CFDI" data-tip="En el XML: atributo Serie del nodo Comprobante. En el PDF viene impreso antes del folio.">?</span></span>
                 <input type="text" id="factura-serie" class="form-control" required maxlength="20">
@@ -221,13 +219,13 @@
             </fieldset>
             <fieldset>
             <legend>Documentos adjuntos (PDF / XML)</legend>
-            <p class="adjuntos-ayuda">CFDI del proveedor: puede ser solo el PDF; el XML es opcional y, si se adjunta, se valida contra el UUID capturado.</p>
+            <p class="adjuntos-ayuda">Adjunta el PDF y/o XML desde aquí: en una factura nueva se suben al guardar. El XML es opcional y se valida contra el UUID capturado.</p>
             <div id="factura-documentos"></div>
             <div id="factura-subir-wrap" class="adjunto-dropzone">
               <i class="fa fa-cloud-upload" aria-hidden="true"></i>
               <span class="adjunto-drop-text">PDF o XML (máx. 10 MB)</span>
               <label class="adjunto-btn adjunto-elegir" for="factura-archivo">Seleccionar archivo</label>
-              <input type="file" id="factura-archivo" class="adjunto-input-hidden" accept=".pdf,.xml,application/pdf,text/xml,application/xml">
+              <input type="file" id="factura-archivo" class="adjunto-input-hidden" multiple accept=".pdf,.xml,application/pdf,text/xml,application/xml">
               <span class="adjunto-seleccionado" id="factura-seleccionado">Sin archivos seleccionados</span>
               <button type="button" class="adjunto-btn adjunto-btn-primary" id="factura-subir">Subir documento</button>
             </div>

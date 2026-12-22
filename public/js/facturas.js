@@ -11,6 +11,7 @@
     estado: '',
     search: '',
     opciones: [],
+    regimenes: [],
     opcion: null,
     detalle: null,
     enviarHabilitado: false
@@ -19,10 +20,10 @@
   const pageLabel = document.getElementById('facturas-page')
   const dialog = document.getElementById('factura-dialog')
   const form = document.getElementById('factura-form')
-  const canManage =
-    document.querySelector('[data-view="facturas-view"]')?.dataset.canGestionar === 'true'
-  const canApprove =
-    document.querySelector('[data-view="facturas-view"]')?.dataset.canAprobar === 'true'
+  const facturasViewEl = document.querySelector('[data-view="facturas-view"]')
+  const canManage = facturasViewEl?.dataset.canGestionar === 'true'
+  const canApprove = facturasViewEl?.dataset.canAprobar === 'true'
+  const currentUserId = Number(facturasViewEl?.dataset.userId) || null
   const ESTADOS = {
     borrador: 'Borrador',
     pendiente_revision: 'Pendiente revisión',
@@ -63,6 +64,52 @@
     } catch {}
   })()
 
+  const fillRegimenSelect = (select) => {
+    const actual = select.value
+    select.innerHTML =
+      '<option value="">Sin régimen</option>' +
+      state.regimenes
+        .map((r) => `<option value="${r.id}">${escapeHtml(`${r.codigo} — ${r.nombre}`)}</option>`)
+        .join('')
+    if ([...select.options].some((o) => o.value === actual)) select.value = actual
+  }
+  const regimenesListos = (async () => {
+    try {
+      const ops = await readJson(await window.apiFetch('/api/regimenes-fiscales/opciones'))
+      state.regimenes = ops.data || []
+      fillRegimenSelect(document.getElementById('factura-regimen-emisor'))
+      fillRegimenSelect(document.getElementById('factura-regimen-receptor'))
+    } catch {}
+  })()
+
+  const ensureRegimenSeleccionado = (selectId, regimenObj) => {
+    const select = document.getElementById(selectId)
+    if (!select) return
+    const regimenId = regimenObj?.id ?? null
+    if (regimenId != null && ![...select.options].some((o) => o.value === String(regimenId))) {
+      const opt = document.createElement('option')
+      opt.value = String(regimenId)
+      opt.textContent = `${regimenObj.codigo} — ${regimenObj.nombre} (inactivo)`
+      select.appendChild(opt)
+    }
+    select.value = regimenId != null ? String(regimenId) : ''
+  }
+
+  const aplicarRegimenesDesdeOrden = (opcion) => {
+    ensureRegimenSeleccionado(
+      'factura-regimen-emisor',
+      opcion?.proveedor?.regimenFiscal ||
+        (opcion?.proveedor?.regimen_fiscal_id ? { id: opcion.proveedor.regimen_fiscal_id } : null)
+    )
+    ensureRegimenSeleccionado(
+      'factura-regimen-receptor',
+      opcion?.solicitud?.empresa?.regimenFiscal ||
+        (opcion?.solicitud?.empresa?.regimen_fiscal_id
+          ? { id: opcion.solicitud.empresa.regimen_fiscal_id }
+          : null)
+    )
+  }
+
   const setEditable = (editable) => {
     const ids = [
       'factura-serie',
@@ -70,7 +117,9 @@
       'factura-uuid',
       'factura-fecha-emision',
       'factura-fecha-vencimiento',
-      'factura-emision-tipo'
+      'factura-emision-tipo',
+      'factura-regimen-emisor',
+      'factura-regimen-receptor'
     ]
     ids.forEach((id) => {
       document.getElementById(id).disabled = !editable
@@ -80,15 +129,6 @@
       .querySelectorAll('#factura-conceptos [data-cantidad], #factura-conceptos [data-precio]')
       .forEach((input) => {
         input.disabled = !editable
-      })
-    document
-      .querySelectorAll(
-        '#factura-conceptos [data-fimp-codigo], #factura-conceptos [data-fimp-naturaleza], #factura-conceptos [data-fimp-tasa], #factura-conceptos [data-fimp-exento], #factura-conceptos [data-fimp-quitar], #factura-conceptos [data-factura-add-impuesto]'
-      )
-      .forEach((input) => {
-        const linea = input.closest('.factura-linea')
-        input.disabled =
-          !editable || linea?.dataset.sinPendiente === '1' || linea?.dataset.detalle === '1'
       })
   }
 
@@ -161,46 +201,18 @@
     return { base, traslado, retencion, totalLinea: round4(base + traslado - retencion) }
   }
 
-  const impuestoRowFactura = (imp = {}, soloLecturaImp = false, mostrarControles = true) => {
-    const ocId = imp.concepto_orden_impuesto_id ?? imp.id ?? null
-    const codigo =
-      imp.codigo_impuesto ||
-      (imp.tipo_impuesto && !['traslado', 'retencion'].includes(imp.tipo_impuesto)
-        ? imp.tipo_impuesto
-        : '') ||
-      'IVA'
-    const naturaleza =
-      imp.naturaleza || (imp.tipo_impuesto === 'retencion' ? 'retencion' : 'traslado')
-    const tasa = imp.tasa_o_cuota ?? imp.tasa_cuota ?? 16
+  // Los impuestos de la orden se muestran como resumen de solo lectura:
+  // en la factura no se capturan ni se modifican (mandan los de la orden).
+  const chipImpuestoTxt = (imp) => {
+    const codigo = imp.codigo_impuesto || imp.tipo_impuesto || 'IVA'
     const exento = imp.exento === true || imp.tipo_factor === 'exento'
-    const dis = soloLecturaImp ? 'disabled' : ''
-    return `<div class="factura-impuesto-fila" data-ocid="${ocId ?? ''}">
-      <input type="text" data-fimp-codigo placeholder="IVA" value="${escapeHtml(codigo)}" ${dis}>
-      <select data-fimp-naturaleza ${dis}>
-        <option value="traslado"${naturaleza === 'traslado' ? ' selected' : ''}>Traslado</option>
-        <option value="retencion"${naturaleza === 'retencion' ? ' selected' : ''}>Retención</option>
-      </select>
-      <input type="number" data-fimp-tasa placeholder="Tasa %" min="0" step="0.0001" value="${exento ? 0 : tasa}" ${dis}>
-      ${mostrarControles ? `<label><input type="checkbox" data-fimp-exento${exento ? ' checked' : ''} ${dis}> Exento</label>` : exento ? '<span>Exento</span>' : ''}
-      ${mostrarControles ? `<button type="button" data-fimp-quitar ${dis}>Quitar</button>` : ''}
-    </div>`
-  }
-
-  const leerImpuestosLinea = (fila) => {
-    const linea = fila.closest('.factura-linea')
-    if (!linea) return []
-    return [...linea.querySelectorAll('.factura-impuesto-fila')]
-      .map((row) => {
-        const exento = row.querySelector('[data-fimp-exento]')?.checked || false
-        return {
-          concepto_orden_impuesto_id: row.dataset.ocid ? Number(row.dataset.ocid) : null,
-          tipo_impuesto: row.querySelector('[data-fimp-codigo]').value.trim() || 'IVA',
-          naturaleza: row.querySelector('[data-fimp-naturaleza]').value,
-          tasa_o_cuota: exento ? 0 : Number(row.querySelector('[data-fimp-tasa]').value || 0),
-          exento
-        }
-      })
-      .filter((imp) => imp.tipo_impuesto)
+    if (exento) return `${codigo}: exento`
+    const tasa = imp.tasa_cuota ?? imp.tasa_o_cuota ?? ''
+    const factorTxt =
+      imp.tipo_factor === 'cuota' ? 'Cuota' : imp.tipo_factor === 'tasa' ? 'Tasa' : ''
+    const naturalezaTxt =
+      imp.naturaleza === 'retencion' || imp.tipo_impuesto === 'retencion' ? 'Retención' : 'Traslado'
+    return `${codigo}: ${naturalezaTxt}${factorTxt ? ` · ${factorTxt}` : ''} ${tasa}${imp.tipo_factor === 'cuota' ? '' : '%'}`
   }
 
   const recalcularTotales = () => {
@@ -214,7 +226,11 @@
     document.querySelectorAll('#factura-conceptos .accion-fila').forEach((fila) => {
       const cantidad = Number(fila.querySelector('[data-cantidad]').value) || 0
       const precio = Number(fila.querySelector('[data-precio]').value) || 0
-      const calc = calcularLineaCliente(cantidad, precio, leerImpuestosLinea(fila))
+      const calc = calcularLineaCliente(
+        cantidad,
+        precio,
+        impuestosPorConcepto.get(Number(fila.dataset.concepto)) || []
+      )
       fila.querySelector('[data-linea-importe]').textContent = money(calc.base, monedaForm, decForm)
       fila.querySelector('[data-linea-iva]').textContent = money(calc.traslado, monedaForm, decForm)
       fila.querySelector('[data-linea-total]').textContent = money(
@@ -284,9 +300,7 @@
         const impuestosOrigen = existente?.impuestosDetalle?.length
           ? existente.impuestosDetalle
           : c.impuestosDetalle || []
-        const impuestos = impuestosOrigen.length
-          ? impuestosOrigen
-          : [{ tipo_impuesto: 'IVA', naturaleza: 'traslado', tasa_o_cuota: 16, exento: false }]
+        const impuestos = impuestosOrigen
         impuestosPorConcepto.set(Number(c.id), impuestos)
         const impuestoTxt = impuestos
           .map((i) => {
@@ -303,7 +317,7 @@
         const recibido = c.cantidad_recibida != null ? Number(c.cantidad_recibida) : null
         const avisoExceso =
           existente && Number(existente.cantidad) > pendiente
-            ? `La cantidad facturada (${existente.cantidad}) excede la recibida pendiente (${pendiente}). Pulsa Editar y ajusta la cantidad.`
+            ? `La cantidad facturada (${existente.cantidad}) excede la recibida pendiente (${pendiente}). Ajusta la cantidad o registra la recepción faltante.`
             : ''
         const avisoRecibido =
           recibido != null && recibido < Number(c.cantidad || 0)
@@ -318,10 +332,19 @@
             <span data-linea-iva title="${escapeHtml(impuestoTxt || 'Sin impuesto')}">—</span>
             <span data-linea-total>—</span>
           </div>
-              <div class="factura-impuestos"${existente ? ' style="display:none"' : ''}>
-                <div data-fimp-rows>${impuestos.map((imp) => impuestoRowFactura(imp, sinPendiente || !!existente, !existente)).join('')}</div>
-            ${existente ? '' : `<button type="button" data-factura-add-impuesto ${sinPendiente ? 'disabled' : ''}>+ Impuesto</button>`}
-          </div>
+              <div class="factura-impuestos-resumen" aria-label="Impuestos de la orden">
+                ${
+                  impuestos.length
+                    ? impuestos
+                        .map(
+                          (imp) =>
+                            `<span class="factura-impuesto-chip">${escapeHtml(chipImpuestoTxt(imp))}</span>`
+                        )
+                        .join('')
+                    : '<span class="factura-impuesto-chip">Sin impuesto</span>'
+                }
+                <span class="factura-impuestos-nota">Impuestos definidos en la orden</span>
+              </div>
           ${avisoExceso || avisoRecibido ? `<p class="factura-aviso-recibido">${escapeHtml(avisoExceso || avisoRecibido)}</p>` : ''}
         </div>`
       })
@@ -330,36 +353,7 @@
   }
 
   document.getElementById('factura-conceptos').addEventListener('input', (event) => {
-    if (
-      event.target.matches(
-        '[data-cantidad], [data-precio], [data-fimp-tasa], [data-fimp-naturaleza], [data-fimp-exento], [data-fimp-codigo]'
-      )
-    )
-      recalcularTotales()
-  })
-  document.getElementById('factura-conceptos').addEventListener('click', (event) => {
-    const addBtn = event.target.closest('[data-factura-add-impuesto]')
-    if (addBtn) {
-      addBtn
-        .closest('.factura-impuestos')
-        ?.querySelector('[data-fimp-rows]')
-        ?.insertAdjacentHTML(
-          'beforeend',
-          impuestoRowFactura({
-            tipo_impuesto: 'IVA',
-            naturaleza: 'traslado',
-            tasa_o_cuota: 16,
-            exento: false
-          })
-        )
-      recalcularTotales()
-      return
-    }
-    const quitarBtn = event.target.closest('[data-fimp-quitar]')
-    if (quitarBtn) {
-      quitarBtn.closest('.factura-impuesto-fila')?.remove()
-      recalcularTotales()
-    }
+    if (event.target.matches('[data-cantidad], [data-precio]')) recalcularTotales()
   })
 
   const collectLineas = () =>
@@ -368,11 +362,13 @@
         concepto_orden_id: Number(fila.dataset.concepto),
         cantidad: Number(fila.querySelector('[data-cantidad]').value) || 0,
         precio_unitario: Number(fila.querySelector('[data-precio]').value) || 0,
-        impuestosDetalle: leerImpuestosLinea(fila)
+        // Sin impuestos del payload: el backend deriva los de la orden
+        impuestosDetalle: []
       }))
       .filter((fila) => fila.cantidad > 0)
 
   const openCreate = async () => {
+    await regimenesListos
     form.reset()
     document.getElementById('factura-id').value = ''
     document.getElementById('factura-uuid').value = ''
@@ -394,7 +390,10 @@
     renderLineas(null)
     document.getElementById('factura-detalle').textContent = 'Nueva factura'
     document.getElementById('factura-documentos').innerHTML = ''
-    document.getElementById('factura-subir-wrap').style.display = 'none'
+    // En alta se adjuntan archivos desde aquí; se suben al guardar la factura
+    document.getElementById('factura-subir-wrap').style.display = ''
+    document.getElementById('factura-subir').style.display = 'none'
+    document.getElementById('factura-seleccionado').textContent = 'Sin archivos seleccionados'
 
     setEditable(true)
     document.getElementById('factura-orden').disabled = false
@@ -413,6 +412,7 @@
     const puedeSubir =
       canManage && ['borrador', 'pendiente_revision', 'aprobada'].includes(r.estado)
     document.getElementById('factura-subir-wrap').style.display = puedeSubir ? '' : 'none'
+    document.getElementById('factura-subir').style.display = puedeSubir ? '' : 'none'
     const docs = r.documentos || []
     if (!docs.length) {
       cont.innerHTML =
@@ -435,6 +435,7 @@
   }
 
   const openEdit = async (id) => {
+    await regimenesListos
     const response = await readJson(await window.apiFetch(`/api/facturas/${id}`))
     const r = response.data || response
     state.detalle = r
@@ -451,12 +452,8 @@
       r.fecha_vencimiento || ''
     ).slice(0, 10)
     document.getElementById('factura-emision-tipo').value = r.emision_tipo || 'normal'
-    document.getElementById('factura-regimen-emisor').value = r.regimenFiscalEmisor
-      ? `${r.regimenFiscalEmisor.codigo} — ${r.regimenFiscalEmisor.nombre}`
-      : ''
-    document.getElementById('factura-regimen-receptor').value = r.regimenFiscalReceptor
-      ? `${r.regimenFiscalReceptor.codigo} — ${r.regimenFiscalReceptor.nombre}`
-      : ''
+    ensureRegimenSeleccionado('factura-regimen-emisor', r.regimenFiscalEmisor)
+    ensureRegimenSeleccionado('factura-regimen-receptor', r.regimenFiscalReceptor)
 
     const select = document.getElementById('factura-orden')
     select.disabled = true
@@ -497,14 +494,16 @@
         : '')
 
     const acciones = []
-    if (canManage && r.estado === 'borrador') {
-      acciones.push(
-        `<button type="button" id="factura-enviar" data-factura-action="/enviar" ${state.enviarHabilitado ? '' : 'hidden'}>Enviar</button>`
-      )
-    }
-    if (canApprove && r.estado === 'pendiente_revision') {
+    // Sin botón Enviar: al subir la factura aparece directo Aprobar.
+    // El creador de la factura también puede aprobarla/rechazarla.
+    const puedeDecidir =
+      canApprove ||
+      (r.created_by != null && currentUserId != null && Number(r.created_by) === currentUserId)
+    if (puedeDecidir && r.estado === 'pendiente_revision') {
       acciones.push('<button type="button" data-factura-action="/aprobar">Aprobar</button>')
       acciones.push('<button type="button" data-factura-action="/rechazar">Rechazar</button>')
+    } else if (puedeDecidir && r.estado === 'borrador') {
+      acciones.push('<button type="button" data-factura-action="/aprobar">Aprobar</button>')
     }
     if (canManage && ['borrador', 'pendiente_revision', 'rechazada'].includes(r.estado)) {
       acciones.push('<button type="button" data-factura-action="/cancelar">Cancelar</button>')
@@ -514,14 +513,32 @@
     dialog.showModal()
   }
 
+  const subirArchivoFactura = async (facturaId, file) => {
+    const formData = new FormData()
+    formData.append('archivo', file)
+    return readJson(
+      await window.apiFetch(`/api/facturas/${facturaId}/documentos`, {
+        method: 'POST',
+        body: formData
+      })
+    )
+  }
+
   const saveFactura = async () => {
     const id = document.getElementById('factura-id').value
+    const archivosAlta = id ? [] : [...(document.getElementById('factura-archivo')?.files || [])]
     const cabecera = {
       serie: document.getElementById('factura-serie').value,
       folio: document.getElementById('factura-folio').value,
       uuid_cfdi: document.getElementById('factura-uuid').value || null,
       fecha_emision: document.getElementById('factura-fecha-emision').value,
       fecha_vencimiento: document.getElementById('factura-fecha-vencimiento').value,
+      regimen_fiscal_emisor_id: document.getElementById('factura-regimen-emisor').value
+        ? Number(document.getElementById('factura-regimen-emisor').value)
+        : null,
+      regimen_fiscal_receptor_id: document.getElementById('factura-regimen-receptor').value
+        ? Number(document.getElementById('factura-regimen-receptor').value)
+        : null,
       emision_tipo: document.getElementById('factura-emision-tipo').value || 'normal'
     }
     const conceptos = collectLineas()
@@ -547,12 +564,30 @@
       )
       toast(response.message || (id ? 'Factura actualizada' : 'Factura creada'))
       await load()
+      if (!id && archivosAlta.length) {
+        const nuevaId = response.data?.id
+        const fallidos = []
+        for (const archivo of archivosAlta) {
+          try {
+            await subirArchivoFactura(nuevaId, archivo)
+          } catch {
+            fallidos.push(archivo.name)
+          }
+        }
+        if (fallidos.length) {
+          toast(`Factura creada, pero no se adjuntaron: ${fallidos.join(', ')}`, false)
+          if (nuevaId) await openEdit(nuevaId)
+          return
+        }
+      }
       if (id) {
         state.enviarHabilitado = true
         dialog.close()
         await openEdit(id)
       } else {
+        // Recién creada (y con archivos ya arriba): directo al detalle para aprobar
         dialog.close()
+        if (response.data?.id) await openEdit(response.data.id)
       }
     } catch (error) {
       toast(error.message || 'Error', false)
@@ -562,6 +597,8 @@
   document.getElementById('factura-orden').addEventListener('change', (event) => {
     state.opcion = state.opciones.find((o) => String(o.id) === event.target.value) || null
     renderLineas(state.opcion)
+    // Régimen por defecto: emisor = proveedor, receptor = empresa (editables en el select)
+    aplicarRegimenesDesdeOrden(state.opcion)
   })
   tbody.addEventListener('click', (event) => {
     const button = event.target.closest('[data-ver]')
@@ -576,7 +613,12 @@
     const etiqueta = document.getElementById('factura-seleccionado')
     if (!wrap || !input || !etiqueta) return
     const refrescar = () => {
-      etiqueta.textContent = input.files?.[0]?.name || 'Sin archivos seleccionados'
+      const archivos = [...(input.files || [])]
+      etiqueta.textContent = !archivos.length
+        ? 'Sin archivos seleccionados'
+        : archivos.length === 1
+          ? archivos[0].name
+          : `${archivos.length} archivos seleccionados`
     }
     input.addEventListener('change', refrescar)
     wrap.addEventListener('dragover', (e) => {
@@ -598,21 +640,18 @@
   document.getElementById('factura-subir').addEventListener('click', async () => {
     const id = document.getElementById('factura-id').value
     const input = document.getElementById('factura-archivo')
-    const file = input.files?.[0]
-    if (!id || !file) {
+    const archivos = [...(input.files || [])]
+    if (!id || !archivos.length) {
       toast('Selecciona un archivo PDF o XML', false)
       return
     }
-    const formData = new FormData()
-    formData.append('archivo', file)
     try {
-      await readJson(
-        await window.apiFetch(`/api/facturas/${id}/documentos`, {
-          method: 'POST',
-          body: formData
-        })
+      for (const archivo of archivos) {
+        await subirArchivoFactura(id, archivo)
+      }
+      toast(
+        archivos.length === 1 ? 'Documento adjunto registrado' : 'Documentos adjuntos registrados'
       )
-      toast('Documento adjunto registrado')
       input.value = ''
       document.getElementById('factura-seleccionado').textContent = 'Sin archivos seleccionados'
       state.enviarHabilitado = true
@@ -653,6 +692,12 @@
     }
     try {
       const body = motivo ? { motivo: motivo.trim() } : undefined
+      // Aprobar desde borrador: primero se envía (a revisión) y luego se aprueba, en cadena
+      if (action === '/aprobar' && state.detalle.estado === 'borrador') {
+        await readJson(
+          await window.apiFetch(`/api/facturas/${state.detalle.id}/enviar`, { method: 'POST' })
+        )
+      }
       await readJson(
         await window.apiFetch(`/api/facturas/${state.detalle.id}${action}`, {
           method: 'POST',

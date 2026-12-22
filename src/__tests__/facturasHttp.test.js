@@ -214,6 +214,17 @@ describeDb('facturas HTTP', () => {
     expect(options.body.data.some((orden) => orden.id === borradorFixture.orden.id)).toBe(false)
     const option = options.body.data.find((orden) => orden.id === fixture.orden.id)
     expect(option.moneda).toBe('MXN')
+    // La opción trae el régimen del proveedor y de la empresa para auto-seleccionarlos en la factura
+    const regimenFisica = await RegimenFiscal.findOne({
+      where: { codigo: '612', tipo_persona: 'fisica' }
+    })
+    const regimenMoral = await RegimenFiscal.findOne({
+      where: { codigo: '601', tipo_persona: 'moral' }
+    })
+    expect(Number(option.proveedor.regimen_fiscal_id)).toBe(regimenFisica.id)
+    expect(option.proveedor.regimenFiscal?.codigo).toBe('612')
+    expect(Number(option.solicitud.empresa.regimen_fiscal_id)).toBe(regimenMoral.id)
+    expect(option.solicitud.empresa.regimenFiscal?.codigo).toBe('601')
     expect(option.conceptos).toHaveLength(2)
     expect(option.conceptos[0].impuestosDetalle).toHaveLength(1)
     expect(Number(option.conceptos[0].cantidad_pendiente)).toBe(10)
@@ -477,13 +488,20 @@ describeDb('facturas HTTP', () => {
     expect(Number(created.body.data.total)).toBe(290)
     expect((await req('POST', `/api/facturas/${id}/enviar`, gestion)).status).toBe(200)
 
-    expect((await req('POST', `/api/facturas/${id}/aprobar`, gestion)).status).toBe(403)
+    // Sin permiso de aprobación y sin ser el creador -> 403
+    const sinPermiso = await login(fx.usuarioSinPermiso)
+    expect((await req('POST', `/api/facturas/${id}/aprobar`, sinPermiso)).status).toBe(403)
     const approved = await req('POST', `/api/facturas/${id}/aprobar`, aprobador)
     expect(approved.status).toBe(200)
     expect(approved.body.data.estado).toBe('aprobada')
     expect(approved.body.data.revisado_por).toBe(fx.usuarioAprobador.id)
     expect(approved.body.data.fecha_revision).not.toBeNull()
     expect(Number(approved.body.data.costo_real)).toBe(290)
+    // La pendiente de la propia factura aprobada no se resta a sí misma
+    const lineaAprobada = approved.body.data.conceptos.find(
+      (c) => c.concepto_orden_id === fx.conceptoOrden.id
+    )
+    expect(Number(lineaAprobada.cantidad_pendiente)).toBe(10)
 
     const historial = await HistorialEstado.findOne({
       where: { entidad: 'factura_proveedor', entidad_uuid: id, estado_nuevo: 'aprobada' }
@@ -877,7 +895,7 @@ describeDb('facturas HTTP', () => {
     }
   })
 
-  it('crea factura con impuestosDetalle capturados en factura', async () => {
+  it('crea factura ignorando impuestosDetalle del payload y tomando los de la orden', async () => {
     const headers = await login(fixture.usuarioGestion)
     const res = await crear(headers, folioUnico(), {
       conceptos: [
@@ -901,8 +919,42 @@ describeDb('facturas HTTP', () => {
     })
     expect(res.status).toBe(201)
     expect(Number(res.body.data.subtotal)).toBe(250)
-    expect(Number(res.body.data.impuestos)).toBe(20)
-    expect(Number(res.body.data.total)).toBe(270)
+    // El payload trae tasa 8%, pero manda el impuesto de la orden (IVA 16%)
+    expect(Number(res.body.data.impuestos)).toBe(40)
+    expect(Number(res.body.data.total)).toBe(290)
+  })
+
+  it('el creador puede aprobar su propia factura sin permiso de aprobación', async () => {
+    const fx = await crearFixtureFacturas({ montoPresupuesto: 100000 })
+    const gestion = await login(fx.usuarioGestion)
+    const created = await req(
+      'POST',
+      '/api/facturas',
+      gestion,
+      payloadDe(fx, folioUnico(), [
+        { concepto_orden_id: fx.conceptoOrden.id, cantidad: 1, precio_unitario: 100 }
+      ])
+    )
+    expect(created.status).toBe(201)
+    expect(Number(created.body.data.created_by)).toBe(fx.usuarioGestion.id)
+    const id = created.body.data.id
+    expect((await req('POST', `/api/facturas/${id}/enviar`, gestion)).status).toBe(200)
+    const approved = await req('POST', `/api/facturas/${id}/aprobar`, gestion)
+    expect(approved.status).toBe(200)
+    expect(approved.body.data.estado).toBe('aprobada')
+    expect(approved.body.data.revisado_por).toBe(fx.usuarioGestion.id)
+  })
+
+  it('usa el régimen elegido en el payload sobre el configurado del proveedor', async () => {
+    const regimenMoral = await RegimenFiscal.findOne({
+      where: { codigo: '601', tipo_persona: 'moral' }
+    })
+    const headers = await login(fixture.usuarioGestion)
+    const res = await crear(headers, folioUnico(), {
+      regimen_fiscal_emisor_id: regimenMoral.id
+    })
+    expect(res.status).toBe(201)
+    expect(res.body.data.regimenFiscalEmisor?.codigo).toBe('601')
   })
 
   it('actualizar factura borrador con proveedor distinto a la orden lo alinea y no falla', async () => {

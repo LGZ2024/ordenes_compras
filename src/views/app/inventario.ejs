@@ -7,7 +7,7 @@
   <%- include('../partials/topbar') %>
   <div class="app-shell">
     <%- include('../partials/sidebar') %>
-    <main class="app-content" data-view="inventario-view">
+    <main class="app-content" data-view="inventario-view" data-can-gestionar="<%= (locals.viewPermisos || []).includes('inventario:gestionar') %>">
       <h1>Inventario</h1>
 
       <div class="view-toolbar">
@@ -16,9 +16,24 @@
           <option value="">Todos los almacenes</option>
         </select>
         <input type="search" id="inventario-search" placeholder="Buscar producto..." autocomplete="off">
+        <% if ((locals.viewPermisos || []).includes('inventario:gestionar')) { %>
+          <button type="button" id="inventario-nuevo-mov">Nuevo movimiento</button>
+        <% } %>
       </div>
 
-      <h2>Existencias</h2>
+      <style>
+        .inv-tabs { display: flex; gap: 8px; margin: 4px 0 16px; border-bottom: 2px solid #e3e8f0; }
+        .inv-tabs .inv-tab { padding: 8px 18px; border: 1px solid transparent; border-bottom: none; border-radius: 8px 8px 0 0; background: transparent; color: #495057; font-weight: 600; font-size: 0.92rem; cursor: pointer; }
+        .inv-tabs .inv-tab:hover { color: #1a2744; background: #eef2f7; }
+        .inv-tabs .inv-tab.activo { background: #1a2744; color: #fff; }
+        .inv-tabs .inv-tab:focus-visible { outline: 2px solid #4a90d9; outline-offset: 2px; }
+      </style>
+      <div class="inv-tabs" role="tablist" aria-label="Inventario">
+        <button type="button" id="inv-tab-existencias" class="inv-tab activo" role="tab" aria-selected="true" aria-controls="inv-panel-existencias">Existencias</button>
+        <button type="button" id="inv-tab-movimientos" class="inv-tab" role="tab" aria-selected="false" aria-controls="inv-panel-movimientos">Movimientos</button>
+      </div>
+
+      <section id="inv-panel-existencias" role="tabpanel">
       <div class="table-wrap">
         <table class="data-table" id="inventario-table">
           <thead>
@@ -42,8 +57,9 @@
         <span id="inventario-page">1</span>
         <button type="button" id="inventario-next">Siguiente</button>
       </div>
+      </section>
 
-      <h2>Movimientos recientes</h2>
+      <section id="inv-panel-movimientos" role="tabpanel" hidden>
       <div class="table-wrap">
         <table class="data-table" id="inventario-movimientos-table">
           <thead>
@@ -62,6 +78,46 @@
           <tbody></tbody>
         </table>
       </div>
+      </section>
+
+      <dialog id="movimiento-dialog" class="dlg"><form id="movimiento-form" method="dialog"><div class="dlg-header"><div><h3>Nuevo movimiento</h3><p class="orden-dialog-sub" style="margin:2px 0 0;font-size:0.8rem;color:#b9c4d6;">Directo, sin solicitud de inventario.</p></div><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
+          <p class="leyenda-campos">* Campo obligatorio</p>
+          <label class="req">Tipo de movimiento
+            <select id="mov-tipo" required>
+              <option value="entrada">Entrada</option>
+              <option value="salida">Salida (consumo)</option>
+              <option value="merma">Merma</option>
+              <option value="ajuste_positivo">Ajuste positivo</option>
+              <option value="ajuste_negativo">Ajuste negativo</option>
+              <option value="traspaso">Traspaso entre almacenes</option>
+            </select>
+          </label>
+          <label class="req">Producto
+            <select id="mov-producto" required></select>
+          </label>
+          <label class="req">Almacén origen
+            <select id="mov-origen" required></select>
+          </label>
+          <label class="req" id="mov-destino-wrap" style="display: none">Almacén destino
+            <select id="mov-destino"></select>
+          </label>
+          <label class="req" id="mov-centro-wrap" style="display: none">Centro de costo
+            <select id="mov-centro"></select>
+          </label>
+          <label class="req">Cantidad
+            <input type="number" id="mov-cantidad" min="0.01" step="0.01" required>
+          </label>
+          <label class="opt" id="mov-costo-wrap">Costo unitario (MXN)
+            <input type="number" id="mov-costo" min="0" step="0.0001">
+          </label>
+          <label class="opt">Comentario
+            <input type="text" id="mov-comentario" maxlength="500">
+          </label>
+        </div><div class="dlg-footer">
+            <button type="button" id="mov-cancelar">Cancelar</button>
+            <button type="submit">Registrar movimiento</button>
+          </div></form>
+      </dialog>
 
       <dialog id="ajuste-dialog" class="dlg dlg-sm"><form id="ajuste-form" method="dialog"><div class="dlg-header"><h3 id="ajuste-titulo">Ajuste de inventario</h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
           <input type="hidden" id="ajuste-almacen">

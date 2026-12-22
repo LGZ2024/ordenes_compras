@@ -4,7 +4,13 @@ import { authenticate } from '../../../shared/middleware/authMiddleware.js'
 import { loadActiveUser } from '../../../shared/middleware/loadActiveUser.js'
 import { requirePermission } from '../../../shared/middleware/requirePermission.js'
 import { validateSchema } from '../../../shared/middleware/validateSchema.js'
-import { ajusteSchema, salidaSchema } from '../validation/inventario.schema.js'
+import {
+  ajusteSchema,
+  entradaSchema,
+  mermaSchema,
+  salidaSchema,
+  traspasoDirectoSchema
+} from '../validation/inventario.schema.js'
 
 export const inventarioRouter = Router()
 
@@ -30,4 +36,24 @@ inventarioRouter.post(
   requirePermission('inventario:gestionar'),
   validateSchema(ajusteSchema),
   inventarioController.ajuste
+)
+
+// Movimientos directos sin solicitud (alternativa operativa a Solicitudes de Inventario)
+inventarioRouter.post(
+  '/entradas',
+  requirePermission('inventario:gestionar'),
+  validateSchema(entradaSchema),
+  inventarioController.entrada
+)
+inventarioRouter.post(
+  '/mermas',
+  requirePermission('inventario:gestionar'),
+  validateSchema(mermaSchema),
+  inventarioController.merma
+)
+inventarioRouter.post(
+  '/traspasos-directos',
+  requirePermission('inventario:gestionar'),
+  validateSchema(traspasoDirectoSchema),
+  inventarioController.traspasoDirecto
 )

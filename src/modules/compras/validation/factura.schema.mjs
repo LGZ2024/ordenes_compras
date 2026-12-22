@@ -55,6 +55,8 @@ export const createFacturaSchema = z
     fecha_emision: fechaIsoSchema,
     fecha_vencimiento: fechaIsoSchema,
     condicion_pago_id: idSchema.optional().nullable(),
+    regimen_fiscal_emisor_id: idSchema.optional().nullable(),
+    regimen_fiscal_receptor_id: idSchema.optional().nullable(),
     emision_tipo: z.enum(['normal', 'reimpresa', 'correccion']).optional().default('normal'),
     conceptos: z.array(conceptoInput).min(1, 'La factura requiere al menos un concepto')
   })
@@ -77,6 +79,8 @@ export const updateFacturaSchema = z
     fecha_emision: fechaIsoSchema.optional(),
     fecha_vencimiento: fechaIsoSchema.optional(),
     condicion_pago_id: idSchema.nullable().optional(),
+    regimen_fiscal_emisor_id: idSchema.nullable().optional(),
+    regimen_fiscal_receptor_id: idSchema.nullable().optional(),
     emision_tipo: z.enum(['normal', 'reimpresa', 'correccion']).optional(),
     conceptos: z.array(conceptoInput).min(1).optional()
   })

@@ -744,7 +744,7 @@ export async function recibirCotizacion(id, userId) {
     else if (cotizacion.fecha_cotizacion && cotizacion.fecha_vigencia < cotizacion.fecha_cotizacion)
       faltantes.push('vigencia (anterior a la fecha de cotización)')
     if (cotizacion.dias_entrega == null) faltantes.push('días de entrega')
-    if (!cotizacion.condicion_pago_id) faltantes.push('condición de pago')
+    // La condición de pago se captura en la orden; ya no bloquea recibir la cotización
     if (cotizacion.moneda !== 'MXN' && !(Number(cotizacion.tipo_cambio_mxn) > 0)) {
       faltantes.push('tipo de cambio')
     }

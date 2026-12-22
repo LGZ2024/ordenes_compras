@@ -198,7 +198,13 @@ export async function getOrden(id, userId, transaction) {
 
 // Copia una linea de cotizacion a orden: catalogo/precio inmutables del servidor,
 // cantidades editables <= cotizada, impuestos prorrateados (paridad trg_concepto_orden_catalogo)
-const buildConceptosOrden = async (items, cotizacion, ordenId, transaction) => {
+const buildConceptosOrden = async (
+  items,
+  cotizacion,
+  ordenId,
+  transaction,
+  monedaReferencia = cotizacion.moneda
+) => {
   let subtotal = 0
   let impuestosTotal = 0
   let retencionesTotal = 0
@@ -224,19 +230,24 @@ const buildConceptosOrden = async (items, cotizacion, ordenId, transaction) => {
     const base4 = (cantInt * precioInt + 50n) / 100n
     const base = Number(base4) / 10000
     const ratio = Number(item.cantidad) / Number(cc.cantidad)
-    const ccImpuestos = await ConceptoCotizacionImpuesto.findAll({
-      where: { concepto_cotizacion_id: cc.id },
-      transaction
-    })
+    // Impuestos capturados en la orden (payload) tienen prioridad; sin payload se
+    // prorratean los de la cotización (legacy).
+    const payloadImpuestos = Array.isArray(item.impuestos) ? item.impuestos : null
+    const ccImpuestos = payloadImpuestos
+      ? payloadImpuestos.map((imp) => ({ ...imp, id: null }))
+      : await ConceptoCotizacionImpuesto.findAll({
+          where: { concepto_cotizacion_id: cc.id },
+          transaction
+        })
 
     let impuestosSum = 0
     let retencionesSum = 0
     const detalle = []
     for (const imp of ccImpuestos) {
-      const baseProrrateada = round4(Number(imp.base) * ratio)
+      const baseCalculada = payloadImpuestos ? base : round4(Number(imp.base) * ratio)
       let importe = 0
       if (imp.tipo_factor === 'tasa') {
-        importe = round4((baseProrrateada * Number(imp.tasa_cuota)) / 100)
+        importe = round4((baseCalculada * Number(imp.tasa_cuota)) / 100)
       } else if (imp.tipo_factor === 'cuota') {
         importe = round4(Number(item.cantidad) * Number(imp.tasa_cuota))
       }
@@ -246,12 +257,12 @@ const buildConceptosOrden = async (items, cotizacion, ordenId, transaction) => {
         impuestosSum += importe
       }
       detalle.push({
-        concepto_cotizacion_impuesto_id: imp.id,
+        concepto_cotizacion_impuesto_id: imp.id ?? null,
         codigo_impuesto: imp.codigo_impuesto,
         tipo_impuesto: imp.tipo_impuesto,
         tipo_factor: imp.tipo_factor,
-        tasa_cuota: imp.tasa_cuota,
-        base: baseProrrateada,
+        tasa_cuota: imp.tasa_cuota ?? null,
+        base: baseCalculada,
         importe
       })
     }
@@ -285,6 +296,18 @@ const buildConceptosOrden = async (items, cotizacion, ordenId, transaction) => {
         { transaction }
       )
     }
+    // La moneda se captura en la orden: el precio de referencia se sella con ella
+    await asegurarPrecioReferenciaProveedor(
+      {
+        proveedorId: cotizacion.proveedor_id,
+        tipoConcepto: cc.tipo_concepto,
+        referenciaId: cc.producto_id || cc.servicio_id,
+        precioUnitario: cc.precio_unitario,
+        moneda: monedaReferencia,
+        diasEntrega: cotizacion.dias_entrega ?? null
+      },
+      transaction
+    )
 
     subtotal += base
     impuestosTotal += impuestosSum
@@ -354,6 +377,30 @@ export async function createOrden(data, userId) {
           throw new ConflictError('La solicitud ya tiene una orden de compra activa')
         }
 
+        // Método/condición/moneda se capturan en la orden; fallback a la cotización (legacy)
+        const condicionFinalId = data.condicion_pago_id ?? cotizacion.condicion_pago_id ?? null
+        if (condicionFinalId == null) {
+          throw new ValidationError('condicion_pago_id es requerido para generar la orden')
+        }
+        if (data.condicion_pago_id != null) {
+          const condicionPago = await CondicionPago.findByPk(data.condicion_pago_id, {
+            transaction
+          })
+          if (!condicionPago?.activo) {
+            throw new ValidationError('La condición de pago no existe o está inactiva')
+          }
+        }
+        let monedaFinal = cotizacion.moneda
+        let decimalesFinal = cotizacion.decimales_moneda ?? null
+        let tipoCambioFinal = cotizacion.tipo_cambio_mxn
+        if (data.moneda) {
+          const resuelta = await resolverMonedaYTipoCambio(data.moneda)
+          monedaFinal = resuelta.moneda.codigo
+          decimalesFinal = resuelta.decimales
+          tipoCambioFinal = resuelta.tipo_cambio_mxn
+        }
+        const metodoFinal = data.metodo_pago ?? solicitud.metodo_pago ?? null
+
         const folio = await nextFolioOrden(transaction)
         const orden = await OrdenCompra.create(
           {
@@ -366,10 +413,11 @@ export async function createOrden(data, userId) {
             impuestos: 0,
             retenciones: 0,
             total: 0,
-            moneda: cotizacion.moneda,
-            decimales_moneda: cotizacion.decimales_moneda ?? null,
-            tipo_cambio_mxn: cotizacion.tipo_cambio_mxn,
-            condicion_pago_id: cotizacion.condicion_pago_id,
+            moneda: monedaFinal,
+            decimales_moneda: decimalesFinal,
+            tipo_cambio_mxn: tipoCambioFinal,
+            condicion_pago_id: condicionFinalId,
+            metodo_pago: metodoFinal,
             fecha_entrega: data.fecha_entrega ?? null,
             estado: 'borrador',
             elaborado_por: userId
@@ -377,7 +425,13 @@ export async function createOrden(data, userId) {
           { transaction }
         )
 
-        const totales = await buildConceptosOrden(data.conceptos, cotizacion, orden.id, transaction)
+        const totales = await buildConceptosOrden(
+          data.conceptos,
+          cotizacion,
+          orden.id,
+          transaction,
+          monedaFinal
+        )
         Object.assign(orden, totales)
         orden.updated_at = new Date()
         await orden.save({ transaction })
@@ -634,6 +688,9 @@ export async function createOrdenDesdeSolicitudDirecta(data, userId) {
       cotizacion_id: cotizacionInterna.id,
       fecha_orden: data.fecha_orden,
       fecha_entrega: data.fecha_entrega ?? null,
+      metodo_pago: data.metodo_pago,
+      condicion_pago_id: data.condicion_pago_id,
+      moneda: data.moneda,
       conceptos: conceptosCotizacion.map((c) => ({
         concepto_cotizacion_id: c.id,
         cantidad: cantidadPorSolicitud.get(Number(c.concepto_solicitud_id)) ?? Number(c.cantidad)
@@ -730,7 +787,13 @@ export async function updateOrden(id, data, userId) {
         })
       }
       const cotizacion = await Cotizacion.findByPk(orden.cotizacion_id, { transaction })
-      const totales = await buildConceptosOrden(data.conceptos, cotizacion, orden.id, transaction)
+      const totales = await buildConceptosOrden(
+        data.conceptos,
+        cotizacion,
+        orden.id,
+        transaction,
+        orden.moneda
+      )
       Object.assign(orden, totales)
     }
 
@@ -1166,9 +1229,11 @@ const construirDatosOrden = async (orden) => {
     proveedor: orden.proveedor.razon_social,
     proveedorDetalle: orden.proveedor,
     condicion: condicion?.nombre || orden.solicitud?.condicionPago?.nombre || null,
-    metodoPago: orden.solicitud?.metodo_pago
-      ? etiquetasMetodo[orden.solicitud.metodo_pago] || orden.solicitud.metodo_pago
-      : null,
+    metodoPago: orden.metodo_pago
+      ? etiquetasMetodo[orden.metodo_pago] || orden.metodo_pago
+      : orden.solicitud?.metodo_pago
+        ? etiquetasMetodo[orden.solicitud.metodo_pago] || orden.solicitud.metodo_pago
+        : null,
     temporada: orden.solicitud?.temporada?.temporada || null,
     cotizacionNumero: orden.cotizacion?.numero_cotizacion || null,
     cotizacionVigencia: orden.cotizacion?.fecha_vigencia || null,

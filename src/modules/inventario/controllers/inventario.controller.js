@@ -2,7 +2,10 @@ import {
   listExistencias,
   listMovimientos,
   registrarAjuste,
-  registrarSalida
+  registrarEntrada,
+  registrarMerma,
+  registrarSalida,
+  registrarTraspasoDirecto
 } from '../services/inventario.service.js'
 import { created, paginated } from '../../../shared/utils/response.js'
 
@@ -30,6 +33,30 @@ export const inventarioController = {
       res,
       await registrarAjuste(req.body, req.currentUser.id),
       'Ajuste registrado exitosamente'
+    )
+  },
+
+  async entrada(req, res) {
+    return created(
+      res,
+      await registrarEntrada(req.body, req.currentUser.id),
+      'Entrada registrada exitosamente'
+    )
+  },
+
+  async merma(req, res) {
+    return created(
+      res,
+      await registrarMerma(req.body, req.currentUser.id),
+      'Merma registrada exitosamente'
+    )
+  },
+
+  async traspasoDirecto(req, res) {
+    return created(
+      res,
+      await registrarTraspasoDirecto(req.body, req.currentUser.id),
+      'Traspaso realizado exitosamente'
     )
   }
 }

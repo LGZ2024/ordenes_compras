@@ -2501,7 +2501,7 @@ const modelConfig = {
   },
   concepto_cotizacion_impuesto_id: {
     type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.INTEGER,
-    allowNull: false
+    allowNull: true
   },
   codigo_impuesto: {
     type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.STRING(10),
@@ -3323,6 +3323,10 @@ const modelConfig = {
     allowNull: true
   },
   revisado_por: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.INTEGER,
+    allowNull: true
+  },
+  created_by: {
     type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.INTEGER,
     allowNull: true
   },
@@ -6305,8 +6309,8 @@ almacenesRouter.use(_shared_middleware_authMiddleware_js__WEBPACK_IMPORTED_MODUL
 almacenesRouter.get('/opciones', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requireAnyPermission */ .H)(['almacenes:gestionar', 'inventario:gestionar', 'inventario:solicitar', 'recepciones:gestionar']), _controllers_almacenes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .almacenesController */ .y.opciones);
 almacenesRouter.get('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('almacenes:gestionar'), _controllers_almacenes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .almacenesController */ .y.list);
 almacenesRouter.get('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('almacenes:gestionar'), _controllers_almacenes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .almacenesController */ .y.getOne);
-almacenesRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('almacenes:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .createAlmacenSchema */ .f), _controllers_almacenes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .almacenesController */ .y.create);
-almacenesRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('almacenes:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .updateAlmacenSchema */ ._Q), _controllers_almacenes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .almacenesController */ .y.update);
+almacenesRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('almacenes:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .createAlmacenSchema */ .f), _controllers_almacenes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .almacenesController */ .y.create);
+almacenesRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('almacenes:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .updateAlmacenSchema */ ._Q), _controllers_almacenes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .almacenesController */ .y.update);
 almacenesRouter.delete('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('almacenes:gestionar'), _controllers_almacenes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .almacenesController */ .y.remove);
 __webpack_async_result__();
 } catch(e) { __webpack_async_result__(e); } });
@@ -6343,8 +6347,8 @@ centrosRouter.use(_shared_middleware_authMiddleware_js__WEBPACK_IMPORTED_MODULE_
 centrosRouter.get('/opciones', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requireAnyPermission */ .H)(['solicitudes:gestionar', 'centros_costos:gestionar', 'presupuestos:gestionar', 'inventario:gestionar', 'inventario:solicitar']), _controllers_centros_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .centrosController */ .d.opciones);
 centrosRouter.get('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('centros_costos:gestionar'), _controllers_centros_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .centrosController */ .d.list);
 centrosRouter.get('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('centros_costos:gestionar'), _controllers_centros_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .centrosController */ .d.getOne);
-centrosRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('centros_costos:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .createCentroCostoSchema */ .Pd), _controllers_centros_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .centrosController */ .d.create);
-centrosRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('centros_costos:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .updateCentroCostoSchema */ .Cz), _controllers_centros_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .centrosController */ .d.update);
+centrosRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('centros_costos:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .createCentroCostoSchema */ .Pd), _controllers_centros_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .centrosController */ .d.create);
+centrosRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('centros_costos:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .updateCentroCostoSchema */ .Cz), _controllers_centros_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .centrosController */ .d.update);
 centrosRouter.delete('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('centros_costos:gestionar'), _controllers_centros_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .centrosController */ .d.remove);
 __webpack_async_result__();
 } catch(e) { __webpack_async_result__(e); } });
@@ -6381,8 +6385,8 @@ condicionesRouter.use(_shared_middleware_authMiddleware_js__WEBPACK_IMPORTED_MOD
 condicionesRouter.get('/opciones', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requireAnyPermission */ .H)(['proveedores:gestionar', 'cotizaciones:gestionar', 'solicitudes:gestionar']), _controllers_condiciones_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .condicionesController */ .B.opciones);
 condicionesRouter.get('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('condiciones_pago:gestionar'), _controllers_condiciones_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .condicionesController */ .B.list);
 condicionesRouter.get('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('condiciones_pago:gestionar'), _controllers_condiciones_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .condicionesController */ .B.getOne);
-condicionesRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('condiciones_pago:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .createCondicionPagoSchema */ .Pe), _controllers_condiciones_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .condicionesController */ .B.create);
-condicionesRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('condiciones_pago:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .updateCondicionPagoSchema */ .e4), _controllers_condiciones_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .condicionesController */ .B.update);
+condicionesRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('condiciones_pago:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .createCondicionPagoSchema */ .Pe), _controllers_condiciones_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .condicionesController */ .B.create);
+condicionesRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('condiciones_pago:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .updateCondicionPagoSchema */ .e4), _controllers_condiciones_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .condicionesController */ .B.update);
 condicionesRouter.delete('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('condiciones_pago:gestionar'), _controllers_condiciones_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .condicionesController */ .B.remove);
 __webpack_async_result__();
 } catch(e) { __webpack_async_result__(e); } });
@@ -6450,8 +6454,8 @@ monedasRouter.use(_shared_middleware_authMiddleware_js__WEBPACK_IMPORTED_MODULE_
 monedasRouter.get('/opciones', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requireAnyPermission */ .H)(['productos:gestionar', 'servicios:gestionar', 'proveedores:gestionar', 'cotizaciones:gestionar', 'solicitudes:gestionar', 'pagos:gestionar']), _controllers_monedas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .monedasController */ .k.opciones);
 monedasRouter.get('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('monedas:gestionar'), _controllers_monedas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .monedasController */ .k.list);
 monedasRouter.get('/:codigo', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('monedas:gestionar'), _controllers_monedas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .monedasController */ .k.getOne);
-monedasRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('monedas:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .createMonedaSchema */ .e8), _controllers_monedas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .monedasController */ .k.create);
-monedasRouter.patch('/:codigo', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('monedas:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .updateMonedaSchema */ .vl), _controllers_monedas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .monedasController */ .k.update);
+monedasRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('monedas:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .createMonedaSchema */ .e8), _controllers_monedas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .monedasController */ .k.create);
+monedasRouter.patch('/:codigo', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('monedas:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .updateMonedaSchema */ .vl), _controllers_monedas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .monedasController */ .k.update);
 monedasRouter.delete('/:codigo', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('monedas:gestionar'), _controllers_monedas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .monedasController */ .k.remove);
 __webpack_async_result__();
 } catch(e) { __webpack_async_result__(e); } });
@@ -6486,12 +6490,12 @@ var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_con
 const preciosRouter = (0,express__WEBPACK_IMPORTED_MODULE_0__.Router)();
 preciosRouter.use(_shared_middleware_authMiddleware_js__WEBPACK_IMPORTED_MODULE_2__/* .authenticate */ .Q, _shared_middleware_loadActiveUser_js__WEBPACK_IMPORTED_MODULE_3__/* .loadActiveUser */ .o);
 preciosRouter.get('/:id/productos', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requireAnyPermission */ .H)(['proveedores:gestionar', 'cotizaciones:gestionar']), _controllers_precios_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .preciosController */ .A.listProductos);
-preciosRouter.post('/:id/productos', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('proveedores:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .createProveedorProductoSchema */ .Ye), _controllers_precios_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .preciosController */ .A.createProducto);
-preciosRouter.patch('/:id/productos/:productoId', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('proveedores:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .updateProveedorProductoSchema */ .Fm), _controllers_precios_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .preciosController */ .A.updateProducto);
+preciosRouter.post('/:id/productos', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('proveedores:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .createProveedorProductoSchema */ .Ye), _controllers_precios_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .preciosController */ .A.createProducto);
+preciosRouter.patch('/:id/productos/:productoId', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('proveedores:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .updateProveedorProductoSchema */ .Fm), _controllers_precios_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .preciosController */ .A.updateProducto);
 preciosRouter.delete('/:id/productos/:productoId', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('proveedores:gestionar'), _controllers_precios_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .preciosController */ .A.removeProducto);
 preciosRouter.get('/:id/servicios', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requireAnyPermission */ .H)(['proveedores:gestionar', 'cotizaciones:gestionar']), _controllers_precios_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .preciosController */ .A.listServicios);
-preciosRouter.post('/:id/servicios', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('proveedores:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .createProveedorServicioSchema */ .Cx), _controllers_precios_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .preciosController */ .A.createServicio);
-preciosRouter.patch('/:id/servicios/:servicioId', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('proveedores:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .updateProveedorServicioSchema */ .tS), _controllers_precios_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .preciosController */ .A.updateServicio);
+preciosRouter.post('/:id/servicios', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('proveedores:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .createProveedorServicioSchema */ .Cx), _controllers_precios_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .preciosController */ .A.createServicio);
+preciosRouter.patch('/:id/servicios/:servicioId', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('proveedores:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .updateProveedorServicioSchema */ .tS), _controllers_precios_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .preciosController */ .A.updateServicio);
 preciosRouter.delete('/:id/servicios/:servicioId', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('proveedores:gestionar'), _controllers_precios_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .preciosController */ .A.removeServicio);
 __webpack_async_result__();
 } catch(e) { __webpack_async_result__(e); } });
@@ -6528,8 +6532,8 @@ productosRouter.use(_shared_middleware_authMiddleware_js__WEBPACK_IMPORTED_MODUL
 productosRouter.get('/opciones', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requireAnyPermission */ .H)(['proveedores:gestionar', 'productos:gestionar', 'solicitudes:gestionar', 'cotizaciones:gestionar', 'inventario:gestionar', 'inventario:solicitar']), _controllers_productos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .productosController */ .Q.opciones);
 productosRouter.get('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('productos:gestionar'), _controllers_productos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .productosController */ .Q.list);
 productosRouter.get('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('productos:gestionar'), _controllers_productos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .productosController */ .Q.getOne);
-productosRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('productos:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .createProductoSchema */ .k6), _controllers_productos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .productosController */ .Q.create);
-productosRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('productos:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .updateProductoSchema */ .jc), _controllers_productos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .productosController */ .Q.update);
+productosRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('productos:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .createProductoSchema */ .k6), _controllers_productos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .productosController */ .Q.create);
+productosRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('productos:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .updateProductoSchema */ .jc), _controllers_productos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .productosController */ .Q.update);
 productosRouter.delete('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('productos:gestionar'), _controllers_productos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .productosController */ .Q.remove);
 __webpack_async_result__();
 } catch(e) { __webpack_async_result__(e); } });
@@ -6566,8 +6570,8 @@ proveedoresRouter.use(_shared_middleware_authMiddleware_js__WEBPACK_IMPORTED_MOD
 proveedoresRouter.get('/opciones', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requireAnyPermission */ .H)(['cotizaciones:gestionar', 'proveedores:gestionar', 'solicitudes:gestionar', 'pagos:gestionar']), _controllers_proveedores_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .proveedoresController */ .b.opciones);
 proveedoresRouter.get('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('proveedores:gestionar'), _controllers_proveedores_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .proveedoresController */ .b.list);
 proveedoresRouter.get('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('proveedores:gestionar'), _controllers_proveedores_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .proveedoresController */ .b.getOne);
-proveedoresRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('proveedores:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .createProveedorSchema */ .EK), _controllers_proveedores_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .proveedoresController */ .b.create);
-proveedoresRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('proveedores:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .updateProveedorSchema */ .$3), _controllers_proveedores_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .proveedoresController */ .b.update);
+proveedoresRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('proveedores:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .createProveedorSchema */ .EK), _controllers_proveedores_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .proveedoresController */ .b.create);
+proveedoresRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('proveedores:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .updateProveedorSchema */ .$3), _controllers_proveedores_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .proveedoresController */ .b.update);
 proveedoresRouter.delete('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('proveedores:gestionar'), _controllers_proveedores_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .proveedoresController */ .b.remove);
 proveedoresRouter.post('/:id/anexo', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('proveedores:gestionar'), _controllers_proveedores_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .proveedoresController */ .b.subirAnexo);
 proveedoresRouter.get('/:id/anexo/descargar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('proveedores:gestionar'), _controllers_proveedores_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .proveedoresController */ .b.descargarAnexo);
@@ -6607,8 +6611,8 @@ regimenesFiscalesRouter.use(_shared_middleware_authMiddleware_js__WEBPACK_IMPORT
 regimenesFiscalesRouter.get('/opciones', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requireAnyPermission */ .H)(['regimenes:gestionar', 'proveedores:gestionar', 'empresas:gestionar']), _controllers_regimenesFiscales_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .regimenesFiscalesController */ .K.opciones);
 regimenesFiscalesRouter.get('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('regimenes:gestionar'), _controllers_regimenesFiscales_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .regimenesFiscalesController */ .K.list);
 regimenesFiscalesRouter.get('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('regimenes:gestionar'), _controllers_regimenesFiscales_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .regimenesFiscalesController */ .K.getOne);
-regimenesFiscalesRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('regimenes:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .createRegimenFiscalSchema */ .Ph), _controllers_regimenesFiscales_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .regimenesFiscalesController */ .K.create);
-regimenesFiscalesRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('regimenes:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .updateRegimenFiscalSchema */ .uH), _controllers_regimenesFiscales_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .regimenesFiscalesController */ .K.update);
+regimenesFiscalesRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('regimenes:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .createRegimenFiscalSchema */ .Ph), _controllers_regimenesFiscales_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .regimenesFiscalesController */ .K.create);
+regimenesFiscalesRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('regimenes:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .updateRegimenFiscalSchema */ .uH), _controllers_regimenesFiscales_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .regimenesFiscalesController */ .K.update);
 regimenesFiscalesRouter.delete('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('regimenes:gestionar'), _controllers_regimenesFiscales_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .regimenesFiscalesController */ .K.remove);
 __webpack_async_result__();
 } catch(e) { __webpack_async_result__(e); } });
@@ -6645,8 +6649,8 @@ serviciosRouter.use(_shared_middleware_authMiddleware_js__WEBPACK_IMPORTED_MODUL
 serviciosRouter.get('/opciones', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requireAnyPermission */ .H)(['proveedores:gestionar', 'servicios:gestionar', 'solicitudes:gestionar', 'cotizaciones:gestionar', 'inventario:gestionar', 'inventario:solicitar']), _controllers_servicios_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .serviciosController */ .e.opciones);
 serviciosRouter.get('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('servicios:gestionar'), _controllers_servicios_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .serviciosController */ .e.list);
 serviciosRouter.get('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('servicios:gestionar'), _controllers_servicios_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .serviciosController */ .e.getOne);
-serviciosRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('servicios:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .createServicioSchema */ .kC), _controllers_servicios_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .serviciosController */ .e.create);
-serviciosRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('servicios:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .updateServicioSchema */ .D), _controllers_servicios_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .serviciosController */ .e.update);
+serviciosRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('servicios:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .createServicioSchema */ .kC), _controllers_servicios_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .serviciosController */ .e.create);
+serviciosRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('servicios:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .updateServicioSchema */ .D), _controllers_servicios_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .serviciosController */ .e.update);
 serviciosRouter.delete('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('servicios:gestionar'), _controllers_servicios_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .serviciosController */ .e.remove);
 __webpack_async_result__();
 } catch(e) { __webpack_async_result__(e); } });
@@ -6683,8 +6687,8 @@ temporadasRouter.use(_shared_middleware_authMiddleware_js__WEBPACK_IMPORTED_MODU
 temporadasRouter.get('/opciones', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requireAnyPermission */ .H)(['temporadas:gestionar', 'solicitudes:gestionar']), _controllers_temporadas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .temporadasController */ .f.opciones);
 temporadasRouter.get('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('temporadas:gestionar'), _controllers_temporadas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .temporadasController */ .f.list);
 temporadasRouter.get('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('temporadas:gestionar'), _controllers_temporadas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .temporadasController */ .f.getOne);
-temporadasRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('temporadas:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .createTemporadaSchema */ .po), _controllers_temporadas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .temporadasController */ .f.create);
-temporadasRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('temporadas:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .updateTemporadaSchema */ .Uu), _controllers_temporadas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .temporadasController */ .f.update);
+temporadasRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('temporadas:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .createTemporadaSchema */ .po), _controllers_temporadas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .temporadasController */ .f.create);
+temporadasRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('temporadas:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .updateTemporadaSchema */ .Uu), _controllers_temporadas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .temporadasController */ .f.update);
 temporadasRouter.delete('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('temporadas:gestionar'), _controllers_temporadas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .temporadasController */ .f.remove);
 __webpack_async_result__();
 } catch(e) { __webpack_async_result__(e); } });
@@ -6721,8 +6725,8 @@ unidadesRouter.use(_shared_middleware_authMiddleware_js__WEBPACK_IMPORTED_MODULE
 unidadesRouter.get('/opciones', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requireAnyPermission */ .H)(['productos:gestionar', 'servicios:gestionar', 'solicitudes:gestionar']), _controllers_unidades_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .unidadesController */ .i.opciones);
 unidadesRouter.get('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('unidades_medida:gestionar'), _controllers_unidades_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .unidadesController */ .i.list);
 unidadesRouter.get('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('unidades_medida:gestionar'), _controllers_unidades_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .unidadesController */ .i.getOne);
-unidadesRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('unidades_medida:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .createUnidadMedidaSchema */ .nM), _controllers_unidades_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .unidadesController */ .i.create);
-unidadesRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('unidades_medida:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .updateUnidadMedidaSchema */ .gq), _controllers_unidades_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .unidadesController */ .i.update);
+unidadesRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('unidades_medida:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .createUnidadMedidaSchema */ .nM), _controllers_unidades_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .unidadesController */ .i.create);
+unidadesRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('unidades_medida:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_catalog_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .updateUnidadMedidaSchema */ .gq), _controllers_unidades_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .unidadesController */ .i.update);
 unidadesRouter.delete('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('unidades_medida:gestionar'), _controllers_unidades_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .unidadesController */ .i.remove);
 __webpack_async_result__();
 } catch(e) { __webpack_async_result__(e); } });
@@ -8813,11 +8817,30 @@ __webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependen
 /* harmony export */ });
 /* harmony import */ var _services_facturas_service_js__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(6937);
 /* harmony import */ var _shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(8053);
-var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_services_facturas_service_js__WEBPACK_IMPORTED_MODULE_0__]);
-var __webpack_async_dependencies_result__ = (__webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
-_services_facturas_service_js__WEBPACK_IMPORTED_MODULE_0__ = __webpack_async_dependencies_result__[0];
+/* harmony import */ var _models_permisos_js__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(8309);
+/* harmony import */ var _models_roles_js__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__(7044);
+var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_services_facturas_service_js__WEBPACK_IMPORTED_MODULE_0__, _models_permisos_js__WEBPACK_IMPORTED_MODULE_2__, _models_roles_js__WEBPACK_IMPORTED_MODULE_3__]);
+([_services_facturas_service_js__WEBPACK_IMPORTED_MODULE_0__, _models_permisos_js__WEBPACK_IMPORTED_MODULE_2__, _models_roles_js__WEBPACK_IMPORTED_MODULE_3__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
 
 
+
+
+const tienePermisoAprobar = async rolId => !!(await _models_permisos_js__WEBPACK_IMPORTED_MODULE_2__/* .Permiso */ .w.findOne({
+  where: {
+    nombre: 'facturas:aprobar'
+  },
+  include: [{
+    model: _models_roles_js__WEBPACK_IMPORTED_MODULE_3__/* .Rol */ .m,
+    as: 'roles',
+    where: {
+      id: rolId
+    },
+    through: {
+      attributes: []
+    },
+    required: true
+  }]
+}));
 const facturasController = {
   async opcionesOrdenes(req, res) {
     return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .success */ .kX)(res, await (0,_services_facturas_service_js__WEBPACK_IMPORTED_MODULE_0__/* .opcionesOrdenes */ .VM)(req.currentUser.id));
@@ -8844,10 +8867,10 @@ const facturasController = {
     return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .success */ .kX)(res, await (0,_services_facturas_service_js__WEBPACK_IMPORTED_MODULE_0__/* .sendFactura */ .Hh)(req.params.id, req.currentUser.id));
   },
   async approve(req, res) {
-    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .success */ .kX)(res, await (0,_services_facturas_service_js__WEBPACK_IMPORTED_MODULE_0__/* .approveFactura */ .U8)(req.params.id, req.currentUser.id));
+    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .success */ .kX)(res, await (0,_services_facturas_service_js__WEBPACK_IMPORTED_MODULE_0__/* .approveFactura */ .U8)(req.params.id, req.currentUser.id, await tienePermisoAprobar(req.currentUser.rol_id)));
   },
   async reject(req, res) {
-    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .success */ .kX)(res, await (0,_services_facturas_service_js__WEBPACK_IMPORTED_MODULE_0__/* .rejectFactura */ .Cv)(req.params.id, req.currentUser.id, req.body.motivo));
+    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .success */ .kX)(res, await (0,_services_facturas_service_js__WEBPACK_IMPORTED_MODULE_0__/* .rejectFactura */ .Cv)(req.params.id, req.currentUser.id, req.body.motivo, await tienePermisoAprobar(req.currentUser.rol_id)));
   },
   async cancel(req, res) {
     return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .success */ .kX)(res, await (0,_services_facturas_service_js__WEBPACK_IMPORTED_MODULE_0__/* .cancelFactura */ .bT)(req.params.id, req.currentUser.id, req.body.motivo));
@@ -9250,13 +9273,13 @@ var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_con
 const cotizacionesRouter = (0,express__WEBPACK_IMPORTED_MODULE_0__.Router)();
 cotizacionesRouter.use(_shared_middleware_authMiddleware_js__WEBPACK_IMPORTED_MODULE_2__/* .authenticate */ .Q, _shared_middleware_loadActiveUser_js__WEBPACK_IMPORTED_MODULE_3__/* .loadActiveUser */ .o);
 cotizacionesRouter.get('/', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requireAnyPermission */ .H)(['cotizaciones:gestionar', 'cotizaciones:seleccionar']), _controllers_cotizaciones_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .cotizacionesController */ .a.list);
-cotizacionesRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('cotizaciones:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_cotizacion_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .createCotizacionSchema */ .L), _controllers_cotizaciones_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .cotizacionesController */ .a.create);
+cotizacionesRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('cotizaciones:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_cotizacion_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .createCotizacionSchema */ .L), _controllers_cotizaciones_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .cotizacionesController */ .a.create);
 cotizacionesRouter.post('/:id/seleccionar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('cotizaciones:seleccionar'), _controllers_cotizaciones_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .cotizacionesController */ .a.seleccionar);
 cotizacionesRouter.post('/:id/rechazar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('cotizaciones:seleccionar'), _controllers_cotizaciones_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .cotizacionesController */ .a.rechazar);
 cotizacionesRouter.post('/:id/nueva-version', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('cotizaciones:gestionar'), _controllers_cotizaciones_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .cotizacionesController */ .a.nuevaVersion);
 cotizacionesRouter.post('/:id/recibir', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('cotizaciones:gestionar'), _controllers_cotizaciones_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .cotizacionesController */ .a.recibir);
 cotizacionesRouter.get('/:id', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requireAnyPermission */ .H)(['cotizaciones:gestionar', 'cotizaciones:seleccionar']), _controllers_cotizaciones_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .cotizacionesController */ .a.getOne);
-cotizacionesRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('cotizaciones:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_cotizacion_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .updateCotizacionSchema */ .m), _controllers_cotizaciones_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .cotizacionesController */ .a.update);
+cotizacionesRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('cotizaciones:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_cotizacion_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .updateCotizacionSchema */ .m), _controllers_cotizaciones_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .cotizacionesController */ .a.update);
 cotizacionesRouter.delete('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('cotizaciones:gestionar'), _controllers_cotizaciones_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .cotizacionesController */ .a.remove);
 __webpack_async_result__();
 } catch(e) { __webpack_async_result__(e); } });
@@ -9294,16 +9317,16 @@ const facturasRouter = (0,express__WEBPACK_IMPORTED_MODULE_0__.Router)();
 facturasRouter.use(_shared_middleware_authMiddleware_js__WEBPACK_IMPORTED_MODULE_3__/* .authenticate */ .Q, _shared_middleware_loadActiveUser_js__WEBPACK_IMPORTED_MODULE_4__/* .loadActiveUser */ .o);
 facturasRouter.get('/opciones-ordenes', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requireAnyPermission */ .H)(['facturas:gestionar', 'facturas:aprobar']), _controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .facturasController */ .s.opcionesOrdenes);
 facturasRouter.get('/', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requireAnyPermission */ .H)(['facturas:gestionar', 'facturas:aprobar']), _controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .facturasController */ .s.list);
-facturasRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_6__/* .requirePermission */ .P)('facturas:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_7__/* .validateSchema */ .i)(_validation_factura_schema_mjs__WEBPACK_IMPORTED_MODULE_8__/* .createFacturaSchema */ .m6), _controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .facturasController */ .s.create);
+facturasRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_6__/* .requirePermission */ .P)('facturas:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_7__/* .validateSchema */ .i6)(_validation_factura_schema_mjs__WEBPACK_IMPORTED_MODULE_8__/* .createFacturaSchema */ .m6), _controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .facturasController */ .s.create);
 facturasRouter.post('/:id/documentos', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_6__/* .requirePermission */ .P)('facturas:gestionar'), _controllers_factura_documentos_controller_js__WEBPACK_IMPORTED_MODULE_2__/* .facturaDocumentosController */ .k.subir);
 facturasRouter.get('/:id/documentos/:documentoId/descargar', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requireAnyPermission */ .H)(['facturas:gestionar', 'facturas:aprobar']), _controllers_factura_documentos_controller_js__WEBPACK_IMPORTED_MODULE_2__/* .facturaDocumentosController */ .k.descargar);
 facturasRouter.delete('/:id/documentos/:documentoId', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_6__/* .requirePermission */ .P)('facturas:gestionar'), _controllers_factura_documentos_controller_js__WEBPACK_IMPORTED_MODULE_2__/* .facturaDocumentosController */ .k.eliminar);
 facturasRouter.get('/:id', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requireAnyPermission */ .H)(['facturas:gestionar', 'facturas:aprobar']), _controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .facturasController */ .s.getOne);
-facturasRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_6__/* .requirePermission */ .P)('facturas:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_7__/* .validateSchema */ .i)(_validation_factura_schema_mjs__WEBPACK_IMPORTED_MODULE_8__/* .updateFacturaSchema */ .T8), _controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .facturasController */ .s.update);
+facturasRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_6__/* .requirePermission */ .P)('facturas:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_7__/* .validateSchema */ .i6)(_validation_factura_schema_mjs__WEBPACK_IMPORTED_MODULE_8__/* .updateFacturaSchema */ .T8), _controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .facturasController */ .s.update);
 facturasRouter.post('/:id/enviar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_6__/* .requirePermission */ .P)('facturas:gestionar'), _controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .facturasController */ .s.send);
-facturasRouter.post('/:id/aprobar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_6__/* .requirePermission */ .P)('facturas:aprobar'), _controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .facturasController */ .s.approve);
-facturasRouter.post('/:id/rechazar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_6__/* .requirePermission */ .P)('facturas:aprobar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_7__/* .validateSchema */ .i)(_validation_factura_schema_mjs__WEBPACK_IMPORTED_MODULE_8__/* .motivoSchema */ .Mc), _controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .facturasController */ .s.reject);
-facturasRouter.post('/:id/cancelar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_6__/* .requirePermission */ .P)('facturas:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_7__/* .validateSchema */ .i)(_validation_factura_schema_mjs__WEBPACK_IMPORTED_MODULE_8__/* .motivoSchema */ .Mc), _controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .facturasController */ .s.cancel);
+facturasRouter.post('/:id/aprobar', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requireAnyPermission */ .H)(['facturas:aprobar', 'facturas:gestionar']), _controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .facturasController */ .s.approve);
+facturasRouter.post('/:id/rechazar', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requireAnyPermission */ .H)(['facturas:aprobar', 'facturas:gestionar']), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_7__/* .validateSchema */ .i6)(_validation_factura_schema_mjs__WEBPACK_IMPORTED_MODULE_8__/* .motivoSchema */ .Mc), _controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .facturasController */ .s.reject);
+facturasRouter.post('/:id/cancelar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_6__/* .requirePermission */ .P)('facturas:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_7__/* .validateSchema */ .i6)(_validation_factura_schema_mjs__WEBPACK_IMPORTED_MODULE_8__/* .motivoSchema */ .Mc), _controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .facturasController */ .s.cancel);
 facturasRouter.post('/ordenes/:ordenId/cerrar-facturacion', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_6__/* .requirePermission */ .P)('facturas:gestionar'), _controllers_facturas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .facturasController */ .s.cerrarFacturacion);
 __webpack_async_result__();
 } catch(e) { __webpack_async_result__(e); } });
@@ -9344,11 +9367,11 @@ ordenesRouter.use(_shared_middleware_authMiddleware_js__WEBPACK_IMPORTED_MODULE_
 ordenesRouter.get('/opciones-solicitudes', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_6__/* .requireAnyPermission */ .H)(['ordenes:gestionar', 'ordenes:aprobar']), _controllers_ordenes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .ordenesController */ .z.opcionesSolicitudes);
 ordenesRouter.get('/aprobadores-opciones', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_6__/* .requireAnyPermission */ .H)(['ordenes:gestionar', 'ordenes:aprobar']), _controllers_ordenes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .ordenesController */ .z.aprobadoresOpciones);
 ordenesRouter.get('/', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_6__/* .requireAnyPermission */ .H)(['ordenes:gestionar', 'ordenes:aprobar']), _controllers_ordenes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .ordenesController */ .z.list);
-ordenesRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('ordenes:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_7__/* .validateSchema */ .i)(_validation_orden_schema_js__WEBPACK_IMPORTED_MODULE_8__/* .createOrdenSchema */ .Id), _controllers_ordenes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .ordenesController */ .z.create);
-ordenesRouter.post('/desde-solicitud', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('ordenes:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_7__/* .validateSchema */ .i)(_validation_orden_schema_js__WEBPACK_IMPORTED_MODULE_8__/* .createOrdenDirectaSchema */ ._l), _controllers_ordenes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .ordenesController */ .z.createDesdeSolicitud);
+ordenesRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('ordenes:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_7__/* .validateSchema */ .i6)(_validation_orden_schema_js__WEBPACK_IMPORTED_MODULE_8__/* .createOrdenSchema */ .Id), _controllers_ordenes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .ordenesController */ .z.create);
+ordenesRouter.post('/desde-solicitud', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('ordenes:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_7__/* .validateSchema */ .i6)(_validation_orden_schema_js__WEBPACK_IMPORTED_MODULE_8__/* .createOrdenDirectaSchema */ ._l), _controllers_ordenes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .ordenesController */ .z.createDesdeSolicitud);
 ordenesRouter.get('/:id', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_6__/* .requireAnyPermission */ .H)(['ordenes:gestionar', 'ordenes:aprobar']), _controllers_ordenes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .ordenesController */ .z.getOne);
 ordenesRouter.get('/:id/pdf', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_6__/* .requireAnyPermission */ .H)(['ordenes:gestionar', 'ordenes:aprobar']), _controllers_ordenes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .ordenesController */ .z.descargarPdf);
-ordenesRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('ordenes:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_7__/* .validateSchema */ .i)(_validation_orden_schema_js__WEBPACK_IMPORTED_MODULE_8__/* .updateOrdenSchema */ .ht), _controllers_ordenes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .ordenesController */ .z.update);
+ordenesRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('ordenes:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_7__/* .validateSchema */ .i6)(_validation_orden_schema_js__WEBPACK_IMPORTED_MODULE_8__/* .updateOrdenSchema */ .ht), _controllers_ordenes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .ordenesController */ .z.update);
 ordenesRouter.delete('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('ordenes:gestionar'), _controllers_ordenes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .ordenesController */ .z.remove);
 ordenesRouter.post('/:id/documentos', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('ordenes:gestionar'), _controllers_orden_documentos_controller_js__WEBPACK_IMPORTED_MODULE_2__/* .ordenDocumentosController */ .a.subir);
 ordenesRouter.get('/:id/documentos/:documentoId/descargar', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_6__/* .requireAnyPermission */ .H)(['ordenes:gestionar', 'ordenes:aprobar']), _controllers_orden_documentos_controller_js__WEBPACK_IMPORTED_MODULE_2__/* .ordenDocumentosController */ .a.descargar);
@@ -9357,7 +9380,7 @@ ordenesRouter.delete('/:id/documentos/:documentoId', (0,_shared_middleware_requi
 // ============ Aprobaciones y transiciones ============
 // Sin legacy asignar-aprobadores/enviar-aprobacion: el creador es aprobador nivel 1 al crear
 // y la decisión se registra directo desde borrador.
-ordenesRouter.post('/:id/aprobaciones/:nivel/decidir', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('ordenes:aprobar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_7__/* .validateSchema */ .i)(_validation_orden_schema_js__WEBPACK_IMPORTED_MODULE_8__/* .decidirAprobacionSchema */ .wF), _controllers_ordenes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .ordenesController */ .z.decidir);
+ordenesRouter.post('/:id/aprobaciones/:nivel/decidir', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('ordenes:aprobar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_7__/* .validateSchema */ .i6)(_validation_orden_schema_js__WEBPACK_IMPORTED_MODULE_8__/* .decidirAprobacionSchema */ .wF), _controllers_ordenes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .ordenesController */ .z.decidir);
 ordenesRouter.post('/:id/enviar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('ordenes:gestionar'), _controllers_ordenes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .ordenesController */ .z.enviar);
 ordenesRouter.post('/:id/completar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('ordenes:gestionar'), _controllers_ordenes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .ordenesController */ .z.completar);
 ordenesRouter.post('/:id/enviar-proveedor', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('ordenes:gestionar'), _controllers_ordenes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .ordenesController */ .z.enviarProveedor);
@@ -9396,16 +9419,16 @@ const pagosRouter = (0,express__WEBPACK_IMPORTED_MODULE_0__.Router)();
 pagosRouter.use(_shared_middleware_authMiddleware_js__WEBPACK_IMPORTED_MODULE_3__/* .authenticate */ .Q, _shared_middleware_loadActiveUser_js__WEBPACK_IMPORTED_MODULE_4__/* .loadActiveUser */ .o);
 pagosRouter.get('/facturas-disponibles', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('pagos:gestionar'), _controllers_pagos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .pagosController */ .H.disponibles);
 pagosRouter.get('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('pagos:gestionar'), _controllers_pagos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .pagosController */ .H.list);
-pagosRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('pagos:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_pago_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .createPagoSchema */ .bq), _controllers_pagos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .pagosController */ .H.create);
+pagosRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('pagos:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_pago_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .createPagoSchema */ .bq), _controllers_pagos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .pagosController */ .H.create);
 pagosRouter.get('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('pagos:gestionar'), _controllers_pagos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .pagosController */ .H.getOne);
-pagosRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('pagos:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_pago_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .updatePagoSchema */ .Kz), _controllers_pagos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .pagosController */ .H.update);
-pagosRouter.post('/:id/aplicar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('pagos:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_pago_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .aplicarPagoSchema */ .dG), _controllers_pagos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .pagosController */ .H.aplicar);
+pagosRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('pagos:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_pago_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .updatePagoSchema */ .Kz), _controllers_pagos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .pagosController */ .H.update);
+pagosRouter.post('/:id/aplicar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('pagos:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_pago_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .aplicarPagoSchema */ .dG), _controllers_pagos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .pagosController */ .H.aplicar);
 pagosRouter.delete('/:id/aplicaciones/:aplicacionId', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('pagos:gestionar'), _controllers_pagos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .pagosController */ .H.quitarAplicacion);
 pagosRouter.post('/:id/procesar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('pagos:gestionar'), _controllers_pagos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .pagosController */ .H.procesar);
 pagosRouter.post('/:id/documentos', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('pagos:gestionar'), _controllers_pago_documentos_controller_js__WEBPACK_IMPORTED_MODULE_2__/* .pagoDocumentosController */ .b.subir);
 pagosRouter.get('/:id/documentos/:documentoId/descargar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('pagos:gestionar'), _controllers_pago_documentos_controller_js__WEBPACK_IMPORTED_MODULE_2__/* .pagoDocumentosController */ .b.descargar);
 pagosRouter.delete('/:id/documentos/:documentoId', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('pagos:gestionar'), _controllers_pago_documentos_controller_js__WEBPACK_IMPORTED_MODULE_2__/* .pagoDocumentosController */ .b.eliminar);
-pagosRouter.post('/:id/cancelar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('pagos:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_pago_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .cancelarPagoSchema */ .w_), _controllers_pagos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .pagosController */ .H.cancelar);
+pagosRouter.post('/:id/cancelar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('pagos:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_pago_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .cancelarPagoSchema */ .w_), _controllers_pagos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .pagosController */ .H.cancelar);
 __webpack_async_result__();
 } catch(e) { __webpack_async_result__(e); } });
 
@@ -9437,10 +9460,10 @@ var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_con
 const presupuestosRouter = (0,express__WEBPACK_IMPORTED_MODULE_0__.Router)();
 presupuestosRouter.use(_shared_middleware_authMiddleware_js__WEBPACK_IMPORTED_MODULE_2__/* .authenticate */ .Q, _shared_middleware_loadActiveUser_js__WEBPACK_IMPORTED_MODULE_3__/* .loadActiveUser */ .o);
 presupuestosRouter.get('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('presupuestos:gestionar'), _controllers_presupuestos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .presupuestosController */ .p.list);
-presupuestosRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('presupuestos:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i)(_validation_presupuesto_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .createPresupuestoSchema */ .P), _controllers_presupuestos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .presupuestosController */ .p.create);
+presupuestosRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('presupuestos:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i6)(_validation_presupuesto_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .createPresupuestoSchema */ .P), _controllers_presupuestos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .presupuestosController */ .p.create);
 presupuestosRouter.get('/:id/movimientos', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('presupuestos:gestionar'), _controllers_presupuestos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .presupuestosController */ .p.movimientos);
 presupuestosRouter.get('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('presupuestos:gestionar'), _controllers_presupuestos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .presupuestosController */ .p.getOne);
-presupuestosRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('presupuestos:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i)(_validation_presupuesto_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .updatePresupuestoSchema */ .m), _controllers_presupuestos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .presupuestosController */ .p.update);
+presupuestosRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('presupuestos:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i6)(_validation_presupuesto_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .updatePresupuestoSchema */ .m), _controllers_presupuestos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .presupuestosController */ .p.update);
 presupuestosRouter.delete('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('presupuestos:gestionar'), _controllers_presupuestos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .presupuestosController */ .p.remove);
 __webpack_async_result__();
 } catch(e) { __webpack_async_result__(e); } });
@@ -9474,9 +9497,9 @@ const recepcionesRouter = (0,express__WEBPACK_IMPORTED_MODULE_0__.Router)();
 recepcionesRouter.use(_shared_middleware_authMiddleware_js__WEBPACK_IMPORTED_MODULE_2__/* .authenticate */ .Q, _shared_middleware_loadActiveUser_js__WEBPACK_IMPORTED_MODULE_3__/* .loadActiveUser */ .o);
 recepcionesRouter.get('/opciones-ordenes', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('recepciones:gestionar'), _controllers_recepciones_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .recepcionesController */ .F.opcionesOrdenes);
 recepcionesRouter.get('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('recepciones:gestionar'), _controllers_recepciones_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .recepcionesController */ .F.list);
-recepcionesRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('recepciones:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i)(_validation_recepcion_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .createRecepcionSchema */ .m), _controllers_recepciones_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .recepcionesController */ .F.create);
+recepcionesRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('recepciones:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i6)(_validation_recepcion_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .createRecepcionSchema */ .m), _controllers_recepciones_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .recepcionesController */ .F.create);
 recepcionesRouter.get('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('recepciones:gestionar'), _controllers_recepciones_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .recepcionesController */ .F.getOne);
-recepcionesRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('recepciones:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i)(_validation_recepcion_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .updateRecepcionSchema */ .B), _controllers_recepciones_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .recepcionesController */ .F.update);
+recepcionesRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('recepciones:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i6)(_validation_recepcion_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .updateRecepcionSchema */ .B), _controllers_recepciones_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .recepcionesController */ .F.update);
 recepcionesRouter.delete('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('recepciones:gestionar'), _controllers_recepciones_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .recepcionesController */ .F.remove);
 __webpack_async_result__();
 } catch(e) { __webpack_async_result__(e); } });
@@ -9514,12 +9537,12 @@ const solicitudesRouter = (0,express__WEBPACK_IMPORTED_MODULE_0__.Router)();
 solicitudesRouter.use(_shared_middleware_authMiddleware_js__WEBPACK_IMPORTED_MODULE_3__/* .authenticate */ .Q, _shared_middleware_loadActiveUser_js__WEBPACK_IMPORTED_MODULE_4__/* .loadActiveUser */ .o);
 solicitudesRouter.get('/opciones', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_6__/* .requireAnyPermission */ .H)(['cotizaciones:gestionar', 'solicitudes:gestionar']), _controllers_cotizaciones_controller_js__WEBPACK_IMPORTED_MODULE_2__/* .cotizacionesController */ .a.solicitudesOpciones);
 solicitudesRouter.get('/', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_6__/* .requireAnyPermission */ .H)(['solicitudes:gestionar', 'solicitudes:aprobar']), _controllers_solicitudes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .solicitudesController */ .P.list);
-solicitudesRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('solicitudes:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_7__/* .validateSchema */ .i)(_validation_solicitud_schema_js__WEBPACK_IMPORTED_MODULE_8__/* .createSolicitudSchema */ .Cv), _controllers_solicitudes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .solicitudesController */ .P.create);
+solicitudesRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('solicitudes:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_7__/* .validateSchema */ .i6)(_validation_solicitud_schema_js__WEBPACK_IMPORTED_MODULE_8__/* .createSolicitudSchema */ .Cv), _controllers_solicitudes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .solicitudesController */ .P.create);
 solicitudesRouter.post('/:id/aprobar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('solicitudes:aprobar'), _controllers_solicitudes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .solicitudesController */ .P.aprobar);
-solicitudesRouter.post('/:id/rechazar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('solicitudes:aprobar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_7__/* .validateSchema */ .i)(_validation_solicitud_schema_js__WEBPACK_IMPORTED_MODULE_8__/* .rechazarSchema */ .a0), _controllers_solicitudes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .solicitudesController */ .P.rechazar);
+solicitudesRouter.post('/:id/rechazar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('solicitudes:aprobar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_7__/* .validateSchema */ .i6)(_validation_solicitud_schema_js__WEBPACK_IMPORTED_MODULE_8__/* .rechazarSchema */ .a0), _controllers_solicitudes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .solicitudesController */ .P.rechazar);
 solicitudesRouter.get('/:id', (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IMPORTED_MODULE_6__/* .requireAnyPermission */ .H)(['solicitudes:gestionar', 'solicitudes:aprobar']), _controllers_solicitudes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .solicitudesController */ .P.getOne);
-solicitudesRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('solicitudes:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_7__/* .validateSchema */ .i)(_validation_solicitud_schema_js__WEBPACK_IMPORTED_MODULE_8__/* .updateSolicitudSchema */ .dW), _controllers_solicitudes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .solicitudesController */ .P.update);
-solicitudesRouter.put('/:id/distribuciones', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('solicitudes:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_7__/* .validateSchema */ .i)(_validation_solicitud_schema_js__WEBPACK_IMPORTED_MODULE_8__/* .distribucionesSchema */ .zQ), _controllers_solicitudes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .solicitudesController */ .P.distribuciones);
+solicitudesRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('solicitudes:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_7__/* .validateSchema */ .i6)(_validation_solicitud_schema_js__WEBPACK_IMPORTED_MODULE_8__/* .updateSolicitudSchema */ .dW), _controllers_solicitudes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .solicitudesController */ .P.update);
+solicitudesRouter.put('/:id/distribuciones', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('solicitudes:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_7__/* .validateSchema */ .i6)(_validation_solicitud_schema_js__WEBPACK_IMPORTED_MODULE_8__/* .distribucionesSchema */ .zQ), _controllers_solicitudes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .solicitudesController */ .P.distribuciones);
 solicitudesRouter.delete('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_5__/* .requirePermission */ .P)('solicitudes:gestionar'), _controllers_solicitudes_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .solicitudesController */ .P.remove);
 __webpack_async_result__();
 } catch(e) { __webpack_async_result__(e); } });
@@ -10486,7 +10509,7 @@ async function recibirCotizacion(id, userId) {
     const faltantes = [];
     if (!cotizacion.fecha_vigencia) faltantes.push('vigencia');else if (cotizacion.fecha_cotizacion && cotizacion.fecha_vigencia < cotizacion.fecha_cotizacion) faltantes.push('vigencia (anterior a la fecha de cotización)');
     if (cotizacion.dias_entrega == null) faltantes.push('días de entrega');
-    if (!cotizacion.condicion_pago_id) faltantes.push('condición de pago');
+    // La condición de pago se captura en la orden; ya no bloquea recibir la cotización
     if (cotizacion.moneda !== 'MXN' && !(Number(cotizacion.tipo_cambio_mxn) > 0)) {
       faltantes.push('tipo de cambio');
     }
@@ -10780,6 +10803,11 @@ var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_db_
 
 
 
+const assertRegimenExiste = async regimenId => {
+  if (regimenId == null) return;
+  const regimen = await _models_regimenes_fiscales_js__WEBPACK_IMPORTED_MODULE_26__/* .RegimenFiscal */ .a.findByPk(regimenId);
+  if (!regimen) throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ValidationError */ .yI('El régimen fiscal no existe');
+};
 const assertCondicionActivaSiExiste = async condicionPagoId => {
   if (condicionPagoId == null) return;
   const condicion = await _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_27__/* .CondicionPago */ .y.findByPk(condicionPagoId);
@@ -10912,15 +10940,12 @@ const crearLineasCalculadas = async (orden, lineas, transaction) => {
     if ((0,_facturas_calc_js__WEBPACK_IMPORTED_MODULE_19__/* .round4 */ .XP)(Number(linea.cantidad)) > (0,_facturas_calc_js__WEBPACK_IMPORTED_MODULE_19__/* .round4 */ .XP)(pendiente)) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ValidationError */ .yI(`La cantidad facturada excede la pendiente del concepto "${conceptoOrden.descripcion}" (pendiente ${pendiente})`);
     }
-    if (linea.impuestosDetalle?.length) {
-      const impuestosValidos = new Set((conceptoOrden.impuestosDetalle || []).map(impuesto => impuesto.id));
-      for (const impuesto of linea.impuestosDetalle) {
-        if (impuesto.concepto_orden_impuesto_id != null && !impuestosValidos.has(Number(impuesto.concepto_orden_impuesto_id))) {
-          throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ValidationError */ .yI('El impuesto no pertenece al concepto de la orden');
-        }
-      }
-    }
-    return (0,_facturas_calc_js__WEBPACK_IMPORTED_MODULE_19__/* .calcularLinea */ .dP)(linea, {
+    // Los impuestos se definen en la orden: la factura nunca los modifica,
+    // se derivan siempre de los impuestos de la orden (se ignora el payload).
+    return (0,_facturas_calc_js__WEBPACK_IMPORTED_MODULE_19__/* .calcularLinea */ .dP)({
+      ...linea,
+      impuestosDetalle: []
+    }, {
       impuestosOC: conceptoOrden.impuestosDetalle || []
     });
   });
@@ -11069,7 +11094,7 @@ const facturaCargada = async (id, userId, transaction) => {
   json.conceptos = (json.conceptos || []).map(c => ({
     ...c,
     cantidad_recibida: c.concepto_orden_id ? Number(recibidoPorConcepto.get(c.concepto_orden_id) || 0) : Number(c.cantidad),
-    cantidad_pendiente: c.concepto_orden_id ? Math.max(0, (0,_facturas_calc_js__WEBPACK_IMPORTED_MODULE_19__/* .round4 */ .XP)(Math.min(Number(c.conceptoOrden?.cantidad ?? 0), recibidoPorConcepto.get(c.concepto_orden_id) || 0) - (comprometidoPorConcepto.get(c.concepto_orden_id) || 0))) : Number(c.cantidad),
+    cantidad_pendiente: c.concepto_orden_id ? Math.max(0, (0,_facturas_calc_js__WEBPACK_IMPORTED_MODULE_19__/* .round4 */ .XP)(Math.min(Number(c.conceptoOrden?.cantidad ?? 0), recibidoPorConcepto.get(c.concepto_orden_id) || 0) - Math.max(0, (comprometidoPorConcepto.get(c.concepto_orden_id) || 0) - (['aprobada', 'pendiente_revision'].includes(json.estado) ? Number(c.cantidad || 0) : 0)))) : Number(c.cantidad),
     distribuciones: (distPorCot.get(c.conceptoOrden?.concepto_cotizacion_id) || []).map(d => ({
       ...d,
       monto: (0,_facturas_calc_js__WEBPACK_IMPORTED_MODULE_19__/* .round4 */ .XP)(Number(c.importe || 0) * d.porcentaje / 100)
@@ -11213,11 +11238,26 @@ async function opcionesOrdenes(userId) {
       required: true,
       where: {
         empresa_id: scope.ids
-      }
+      },
+      include: [{
+        model: _models_empresas_js__WEBPACK_IMPORTED_MODULE_25__.Empresa,
+        as: 'empresa',
+        attributes: ['id', 'regimen_fiscal_id'],
+        include: [{
+          model: _models_regimenes_fiscales_js__WEBPACK_IMPORTED_MODULE_26__/* .RegimenFiscal */ .a,
+          as: 'regimenFiscal',
+          attributes: ['id', 'codigo', 'nombre']
+        }]
+      }]
     }, {
       model: _models_proveedores_js__WEBPACK_IMPORTED_MODULE_7__/* .Proveedor */ .z,
       as: 'proveedor',
-      attributes: ['id', 'razon_social']
+      attributes: ['id', 'razon_social', 'regimen_fiscal_id'],
+      include: [{
+        model: _models_regimenes_fiscales_js__WEBPACK_IMPORTED_MODULE_26__/* .RegimenFiscal */ .a,
+        as: 'regimenFiscal',
+        attributes: ['id', 'codigo', 'nombre']
+      }]
     }, {
       model: _models_conceptos_orden_compra_js__WEBPACK_IMPORTED_MODULE_9__/* .ConceptoOrdenCompra */ .C,
       as: 'conceptos',
@@ -11272,6 +11312,8 @@ async function createFactura(data, userId) {
       await getUserEmpresa(orden.solicitud.empresa_id, userId);
       validarFacturaContraOrden(data, orden);
       await assertCondicionActivaSiExiste(data.condicion_pago_id);
+      await assertRegimenExiste(data.regimen_fiscal_emisor_id);
+      await assertRegimenExiste(data.regimen_fiscal_receptor_id);
       const lineas = await crearLineasCalculadas(orden, data.conceptos || [], transaction);
       const totales = (0,_facturas_calc_js__WEBPACK_IMPORTED_MODULE_19__/* .calcularTotales */ .YH)(lineas);
       const [proveedorFiscal, empresaFiscal] = await Promise.all([_models_proveedores_js__WEBPACK_IMPORTED_MODULE_7__/* .Proveedor */ .z.findByPk(orden.proveedor_id, {
@@ -11284,8 +11326,8 @@ async function createFactura(data, userId) {
       const factura = await _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_2__/* .FacturaProveedor */ .R.create({
         empresa_id: orden.solicitud.empresa_id,
         proveedor_id: orden.proveedor_id,
-        regimen_fiscal_emisor_id: proveedorFiscal?.regimen_fiscal_id ?? null,
-        regimen_fiscal_receptor_id: empresaFiscal?.regimen_fiscal_id ?? null,
+        regimen_fiscal_emisor_id: data.regimen_fiscal_emisor_id ?? proveedorFiscal?.regimen_fiscal_id ?? null,
+        regimen_fiscal_receptor_id: data.regimen_fiscal_receptor_id ?? empresaFiscal?.regimen_fiscal_id ?? null,
         orden_compra_id: orden.id,
         condicion_pago_id: data.condicion_pago_id ?? null,
         serie: data.serie,
@@ -11301,6 +11343,7 @@ async function createFactura(data, userId) {
         retenciones: totales.retenciones,
         total: totales.total,
         estado: 'borrador',
+        created_by: userId,
         emision_tipo: data.emision_tipo ?? 'normal',
         created_at: new Date(),
         updated_at: new Date()
@@ -11340,6 +11383,8 @@ async function updateFactura(id, data, userId) {
       if (data.condicion_pago_id !== undefined) {
         await assertCondicionActivaSiExiste(data.condicion_pago_id);
       }
+      await assertRegimenExiste(data.regimen_fiscal_emisor_id);
+      await assertRegimenExiste(data.regimen_fiscal_receptor_id);
       const fechaEmision = data.fecha_emision ?? factura.fecha_emision;
       const fechaVencimiento = data.fecha_vencimiento ?? factura.fecha_vencimiento;
       if (fechaVencimiento < fechaEmision) {
@@ -11373,6 +11418,12 @@ async function updateFactura(id, data, userId) {
         } : {}),
         ...(data.condicion_pago_id !== undefined ? {
           condicion_pago_id: data.condicion_pago_id
+        } : {}),
+        ...(data.regimen_fiscal_emisor_id !== undefined ? {
+          regimen_fiscal_emisor_id: data.regimen_fiscal_emisor_id
+        } : {}),
+        ...(data.regimen_fiscal_receptor_id !== undefined ? {
+          regimen_fiscal_receptor_id: data.regimen_fiscal_receptor_id
         } : {}),
         ...(data.emision_tipo !== undefined ? {
           emision_tipo: data.emision_tipo
@@ -11565,7 +11616,13 @@ const validarCantidadesAprobacion = async (factura, orden, transaction) => {
     }
   }
 };
-async function approveFactura(id, userId) {
+const assertPuedeDecidir = (factura, userId, puedeAprobarPermiso, accion) => {
+  const esCreador = factura.created_by != null && Number(factura.created_by) === Number(userId);
+  if (!esCreador && !puedeAprobarPermiso) {
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ForbiddenError */ .qQ(`Solo el creador de la factura o un usuario con permiso de aprobación puede ${accion}la`);
+  }
+};
+async function approveFactura(id, userId, puedeAprobarPermiso = false) {
   const costoReal = await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
     const inicial = await _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_2__/* .FacturaProveedor */ .R.findByPk(id, {
       attributes: ['id', 'orden_compra_id'],
@@ -11592,6 +11649,7 @@ async function approveFactura(id, userId) {
     if (factura.estado !== 'pendiente_revision') {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ConflictError */ .fK('Solo se pueden aprobar facturas pendientes de revision');
     }
+    assertPuedeDecidir(factura, userId, puedeAprobarPermiso, 'aprobar');
     if (!['generada', 'enviada', 'completada'].includes(orden.estado)) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ConflictError */ .fK('Solo se pueden aprobar facturas de ordenes generadas, enviadas o completadas');
     }
@@ -11616,7 +11674,7 @@ async function approveFactura(id, userId) {
     costo_real: costoReal
   };
 }
-async function rejectFactura(id, userId, motivo) {
+async function rejectFactura(id, userId, motivo, puedeAprobarPermiso = false) {
   await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
     const factura = await _models_facturas_proveedor_js__WEBPACK_IMPORTED_MODULE_2__/* .FacturaProveedor */ .R.findByPk(id, {
       transaction,
@@ -11629,6 +11687,7 @@ async function rejectFactura(id, userId, motivo) {
     if (factura.estado !== 'pendiente_revision') {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .ConflictError */ .fK('Solo se pueden rechazar facturas pendientes de revision');
     }
+    assertPuedeDecidir(factura, userId, puedeAprobarPermiso, 'rechazar');
     await factura.update({
       estado: 'rechazada',
       motivo_rechazo: motivo,
@@ -12145,7 +12204,7 @@ async function getOrden(id, userId, transaction) {
 
 // Copia una linea de cotizacion a orden: catalogo/precio inmutables del servidor,
 // cantidades editables <= cotizada, impuestos prorrateados (paridad trg_concepto_orden_catalogo)
-const buildConceptosOrden = async (items, cotizacion, ordenId, transaction) => {
+const buildConceptosOrden = async (items, cotizacion, ordenId, transaction, monedaReferencia = cotizacion.moneda) => {
   let subtotal = 0;
   let impuestosTotal = 0;
   let retencionesTotal = 0;
@@ -12173,7 +12232,13 @@ const buildConceptosOrden = async (items, cotizacion, ordenId, transaction) => {
     const base4 = (cantInt * precioInt + 50n) / 100n;
     const base = Number(base4) / 10000;
     const ratio = Number(item.cantidad) / Number(cc.cantidad);
-    const ccImpuestos = await _models_conceptos_cotizacion_impuestos_js__WEBPACK_IMPORTED_MODULE_9__/* .ConceptoCotizacionImpuesto */ .l.findAll({
+    // Impuestos capturados en la orden (payload) tienen prioridad; sin payload se
+    // prorratean los de la cotización (legacy).
+    const payloadImpuestos = Array.isArray(item.impuestos) ? item.impuestos : null;
+    const ccImpuestos = payloadImpuestos ? payloadImpuestos.map(imp => ({
+      ...imp,
+      id: null
+    })) : await _models_conceptos_cotizacion_impuestos_js__WEBPACK_IMPORTED_MODULE_9__/* .ConceptoCotizacionImpuesto */ .l.findAll({
       where: {
         concepto_cotizacion_id: cc.id
       },
@@ -12183,10 +12248,10 @@ const buildConceptosOrden = async (items, cotizacion, ordenId, transaction) => {
     let retencionesSum = 0;
     const detalle = [];
     for (const imp of ccImpuestos) {
-      const baseProrrateada = round4(Number(imp.base) * ratio);
+      const baseCalculada = payloadImpuestos ? base : round4(Number(imp.base) * ratio);
       let importe = 0;
       if (imp.tipo_factor === 'tasa') {
-        importe = round4(baseProrrateada * Number(imp.tasa_cuota) / 100);
+        importe = round4(baseCalculada * Number(imp.tasa_cuota) / 100);
       } else if (imp.tipo_factor === 'cuota') {
         importe = round4(Number(item.cantidad) * Number(imp.tasa_cuota));
       }
@@ -12196,12 +12261,12 @@ const buildConceptosOrden = async (items, cotizacion, ordenId, transaction) => {
         impuestosSum += importe;
       }
       detalle.push({
-        concepto_cotizacion_impuesto_id: imp.id,
+        concepto_cotizacion_impuesto_id: imp.id ?? null,
         codigo_impuesto: imp.codigo_impuesto,
         tipo_impuesto: imp.tipo_impuesto,
         tipo_factor: imp.tipo_factor,
-        tasa_cuota: imp.tasa_cuota,
-        base: baseProrrateada,
+        tasa_cuota: imp.tasa_cuota ?? null,
+        base: baseCalculada,
         importe
       });
     }
@@ -12234,6 +12299,15 @@ const buildConceptosOrden = async (items, cotizacion, ordenId, transaction) => {
         transaction
       });
     }
+    // La moneda se captura en la orden: el precio de referencia se sella con ella
+    await (0,_catalogs_services_proveedores_service_js__WEBPACK_IMPORTED_MODULE_31__/* .asegurarPrecioReferenciaProveedor */ .lN)({
+      proveedorId: cotizacion.proveedor_id,
+      tipoConcepto: cc.tipo_concepto,
+      referenciaId: cc.producto_id || cc.servicio_id,
+      precioUnitario: cc.precio_unitario,
+      moneda: monedaReferencia,
+      diasEntrega: cotizacion.dias_entrega ?? null
+    }, transaction);
     subtotal += base;
     impuestosTotal += impuestosSum;
     retencionesTotal += retencionesSum;
@@ -12307,6 +12381,30 @@ async function createOrden(data, userId) {
         if (ordenActiva) {
           throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ConflictError */ .fK('La solicitud ya tiene una orden de compra activa');
         }
+
+        // Método/condición/moneda se capturan en la orden; fallback a la cotización (legacy)
+        const condicionFinalId = data.condicion_pago_id ?? cotizacion.condicion_pago_id ?? null;
+        if (condicionFinalId == null) {
+          throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ValidationError */ .yI('condicion_pago_id es requerido para generar la orden');
+        }
+        if (data.condicion_pago_id != null) {
+          const condicionPago = await _models_condiciones_pago_js__WEBPACK_IMPORTED_MODULE_29__/* .CondicionPago */ .y.findByPk(data.condicion_pago_id, {
+            transaction
+          });
+          if (!condicionPago?.activo) {
+            throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ValidationError */ .yI('La condición de pago no existe o está inactiva');
+          }
+        }
+        let monedaFinal = cotizacion.moneda;
+        let decimalesFinal = cotizacion.decimales_moneda ?? null;
+        let tipoCambioFinal = cotizacion.tipo_cambio_mxn;
+        if (data.moneda) {
+          const resuelta = await (0,_catalogs_services_monedas_service_js__WEBPACK_IMPORTED_MODULE_32__/* .resolverMonedaYTipoCambio */ .LD)(data.moneda);
+          monedaFinal = resuelta.moneda.codigo;
+          decimalesFinal = resuelta.decimales;
+          tipoCambioFinal = resuelta.tipo_cambio_mxn;
+        }
+        const metodoFinal = data.metodo_pago ?? solicitud.metodo_pago ?? null;
         const folio = await nextFolioOrden(transaction);
         const orden = await _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_2__/* .OrdenCompra */ .r.create({
           folio,
@@ -12318,17 +12416,18 @@ async function createOrden(data, userId) {
           impuestos: 0,
           retenciones: 0,
           total: 0,
-          moneda: cotizacion.moneda,
-          decimales_moneda: cotizacion.decimales_moneda ?? null,
-          tipo_cambio_mxn: cotizacion.tipo_cambio_mxn,
-          condicion_pago_id: cotizacion.condicion_pago_id,
+          moneda: monedaFinal,
+          decimales_moneda: decimalesFinal,
+          tipo_cambio_mxn: tipoCambioFinal,
+          condicion_pago_id: condicionFinalId,
+          metodo_pago: metodoFinal,
           fecha_entrega: data.fecha_entrega ?? null,
           estado: 'borrador',
           elaborado_por: userId
         }, {
           transaction
         });
-        const totales = await buildConceptosOrden(data.conceptos, cotizacion, orden.id, transaction);
+        const totales = await buildConceptosOrden(data.conceptos, cotizacion, orden.id, transaction, monedaFinal);
         Object.assign(orden, totales);
         orden.updated_at = new Date();
         await orden.save({
@@ -12572,6 +12671,9 @@ async function createOrdenDesdeSolicitudDirecta(data, userId) {
     cotizacion_id: cotizacionInterna.id,
     fecha_orden: data.fecha_orden,
     fecha_entrega: data.fecha_entrega ?? null,
+    metodo_pago: data.metodo_pago,
+    condicion_pago_id: data.condicion_pago_id,
+    moneda: data.moneda,
     conceptos: conceptosCotizacion.map(c => ({
       concepto_cotizacion_id: c.id,
       cantidad: cantidadPorSolicitud.get(Number(c.concepto_solicitud_id)) ?? Number(c.cantidad)
@@ -12707,7 +12809,7 @@ async function updateOrden(id, data, userId) {
       const cotizacion = await _models_cotizaciones_js__WEBPACK_IMPORTED_MODULE_7__/* .Cotizacion */ .K.findByPk(orden.cotizacion_id, {
         transaction
       });
-      const totales = await buildConceptosOrden(data.conceptos, cotizacion, orden.id, transaction);
+      const totales = await buildConceptosOrden(data.conceptos, cotizacion, orden.id, transaction, orden.moneda);
       Object.assign(orden, totales);
     }
     orden.updated_at = new Date();
@@ -13090,7 +13192,7 @@ const construirDatosOrden = async orden => {
     proveedor: orden.proveedor.razon_social,
     proveedorDetalle: orden.proveedor,
     condicion: condicion?.nombre || orden.solicitud?.condicionPago?.nombre || null,
-    metodoPago: orden.solicitud?.metodo_pago ? etiquetasMetodo[orden.solicitud.metodo_pago] || orden.solicitud.metodo_pago : null,
+    metodoPago: orden.metodo_pago ? etiquetasMetodo[orden.metodo_pago] || orden.metodo_pago : orden.solicitud?.metodo_pago ? etiquetasMetodo[orden.solicitud.metodo_pago] || orden.solicitud.metodo_pago : null,
     temporada: orden.solicitud?.temporada?.temporada || null,
     cotizacionNumero: orden.cotizacion?.numero_cotizacion || null,
     cotizacionVigencia: orden.cotizacion?.fecha_vigencia || null,
@@ -15985,7 +16087,7 @@ const conceptoSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   servicio_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY.nullish(),
   descripcion: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().min(1),
   cantidad: withMaxDecimals(zod__WEBPACK_IMPORTED_MODULE_0__.z.number().positive(), 2, 'cantidad'),
-  precio_unitario: withMaxDecimals(zod__WEBPACK_IMPORTED_MODULE_0__.z.number().min(0), 4, 'precio_unitario'),
+  precio_unitario: withMaxDecimals(zod__WEBPACK_IMPORTED_MODULE_0__.z.number().positive('precio_unitario debe ser mayor a 0'), 4, 'precio_unitario'),
   impuestos: zod__WEBPACK_IMPORTED_MODULE_0__.z.array(impuestoSchema).optional()
 }).refine(concepto => concepto.tipo_concepto === 'producto' && concepto.producto_id != null && concepto.servicio_id == null || concepto.tipo_concepto === 'servicio' && concepto.servicio_id != null && concepto.producto_id == null, {
   message: 'El renglón debe vincular un producto o un servicio'
@@ -15997,7 +16099,8 @@ const createCotizacionSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   fecha_cotizacion: _shared_validation_date_schema_js__WEBPACK_IMPORTED_MODULE_2__/* .fechaIsoSchema */ .g,
   fecha_vigencia: _shared_validation_date_schema_js__WEBPACK_IMPORTED_MODULE_2__/* .fechaIsoSchema */ .g.nullable().optional(),
   dias_entrega: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().int().min(0).nullable().optional(),
-  condicion_pago_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
+  // Moneda/condición/impuestos se capturan en la orden de compra, no en la cotización
+  condicion_pago_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY.nullable().optional(),
   moneda: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().regex(/^[A-Z]{3}$/).optional(),
   tipo_cambio_mxn: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().gt(0).nullable().optional(),
   conceptos: zod__WEBPACK_IMPORTED_MODULE_0__.z.array(conceptoSchema).min(1)
@@ -16074,6 +16177,8 @@ const createFacturaSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   fecha_emision: _shared_validation_date_schema_js__WEBPACK_IMPORTED_MODULE_2__/* .fechaIsoSchema */ .g,
   fecha_vencimiento: _shared_validation_date_schema_js__WEBPACK_IMPORTED_MODULE_2__/* .fechaIsoSchema */ .g,
   condicion_pago_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY.optional().nullable(),
+  regimen_fiscal_emisor_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY.optional().nullable(),
+  regimen_fiscal_receptor_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY.optional().nullable(),
   emision_tipo: zod__WEBPACK_IMPORTED_MODULE_0__.z.enum(['normal', 'reimpresa', 'correccion']).optional().default('normal'),
   conceptos: zod__WEBPACK_IMPORTED_MODULE_0__.z.array(conceptoInput).min(1, 'La factura requiere al menos un concepto')
 }).strict().superRefine((data, ctx) => {
@@ -16092,6 +16197,8 @@ const updateFacturaSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   fecha_emision: _shared_validation_date_schema_js__WEBPACK_IMPORTED_MODULE_2__/* .fechaIsoSchema */ .g.optional(),
   fecha_vencimiento: _shared_validation_date_schema_js__WEBPACK_IMPORTED_MODULE_2__/* .fechaIsoSchema */ .g.optional(),
   condicion_pago_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY.nullable().optional(),
+  regimen_fiscal_emisor_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY.nullable().optional(),
+  regimen_fiscal_receptor_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY.nullable().optional(),
   emision_tipo: zod__WEBPACK_IMPORTED_MODULE_0__.z.enum(['normal', 'reimpresa', 'correccion']).optional(),
   conceptos: zod__WEBPACK_IMPORTED_MODULE_0__.z.array(conceptoInput).min(1).optional()
 }).strict().superRefine((data, ctx) => {
@@ -16132,16 +16239,6 @@ const motivoSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
 
 
 const fecha = _shared_validation_date_schema_js__WEBPACK_IMPORTED_MODULE_2__/* .fechaIsoSchema */ .g;
-const createOrdenSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
-  cotizacion_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
-  fecha_orden: fecha,
-  fecha_entrega: fecha.nullable().optional(),
-  conceptos: zod__WEBPACK_IMPORTED_MODULE_0__.z.array(zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
-    concepto_cotizacion_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
-    // decimal(12,2) en DB: valores con más decimales divergían de los totales
-    cantidad: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().positive().multipleOf(0.01)
-  })).min(1)
-});
 const impuestoDirectoSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   codigo_impuesto: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().min(1).max(50),
   tipo_impuesto: zod__WEBPACK_IMPORTED_MODULE_0__.z.enum(['traslado', 'retencion']),
@@ -16161,6 +16258,23 @@ const impuestoDirectoSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
       message: 'tasa y cuota requieren tasa_cuota'
     });
   }
+});
+
+// Orden desde cotización: método/condición/moneda/impuestos se capturan en la orden
+// (opcionales en el schema; si no vienen se usan los valores legacy de la cotización).
+const createOrdenSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
+  cotizacion_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
+  fecha_orden: fecha,
+  fecha_entrega: fecha.nullable().optional(),
+  metodo_pago: zod__WEBPACK_IMPORTED_MODULE_0__.z.enum(['transferencia', 'deposito', 'contado']).nullable().optional(),
+  condicion_pago_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY.nullable().optional(),
+  moneda: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().transform(v => v.toUpperCase()).pipe(zod__WEBPACK_IMPORTED_MODULE_0__.z.string().regex(/^[A-Z]{3}$/, 'La moneda debe ser de 3 letras')).nullable().optional(),
+  conceptos: zod__WEBPACK_IMPORTED_MODULE_0__.z.array(zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
+    concepto_cotizacion_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
+    // decimal(12,2) en DB: valores con más decimales divergían de los totales
+    cantidad: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().positive().multipleOf(0.01),
+    impuestos: zod__WEBPACK_IMPORTED_MODULE_0__.z.array(impuestoDirectoSchema).optional()
+  })).min(1)
 });
 const createOrdenDirectaSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   solicitud_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
@@ -16503,6 +16617,15 @@ const inventarioController = {
   },
   async ajuste(req, res) {
     return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .created */ .zu)(res, await (0,_services_inventario_service_js__WEBPACK_IMPORTED_MODULE_0__/* .registrarAjuste */ .Ce)(req.body, req.currentUser.id), 'Ajuste registrado exitosamente');
+  },
+  async entrada(req, res) {
+    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .created */ .zu)(res, await (0,_services_inventario_service_js__WEBPACK_IMPORTED_MODULE_0__/* .registrarEntrada */ .v0)(req.body, req.currentUser.id), 'Entrada registrada exitosamente');
+  },
+  async merma(req, res) {
+    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .created */ .zu)(res, await (0,_services_inventario_service_js__WEBPACK_IMPORTED_MODULE_0__/* .registrarMerma */ .Yw)(req.body, req.currentUser.id), 'Merma registrada exitosamente');
+  },
+  async traspasoDirecto(req, res) {
+    return (0,_shared_utils_response_js__WEBPACK_IMPORTED_MODULE_1__/* .created */ .zu)(res, await (0,_services_inventario_service_js__WEBPACK_IMPORTED_MODULE_0__/* .registrarTraspasoDirecto */ .$c)(req.body, req.currentUser.id), 'Traspaso realizado exitosamente');
   }
 };
 __webpack_async_result__();
@@ -16588,8 +16711,13 @@ const inventarioRouter = (0,express__WEBPACK_IMPORTED_MODULE_0__.Router)();
 inventarioRouter.use(_shared_middleware_authMiddleware_js__WEBPACK_IMPORTED_MODULE_2__/* .authenticate */ .Q, _shared_middleware_loadActiveUser_js__WEBPACK_IMPORTED_MODULE_3__/* .loadActiveUser */ .o);
 inventarioRouter.get('/existencias', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('inventario:gestionar'), _controllers_inventario_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .inventarioController */ .o.existencias);
 inventarioRouter.get('/movimientos', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('inventario:gestionar'), _controllers_inventario_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .inventarioController */ .o.movimientos);
-inventarioRouter.post('/salidas', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('inventario:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i)(_validation_inventario_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .salidaSchema */ .U), _controllers_inventario_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .inventarioController */ .o.salida);
-inventarioRouter.post('/ajustes', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('inventario:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i)(_validation_inventario_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .ajusteSchema */ .e), _controllers_inventario_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .inventarioController */ .o.ajuste);
+inventarioRouter.post('/salidas', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('inventario:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i6)(_validation_inventario_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .salidaSchema */ .U4), _controllers_inventario_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .inventarioController */ .o.salida);
+inventarioRouter.post('/ajustes', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('inventario:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i6)(_validation_inventario_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .ajusteSchema */ .ev), _controllers_inventario_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .inventarioController */ .o.ajuste);
+
+// Movimientos directos sin solicitud (alternativa operativa a Solicitudes de Inventario)
+inventarioRouter.post('/entradas', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('inventario:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i6)(_validation_inventario_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .entradaSchema */ .DW), _controllers_inventario_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .inventarioController */ .o.entrada);
+inventarioRouter.post('/mermas', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('inventario:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i6)(_validation_inventario_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .mermaSchema */ .AK), _controllers_inventario_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .inventarioController */ .o.merma);
+inventarioRouter.post('/traspasos-directos', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('inventario:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i6)(_validation_inventario_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .traspasoDirectoSchema */ .LM), _controllers_inventario_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .inventarioController */ .o.traspasoDirecto);
 __webpack_async_result__();
 } catch(e) { __webpack_async_result__(e); } });
 
@@ -16625,12 +16753,12 @@ const verSolicitudes = (0,_shared_middleware_requireAnyPermission_js__WEBPACK_IM
 solicitudesInventarioRouter.use(_shared_middleware_authMiddleware_js__WEBPACK_IMPORTED_MODULE_2__/* .authenticate */ .Q, _shared_middleware_loadActiveUser_js__WEBPACK_IMPORTED_MODULE_3__/* .loadActiveUser */ .o);
 solicitudesInventarioRouter.get('/', verSolicitudes, _controllers_solicitudes_inventario_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .solicitudesInventarioController */ .G.list);
 solicitudesInventarioRouter.get('/:id', verSolicitudes, _controllers_solicitudes_inventario_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .solicitudesInventarioController */ .G.getOne);
-solicitudesInventarioRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('inventario:solicitar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_solicitud_inventario_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .createSolicitudInventarioSchema */ .vJ), _controllers_solicitudes_inventario_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .solicitudesInventarioController */ .G.create);
+solicitudesInventarioRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('inventario:solicitar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_solicitud_inventario_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .createSolicitudInventarioSchema */ .vJ), _controllers_solicitudes_inventario_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .solicitudesInventarioController */ .G.create);
 solicitudesInventarioRouter.post('/:id/aprobar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('inventario:gestionar'), _controllers_solicitudes_inventario_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .solicitudesInventarioController */ .G.aprobar);
-solicitudesInventarioRouter.post('/:id/rechazar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('inventario:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_solicitud_inventario_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .rechazarSolicitudInventarioSchema */ .nU), _controllers_solicitudes_inventario_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .solicitudesInventarioController */ .G.rechazar);
-solicitudesInventarioRouter.post('/:id/despachar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('inventario:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_solicitud_inventario_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .cantidadesDetalleSchema */ .N2), _controllers_solicitudes_inventario_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .solicitudesInventarioController */ .G.despachar);
-solicitudesInventarioRouter.post('/:id/recibir', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('inventario:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_solicitud_inventario_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .cantidadesDetalleSchema */ .N2), _controllers_solicitudes_inventario_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .solicitudesInventarioController */ .G.recibir);
-solicitudesInventarioRouter.post('/:id/cancelar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('inventario:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i)(_validation_solicitud_inventario_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .cancelarSolicitudInventarioSchema */ .wQ), _controllers_solicitudes_inventario_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .solicitudesInventarioController */ .G.cancelar);
+solicitudesInventarioRouter.post('/:id/rechazar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('inventario:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_solicitud_inventario_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .rechazarSolicitudInventarioSchema */ .nU), _controllers_solicitudes_inventario_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .solicitudesInventarioController */ .G.rechazar);
+solicitudesInventarioRouter.post('/:id/despachar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('inventario:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_solicitud_inventario_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .cantidadesDetalleSchema */ .N2), _controllers_solicitudes_inventario_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .solicitudesInventarioController */ .G.despachar);
+solicitudesInventarioRouter.post('/:id/recibir', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('inventario:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_solicitud_inventario_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .cantidadesDetalleSchema */ .N2), _controllers_solicitudes_inventario_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .solicitudesInventarioController */ .G.recibir);
+solicitudesInventarioRouter.post('/:id/cancelar', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('inventario:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_6__/* .validateSchema */ .i6)(_validation_solicitud_inventario_schema_js__WEBPACK_IMPORTED_MODULE_7__/* .cancelarSolicitudInventarioSchema */ .wQ), _controllers_solicitudes_inventario_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .solicitudesInventarioController */ .G.cancelar);
 __webpack_async_result__();
 } catch(e) { __webpack_async_result__(e); } });
 
@@ -16700,11 +16828,14 @@ __webpack_async_result__();
 
 __webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependencies__, __webpack_async_result__) => { try {
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   $c: () => (/* binding */ registrarTraspasoDirecto),
 /* harmony export */   BE: () => (/* binding */ listMovimientos),
 /* harmony export */   Ce: () => (/* binding */ registrarAjuste),
 /* harmony export */   GM: () => (/* binding */ registrarSalida),
 /* harmony export */   Qp: () => (/* binding */ descontarExistenciaEnTx),
-/* harmony export */   tR: () => (/* binding */ listExistencias)
+/* harmony export */   Yw: () => (/* binding */ registrarMerma),
+/* harmony export */   tR: () => (/* binding */ listExistencias),
+/* harmony export */   v0: () => (/* binding */ registrarEntrada)
 /* harmony export */ });
 /* harmony import */ var sequelize__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(8265);
 /* harmony import */ var _db_db_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(9815);
@@ -16903,6 +17034,11 @@ const resolverAlmacenProducto = async (data, userId, transaction) => {
     producto
   };
 };
+const assertProductoInventariable = producto => {
+  if (!producto.activo || !producto.controla_inventario) {
+    throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_12__/* .ValidationError */ .yI('El producto debe ser inventariable y estar activo');
+  }
+};
 const validarCentroCosto = async (centroCostoId, empresaId, transaction) => {
   const centro = await _models_centros_costos_js__WEBPACK_IMPORTED_MODULE_6__/* .CentroCosto */ .K.findOne({
     where: {
@@ -17026,6 +17162,118 @@ async function registrarSalida(data, userId) {
       include: movimientoInclude([almacen.empresa_id]),
       transaction
     });
+  });
+}
+
+// Movimientos directos (sin solicitud): entrada manual, merma y traspaso inmediato
+async function registrarEntrada(data, userId) {
+  return _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
+    const {
+      almacen,
+      producto
+    } = await resolverAlmacenProducto(data, userId, transaction);
+    assertProductoInventariable(producto);
+    const cantidad = Math.round(Number(data.cantidad) * 100) / 100;
+    const existencia = await _models_inventario_existencias_js__WEBPACK_IMPORTED_MODULE_2__/* .InventarioExistencia */ .t.findOne({
+      where: {
+        almacen_id: almacen.id,
+        producto_id: producto.id
+      },
+      lock: transaction.LOCK.UPDATE,
+      transaction
+    });
+    const costoMovimiento = data.costo_unitario_mxn ?? (existencia?.costo_promedio_mxn != null ? Number(existencia.costo_promedio_mxn) : null);
+    const movimiento = await _models_movimientos_inventario_js__WEBPACK_IMPORTED_MODULE_3__/* .MovimientoInventario */ .T.create({
+      almacen_id: almacen.id,
+      producto_id: producto.id,
+      tipo: 'entrada',
+      cantidad,
+      costo_unitario_mxn: costoMovimiento,
+      concepto_recepcion_id: null,
+      centro_costo_id: null,
+      comentario: data.comentario ?? null,
+      usuario_id: userId
+    }, {
+      transaction
+    });
+    await (0,_existencias_service_js__WEBPACK_IMPORTED_MODULE_13__/* .sumarExistencia */ ._)(almacen.id, producto.id, cantidad, transaction, costoMovimiento != null ? Number(costoMovimiento) : null);
+    return _models_movimientos_inventario_js__WEBPACK_IMPORTED_MODULE_3__/* .MovimientoInventario */ .T.findByPk(movimiento.id, {
+      include: movimientoInclude([almacen.empresa_id]),
+      transaction
+    });
+  });
+}
+async function registrarMerma(data, userId) {
+  return _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
+    const {
+      almacen,
+      producto
+    } = await resolverAlmacenProducto(data, userId, transaction);
+    assertProductoInventariable(producto);
+    const cantidad = Math.round(Number(data.cantidad) * 100) / 100;
+    const movimiento = await descontarExistenciaEnTx(transaction, {
+      almacen,
+      producto,
+      cantidad,
+      tipo: 'merma',
+      usuarioId: userId,
+      comentario: data.comentario ?? null,
+      centroCostoId: null
+    });
+    return _models_movimientos_inventario_js__WEBPACK_IMPORTED_MODULE_3__/* .MovimientoInventario */ .T.findByPk(movimiento.id, {
+      include: movimientoInclude([almacen.empresa_id]),
+      transaction
+    });
+  });
+}
+async function registrarTraspasoDirecto(data, userId) {
+  return _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
+    const {
+      almacen: almacenOrigen,
+      producto
+    } = await resolverAlmacenProducto({
+      almacen_id: data.almacen_origen_id,
+      producto_id: data.producto_id
+    }, userId, transaction);
+    assertProductoInventariable(producto);
+    const almacenDestino = await _models_almacenes_js__WEBPACK_IMPORTED_MODULE_4__/* .Almacen */ .C.findByPk(data.almacen_destino_id, {
+      transaction
+    });
+    if (!almacenDestino?.activo) {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_12__/* .ValidationError */ .yI('El almacén destino no existe o está inactivo');
+    }
+    if (almacenDestino.id === almacenOrigen.id) {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_12__/* .ValidationError */ .yI('El almacén destino debe ser distinto del origen');
+    }
+    const cantidad = Math.round(Number(data.cantidad) * 100) / 100;
+    const salida = await descontarExistenciaEnTx(transaction, {
+      almacen: almacenOrigen,
+      producto,
+      cantidad,
+      tipo: 'salida',
+      usuarioId: userId,
+      comentario: data.comentario ?? null,
+      centroCostoId: null
+    });
+    const entrada = await _models_movimientos_inventario_js__WEBPACK_IMPORTED_MODULE_3__/* .MovimientoInventario */ .T.create({
+      almacen_id: almacenDestino.id,
+      producto_id: producto.id,
+      tipo: 'entrada',
+      cantidad,
+      costo_unitario_mxn: salida.costo_unitario_mxn,
+      concepto_recepcion_id: null,
+      centro_costo_id: null,
+      comentario: data.comentario ?? null,
+      usuario_id: userId
+    }, {
+      transaction
+    });
+    await (0,_existencias_service_js__WEBPACK_IMPORTED_MODULE_13__/* .sumarExistencia */ ._)(almacenDestino.id, producto.id, cantidad, transaction, salida.costo_unitario_mxn != null ? Number(salida.costo_unitario_mxn) : null);
+    return {
+      salida: salida.toJSON(),
+      entrada: entrada.toJSON(),
+      almacen_destino_id: almacenDestino.id
+    };
   });
 }
 __webpack_async_result__();
@@ -17679,8 +17927,11 @@ __webpack_async_result__();
 (__unused_webpack___webpack_module__, __webpack_exports__, __webpack_require__) {
 
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   U: () => (/* binding */ salidaSchema),
-/* harmony export */   e: () => (/* binding */ ajusteSchema)
+/* harmony export */   AK: () => (/* binding */ mermaSchema),
+/* harmony export */   DW: () => (/* binding */ entradaSchema),
+/* harmony export */   LM: () => (/* binding */ traspasoDirectoSchema),
+/* harmony export */   U4: () => (/* binding */ salidaSchema),
+/* harmony export */   ev: () => (/* binding */ ajusteSchema)
 /* harmony export */ });
 /* harmony import */ var zod__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(2971);
 /* harmony import */ var _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(2457);
@@ -17694,6 +17945,30 @@ const ajusteSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   costo_unitario_mxn: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().min(0).multipleOf(0.0001).max(999999999999.9999).nullable().optional(),
   cantidad: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().positive().multipleOf(0.01).max(999999999999.99),
   comentario: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(500).nullable().optional()
+});
+const costoUnitarioSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.number().min(0).multipleOf(0.0001).max(999999999999.9999).nullable().optional();
+const entradaSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
+  almacen_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
+  producto_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
+  costo_unitario_mxn: costoUnitarioSchema,
+  cantidad: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().positive().multipleOf(0.01).max(999999999999.99),
+  comentario: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(500).nullable().optional()
+});
+const mermaSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
+  almacen_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
+  producto_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
+  cantidad: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().positive().multipleOf(0.01).max(999999999999.99),
+  comentario: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(500).nullable().optional()
+});
+const traspasoDirectoSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
+  almacen_origen_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
+  almacen_destino_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
+  producto_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
+  cantidad: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().positive().multipleOf(0.01).max(999999999999.99),
+  comentario: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().max(500).nullable().optional()
+}).refine(d => d.almacen_origen_id !== d.almacen_destino_id, {
+  message: 'El almacén destino debe ser distinto del origen',
+  path: ['almacen_destino_id']
 });
 const salidaSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   almacen_id: _users_validation_common_schema_js__WEBPACK_IMPORTED_MODULE_1__/* .idSchema */ .fY,
@@ -17881,10 +18156,10 @@ permisosRouter.get('/opciones', (0,_shared_middleware_requirePermission_js__WEBP
 permisosRouter.get('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('permisos:gestionar'), _controllers_permisos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .permisosController */ .b.list);
 permisosRouter.get('/catalogo', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('permisos:gestionar'), _controllers_permisos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .permisosController */ .b.catalogo);
 permisosRouter.get('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('permisos:gestionar'), _controllers_permisos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .permisosController */ .b.getOne);
-permisosRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('permisos:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i)(_validation_permiso_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .createPermisoSchema */ .L_), _controllers_permisos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .permisosController */ .b.create);
-permisosRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('permisos:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i)(_validation_permiso_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .updatePermisoSchema */ .k3), _controllers_permisos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .permisosController */ .b.update);
+permisosRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('permisos:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i6)(_validation_permiso_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .createPermisoSchema */ .L_), _controllers_permisos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .permisosController */ .b.create);
+permisosRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('permisos:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i6)(_validation_permiso_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .updatePermisoSchema */ .k3), _controllers_permisos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .permisosController */ .b.update);
 permisosRouter.delete('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('permisos:gestionar'), _controllers_permisos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .permisosController */ .b.remove);
-permisosRouter.put('/:id/acciones', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('permisos:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i)(_validation_permiso_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .setPermisoAccionesSchema */ .C2), _controllers_permisos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .permisosController */ .b.setAcciones);
+permisosRouter.put('/:id/acciones', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('permisos:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i6)(_validation_permiso_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .setPermisoAccionesSchema */ .C2), _controllers_permisos_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .permisosController */ .b.setAcciones);
 __webpack_async_result__();
 } catch(e) { __webpack_async_result__(e); } });
 
@@ -17918,11 +18193,11 @@ rolesRouter.use(_shared_middleware_authMiddleware_js__WEBPACK_IMPORTED_MODULE_2_
 rolesRouter.get('/opciones', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('usuarios:gestionar'), _controllers_roles_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .rolesController */ .w.opciones);
 rolesRouter.get('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('roles:gestionar'), _controllers_roles_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .rolesController */ .w.list);
 rolesRouter.get('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('roles:gestionar'), _controllers_roles_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .rolesController */ .w.getOne);
-rolesRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('roles:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i)(_validation_rol_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .createRolSchema */ .VY), _controllers_roles_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .rolesController */ .w.create);
-rolesRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('roles:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i)(_validation_rol_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .updateRolSchema */ .aP), _controllers_roles_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .rolesController */ .w.update);
+rolesRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('roles:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i6)(_validation_rol_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .createRolSchema */ .VY), _controllers_roles_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .rolesController */ .w.create);
+rolesRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('roles:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i6)(_validation_rol_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .updateRolSchema */ .aP), _controllers_roles_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .rolesController */ .w.update);
 rolesRouter.delete('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('roles:gestionar'), _controllers_roles_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .rolesController */ .w.remove);
 rolesRouter.get('/:id/permisos', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('roles:gestionar'), _controllers_roles_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .rolesController */ .w.getPermisos);
-rolesRouter.put('/:id/permisos', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('roles:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i)(_validation_rol_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .setRolPermisosSchema */ .$S), _controllers_roles_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .rolesController */ .w.setPermisos);
+rolesRouter.put('/:id/permisos', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('roles:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i6)(_validation_rol_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .setRolPermisosSchema */ .$S), _controllers_roles_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .rolesController */ .w.setPermisos);
 __webpack_async_result__();
 } catch(e) { __webpack_async_result__(e); } });
 
@@ -18633,7 +18908,7 @@ var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_con
 
 
 const authRouter = (0,express__WEBPACK_IMPORTED_MODULE_0__.Router)();
-authRouter.post('/login', _shared_middleware_rateLimit_js__WEBPACK_IMPORTED_MODULE_4__/* .loginLimiter */ .G1, (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_3__/* .validateSchema */ .i)(_validation_auth_schema_js__WEBPACK_IMPORTED_MODULE_2__/* .loginSchema */ .X), _controllers_auth_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .authController */ .Z.login);
+authRouter.post('/login', _shared_middleware_rateLimit_js__WEBPACK_IMPORTED_MODULE_4__/* .loginLimiter */ .G1, (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_3__/* .validateSchema */ .i6)(_validation_auth_schema_js__WEBPACK_IMPORTED_MODULE_2__/* .loginSchema */ .X), _controllers_auth_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .authController */ .Z.login);
 authRouter.post('/logout', _shared_middleware_authMiddleware_js__WEBPACK_IMPORTED_MODULE_5__/* .authenticate */ .Q, _shared_middleware_loadActiveUser_js__WEBPACK_IMPORTED_MODULE_6__/* .loadActiveUser */ .o, _controllers_auth_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .authController */ .Z.logout);
 __webpack_async_result__();
 } catch(e) { __webpack_async_result__(e); } });
@@ -18667,9 +18942,9 @@ const empresasRouter = (0,express__WEBPACK_IMPORTED_MODULE_0__.Router)();
 empresasRouter.use(_shared_middleware_authMiddleware_js__WEBPACK_IMPORTED_MODULE_2__/* .authenticate */ .Q, _shared_middleware_loadActiveUser_js__WEBPACK_IMPORTED_MODULE_3__/* .loadActiveUser */ .o);
 empresasRouter.get('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('usuarios:gestionar'), _controllers_empresas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .empresasController */ .J.list);
 empresasRouter.get('/todas', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('empresas:gestionar'), _controllers_empresas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .empresasController */ .J.listTodas);
-empresasRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('empresas:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i)(_validation_empresa_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .createEmpresaSchema */ .p), _controllers_empresas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .empresasController */ .J.create);
+empresasRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('empresas:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i6)(_validation_empresa_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .createEmpresaSchema */ .p), _controllers_empresas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .empresasController */ .J.create);
 empresasRouter.get('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('empresas:gestionar'), _controllers_empresas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .empresasController */ .J.getOne);
-empresasRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('empresas:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i)(_validation_empresa_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .updateEmpresaSchema */ .k), _controllers_empresas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .empresasController */ .J.update);
+empresasRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('empresas:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i6)(_validation_empresa_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .updateEmpresaSchema */ .k), _controllers_empresas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .empresasController */ .J.update);
 empresasRouter.delete('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('empresas:gestionar'), _controllers_empresas_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .empresasController */ .J.remove);
 __webpack_async_result__();
 } catch(e) { __webpack_async_result__(e); } });
@@ -18727,11 +19002,11 @@ usuariosRouter.use(_shared_middleware_authMiddleware_js__WEBPACK_IMPORTED_MODULE
 usuariosRouter.get('/me', _controllers_usuarios_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .usuariosController */ .S.me);
 usuariosRouter.get('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('usuarios:gestionar'), _controllers_usuarios_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .usuariosController */ .S.list);
 usuariosRouter.get('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('usuarios:gestionar'), _controllers_usuarios_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .usuariosController */ .S.getOne);
-usuariosRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('usuarios:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i)(_validation_usuario_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .createUsuarioSchema */ .Qf), _controllers_usuarios_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .usuariosController */ .S.create);
-usuariosRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('usuarios:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i)(_validation_usuario_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .updateUsuarioSchema */ .ld), _controllers_usuarios_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .usuariosController */ .S.update);
+usuariosRouter.post('/', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('usuarios:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i6)(_validation_usuario_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .createUsuarioSchema */ .Qf), _controllers_usuarios_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .usuariosController */ .S.create);
+usuariosRouter.patch('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('usuarios:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i6)(_validation_usuario_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .updateUsuarioSchema */ .ld), _controllers_usuarios_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .usuariosController */ .S.update);
 usuariosRouter.delete('/:id', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('usuarios:gestionar'), _controllers_usuarios_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .usuariosController */ .S.remove);
-usuariosRouter.put('/:id/password', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('usuarios:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i)(_validation_usuario_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .resetPasswordSchema */ .oW), _controllers_usuarios_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .usuariosController */ .S.resetPassword);
-usuariosRouter.put('/:id/empresas', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('usuarios:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i)(_validation_usuario_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .setUsuarioEmpresasSchema */ .g4), _controllers_usuarios_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .usuariosController */ .S.setEmpresas);
+usuariosRouter.put('/:id/password', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('usuarios:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i6)(_validation_usuario_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .resetPasswordSchema */ .oW), _controllers_usuarios_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .usuariosController */ .S.resetPassword);
+usuariosRouter.put('/:id/empresas', (0,_shared_middleware_requirePermission_js__WEBPACK_IMPORTED_MODULE_4__/* .requirePermission */ .P)('usuarios:gestionar'), (0,_shared_middleware_validateSchema_js__WEBPACK_IMPORTED_MODULE_5__/* .validateSchema */ .i6)(_validation_usuario_schema_js__WEBPACK_IMPORTED_MODULE_6__/* .setUsuarioEmpresasSchema */ .g4), _controllers_usuarios_controller_js__WEBPACK_IMPORTED_MODULE_1__/* .usuariosController */ .S.setEmpresas);
 __webpack_async_result__();
 } catch(e) { __webpack_async_result__(e); } });
 
@@ -20013,6 +20288,8 @@ function csrfProtection(req, res, next) {
 /* harmony import */ var _utils_logger_js__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(3176);
 /* harmony import */ var _utils_CustomError_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(4835);
 /* harmony import */ var _config_env_mjs__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(8754);
+/* harmony import */ var _validateSchema_js__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__(8926);
+
 
 
 
@@ -20052,26 +20329,33 @@ const errorHandler = (err, req, res, _next) => {
 
   // Error de Sequelize
   if (err.name === 'SequelizeValidationError') {
+    const details = err.errors.map(e => ({
+      field: e.path,
+      message: e.message
+    }));
     return res.status(400).json(withCorrelation({
       error: 'VALIDATION_ERROR',
-      message: 'Error de validación en la base de datos',
-      details: err.errors.map(e => ({
-        field: e.path,
-        message: e.message
-      }))
+      message: (0,_validateSchema_js__WEBPACK_IMPORTED_MODULE_3__/* .mensajeDeDetalles */ .zz)(details, 'Error de validación en la base de datos'),
+      details
     }));
   }
   if (err.name === 'SequelizeForeignKeyConstraintError') {
+    const campos = Object.entries(err.fields || {}).map(([campo, valor]) => `${campo} = ${valor}`).join(', ');
     return res.status(400).json(withCorrelation({
       error: 'VALIDATION_ERROR',
-      message: 'Referencia inválida: el registro relacionado no existe',
+      message: `Referencia inválida: el registro relacionado no existe${campos ? ` (${campos})` : ''}`,
       timestamp: new Date().toISOString()
     }));
   }
   if (err.name === 'SequelizeUniqueConstraintError') {
+    const details = (err.errors || []).map(e => ({
+      field: e.path,
+      message: `duplicado: ${e.value}`
+    }));
     return res.status(409).json(withCorrelation({
       error: 'CONFLICT',
-      message: 'El registro ya existe (valor duplicado)',
+      message: (0,_validateSchema_js__WEBPACK_IMPORTED_MODULE_3__/* .mensajeDeDetalles */ .zz)(details, 'El registro ya existe (valor duplicado)'),
+      details,
       timestamp: new Date().toISOString()
     }));
   }
@@ -20419,20 +20703,33 @@ const validateJSON = async (err, req, res, next) => {
 (__unused_webpack___webpack_module__, __webpack_exports__, __webpack_require__) {
 
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   i: () => (/* binding */ validateSchema)
+/* harmony export */   i6: () => (/* binding */ validateSchema),
+/* harmony export */   zz: () => (/* binding */ mensajeDeDetalles)
 /* harmony export */ });
+/* unused harmony export mensajeDeIssues */
+const mensajeDeDetalles = (detalles, prefijo = 'Datos inválidos') => {
+  if (!detalles?.length) return prefijo;
+  const resumen = detalles.slice(0, 5).map(d => `${d.field || 'general'}: ${d.message}`).join('; ');
+  const extra = detalles.length > 5 ? ` (y ${detalles.length - 5} más)` : '';
+  return `${prefijo}: ${resumen}${extra}`;
+};
+const mensajeDeIssues = (issues, prefijo) => mensajeDeDetalles((issues || []).map(e => ({
+  field: e.path?.join('.'),
+  message: e.message
+})), prefijo);
 const validateSchema = schema => (req, res, next) => {
   try {
     req.body = schema.parse(req.body);
     next();
   } catch (error) {
+    const details = error.issues?.map(e => ({
+      field: e.path?.join('.'),
+      message: e.message
+    }));
     return res.status(400).json({
       error: 'VALIDATION_ERROR',
-      message: 'Datos inválidos',
-      details: error.issues?.map(e => ({
-        field: e.path?.join('.'),
-        message: e.message
-      }))
+      message: mensajeDeDetalles(details),
+      details
     });
   }
 };
@@ -21383,10 +21680,26 @@ function toConflict(error, message) {
 /* harmony export */ });
 /* harmony import */ var zod__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(2971);
 
-const fechaIsoSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => {
-  const date = new Date(`${value}T00:00:00.000Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
-}, 'Fecha inválida');
+const fechaIsoSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.string({
+  error: 'La fecha es obligatoria: usa el formato AAAA-MM-DD (ej. 2026-12-21)'
+}).trim().superRefine((value, ctx) => {
+  if (value === '') {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'La fecha es obligatoria: usa el formato AAAA-MM-DD (ej. 2026-12-21)'
+    });
+    return;
+  }
+  const fecha = new Date(`${value}T00:00:00.000Z`);
+  const formatoValido = /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const fechaReal = !Number.isNaN(fecha.getTime()) && fecha.toISOString().slice(0, 10) === value;
+  if (!formatoValido || !fechaReal) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'Fecha inválida: usa el formato AAAA-MM-DD (ej. 2026-12-21)'
+    });
+  }
+});
 
 /***/ },
 

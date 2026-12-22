@@ -52,29 +52,56 @@
       </div>
 
       <dialog id="orden-dialog" class="dlg"><style>
-        #orden-dialog .orden-info-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 16px; margin-bottom: 10px; }
+        #orden-dialog { width: min(920px, 95vw); max-width: min(920px, 95vw); }
+        #orden-dialog .orden-dialog-sub { margin: 2px 0 0; font-size: 0.8rem; font-weight: 400; color: #b9c4d6; }
+        #orden-dialog label:not(.checkbox) { display: block; }
+        #orden-dialog label.req::after, #orden-dialog label.opt::after { display: none; }
+        #orden-dialog .orden-req { color: #dc3545; font-weight: 700; }
+        #orden-dialog .orden-opt { color: #6c757d; font-size: 0.82em; font-weight: 400; }
+        #orden-dialog #orden-quote-info:empty { display: none; }
+        #orden-dialog #orden-quote-info:not(:empty) { background: #f8fafc; border: 1px solid #e6ebf2; border-radius: 10px; padding: 12px 16px; }
+        #orden-dialog .orden-info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 18px; }
         #orden-dialog .orden-info-grid span { display: block; font-size: 0.68rem; font-weight: 600; color: #6c757d; text-transform: uppercase; letter-spacing: 0.4px; }
-        #orden-dialog .orden-info-grid strong { font-size: 0.9rem; color: #1a2744; }
-        #orden-dialog .orden-totales-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; background: #f8fafc; border: 1px solid #e9ecef; border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; }
+        #orden-dialog .orden-info-grid strong { font-size: 0.9rem; color: #1a2744; word-break: break-word; }
+        #orden-dialog .orden-totales-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #e3e8f0; }
         #orden-dialog .orden-totales-bar span { display: block; font-size: 0.72rem; color: #6c757d; }
-        #orden-dialog .orden-totales-bar strong { font-size: 1rem; color: #1a2744; }
-        #orden-dialog .orden-totales-bar .tot-neto { color: #0d6efd; }
-        #orden-dialog .concepto-impuesto-fila { display: grid; grid-template-columns: 110px 130px 110px 100px auto; gap: 8px; align-items: center; margin-bottom: 6px; }
-        #orden-dialog .concepto-impuesto-fila input, #orden-dialog .concepto-impuesto-fila select { width: 100%; min-width: 0; box-sizing: border-box; padding: 6px 8px; border: 1px solid #ced4da; border-radius: 4px; font-size: 0.85rem; }
-        #orden-dialog .concepto-impuestos { font-size: 0.85rem; color: #495057; }
-        @media (max-width: 640px) { #orden-dialog .orden-info-grid, #orden-dialog .orden-totales-bar { grid-template-columns: 1fr 1fr; } }
-      </style><form id="orden-form" method="dialog"><div class="dlg-header"><h3>Nueva orden</h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
+        #orden-dialog .orden-totales-bar strong { font-size: 1rem; color: #1a2744; font-variant-numeric: tabular-nums; }
+        #orden-dialog .orden-totales-bar .tot-neto { color: #0d6efd; font-size: 1.12rem; }
+        #orden-dialog .orden-pago-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
+        #orden-dialog #orden-directa-pago:empty { display: none; }
+        #orden-dialog #orden-conceptos .tabla-scroll { overflow-x: auto; }
+        #orden-dialog #orden-conceptos table { width: 100%; }
+        #orden-dialog #orden-conceptos th:nth-child(n+2), #orden-dialog #orden-conceptos td:nth-child(n+2) { text-align: right; font-variant-numeric: tabular-nums; }
+        #orden-dialog .concepto-impuestos { border: 1px solid #e6ebf2; background: #fbfcfe; border-radius: 8px; padding: 10px 12px; margin-top: 10px; font-size: 0.85rem; color: #495057; }
+        #orden-dialog .concepto-impuestos > strong { color: #1a2744; font-size: 0.88rem; }
+        #orden-dialog .concepto-impuesto-head, #orden-dialog .concepto-impuesto-fila { display: grid; grid-template-columns: minmax(90px, 1fr) minmax(120px, 1.15fr) minmax(110px, 1fr) minmax(80px, 0.75fr) auto; gap: 8px; align-items: center; }
+        #orden-dialog .concepto-impuesto-head { margin-top: 8px; font-size: 0.68rem; font-weight: 600; color: #6c757d; text-transform: uppercase; letter-spacing: 0.4px; }
+        #orden-dialog .concepto-impuesto-fila { margin-top: 6px; }
+        #orden-dialog .concepto-impuesto-fila input, #orden-dialog .concepto-impuesto-fila select { width: 100%; min-width: 0; box-sizing: border-box; padding: 6px 8px; border: 1px solid #ced4da; border-radius: 6px; font-size: 0.85rem; }
+        #orden-dialog .orden-impuesto-quitar { padding: 6px 10px; border: 1px solid #f1c2c6; background: #fff; color: #b02a37; border-radius: 6px; cursor: pointer; font-size: 0.82rem; }
+        #orden-dialog .orden-impuesto-quitar:hover { background: #fdecec; }
+        #orden-dialog .orden-add-impuesto { margin-top: 8px; padding: 6px 12px; border: 1px dashed #0d6efd; background: #fff; color: #0d6efd; border-radius: 6px; cursor: pointer; font-size: 0.85rem; font-weight: 500; }
+        #orden-dialog .orden-add-impuesto:hover { background: #eef4ff; }
+        @media (max-width: 640px) {
+          #orden-dialog .orden-totales-bar, #orden-dialog .orden-pago-grid { grid-template-columns: 1fr 1fr; }
+          #orden-dialog .concepto-impuesto-head { display: none; }
+          #orden-dialog .concepto-impuesto-fila { grid-template-columns: 1fr 1fr; }
+          #orden-dialog .concepto-impuesto-fila .orden-impuesto-quitar { grid-column: 1 / -1; justify-self: start; }
+        }
+        @media (max-width: 420px) { #orden-dialog .orden-pago-grid { grid-template-columns: 1fr; } }
+      </style><form id="orden-form" method="dialog"><div class="dlg-header"><div><h3>Nueva orden</h3><p class="orden-dialog-sub">Selecciona una solicitud aprobada y revisa sus conceptos.</p></div><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
           <p class="leyenda-campos">* Campo obligatorio</p>
-          <label class="req">Solicitud (proveedor seleccionado)
+          <label class="req full">Solicitud (proveedor seleccionado) <span class="orden-req">*</span>
             <select id="orden-solicitud" required></select>
           </label>
           <div id="orden-quote-info" class="renglones-preview"></div>
-          <label class="req">Fecha de orden
+          <label class="req">Fecha de orden <span class="orden-req">*</span>
             <input type="date" id="orden-fecha" required>
           </label>
-          <label class="opt">Fecha de entrega
+          <label class="opt">Fecha de entrega <span class="orden-opt">(opcional)</span>
             <input type="date" id="orden-entrega">
           </label>
+          <div id="orden-directa-pago"></div>
 
           <fieldset>
             <legend>Conceptos</legend>

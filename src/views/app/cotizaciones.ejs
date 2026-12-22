@@ -115,18 +115,9 @@
           #cotizacion-dialog .accion-fila > label.con-desc { grid-column: 1 / -1; grid-row: 2; }
           #cotizacion-dialog .accion-fila > label.con-cant { grid-column: 1; grid-row: 3; }
           #cotizacion-dialog .accion-fila > label.con-precio { grid-column: 2; grid-row: 3; }
-          #cotizacion-dialog .impuesto-fila label { font-size: 0.78rem; }
-          #cotizacion-dialog .accion-fila [data-con-impuesto] { grid-column: 3; grid-row: 3; }
-          #cotizacion-dialog .accion-fila [data-con-quitar] { grid-column: 4; grid-row: 3; }
-          #cotizacion-dialog .accion-fila .impuestos-caja { grid-column: 1 / -1; grid-row: 4; }
+          #cotizacion-dialog .accion-fila [data-con-quitar] { grid-column: 3; grid-row: 3; }
           #cotizacion-dialog .accion-fila button { padding: 8px 10px; border-radius: 6px; font-size: 0.8rem; cursor: pointer; border: 1px solid transparent; }
-          #cotizacion-dialog .accion-fila [data-con-impuesto] { background: #e7f1ff; color: #0d6efd; border-color: #0d6efd; }
-          #cotizacion-dialog .accion-fila [data-con-quitar],
-          #cotizacion-dialog .impuesto-fila [data-imp-quitar] { background: #dc3545; color: #fff; }
-          #cotizacion-dialog .impuestos-caja { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
-          #cotizacion-dialog .impuesto-fila { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.1fr) minmax(0, 0.9fr) minmax(0, 0.9fr) minmax(0, 0.8fr) auto; gap: 8px; align-items: end; }
-          #cotizacion-dialog .impuesto-fila input,
-          #cotizacion-dialog .impuesto-fila select { padding: 6px 8px; font-size: 0.8rem; }
+          #cotizacion-dialog .accion-fila [data-con-quitar] { background: #dc3545; color: #fff; }
           #cotizacion-dialog .cotizacion-precio-referencia { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.8rem; color: #495057; margin-top: 6px; }
           #cotizacion-dialog .cotizacion-precio-referencia:empty { display: none; }
           #cotizacion-dialog .cotizacion-precio-referencia button {
@@ -139,7 +130,7 @@
           }
           #cotizacion-dialog .sustituto-badge[hidden] { display: none; }
           #cotizacion-dialog .totales-live {
-            display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; padding: 10px 12px; background: #fff; border: 1px solid #e9ecef; border-radius: 8px; font-size: 0.85rem;
+            display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 12px; padding: 10px 12px; background: #fff; border: 1px solid #e9ecef; border-radius: 8px; font-size: 0.85rem;
           }
           #cotizacion-dialog .totales-live span { display: flex; flex-direction: column; gap: 2px; color: #6c757d; }
           #cotizacion-dialog .totales-live strong { color: #1a2744; font-size: 0.95rem; }
@@ -158,10 +149,7 @@
             #cotizacion-dialog .accion-fila > label.con-desc { grid-column: 1 / -1; grid-row: 3; }
             #cotizacion-dialog .accion-fila > label.con-cant { grid-column: 1; grid-row: 4; }
             #cotizacion-dialog .accion-fila > label.con-precio { grid-column: 2; grid-row: 4; }
-            #cotizacion-dialog .accion-fila [data-con-impuesto] { grid-column: 1; grid-row: 5; }
             #cotizacion-dialog .accion-fila [data-con-quitar] { grid-column: 2; grid-row: 5; }
-            #cotizacion-dialog .accion-fila .impuestos-caja { grid-column: 1 / -1; grid-row: 6; }
-            #cotizacion-dialog .impuesto-fila { grid-template-columns: 1fr 1fr; }
             #cotizacion-dialog .totales-live { grid-template-columns: 1fr 1fr; }
             #cotizacion-dialog .dlg-footer { padding: 12px 14px; }
             #cotizacion-dialog .dlg-footer button { flex: 1; padding: 10px 12px; }
@@ -187,20 +175,11 @@
               <label class="req">Fecha de cotización
                 <input type="date" id="cotizacion-fecha" required>
               </label>
-              <label class="req">Moneda
-                <select id="cotizacion-moneda" required></select>
-              </label>
-              <label class="full" id="cotizacion-tc-field"><span>Tipo de cambio a MXN <span class="help-tip" tabindex="0" aria-label="Ayuda tipo de cambio" data-tip="Se toma del catálogo de Monedas (4 decimales). Configúralo en Monedas.">?</span></span>
-                <input type="number" id="cotizacion-tc" min="0" step="0.0001" readonly placeholder="Se configura en Monedas">
-              </label>
               <label class="req"><span>Fecha de vigencia <span class="help-tip" tabindex="0" aria-label="Ayuda Fecha de vigencia" data-tip="Requerido para recibir la cotización.">?</span></span>
                 <input type="date" id="cotizacion-vigencia" required>
               </label>
               <label class="req"><span>Días de entrega <span class="help-tip" tabindex="0" aria-label="Ayuda Días de entrega" data-tip="Requerido para recibir la cotización.">?</span></span>
                 <input type="number" id="cotizacion-dias" min="0" step="1" required>
-              </label>
-              <label class="req"><span>Condición de pago <span class="help-tip" tabindex="0" aria-label="Ayuda Condición de pago" data-tip="Requerido para recibir la cotización.">?</span></span>
-                <select id="cotizacion-condicion" required></select>
               </label>
               <label class="opt">Número de cotización
                 <input type="text" id="cotizacion-numero" maxlength="50">
@@ -209,12 +188,10 @@
 
             <fieldset>
               <legend>Conceptos</legend>
-              <p class="adjuntos-ayuda">Nota IVA/impuesto: en cada concepto pulsa «+ Impuesto» y captura Código IVA16, Tipo Traslado, Factor Tasa y Tasa/Cuota 16. El IVA se calculará solo y pasará a la orden y la factura.</p>
+              <p class="adjuntos-ayuda">Moneda, condición de pago e impuestos se capturan al crear la orden de compra.</p>
               <div id="cotizacion-conceptos"></div>
               <div class="totales-live" id="cotizacion-totales">
                 <span>Subtotal <strong id="live-subtotal">0</strong></span>
-                <span>Impuestos <strong id="live-impuestos">0</strong></span>
-                <span>Retenciones <strong id="live-retenciones">0</strong></span>
                 <span>Total <strong id="live-total">0</strong></span>
               </div>
             </fieldset>

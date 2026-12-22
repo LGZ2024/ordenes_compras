@@ -15,7 +15,12 @@ import { PresupuestoCentroCosto } from '../../../models/presupuestos_centro_cost
 import { HistorialEstado } from '../../../models/historial_estados.js'
 import { parseListQuery } from '../../../shared/utils/listQuery.js'
 import { assertEmpresaAsignada, empresaScope } from '../../../shared/utils/empresaAccess.js'
-import { ConflictError, NotFoundError, ValidationError } from '../../../shared/utils/CustomError.js'
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  ValidationError
+} from '../../../shared/utils/CustomError.js'
 import { toConflict } from '../../../shared/utils/toConflict.js'
 import { calcularLinea, calcularTotales, round2, round4 } from './facturas.calc.js'
 import { registrarMovimiento, registrarConversionRealPool } from './presupuestos.service.js'
@@ -26,6 +31,12 @@ import { CentroCosto } from '../../../models/centros_costos.js'
 import { Empresa } from '../../../models/empresas.js'
 import { RegimenFiscal } from '../../../models/regimenes_fiscales.js'
 import { CondicionPago } from '../../../models/condiciones_pago.js'
+
+const assertRegimenExiste = async (regimenId) => {
+  if (regimenId == null) return
+  const regimen = await RegimenFiscal.findByPk(regimenId)
+  if (!regimen) throw new ValidationError('El régimen fiscal no existe')
+}
 
 const assertCondicionActivaSiExiste = async (condicionPagoId) => {
   if (condicionPagoId == null) return
@@ -180,20 +191,12 @@ const crearLineasCalculadas = async (orden, lineas, transaction) => {
         `La cantidad facturada excede la pendiente del concepto "${conceptoOrden.descripcion}" (pendiente ${pendiente})`
       )
     }
-    if (linea.impuestosDetalle?.length) {
-      const impuestosValidos = new Set(
-        (conceptoOrden.impuestosDetalle || []).map((impuesto) => impuesto.id)
-      )
-      for (const impuesto of linea.impuestosDetalle) {
-        if (
-          impuesto.concepto_orden_impuesto_id != null &&
-          !impuestosValidos.has(Number(impuesto.concepto_orden_impuesto_id))
-        ) {
-          throw new ValidationError('El impuesto no pertenece al concepto de la orden')
-        }
-      }
-    }
-    return calcularLinea(linea, { impuestosOC: conceptoOrden.impuestosDetalle || [] })
+    // Los impuestos se definen en la orden: la factura nunca los modifica,
+    // se derivan siempre de los impuestos de la orden (se ignora el payload).
+    return calcularLinea(
+      { ...linea, impuestosDetalle: [] },
+      { impuestosOC: conceptoOrden.impuestosDetalle || [] }
+    )
   })
 }
 
@@ -337,7 +340,14 @@ const facturaCargada = async (id, userId, transaction) => {
             Math.min(
               Number(c.conceptoOrden?.cantidad ?? 0),
               recibidoPorConcepto.get(c.concepto_orden_id) || 0
-            ) - (comprometidoPorConcepto.get(c.concepto_orden_id) || 0)
+            ) -
+              Math.max(
+                0,
+                (comprometidoPorConcepto.get(c.concepto_orden_id) || 0) -
+                  (['aprobada', 'pendiente_revision'].includes(json.estado)
+                    ? Number(c.cantidad || 0)
+                    : 0)
+              )
           )
         )
       : Number(c.cantidad),
@@ -453,9 +463,34 @@ export async function opcionesOrdenes(userId) {
         as: 'solicitud',
         attributes: ['id', 'folio', 'empresa_id'],
         required: true,
-        where: { empresa_id: scope.ids }
+        where: { empresa_id: scope.ids },
+        include: [
+          {
+            model: Empresa,
+            as: 'empresa',
+            attributes: ['id', 'regimen_fiscal_id'],
+            include: [
+              {
+                model: RegimenFiscal,
+                as: 'regimenFiscal',
+                attributes: ['id', 'codigo', 'nombre']
+              }
+            ]
+          }
+        ]
       },
-      { model: Proveedor, as: 'proveedor', attributes: ['id', 'razon_social'] },
+      {
+        model: Proveedor,
+        as: 'proveedor',
+        attributes: ['id', 'razon_social', 'regimen_fiscal_id'],
+        include: [
+          {
+            model: RegimenFiscal,
+            as: 'regimenFiscal',
+            attributes: ['id', 'codigo', 'nombre']
+          }
+        ]
+      },
       {
         model: ConceptoOrdenCompra,
         as: 'conceptos',
@@ -532,6 +567,8 @@ export async function createFactura(data, userId) {
       await getUserEmpresa(orden.solicitud.empresa_id, userId)
       validarFacturaContraOrden(data, orden)
       await assertCondicionActivaSiExiste(data.condicion_pago_id)
+      await assertRegimenExiste(data.regimen_fiscal_emisor_id)
+      await assertRegimenExiste(data.regimen_fiscal_receptor_id)
 
       const lineas = await crearLineasCalculadas(orden, data.conceptos || [], transaction)
       const totales = calcularTotales(lineas)
@@ -550,8 +587,10 @@ export async function createFactura(data, userId) {
         {
           empresa_id: orden.solicitud.empresa_id,
           proveedor_id: orden.proveedor_id,
-          regimen_fiscal_emisor_id: proveedorFiscal?.regimen_fiscal_id ?? null,
-          regimen_fiscal_receptor_id: empresaFiscal?.regimen_fiscal_id ?? null,
+          regimen_fiscal_emisor_id:
+            data.regimen_fiscal_emisor_id ?? proveedorFiscal?.regimen_fiscal_id ?? null,
+          regimen_fiscal_receptor_id:
+            data.regimen_fiscal_receptor_id ?? empresaFiscal?.regimen_fiscal_id ?? null,
           orden_compra_id: orden.id,
           condicion_pago_id: data.condicion_pago_id ?? null,
           serie: data.serie,
@@ -567,6 +606,7 @@ export async function createFactura(data, userId) {
           retenciones: totales.retenciones,
           total: totales.total,
           estado: 'borrador',
+          created_by: userId,
           emision_tipo: data.emision_tipo ?? 'normal',
           created_at: new Date(),
           updated_at: new Date()
@@ -608,6 +648,8 @@ export async function updateFactura(id, data, userId) {
       if (data.condicion_pago_id !== undefined) {
         await assertCondicionActivaSiExiste(data.condicion_pago_id)
       }
+      await assertRegimenExiste(data.regimen_fiscal_emisor_id)
+      await assertRegimenExiste(data.regimen_fiscal_receptor_id)
       const fechaEmision = data.fecha_emision ?? factura.fecha_emision
       const fechaVencimiento = data.fecha_vencimiento ?? factura.fecha_vencimiento
       if (fechaVencimiento < fechaEmision) {
@@ -635,6 +677,12 @@ export async function updateFactura(id, data, userId) {
           : {}),
         ...(data.condicion_pago_id !== undefined
           ? { condicion_pago_id: data.condicion_pago_id }
+          : {}),
+        ...(data.regimen_fiscal_emisor_id !== undefined
+          ? { regimen_fiscal_emisor_id: data.regimen_fiscal_emisor_id }
+          : {}),
+        ...(data.regimen_fiscal_receptor_id !== undefined
+          ? { regimen_fiscal_receptor_id: data.regimen_fiscal_receptor_id }
           : {}),
         ...(data.emision_tipo !== undefined ? { emision_tipo: data.emision_tipo } : {}),
         ...(totales
@@ -851,7 +899,16 @@ const validarCantidadesAprobacion = async (factura, orden, transaction) => {
   }
 }
 
-export async function approveFactura(id, userId) {
+const assertPuedeDecidir = (factura, userId, puedeAprobarPermiso, accion) => {
+  const esCreador = factura.created_by != null && Number(factura.created_by) === Number(userId)
+  if (!esCreador && !puedeAprobarPermiso) {
+    throw new ForbiddenError(
+      `Solo el creador de la factura o un usuario con permiso de aprobación puede ${accion}la`
+    )
+  }
+}
+
+export async function approveFactura(id, userId, puedeAprobarPermiso = false) {
   const costoReal = await sequelize.transaction(async (transaction) => {
     const inicial = await FacturaProveedor.findByPk(id, {
       attributes: ['id', 'orden_compra_id'],
@@ -876,6 +933,7 @@ export async function approveFactura(id, userId) {
     if (factura.estado !== 'pendiente_revision') {
       throw new ConflictError('Solo se pueden aprobar facturas pendientes de revision')
     }
+    assertPuedeDecidir(factura, userId, puedeAprobarPermiso, 'aprobar')
     if (!['generada', 'enviada', 'completada'].includes(orden.estado)) {
       throw new ConflictError(
         'Solo se pueden aprobar facturas de ordenes generadas, enviadas o completadas'
@@ -910,7 +968,7 @@ export async function approveFactura(id, userId) {
   return { ...(await getFactura(id, userId)), costo_real: costoReal }
 }
 
-export async function rejectFactura(id, userId, motivo) {
+export async function rejectFactura(id, userId, motivo, puedeAprobarPermiso = false) {
   await sequelize.transaction(async (transaction) => {
     const factura = await FacturaProveedor.findByPk(id, {
       transaction,
@@ -921,6 +979,7 @@ export async function rejectFactura(id, userId, motivo) {
     if (factura.estado !== 'pendiente_revision') {
       throw new ConflictError('Solo se pueden rechazar facturas pendientes de revision')
     }
+    assertPuedeDecidir(factura, userId, puedeAprobarPermiso, 'rechazar')
     await factura.update(
       {
         estado: 'rechazada',

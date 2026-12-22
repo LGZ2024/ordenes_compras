@@ -34,7 +34,11 @@ const conceptoSchema = z
     servicio_id: idSchema.nullish(),
     descripcion: z.string().trim().min(1),
     cantidad: withMaxDecimals(z.number().positive(), 2, 'cantidad'),
-    precio_unitario: withMaxDecimals(z.number().min(0), 4, 'precio_unitario'),
+    precio_unitario: withMaxDecimals(
+      z.number().positive('precio_unitario debe ser mayor a 0'),
+      4,
+      'precio_unitario'
+    ),
     impuestos: z.array(impuestoSchema).optional()
   })
   .refine(
@@ -55,7 +59,8 @@ export const createCotizacionSchema = z.object({
   fecha_cotizacion: fechaIsoSchema,
   fecha_vigencia: fechaIsoSchema.nullable().optional(),
   dias_entrega: z.number().int().min(0).nullable().optional(),
-  condicion_pago_id: idSchema,
+  // Moneda/condición/impuestos se capturan en la orden de compra, no en la cotización
+  condicion_pago_id: idSchema.nullable().optional(),
   moneda: z
     .string()
     .trim()

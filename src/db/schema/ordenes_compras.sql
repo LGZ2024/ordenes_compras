@@ -227,7 +227,7 @@ DROP TABLE IF EXISTS `conceptos_orden_impuestos`;
 CREATE TABLE `conceptos_orden_impuestos` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `concepto_orden_id` int(11) NOT NULL,
-  `concepto_cotizacion_impuesto_id` int(11) NOT NULL,
+  `concepto_cotizacion_impuesto_id` int(11) DEFAULT NULL,
   `codigo_impuesto` varchar(10) NOT NULL,
   `tipo_impuesto` enum('traslado','retencion') NOT NULL,
   `tipo_factor` enum('tasa','cuota','exento') NOT NULL,
@@ -482,6 +482,7 @@ CREATE TABLE `facturas_proveedor` (
   `motivo_rechazo` text DEFAULT NULL,
   `motivo_cancelacion` text DEFAULT NULL,
   `revisado_por` int(11) DEFAULT NULL,
+  `created_by` int(11) DEFAULT NULL,
   `fecha_revision` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_facturas_empresa_proveedor_serie_folio` (`empresa_id`,`proveedor_id`,`serie`,`folio`),

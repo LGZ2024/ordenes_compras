@@ -127,7 +127,7 @@ Table conceptos_orden_compra {
 Table conceptos_orden_impuestos {
   id integer [pk]
   concepto_orden_id integer [not null]
-  concepto_cotizacion_impuesto_id integer [not null]
+  concepto_cotizacion_impuesto_id integer
   codigo_impuesto varchar(10) [not null]
   tipo_impuesto varchar(255) [not null, note: 'enum: traslado,retencion']
   tipo_factor varchar(255) [not null, note: 'enum: tasa,cuota,exento']
@@ -279,6 +279,7 @@ Table facturas_proveedor {
   motivo_rechazo text
   motivo_cancelacion text
   revisado_por integer
+  created_by integer
   fecha_revision timestamp
 }
 
@@ -388,6 +389,7 @@ Table ordenes_compra {
   decimales_moneda integer
   tipo_cambio_mxn decimal(18,8) [not null]
   condicion_pago_id integer
+  metodo_pago varchar(255) [note: 'enum: transferencia,deposito,contado']
   fecha_entrega date
   facturacion_cerrada_en timestamp
   facturacion_cerrada_por integer

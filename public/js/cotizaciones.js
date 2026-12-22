@@ -178,33 +178,6 @@
     }
   }
 
-  const impuestoRow = (imp = {}) => `
-    <div class="impuesto-fila">
-      <label class="req"><span>Código <span class="help-tip" tabindex="0" aria-label="Ayuda Código de impuesto" data-tip="Clave del impuesto, ej. IVA16 (IVA 16%), IEPS o ISR. Sale en la cotización/factura del proveedor.">?</span></span>
-        <input type="text" data-imp-codigo placeholder="IVA16" value="${escapeHtml(imp.codigo_impuesto || '')}" required>
-      </label>
-      <label class="req"><span>Tipo <span class="help-tip" tabindex="0" aria-label="Ayuda Tipo de impuesto" data-tip="Traslado: se suma al precio (ej. IVA). Retención: se resta de lo que se paga (ej. ISR retenido).">?</span></span>
-        <select data-imp-tipo required>
-          <option value="traslado"${imp.tipo_impuesto === 'traslado' ? ' selected' : ''}>Traslado</option>
-          <option value="retencion"${imp.tipo_impuesto === 'retencion' ? ' selected' : ''}>Retención</option>
-        </select>
-      </label>
-      <label class="req"><span>Factor <span class="help-tip" tabindex="0" aria-label="Ayuda Factor" data-tip="Tasa: porcentaje sobre el importe. Cuota: monto fijo por unidad. Exento: sin impuesto.">?</span></span>
-        <select data-imp-factor required>
-          <option value="tasa"${imp.tipo_factor === 'tasa' ? ' selected' : ''}>Tasa</option>
-          <option value="cuota"${imp.tipo_factor === 'cuota' ? ' selected' : ''}>Cuota</option>
-          <option value="exento"${imp.tipo_factor === 'exento' ? ' selected' : ''}>Exento</option>
-        </select>
-      </label>
-      <label class="${imp.tipo_factor === 'exento' ? 'opt' : 'req'}"><span>Tasa/Cuota <span class="help-tip" tabindex="0" aria-label="Ayuda Tasa o cuota" data-tip="Tasa: porcentaje (16 = 16%). Cuota: monto fijo por unidad. Exento: déjalo vacío.">?</span></span>
-        <input type="number" data-imp-tasa placeholder="16" min="0" step="0.0001" value="${imp.tasa_cuota ?? ''}" ${imp.tipo_factor === 'exento' ? '' : 'required'}>
-      </label>
-      <label><span>Base <span class="help-tip" tabindex="0" aria-label="Ayuda Base" data-tip="Se calcula sola: cantidad × precio unitario. No se captura.">?</span></span>
-        <input type="number" data-imp-base placeholder="Base" min="0" step="0.0001" value="${imp.base ?? ''}" readonly>
-      </label>
-      <button type="button" data-imp-quitar>Quitar</button>
-    </div>`
-
   const addConceptoRow = (fila = {}) => {
     const cont = document.getElementById('cotizacion-conceptos')
     const div = document.createElement('div')
@@ -226,12 +199,10 @@
         <label class="req con-cant"><span>Cantidad <span class="help-tip" tabindex="0" aria-label="Ayuda Cantidad" data-tip="Cantidad que cotizas de este renglón. No puede exceder la solicitada.">?</span></span>
           <input type="number" data-con-cantidad placeholder="Cant." min="0.01" step="0.01" value="${fila.cantidad ?? ''}" required>
         </label>
-        <label class="req con-precio"><span>Precio unitario <span class="help-tip" tabindex="0" aria-label="Ayuda Precio unitario" data-tip="Precio que cobra el proveedor por unidad, antes de impuestos.">?</span></span>
-          <input type="number" data-con-precio placeholder="Precio" min="0" step="0.0001" value="${fila.precio_unitario || 0}" required>
+        <label class="req con-precio"><span>Precio unitario <span class="help-tip" tabindex="0" aria-label="Ayuda Precio unitario" data-tip="Precio que cobra el proveedor por unidad, antes de impuestos. Debe ser mayor a 0.">?</span></span>
+          <input type="number" data-con-precio placeholder="Precio" min="0.0001" step="0.0001" value="${fila.precio_unitario || ''}" required>
         </label>
-        <button type="button" data-con-impuesto>+ Impuesto</button>
         <button type="button" data-con-quitar>Quitar</button>
-        <div class="impuestos-caja" data-impuestos></div>
       </div>
       <span class="sustituto-badge" data-sustituto hidden>Sustituto</span>
       <div class="cotizacion-precio-referencia" data-precio-referencia aria-live="polite"></div>`
@@ -264,62 +235,23 @@
       priceInput.setCustomValidity('')
       renderPriceSuggestion(div)
     })
-    div.querySelector('[data-con-impuesto]').addEventListener('click', () => {
-      const base =
-        Number(div.querySelector('[data-con-cantidad]').value || 0) *
-        Number(div.querySelector('[data-con-precio]').value || 0)
-      div
-        .querySelector('[data-impuestos]')
-        .insertAdjacentHTML('beforeend', impuestoRow({ base: round4(base) }))
-      recalcTotales()
-    })
-
     ensureRefCatalog(tipoSelect.value)
       .then(() => buildRefOptions(div, refInicial ? String(refInicial) : null))
       .then(() => renderPriceSuggestion(div))
       .catch((error) => toast(error.message, false))
-    if (fila.impuestos?.length) {
-      div.querySelector('[data-impuestos]').innerHTML = fila.impuestos.map(impuestoRow).join('')
-    }
   }
 
   const recalcTotales = () => {
-    // Paridad con el servidor: base = cant×precio; tasa/cuota sobre esa base;
-    // impuestos solo traslado, retenciones aparte, total = sub + imp − ret
-    const monedaForm = document.getElementById('cotizacion-moneda').value || 'MXN'
+    // La cotización solo captura subtotal (moneda/condición/impuestos van en la orden)
     let subtotal = 0
-    let impuestos = 0
-    let retenciones = 0
     for (const row of document.querySelectorAll('#cotizacion-conceptos .accion-fila')) {
-      const base =
+      subtotal +=
         Number(row.querySelector('[data-con-cantidad]').value || 0) *
         Number(row.querySelector('[data-con-precio]').value || 0)
-      subtotal += base
-      for (const imp of row.querySelectorAll('.impuesto-fila')) {
-        const factor = imp.querySelector('[data-imp-factor]').value
-        const valor = Number(imp.querySelector('[data-imp-tasa]').value || 0)
-        const baseInput = imp.querySelector('[data-imp-base]')
-        if (baseInput) baseInput.value = round4(base)
-        const importe =
-          factor === 'tasa' ? (base * valor) / 100 : factor === 'cuota' ? base * valor : 0
-        if (imp.querySelector('[data-imp-tipo]').value === 'retencion') {
-          retenciones += importe
-        } else {
-          impuestos += importe
-        }
-      }
     }
     subtotal = round4(subtotal)
-    impuestos = round4(impuestos)
-    retenciones = round4(retenciones)
-    document.getElementById('live-subtotal').textContent = money(subtotal, monedaForm)
-    document.getElementById('live-impuestos').textContent = money(impuestos, monedaForm)
-    const retEl = document.getElementById('live-retenciones')
-    if (retEl) retEl.textContent = money(retenciones, monedaForm)
-    document.getElementById('live-total').textContent = money(
-      round4(subtotal + impuestos - retenciones),
-      monedaForm
-    )
+    document.getElementById('live-subtotal').textContent = money(subtotal, 'MXN')
+    document.getElementById('live-total').textContent = money(subtotal, 'MXN')
   }
 
   const renderPriceSuggestion = (row) => {
@@ -327,9 +259,7 @@
     if (!container) return
     container.replaceChildren()
 
-    const quoteCurrency = String(
-      document.getElementById('cotizacion-moneda').value || ''
-    ).toUpperCase()
+    const quoteCurrency = 'MXN'
     const priceInput = row.querySelector('[data-con-precio]')
     const appliedCurrency = priceInput.dataset.referenceCurrency
     if (appliedCurrency && appliedCurrency !== quoteCurrency) {
@@ -373,7 +303,7 @@
 
     if (applyButton.disabled) {
       const hint = document.createElement('span')
-      hint.textContent = `La cotización está en ${quoteCurrency}; cambia a ${currency} para aplicar esta referencia.`
+      hint.textContent = `Solo se pueden aplicar referencias en ${quoteCurrency}; esta está en ${currency}.`
       container.appendChild(hint)
     }
   }
@@ -420,41 +350,6 @@
         refreshRefOptions()
       }
     }
-  }
-
-  const syncTipoCambio = () => {
-    const monedaSelect = document.getElementById('cotizacion-moneda')
-    const moneda = monedaSelect.value
-    const tcField = document.getElementById('cotizacion-tc-field')
-    const tcInput = document.getElementById('cotizacion-tc')
-    const esMxn = moneda === 'MXN'
-    tcField.hidden = esMxn
-    tcField.classList.toggle('req', !esMxn)
-    tcField.classList.toggle('opt', esMxn)
-    tcInput.required = false
-    tcInput.readOnly = true
-    if (esMxn) {
-      tcInput.value = '1.0000'
-    } else {
-      const tasa = monedaSelect.selectedOptions[0]?.dataset?.tipoCambio
-      tcInput.value = tasa ? Number(tasa).toFixed(4) : ''
-    }
-  }
-
-  const validateAppliedReferenceCurrency = () => {
-    const quoteCurrency = String(
-      document.getElementById('cotizacion-moneda').value || ''
-    ).toUpperCase()
-    for (const row of document.querySelectorAll('#cotizacion-conceptos .accion-fila')) {
-      const priceInput = row.querySelector('[data-con-precio]')
-      const referenceCurrency = priceInput.dataset.referenceCurrency
-      priceInput.setCustomValidity(
-        referenceCurrency && referenceCurrency !== quoteCurrency
-          ? `Este precio de referencia está en ${referenceCurrency}. Edita el precio para confirmarlo en ${quoteCurrency}.`
-          : ''
-      )
-    }
-    refreshPriceSuggestions()
   }
 
   const renderRenglones = (solicitud) => {
@@ -519,15 +414,12 @@
     document.getElementById('cotizacion-renglones').innerHTML = ''
     document.getElementById('cotizacion-conceptos').innerHTML = ''
 
+    // Moneda/condición ya no se capturan en la cotización (van en la orden)
     const respuestas = await Promise.all([
       window.apiFetch('/api/solicitudes/opciones'),
-      window.apiFetch('/api/proveedores/opciones'),
-      window.apiFetch('/api/condiciones-pago/opciones'),
-      window.apiFetch('/api/monedas/opciones')
+      window.apiFetch('/api/proveedores/opciones')
     ])
-    const [solicitudes, proveedores, condiciones, monedas] = await Promise.all(
-      respuestas.map(readJson)
-    )
+    const [solicitudes, proveedores] = await Promise.all(respuestas.map(readJson))
     const solSelect = document.getElementById('cotizacion-solicitud')
     solSelect.innerHTML =
       '<option value="">Seleccionar solicitud...</option>' +
@@ -541,19 +433,6 @@
     provSelect.innerHTML = proveedores.data
       .map((p) => `<option value="${p.id}">${escapeHtml(p.razon_social)}</option>`)
       .join('')
-    document.getElementById('cotizacion-condicion').innerHTML =
-      '<option value="">Sin condición</option>' +
-      condiciones.data
-        .map((c) => `<option value="${c.id}">${escapeHtml(c.nombre)}</option>`)
-        .join('')
-    const monedaSelect = document.getElementById('cotizacion-moneda')
-    monedaSelect.innerHTML = monedas.data
-      .map(
-        (m) =>
-          `<option value="${escapeHtml(m.codigo)}" data-tipo-cambio="${m.tipo_cambio_mxn ?? ''}">${escapeHtml(m.codigo)} — ${escapeHtml(m.nombre)}</option>`
-      )
-      .join('')
-    monedaSelect.value = editando ? cot.moneda || 'MXN' : 'MXN'
     solSelect._opciones = solicitudes.data
 
     if (editando) {
@@ -575,18 +454,12 @@
       document.getElementById('cotizacion-numero').value = cot.numero_cotizacion || ''
       document.getElementById('cotizacion-vigencia').value = cot.fecha_vigencia || ''
       document.getElementById('cotizacion-dias').value = cot.dias_entrega ?? ''
-      document.getElementById('cotizacion-condicion').value = cot.condicion_pago_id
-        ? String(cot.condicion_pago_id)
-        : ''
-      document.getElementById('cotizacion-tc').value =
-        cot.moneda !== 'MXN' && cot.tipo_cambio_mxn != null ? cot.tipo_cambio_mxn : ''
     } else {
       solSelect.disabled = false
       provSelect.disabled = false
       document.getElementById('cotizacion-renglones').style.display = ''
     }
 
-    syncTipoCambio()
     const solOpcion = solicitudes.data.find((s) => Number(s.id) === Number(cot?.solicitud?.id))
     const conceptosSol = new Map((solOpcion?.conceptos || []).map((c) => [Number(c.id), c]))
     for (const concepto of cot?.conceptos || []) {
@@ -606,14 +479,7 @@
           ? cs.tipo_concepto === 'servicio'
             ? cs.servicio_id
             : cs.producto_id
-          : undefined,
-        impuestos: (concepto.impuestosDetalle || []).map((imp) => ({
-          codigo_impuesto: imp.codigo_impuesto,
-          tipo_impuesto: imp.tipo_impuesto,
-          tipo_factor: imp.tipo_factor,
-          tasa_cuota: imp.tasa_cuota,
-          base: imp.base
-        }))
+          : undefined
       })
     }
     recalcTotales()
@@ -634,17 +500,6 @@
       (row) => {
         const tipo = row.querySelector('[data-con-tipo]').value
         const refId = Number(row.querySelector('[data-con-ref]').value)
-        const impuestos = [...row.querySelectorAll('.impuesto-fila')].map((imp) => {
-          const factor = imp.querySelector('[data-imp-factor]').value
-          return {
-            codigo_impuesto: imp.querySelector('[data-imp-codigo]').value,
-            tipo_impuesto: imp.querySelector('[data-imp-tipo]').value,
-            tipo_factor: factor,
-            tasa_cuota:
-              factor === 'exento' ? null : Number(imp.querySelector('[data-imp-tasa]').value || 0),
-            base: Number(imp.querySelector('[data-imp-base]').value || 0)
-          }
-        })
         return {
           concepto_solicitud_id: row.dataset.solId ? Number(row.dataset.solId) : null,
           unidad_medida_id: row.dataset.unidadId ? Number(row.dataset.unidadId) : null,
@@ -654,7 +509,7 @@
           descripcion: row.querySelector('[data-con-descripcion]').value,
           cantidad: Number(row.querySelector('[data-con-cantidad]').value),
           precio_unitario: Number(row.querySelector('[data-con-precio]').value),
-          impuestos
+          impuestos: []
         }
       }
     )
@@ -666,13 +521,6 @@
       fecha_vigencia: document.getElementById('cotizacion-vigencia').value || null,
       dias_entrega: document.getElementById('cotizacion-dias').value
         ? Number(document.getElementById('cotizacion-dias').value)
-        : null,
-      condicion_pago_id: document.getElementById('cotizacion-condicion').value
-        ? Number(document.getElementById('cotizacion-condicion').value)
-        : null,
-      moneda: document.getElementById('cotizacion-moneda').value,
-      tipo_cambio_mxn: document.getElementById('cotizacion-tc').value
-        ? Number(document.getElementById('cotizacion-tc').value)
         : null,
       conceptos
     }
@@ -849,34 +697,10 @@
       toast(`No se cargaron los precios de referencia: ${error.message}`, false)
     )
   })
-  document.getElementById('cotizacion-moneda').addEventListener('change', () => {
-    syncTipoCambio()
-    validateAppliedReferenceCurrency()
-  })
-
   document.getElementById('cotizacion-conceptos').addEventListener('click', (event) => {
     if (event.target.matches('[data-con-quitar]')) {
       event.target.closest('.cotizacion-concepto')?.remove()
       recalcTotales()
-    }
-    if (event.target.matches('[data-imp-quitar]')) {
-      event.target.closest('.impuesto-fila')?.remove()
-      recalcTotales()
-    }
-  })
-
-  document.getElementById('cotizacion-conceptos').addEventListener('change', (event) => {
-    const factorSelect = event.target.closest('[data-imp-factor]')
-    if (!factorSelect) return
-    const fila = factorSelect.closest('.impuesto-fila')
-    const tasaInput = fila?.querySelector('[data-imp-tasa]')
-    if (!tasaInput) return
-    const esExento = factorSelect.value === 'exento'
-    tasaInput.required = !esExento
-    const tasaLabel = tasaInput.closest('label')
-    if (tasaLabel) {
-      tasaLabel.classList.toggle('req', !esExento)
-      tasaLabel.classList.toggle('opt', esExento)
     }
   })
 

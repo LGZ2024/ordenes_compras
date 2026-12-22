@@ -117,6 +117,12 @@ const resolverAlmacenProducto = async (data, userId, transaction) => {
   return { almacen, producto }
 }
 
+const assertProductoInventariable = (producto) => {
+  if (!producto.activo || !producto.controla_inventario) {
+    throw new ValidationError('El producto debe ser inventariable y estar activo')
+  }
+}
+
 const validarCentroCosto = async (centroCostoId, empresaId, transaction) => {
   const centro = await CentroCosto.findOne({
     where: { id: centroCostoId, empresa_id: empresaId, activo: true },
@@ -247,5 +253,122 @@ export async function registrarSalida(data, userId) {
       include: movimientoInclude([almacen.empresa_id]),
       transaction
     })
+  })
+}
+
+// Movimientos directos (sin solicitud): entrada manual, merma y traspaso inmediato
+export async function registrarEntrada(data, userId) {
+  return sequelize.transaction(async (transaction) => {
+    const { almacen, producto } = await resolverAlmacenProducto(data, userId, transaction)
+    assertProductoInventariable(producto)
+    const cantidad = Math.round(Number(data.cantidad) * 100) / 100
+    const existencia = await InventarioExistencia.findOne({
+      where: { almacen_id: almacen.id, producto_id: producto.id },
+      lock: transaction.LOCK.UPDATE,
+      transaction
+    })
+    const costoMovimiento =
+      data.costo_unitario_mxn ??
+      (existencia?.costo_promedio_mxn != null ? Number(existencia.costo_promedio_mxn) : null)
+    const movimiento = await MovimientoInventario.create(
+      {
+        almacen_id: almacen.id,
+        producto_id: producto.id,
+        tipo: 'entrada',
+        cantidad,
+        costo_unitario_mxn: costoMovimiento,
+        concepto_recepcion_id: null,
+        centro_costo_id: null,
+        comentario: data.comentario ?? null,
+        usuario_id: userId
+      },
+      { transaction }
+    )
+    await sumarExistencia(
+      almacen.id,
+      producto.id,
+      cantidad,
+      transaction,
+      costoMovimiento != null ? Number(costoMovimiento) : null
+    )
+    return MovimientoInventario.findByPk(movimiento.id, {
+      include: movimientoInclude([almacen.empresa_id]),
+      transaction
+    })
+  })
+}
+
+export async function registrarMerma(data, userId) {
+  return sequelize.transaction(async (transaction) => {
+    const { almacen, producto } = await resolverAlmacenProducto(data, userId, transaction)
+    assertProductoInventariable(producto)
+    const cantidad = Math.round(Number(data.cantidad) * 100) / 100
+    const movimiento = await descontarExistenciaEnTx(transaction, {
+      almacen,
+      producto,
+      cantidad,
+      tipo: 'merma',
+      usuarioId: userId,
+      comentario: data.comentario ?? null,
+      centroCostoId: null
+    })
+    return MovimientoInventario.findByPk(movimiento.id, {
+      include: movimientoInclude([almacen.empresa_id]),
+      transaction
+    })
+  })
+}
+
+export async function registrarTraspasoDirecto(data, userId) {
+  return sequelize.transaction(async (transaction) => {
+    const { almacen: almacenOrigen, producto } = await resolverAlmacenProducto(
+      { almacen_id: data.almacen_origen_id, producto_id: data.producto_id },
+      userId,
+      transaction
+    )
+    assertProductoInventariable(producto)
+    const almacenDestino = await Almacen.findByPk(data.almacen_destino_id, { transaction })
+    if (!almacenDestino?.activo) {
+      throw new ValidationError('El almacén destino no existe o está inactivo')
+    }
+    if (almacenDestino.id === almacenOrigen.id) {
+      throw new ValidationError('El almacén destino debe ser distinto del origen')
+    }
+    const cantidad = Math.round(Number(data.cantidad) * 100) / 100
+    const salida = await descontarExistenciaEnTx(transaction, {
+      almacen: almacenOrigen,
+      producto,
+      cantidad,
+      tipo: 'salida',
+      usuarioId: userId,
+      comentario: data.comentario ?? null,
+      centroCostoId: null
+    })
+    const entrada = await MovimientoInventario.create(
+      {
+        almacen_id: almacenDestino.id,
+        producto_id: producto.id,
+        tipo: 'entrada',
+        cantidad,
+        costo_unitario_mxn: salida.costo_unitario_mxn,
+        concepto_recepcion_id: null,
+        centro_costo_id: null,
+        comentario: data.comentario ?? null,
+        usuario_id: userId
+      },
+      { transaction }
+    )
+    await sumarExistencia(
+      almacenDestino.id,
+      producto.id,
+      cantidad,
+      transaction,
+      salida.costo_unitario_mxn != null ? Number(salida.costo_unitario_mxn) : null
+    )
+    return {
+      salida: salida.toJSON(),
+      entrada: entrada.toJSON(),
+      almacen_destino_id: almacenDestino.id
+    }
   })
 }
