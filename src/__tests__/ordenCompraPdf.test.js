@@ -84,4 +84,19 @@ describe('ordenCompraPdf', () => {
     expect(paginas).toBeGreaterThan(0)
     expect(paginas).toBeLessThanOrEqual(4)
   })
+
+  it('trunca descripciones más altas que una página sin explotar', async () => {
+    const conceptos = [
+      {
+        descripcion: 'Concepto ' + 'x'.repeat(6000),
+        cantidad: 1,
+        precioUnitario: 10,
+        total: 10
+      }
+    ]
+    const buf = await generarOrdenPdf({ ...orden, conceptos })
+    expect(buf.subarray(0, 4).toString()).toBe('%PDF')
+    const paginas = (buf.toString('latin1').match(/\/Type \/Page[^s]/g) || []).length
+    expect(paginas).toBeLessThanOrEqual(3)
+  })
 })

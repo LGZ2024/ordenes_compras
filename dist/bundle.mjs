@@ -1758,7 +1758,14 @@ const generarOrdenPdf = orden => new Promise((resolve, reject) => {
   let y = encabezadoTabla(doc.y);
   doc.font('Helvetica').fontSize(10);
   for (const concepto of orden.conceptos) {
-    const descripcionFila = concepto.unidad ? `${concepto.descripcion} (${concepto.unidad})` : concepto.descripcion;
+    let descripcionFila = concepto.unidad ? `${concepto.descripcion} (${concepto.unidad})` : concepto.descripcion;
+    // Descripción más alta que una página: se recorta con elipsis para que la fila quepa
+    const altoUtil = margenInferior() - doc.page.margins.top - 24;
+    while (doc.heightOfString(descripcionFila, {
+      width: 200
+    }) > altoUtil && descripcionFila.length > 12) {
+      descripcionFila = `${descripcionFila.slice(0, -12).trimEnd()}…`;
+    }
     const celdas = [[descripcionFila, 40, 200], [String(concepto.cantidad), 245, 50], [money(concepto.precioUnitario, moneda, decimalesMoneda), 300, 75], [money(concepto.impuestos ?? 0, moneda, decimalesMoneda), 380, 80], [money(concepto.total, moneda, decimalesMoneda), 465, 85]];
     // Alto de fila = alto máximo de todas las celdas (no solo la descripción)
     const altoFila = Math.max(...celdas.map(([txt,, w]) => doc.heightOfString(txt, {
@@ -4324,6 +4331,10 @@ const modelConfig = {
     allowNull: true
   },
   correo_enviado_at: {
+    type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.DATE,
+    allowNull: true
+  },
+  correo_reclamo_at: {
     type: sequelize__WEBPACK_IMPORTED_MODULE_0__.DataTypes.DATE,
     allowNull: true
   },
@@ -11409,8 +11420,16 @@ const servicio = (0,_adjuntos_service_js__WEBPACK_IMPORTED_MODULE_10__/* .crearS
       receptorRfc,
       receptorRegimen,
       formaPago,
-      metodoPago
+      metodoPago,
+      invalido,
+      duplicado
     } = (0,_shared_utils_documentosArchivo_js__WEBPACK_IMPORTED_MODULE_8__/* .extraerDatosCfdiXml */ .Il)(buffer);
+    if (invalido) {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_9__/* .ValidationError */ .yI('El XML no está bien formado');
+    }
+    if (duplicado) {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_9__/* .ValidationError */ .yI('El XML contiene nodos duplicados de comprobante, emisor, receptor o timbre');
+    }
     if (!uuidXml) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_9__/* .ValidationError */ .yI('El XML no contiene un UUID CFDI válido');
     }
@@ -14729,9 +14748,10 @@ async function enviarOrdenProveedor(ordenId, userId) {
   const data = await construirDatosOrden(orden);
   const pdf = await (0,_emails_ordenCompraPdf_js__WEBPACK_IMPORTED_MODULE_31__/* .generarOrdenPdf */ .f)(data);
 
-  // Reclamo idempotente con marca persistida: correo_enviado_at se fija como
-  // reclamo antes del SMTP. El estado 'enviada' por sí solo ya no implica
-  // correo enviado (también lo marca el envío interno /enviar).
+  // Reclamo idempotente con dos marcas persistidas: correo_reclamo_at es el
+  // claim previo al SMTP (expira a los 300s si el proceso muere a media ventana)
+  // y correo_enviado_at solo se confirma tras el envío exitoso. El estado
+  // 'enviada' por sí solo ya no implica correo enviado (también lo marca /enviar).
   const reclamo = await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
     const ordenBloqueada = await _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_2__/* .OrdenCompra */ .r.findByPk(orden.id, {
       transaction,
@@ -14741,21 +14761,23 @@ async function enviarOrdenProveedor(ordenId, userId) {
       id: orden.id
     });
     if (ordenBloqueada.correo_enviado_at) {
-      const edadMs = Date.now() - new Date(ordenBloqueada.correo_enviado_at).getTime();
-      if (edadMs < 300000) {
-        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ConflictError */ .fK('El correo se está enviando, espera un momento e inténtalo de nuevo');
-      }
       return {
         reclamo: 'yaEnviada',
         anterior: ordenBloqueada.estado
       };
+    }
+    if (ordenBloqueada.correo_reclamo_at) {
+      const edadReclamoMs = Date.now() - new Date(ordenBloqueada.correo_reclamo_at).getTime();
+      if (edadReclamoMs < 300000) {
+        throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ConflictError */ .fK('El correo se está enviando, espera un momento e inténtalo de nuevo');
+      }
     }
     if (!['generada', 'enviada'].includes(ordenBloqueada.estado)) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ConflictError */ .fK('Solo se puede enviar la orden en estado generada o enviada');
     }
     const anterior = ordenBloqueada.estado;
     ordenBloqueada.estado = 'enviada';
-    ordenBloqueada.correo_enviado_at = new Date();
+    ordenBloqueada.correo_reclamo_at = new Date();
     ordenBloqueada.updated_at = new Date();
     await ordenBloqueada.save({
       transaction
@@ -14808,7 +14830,7 @@ async function enviarOrdenProveedor(ordenId, userId) {
       });
       if (ordenBloqueada && reclamo.anterior === 'generada' && ordenBloqueada.estado === 'enviada') {
         ordenBloqueada.estado = 'generada';
-        ordenBloqueada.correo_enviado_at = null;
+        ordenBloqueada.correo_reclamo_at = null;
         ordenBloqueada.updated_at = new Date();
         await ordenBloqueada.save({
           transaction
@@ -14817,7 +14839,7 @@ async function enviarOrdenProveedor(ordenId, userId) {
         await writeHistorialOrden('orden_compra', orden.id, 'enviada', 'generada', userId, 'Correo al proveedor fallido: la orden regresa a generada para reintentar', transaction);
       } else if (ordenBloqueada && reclamo.anterior === 'enviada') {
         // Ya venía marcada enviada por el envío interno: solo liberar el reclamo
-        ordenBloqueada.correo_enviado_at = null;
+        ordenBloqueada.correo_reclamo_at = null;
         ordenBloqueada.updated_at = new Date();
         await ordenBloqueada.save({
           transaction
@@ -14843,13 +14865,13 @@ async function enviarOrdenProveedor(ordenId, userId) {
       });
       // Best-effort: liberar el reclamo para que el reintento pueda reenviar
       await _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_2__/* .OrdenCompra */ .r.update({
-        correo_enviado_at: null
+        correo_reclamo_at: null
       }, {
         where: {
           id: orden.id
         }
-      }).then(() => {
-        compensacionFallida = null;
+      }).then(([affected]) => {
+        if (affected > 0) compensacionFallida = null;
       }).catch(() => {});
     });
     throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .InternalServerError */ .PO(`No se pudo enviar el correo al proveedor: ${error.message}` + (compensacionFallida ? '. Además falló la reversión automática: la orden quedó marcada como enviada y podría no haberse enviado; revísala manualmente antes de reenviar.' : ''));
@@ -14858,9 +14880,15 @@ async function enviarOrdenProveedor(ordenId, userId) {
     const ordenBloqueada = await _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_2__/* .OrdenCompra */ .r.findByPk(orden.id, {
       transaction,
       lock: transaction.LOCK.UPDATE,
-      attributes: ['id', 'correo_enviado_at']
+      attributes: ['id', 'correo_reclamo_at']
     });
-    if (ordenBloqueada?.correo_enviado_at) {
+    if (ordenBloqueada?.correo_reclamo_at) {
+      ordenBloqueada.correo_enviado_at = new Date();
+      ordenBloqueada.correo_reclamo_at = null;
+      ordenBloqueada.updated_at = new Date();
+      await ordenBloqueada.save({
+        transaction
+      });
       await writeHistorialOrden('orden_compra', orden.id, 'enviada', 'enviada', userId, 'Correo enviado al proveedor', transaction);
     }
   }).catch(histError => {
@@ -24329,6 +24357,11 @@ async function detectarDocumento(buffer) {
       let fin = -1;
       let comilla = null;
       for (let i = 9; i < resto.length; i += 1) {
+        const ch = resto[i];
+        if (comilla) {
+          if (ch === comilla) comilla = null;
+          continue;
+        }
         if (resto.startsWith('<!--', i)) {
           const finComentario = resto.indexOf('-->', i + 4);
           if (finComentario === -1) {
@@ -24336,11 +24369,6 @@ async function detectarDocumento(buffer) {
             break;
           }
           i = finComentario + 2;
-          continue;
-        }
-        const ch = resto[i];
-        if (comilla) {
-          if (ch === comilla) comilla = null;
           continue;
         }
         if (ch === '"' || ch === "'") comilla = ch;else if (ch === '[') profundidad += 1;else if (ch === ']') profundidad -= 1;else if (ch === '>' && profundidad === 0) {
@@ -24354,7 +24382,7 @@ async function detectarDocumento(buffer) {
     }
     break;
   }
-  if (resto.startsWith('<')) {
+  if (/^<[A-Za-z_]/.test(resto)) {
     const mime = ft?.mime === 'application/xml' || ft?.mime === 'text/xml' ? ft.mime : 'application/xml';
     return {
       tipo: 'xml',
@@ -24414,16 +24442,113 @@ const buscarNodoLocal = (nodo, nombreLocal) => {
   return null;
 };
 const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+const buscarTodosLocal = (nodo, nombreLocal, acumulados = []) => {
+  if (!nodo || typeof nodo !== 'object') return acumulados;
+  for (const [clave, valor] of Object.entries(nodo)) {
+    if (clave.split(':').pop() === nombreLocal) {
+      if (Array.isArray(valor)) acumulados.push(...valor);else acumulados.push(valor);
+    }
+  }
+  for (const valor of Object.values(nodo)) {
+    if (Array.isArray(valor)) {
+      for (const item of valor) buscarTodosLocal(item, nombreLocal, acumulados);
+    } else if (valor && typeof valor === 'object') {
+      buscarTodosLocal(valor, nombreLocal, acumulados);
+    }
+  }
+  return acumulados;
+};
+
+// Balanceo ligero de tags (fast-xml-parser es leniente y no valida buena
+// formación): recorre el texto respetando comillas, comentarios, CDATA, PI
+// y DOCTYPE, y verifica apertura/cierre de cada elemento.
+const xmlBienFormado = texto => {
+  const pila = [];
+  const esNombreTag = s => /^[A-Za-z_][\w.:-]*$/.test(s);
+  let i = 0;
+  while (i < texto.length) {
+    const ini = texto.indexOf('<', i);
+    if (ini === -1) break;
+    if (texto.startsWith('<!--', ini)) {
+      const fin = texto.indexOf('-->', ini + 4);
+      if (fin === -1) return false;
+      i = fin + 3;
+      continue;
+    }
+    if (texto.startsWith('<![CDATA[', ini)) {
+      const fin = texto.indexOf(']]>', ini + 9);
+      if (fin === -1) return false;
+      i = fin + 3;
+      continue;
+    }
+    if (texto.startsWith('<?', ini)) {
+      const fin = texto.indexOf('?>', ini + 2);
+      if (fin === -1) return false;
+      i = fin + 2;
+      continue;
+    }
+    if (/^<!doctype/i.test(texto.slice(ini, ini + 9))) {
+      let profundidad = 0;
+      let comilla = null;
+      let fin = -1;
+      for (let j = ini + 9; j < texto.length; j += 1) {
+        if (texto.startsWith('<!--', j)) {
+          const fc = texto.indexOf('-->', j + 4);
+          if (fc === -1) return false;
+          j = fc + 2;
+          continue;
+        }
+        const ch = texto[j];
+        if (comilla) {
+          if (ch === comilla) comilla = null;
+          continue;
+        }
+        if (ch === '"' || ch === "'") comilla = ch;else if (ch === '[') profundidad += 1;else if (ch === ']') profundidad -= 1;else if (ch === '>' && profundidad === 0) {
+          fin = j;
+          break;
+        }
+      }
+      if (fin === -1) return false;
+      i = fin + 1;
+      continue;
+    }
+    let j = ini + 1;
+    let comilla = null;
+    while (j < texto.length) {
+      const ch = texto[j];
+      if (comilla) {
+        if (ch === comilla) comilla = null;
+      } else if (ch === '"' || ch === "'") comilla = ch;else if (ch === '>') break;
+      j += 1;
+    }
+    if (j >= texto.length) return false;
+    const crudo = texto.slice(ini + 1, j).trim();
+    if (crudo.startsWith('/')) {
+      const nombre = crudo.slice(1).trim().split(/\s/)[0];
+      if (!esNombreTag(nombre) || pila.pop() !== nombre) return false;
+    } else if (!crudo.endsWith('/')) {
+      const nombre = crudo.split(/\s/)[0];
+      if (!esNombreTag(nombre)) return false;
+      pila.push(nombre);
+    }
+    i = j + 1;
+  }
+  return pila.length === 0;
+};
 
 // Serie/Folio del nodo Comprobante + UUID del TimbreFiscalDigital (con
 // fallback al UUID como atributo del nodo raíz, como en XMLs de prueba).
 function extraerDatosCfdiXml(buffer) {
   try {
-    const doc = parserCfdi.parse(decodificarXml(buffer));
-    const comp = buscarNodoLocal(doc, 'Comprobante');
-    const timbre = buscarNodoLocal(doc, 'TimbreFiscalDigital');
-    const emisor = buscarNodoLocal(doc, 'Emisor');
-    const receptor = buscarNodoLocal(doc, 'Receptor');
+    const textoXml = decodificarXml(buffer);
+    const bienFormado = xmlBienFormado(textoXml);
+    const doc = parserCfdi.parse(textoXml);
+    const comps = buscarTodosLocal(doc, 'Comprobante');
+    const comp = comps[0] || null;
+    const timbre = comp ? buscarNodoLocal(comp, 'TimbreFiscalDigital') : null;
+    const emisor = comp ? buscarNodoLocal(comp, 'Emisor') : null;
+    const receptor = comp ? buscarNodoLocal(comp, 'Receptor') : null;
+    const duplicado = comps.length > 1 || comp !== null && ['Emisor', 'Receptor', 'TimbreFiscalDigital'].some(n => buscarTodosLocal(comp, n).length > 1);
     const candidatos = [timbre?.['@_UUID'], comp?.['@_UUID']];
     const uuidCrudo = candidatos.find(v => typeof v === 'string' && UUID_RE.test(v.trim()));
     const num = v => {
@@ -24444,7 +24569,9 @@ function extraerDatosCfdiXml(buffer) {
       receptorRfc: texto(receptor?.['@_Rfc'])?.toUpperCase() || null,
       receptorRegimen: texto(receptor?.['@_RegimenFiscalReceptor']) || texto(receptor?.['@_RegimenFiscal']),
       formaPago: texto(comp?.['@_FormaPago'])?.padStart(2, '0') || null,
-      metodoPago: texto(comp?.['@_MetodoPago'])?.toUpperCase() || null
+      metodoPago: texto(comp?.['@_MetodoPago'])?.toUpperCase() || null,
+      invalido: !bienFormado || !comp,
+      duplicado: Boolean(duplicado)
     };
   } catch {
     return {
@@ -24459,7 +24586,9 @@ function extraerDatosCfdiXml(buffer) {
       receptorRfc: null,
       receptorRegimen: null,
       formaPago: null,
-      metodoPago: null
+      metodoPago: null,
+      invalido: true,
+      duplicado: false
     };
   }
 }

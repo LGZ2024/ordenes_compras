@@ -1595,9 +1595,10 @@ export async function enviarOrdenProveedor(ordenId, userId) {
   const data = await construirDatosOrden(orden)
   const pdf = await generarOrdenPdf(data)
 
-  // Reclamo idempotente con marca persistida: correo_enviado_at se fija como
-  // reclamo antes del SMTP. El estado 'enviada' por sí solo ya no implica
-  // correo enviado (también lo marca el envío interno /enviar).
+  // Reclamo idempotente con dos marcas persistidas: correo_reclamo_at es el
+  // claim previo al SMTP (expira a los 300s si el proceso muere a media ventana)
+  // y correo_enviado_at solo se confirma tras el envío exitoso. El estado
+  // 'enviada' por sí solo ya no implica correo enviado (también lo marca /enviar).
   const reclamo = await sequelize.transaction(async (transaction) => {
     const ordenBloqueada = await OrdenCompra.findByPk(orden.id, {
       transaction,
@@ -1605,20 +1606,22 @@ export async function enviarOrdenProveedor(ordenId, userId) {
     })
     if (!ordenBloqueada) throw new NotFoundError('Orden no encontrada', { id: orden.id })
     if (ordenBloqueada.correo_enviado_at) {
-      const edadMs = Date.now() - new Date(ordenBloqueada.correo_enviado_at).getTime()
-      if (edadMs < 300000) {
+      return { reclamo: 'yaEnviada', anterior: ordenBloqueada.estado }
+    }
+    if (ordenBloqueada.correo_reclamo_at) {
+      const edadReclamoMs = Date.now() - new Date(ordenBloqueada.correo_reclamo_at).getTime()
+      if (edadReclamoMs < 300000) {
         throw new ConflictError(
           'El correo se está enviando, espera un momento e inténtalo de nuevo'
         )
       }
-      return { reclamo: 'yaEnviada', anterior: ordenBloqueada.estado }
     }
     if (!['generada', 'enviada'].includes(ordenBloqueada.estado)) {
       throw new ConflictError('Solo se puede enviar la orden en estado generada o enviada')
     }
     const anterior = ordenBloqueada.estado
     ordenBloqueada.estado = 'enviada'
-    ordenBloqueada.correo_enviado_at = new Date()
+    ordenBloqueada.correo_reclamo_at = new Date()
     ordenBloqueada.updated_at = new Date()
     await ordenBloqueada.save({ transaction })
     await writeHistorialOrden(
@@ -1680,7 +1683,7 @@ export async function enviarOrdenProveedor(ordenId, userId) {
           ordenBloqueada.estado === 'enviada'
         ) {
           ordenBloqueada.estado = 'generada'
-          ordenBloqueada.correo_enviado_at = null
+          ordenBloqueada.correo_reclamo_at = null
           ordenBloqueada.updated_at = new Date()
           await ordenBloqueada.save({ transaction })
           revirtioOrden = true
@@ -1695,7 +1698,7 @@ export async function enviarOrdenProveedor(ordenId, userId) {
           )
         } else if (ordenBloqueada && reclamo.anterior === 'enviada') {
           // Ya venía marcada enviada por el envío interno: solo liberar el reclamo
-          ordenBloqueada.correo_enviado_at = null
+          ordenBloqueada.correo_reclamo_at = null
           ordenBloqueada.updated_at = new Date()
           await ordenBloqueada.save({ transaction })
         }
@@ -1725,9 +1728,9 @@ export async function enviarOrdenProveedor(ordenId, userId) {
           error: compError.message
         })
         // Best-effort: liberar el reclamo para que el reintento pueda reenviar
-        await OrdenCompra.update({ correo_enviado_at: null }, { where: { id: orden.id } })
-          .then(() => {
-            compensacionFallida = null
+        await OrdenCompra.update({ correo_reclamo_at: null }, { where: { id: orden.id } })
+          .then(([affected]) => {
+            if (affected > 0) compensacionFallida = null
           })
           .catch(() => {})
       })
@@ -1743,9 +1746,13 @@ export async function enviarOrdenProveedor(ordenId, userId) {
       const ordenBloqueada = await OrdenCompra.findByPk(orden.id, {
         transaction,
         lock: transaction.LOCK.UPDATE,
-        attributes: ['id', 'correo_enviado_at']
+        attributes: ['id', 'correo_reclamo_at']
       })
-      if (ordenBloqueada?.correo_enviado_at) {
+      if (ordenBloqueada?.correo_reclamo_at) {
+        ordenBloqueada.correo_enviado_at = new Date()
+        ordenBloqueada.correo_reclamo_at = null
+        ordenBloqueada.updated_at = new Date()
+        await ordenBloqueada.save({ transaction })
         await writeHistorialOrden(
           'orden_compra',
           orden.id,

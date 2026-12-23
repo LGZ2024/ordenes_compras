@@ -110,17 +110,18 @@ describeDb('enviarOrdenProveedor', () => {
       expect(ok2).toEqual({ success: true, messageId: 'mock-message-id' })
       expect(enviarCorreoMock).toHaveBeenCalledTimes(2)
 
-      // segundo envío inmediato (reclamo vigente <30s) -> 409 en curso, sin reenviar
-      await expect(enviarOrdenProveedor(orden, user.id)).rejects.toThrow(/enviando/)
-      expect(enviarCorreoMock).toHaveBeenCalledTimes(2)
-      // con el reclamo ya confirmado (antiguo), reintentar es idempotente
-      await OrdenCompra.update(
-        { correo_enviado_at: new Date(Date.now() - 360000) },
-        { where: { id: orden } }
-      )
+      // segundo envío tras éxito: ya confirmado -> alreadySent sin reenviar
       const ok3 = await enviarOrdenProveedor(orden, user.id)
       expect(ok3).toEqual({ success: true, alreadySent: true })
       expect(enviarCorreoMock).toHaveBeenCalledTimes(2)
+      // reclamo vencido sin confirmar (crash a media ventana): se retoma y reenvía
+      await OrdenCompra.update(
+        { correo_enviado_at: null, correo_reclamo_at: new Date(Date.now() - 360000) },
+        { where: { id: orden } }
+      )
+      const ok4 = await enviarOrdenProveedor(orden, user.id)
+      expect(ok4.success).toBe(true)
+      expect(enviarCorreoMock).toHaveBeenCalledTimes(3)
       const ordenTrasEnvio = await OrdenCompra.findByPk(orden)
       expect(ordenTrasEnvio.estado).toBe('enviada')
       const solTrasEnvio = await SolicitudCompra.findByPk(solicitud.id)

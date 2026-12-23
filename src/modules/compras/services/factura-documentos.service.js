@@ -41,8 +41,18 @@ const servicio = crearServicioAdjuntos({
       receptorRfc,
       receptorRegimen,
       formaPago,
-      metodoPago
+      metodoPago,
+      invalido,
+      duplicado
     } = extraerDatosCfdiXml(buffer)
+    if (invalido) {
+      throw new ValidationError('El XML no está bien formado')
+    }
+    if (duplicado) {
+      throw new ValidationError(
+        'El XML contiene nodos duplicados de comprobante, emisor, receptor o timbre'
+      )
+    }
     if (!uuidXml) {
       throw new ValidationError('El XML no contiene un UUID CFDI válido')
     }

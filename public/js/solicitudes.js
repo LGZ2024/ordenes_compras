@@ -1064,14 +1064,23 @@
 
   document.getElementById('solicitud-empresa').addEventListener('change', async (event) => {
     const previa = empresaPreviaId
-    const snapshotReparto = [...document.querySelectorAll('[data-con-reparto] .reparto-rows')].map(
-      (b) => b.innerHTML
+    const snapshotCentros = centrosDisponibles
+    const snapshotReparto = [...document.querySelectorAll('.concepto-card')].map((card) =>
+      getRepartoDeCard(card)
     )
     const snapshotRefs = [...document.querySelectorAll('#solicitud-conceptos .accion-fila')].map(
       (row) => {
         const input = row.querySelector('[data-con-ref-input]')
         const list = row.querySelector('datalist[data-con-ref-list]')
-        return input ? { value: input.value, html: list?.innerHTML || '' } : null
+        return input
+          ? {
+              value: input.value,
+              html: list?.innerHTML || '',
+              comboId: input.dataset.comboId || '',
+              comboItem: input._comboItem || null,
+              comboItems: input._comboItems || []
+            }
+          : null
       }
     )
     try {
@@ -1084,15 +1093,24 @@
       empresaPreviaId = event.target.value
     } catch (error) {
       event.target.value = previa
-      document.querySelectorAll('[data-con-reparto] .reparto-rows').forEach((box, i) => {
-        if (snapshotReparto[i] != null) box.innerHTML = snapshotReparto[i]
+      centrosDisponibles = snapshotCentros
+      document.querySelectorAll('.concepto-card').forEach((card, i) => {
+        const box = card.querySelector('[data-con-reparto] .reparto-rows')
+        if (!box) return
+        box.innerHTML = ''
+        for (const dist of snapshotReparto[i] || []) addRepartoRowTo(box, dist)
       })
       document.querySelectorAll('#solicitud-conceptos .accion-fila').forEach((row, i) => {
         const snap = snapshotRefs[i]
         if (!snap) return
         const input = row.querySelector('[data-con-ref-input]')
         const list = row.querySelector('datalist[data-con-ref-list]')
-        if (input) input.value = snap.value
+        if (input) {
+          input.value = snap.value
+          input.dataset.comboId = snap.comboId
+          input._comboItem = snap.comboItem
+          input._comboItems = snap.comboItems
+        }
         if (list) list.innerHTML = snap.html
       })
       toast(error.message, false)

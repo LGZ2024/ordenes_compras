@@ -55,6 +55,11 @@ export async function detectarDocumento(buffer) {
       let fin = -1
       let comilla = null
       for (let i = 9; i < resto.length; i += 1) {
+        const ch = resto[i]
+        if (comilla) {
+          if (ch === comilla) comilla = null
+          continue
+        }
         if (resto.startsWith('<!--', i)) {
           const finComentario = resto.indexOf('-->', i + 4)
           if (finComentario === -1) {
@@ -62,11 +67,6 @@ export async function detectarDocumento(buffer) {
             break
           }
           i = finComentario + 2
-          continue
-        }
-        const ch = resto[i]
-        if (comilla) {
-          if (ch === comilla) comilla = null
           continue
         }
         if (ch === '"' || ch === "'") comilla = ch
@@ -83,7 +83,7 @@ export async function detectarDocumento(buffer) {
     }
     break
   }
-  if (resto.startsWith('<')) {
+  if (/^<[A-Za-z_]/.test(resto)) {
     const mime =
       ft?.mime === 'application/xml' || ft?.mime === 'text/xml' ? ft.mime : 'application/xml'
     return { tipo: 'xml', mime }
@@ -145,15 +145,123 @@ const buscarNodoLocal = (nodo, nombreLocal) => {
 
 const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/
 
+const buscarTodosLocal = (nodo, nombreLocal, acumulados = []) => {
+  if (!nodo || typeof nodo !== 'object') return acumulados
+  for (const [clave, valor] of Object.entries(nodo)) {
+    if (clave.split(':').pop() === nombreLocal) {
+      if (Array.isArray(valor)) acumulados.push(...valor)
+      else acumulados.push(valor)
+    }
+  }
+  for (const valor of Object.values(nodo)) {
+    if (Array.isArray(valor)) {
+      for (const item of valor) buscarTodosLocal(item, nombreLocal, acumulados)
+    } else if (valor && typeof valor === 'object') {
+      buscarTodosLocal(valor, nombreLocal, acumulados)
+    }
+  }
+  return acumulados
+}
+
+// Balanceo ligero de tags (fast-xml-parser es leniente y no valida buena
+// formación): recorre el texto respetando comillas, comentarios, CDATA, PI
+// y DOCTYPE, y verifica apertura/cierre de cada elemento.
+const xmlBienFormado = (texto) => {
+  const pila = []
+  const esNombreTag = (s) => /^[A-Za-z_][\w.:-]*$/.test(s)
+  let i = 0
+  while (i < texto.length) {
+    const ini = texto.indexOf('<', i)
+    if (ini === -1) break
+    if (texto.startsWith('<!--', ini)) {
+      const fin = texto.indexOf('-->', ini + 4)
+      if (fin === -1) return false
+      i = fin + 3
+      continue
+    }
+    if (texto.startsWith('<![CDATA[', ini)) {
+      const fin = texto.indexOf(']]>', ini + 9)
+      if (fin === -1) return false
+      i = fin + 3
+      continue
+    }
+    if (texto.startsWith('<?', ini)) {
+      const fin = texto.indexOf('?>', ini + 2)
+      if (fin === -1) return false
+      i = fin + 2
+      continue
+    }
+    if (/^<!doctype/i.test(texto.slice(ini, ini + 9))) {
+      let profundidad = 0
+      let comilla = null
+      let fin = -1
+      for (let j = ini + 9; j < texto.length; j += 1) {
+        if (texto.startsWith('<!--', j)) {
+          const fc = texto.indexOf('-->', j + 4)
+          if (fc === -1) return false
+          j = fc + 2
+          continue
+        }
+        const ch = texto[j]
+        if (comilla) {
+          if (ch === comilla) comilla = null
+          continue
+        }
+        if (ch === '"' || ch === "'") comilla = ch
+        else if (ch === '[') profundidad += 1
+        else if (ch === ']') profundidad -= 1
+        else if (ch === '>' && profundidad === 0) {
+          fin = j
+          break
+        }
+      }
+      if (fin === -1) return false
+      i = fin + 1
+      continue
+    }
+    let j = ini + 1
+    let comilla = null
+    while (j < texto.length) {
+      const ch = texto[j]
+      if (comilla) {
+        if (ch === comilla) comilla = null
+      } else if (ch === '"' || ch === "'") comilla = ch
+      else if (ch === '>') break
+      j += 1
+    }
+    if (j >= texto.length) return false
+    const crudo = texto.slice(ini + 1, j).trim()
+    if (crudo.startsWith('/')) {
+      const nombre = crudo.slice(1).trim().split(/\s/)[0]
+      if (!esNombreTag(nombre) || pila.pop() !== nombre) return false
+    } else if (!crudo.endsWith('/')) {
+      const nombre = crudo.split(/\s/)[0]
+      if (!esNombreTag(nombre)) return false
+      pila.push(nombre)
+    }
+    i = j + 1
+  }
+  return pila.length === 0
+}
+
 // Serie/Folio del nodo Comprobante + UUID del TimbreFiscalDigital (con
 // fallback al UUID como atributo del nodo raíz, como en XMLs de prueba).
 export function extraerDatosCfdiXml(buffer) {
   try {
-    const doc = parserCfdi.parse(decodificarXml(buffer))
-    const comp = buscarNodoLocal(doc, 'Comprobante')
-    const timbre = buscarNodoLocal(doc, 'TimbreFiscalDigital')
-    const emisor = buscarNodoLocal(doc, 'Emisor')
-    const receptor = buscarNodoLocal(doc, 'Receptor')
+    const textoXml = decodificarXml(buffer)
+    const bienFormado = xmlBienFormado(textoXml)
+    const doc = parserCfdi.parse(textoXml)
+    const comps = buscarTodosLocal(doc, 'Comprobante')
+    const comp = comps[0] || null
+    const timbre = comp ? buscarNodoLocal(comp, 'TimbreFiscalDigital') : null
+    const emisor = comp ? buscarNodoLocal(comp, 'Emisor') : null
+    const receptor = comp ? buscarNodoLocal(comp, 'Receptor') : null
+    const duplicado =
+      comps.length > 1 ||
+      (comp !== null &&
+        ['Emisor', 'Receptor', 'TimbreFiscalDigital'].some(
+          (n) => buscarTodosLocal(comp, n).length > 1
+        ))
     const candidatos = [timbre?.['@_UUID'], comp?.['@_UUID']]
     const uuidCrudo = candidatos.find((v) => typeof v === 'string' && UUID_RE.test(v.trim()))
     const num = (v) => {
@@ -175,7 +283,9 @@ export function extraerDatosCfdiXml(buffer) {
       receptorRegimen:
         texto(receptor?.['@_RegimenFiscalReceptor']) || texto(receptor?.['@_RegimenFiscal']),
       formaPago: texto(comp?.['@_FormaPago'])?.padStart(2, '0') || null,
-      metodoPago: texto(comp?.['@_MetodoPago'])?.toUpperCase() || null
+      metodoPago: texto(comp?.['@_MetodoPago'])?.toUpperCase() || null,
+      invalido: !bienFormado || !comp,
+      duplicado: Boolean(duplicado)
     }
   } catch {
     return {
@@ -190,7 +300,9 @@ export function extraerDatosCfdiXml(buffer) {
       receptorRfc: null,
       receptorRegimen: null,
       formaPago: null,
-      metodoPago: null
+      metodoPago: null,
+      invalido: true,
+      duplicado: false
     }
   }
 }

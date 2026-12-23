@@ -101,9 +101,17 @@ export const generarOrdenPdf = (orden) =>
     let y = encabezadoTabla(doc.y)
     doc.font('Helvetica').fontSize(10)
     for (const concepto of orden.conceptos) {
-      const descripcionFila = concepto.unidad
+      let descripcionFila = concepto.unidad
         ? `${concepto.descripcion} (${concepto.unidad})`
         : concepto.descripcion
+      // Descripción más alta que una página: se recorta con elipsis para que la fila quepa
+      const altoUtil = margenInferior() - doc.page.margins.top - 24
+      while (
+        doc.heightOfString(descripcionFila, { width: 200 }) > altoUtil &&
+        descripcionFila.length > 12
+      ) {
+        descripcionFila = `${descripcionFila.slice(0, -12).trimEnd()}…`
+      }
       const celdas = [
         [descripcionFila, 40, 200],
         [String(concepto.cantidad), 245, 50],

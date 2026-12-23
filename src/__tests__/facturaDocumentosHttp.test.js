@@ -462,6 +462,14 @@ describeDb('factura documentos HTTP', () => {
         'text/xml'
       )
       expect(xmlCruceOk.status).toBe(201)
+      // XML mal formado (tag sin cerrar) -> 400 bien formado
+      const xmlSinCerrar = `<?xml version="1.0" encoding="UTF-8"?><cfdi:Comprobante Serie="${serieOk}" Folio="D2" Fecha="2026-12-10T10:00:00" SubTotal="80" Total="80" FormaPago="03" MetodoPago="PUE"><cfdi:Emisor Rfc="AAA010101AAA" RegimenFiscal="601"><cfdi:Receptor Rfc="BBB020202BBB" RegimenFiscalReceptor="626"/><cfdi:Complemento><cfdi:TimbreFiscalDigital UUID="${UUID_A}"/></cfdi:Complemento></cfdi:Comprobante>`
+      const xmlMalFormado = await subir(fAprobada.id, S, 'cfdi.xml', xmlSinCerrar, 'text/xml')
+      expect(xmlMalFormado.status).toBe(400)
+      // Emisor duplicado -> 400
+      const xmlDuplicadoStr = `<?xml version="1.0" encoding="UTF-8"?><cfdi:Comprobante Serie="${serieOk}" Folio="D2" Fecha="2026-12-10T10:00:00" SubTotal="80" Total="80" FormaPago="03" MetodoPago="PUE"><cfdi:Emisor Rfc="AAA010101AAA" RegimenFiscal="601"/><cfdi:Emisor Rfc="AAA010101AAA" RegimenFiscal="601"/><cfdi:Receptor Rfc="BBB020202BBB" RegimenFiscalReceptor="626"/><cfdi:Complemento><cfdi:TimbreFiscalDigital UUID="${UUID_A}"/></cfdi:Complemento></cfdi:Comprobante>`
+      const xmlDuplicadoRes = await subir(fAprobada.id, S, 'cfdi.xml', xmlDuplicadoStr, 'text/xml')
+      expect(xmlDuplicadoRes.status).toBe(400)
 
       // cancelada no acepta adjuntos
       expect((await subir(fCancelada.id, S, 'x.pdf', pdfBytes, 'application/pdf')).status).toBe(409)
