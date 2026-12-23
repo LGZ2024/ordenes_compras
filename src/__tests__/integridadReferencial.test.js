@@ -23,7 +23,8 @@ const TABLAS_HIJAS = new Set([
   'permiso_acciones',
   'usuario_empresas',
   'solicitudes_inventario_detalle',
-  'historial_estados'
+  'historial_estados',
+  'metodos_pago_claves_sat'
 ])
 
 const esHija = (tabla) => tabla.startsWith('conceptos_') || TABLAS_HIJAS.has(tabla)

@@ -14,6 +14,7 @@ import { Almacen } from '../models/almacenes.js'
 import { CentroCosto } from '../models/centros_costos.js'
 import { CondicionPago } from '../models/condiciones_pago.js'
 import { MetodoPago } from '../models/metodos_pago.js'
+import { MetodoPagoClaveSat } from '../models/metodos_pago_claves_sat.js'
 import { UnidadMedida } from '../models/unidades_medidas.js'
 import { ProveedorProducto } from '../models/proveedor_productos.js'
 import { ProveedorServicio } from '../models/proveedor_servicios.js'
@@ -358,6 +359,8 @@ export function setupAssociations() {
   // Pagos / cuentas por pagar
   Pago.belongsTo(MetodoPago, { foreignKey: 'metodo_pago_id', as: 'metodoPago' })
   MetodoPago.hasMany(Pago, { foreignKey: 'metodo_pago_id', as: 'pagos' })
+  MetodoPago.hasMany(MetodoPagoClaveSat, { foreignKey: 'metodo_pago_id', as: 'clavesSat' })
+  MetodoPagoClaveSat.belongsTo(MetodoPago, { foreignKey: 'metodo_pago_id', as: 'metodoPago' })
   Pago.belongsTo(Empresa, { foreignKey: 'empresa_id', as: 'empresa' })
   Pago.belongsTo(Proveedor, { foreignKey: 'proveedor_id', as: 'proveedor' })
   Pago.belongsTo(Usuario, { foreignKey: 'procesado_por', as: 'procesadoPor' })

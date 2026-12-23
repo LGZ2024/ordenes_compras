@@ -185,10 +185,6 @@
       document.getElementById('almacen-empresa').innerHTML =
         '<option value="">Selecciona una empresa</option>' +
         data.data.map((e) => `<option value="${e.id}">${escapeHtml(e.nombre)}</option>`).join('')
-      if (data.data.length) {
-        state.empresaId = data.data[0].id
-        empresaSelect.value = String(data.data[0].id)
-      }
       return load()
     })
     .catch((error) => toast(error.message, false))

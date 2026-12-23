@@ -4,6 +4,7 @@
     limit: 10,
     total: 0,
     estado: '',
+    empresaId: '',
     search: '',
     detalle: null,
     opciones: [],
@@ -260,6 +261,7 @@
     await decimalesListos
     const params = new URLSearchParams({ page: state.page, limit: state.limit })
     if (state.estado) params.set('estado', state.estado)
+    if (state.empresaId) params.set('empresa_id', state.empresaId)
     if (state.search) params.set('search', state.search)
     const data = await readJson(await window.apiFetch(`/api/ordenes?${params}`))
     state.total = data.total
@@ -282,6 +284,7 @@
       <tr>
         <td>${escapeHtml(row.folio)}</td>
         <td>${escapeHtml(row.solicitud ? row.solicitud.folio : '')}</td>
+        <td>${escapeHtml(row.solicitud?.empresa?.nombre || '')}</td>
         <td>${escapeHtml(row.proveedor ? row.proveedor.razon_social : '')}</td>
         <td>${escapeHtml(row.metodoPago?.nombre || '—')}</td>
         <td>${money(row.total, row.moneda, row.decimales_moneda)}</td>
@@ -953,6 +956,17 @@
     state.page = 1
     load().catch((error) => toast(error.message, false))
   })
+  const fillFiltroEmpresas = async () => {
+    const opciones = await readJson(await window.apiFetch('/api/empresas/opciones'))
+    document.getElementById('ordenes-empresa').innerHTML =
+      '<option value="">Todas las empresas</option>' +
+      opciones.data.map((e) => `<option value="${e.id}">${escapeHtml(e.nombre)}</option>`).join('')
+  }
+  document.getElementById('ordenes-empresa').addEventListener('change', (event) => {
+    state.empresaId = event.target.value
+    state.page = 1
+    load().catch((error) => toast(error.message, false))
+  })
   document.getElementById('ordenes-prev').addEventListener('click', () => {
     if (state.page > 1) state.page -= 1
     load().catch((error) => toast(error.message, false))
@@ -964,5 +978,5 @@
     }
   })
 
-  load().catch((error) => toast(error.message, false))
+  Promise.all([load(), fillFiltroEmpresas()]).catch((error) => toast(error.message, false))
 })()

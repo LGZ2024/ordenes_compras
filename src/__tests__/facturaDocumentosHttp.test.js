@@ -18,6 +18,13 @@ import { Empresa } from '../models/empresas.js'
 import { UsuarioEmpresa } from '../models/usuario_empresas.js'
 import { Proveedor } from '../models/proveedores.js'
 import { FacturaProveedor } from '../models/facturas_proveedor.js'
+import { RegimenFiscal } from '../models/regimenes_fiscales.js'
+import { MetodoPago } from '../models/metodos_pago.js'
+import { MetodoPagoClaveSat } from '../models/metodos_pago_claves_sat.js'
+import { CentroCosto } from '../models/centros_costos.js'
+import { SolicitudCompra } from '../models/solicitudes_compras.js'
+import { Cotizacion } from '../models/cotizaciones.js'
+import { OrdenCompra } from '../models/ordenes_compra.js'
 import { paths } from '../config/paths.js'
 
 const describeDb = process.env.RUN_DB_TESTS === '1' ? describe : describe.skip
@@ -66,7 +73,8 @@ describeDb('factura documentos HTTP', () => {
     const crearFactura = async ({
       estado = 'borrador',
       uuid_cfdi = null,
-      empresaId = empresa.id
+      empresaId = empresa.id,
+      ordenCompraId = null
     }) => {
       folioSeq += 1
       const factura = await FacturaProveedor.create({
@@ -83,6 +91,7 @@ describeDb('factura documentos HTTP', () => {
         impuestos: 0,
         retenciones: 0,
         total: 80,
+        orden_compra_id: ordenCompraId,
         estado
       })
       dirsSubidos.push(factura.id)
@@ -165,6 +174,8 @@ describeDb('factura documentos HTTP', () => {
     const pdfBytes = Buffer.from('%PDF-1.4 fake-pdf-bytes')
     const xmlDe = (uuid) =>
       `<?xml version="1.0" encoding="UTF-8"?><Comprobante UUID="${uuid}" Total="80"/>`
+    const xmlCfdiDe = (serie, folio, uuid, extra = {}) =>
+      `<?xml version="1.0" encoding="UTF-8"?><cfdi:Comprobante Serie="${serie}" Folio="${folio}" Fecha="${extra.fecha || '2026-12-10T10:00:00'}" SubTotal="${extra.subTotal ?? '80'}" Total="${extra.total ?? '80'}" FormaPago="${extra.formaPago || ''}" MetodoPago="${extra.metodoPago || ''}"><cfdi:Emisor Rfc="${extra.emisorRfc || ''}" RegimenFiscal="${extra.regEmisor || ''}"/><cfdi:Receptor Rfc="${extra.receptorRfc || ''}" RegimenFiscalReceptor="${extra.regReceptor || ''}"/><cfdi:Complemento><cfdi:TimbreFiscalDigital UUID="${uuid}"/></cfdi:Complemento></cfdi:Comprobante>`
 
     try {
       const S = await login(admin)
@@ -241,6 +252,190 @@ describeDb('factura documentos HTTP', () => {
         await fetch(`${base}/api/facturas/${fSinUuid.id}`, { headers: S })
       ).json()
       expect(detSinUuid.data.uuid_cfdi).toBe(UUID_C.toUpperCase())
+
+      // XML CFDI con namespace: serie/folio coinciden -> 201; difieren -> 400
+      const xmlSerieOk = await subir(
+        fAprobada.id,
+        S,
+        'cfdi.xml',
+        xmlCfdiDe(`PAGX${suffix % 100000}`, 'D2', UUID_A),
+        'text/xml'
+      )
+      expect(xmlSerieOk.status).toBe(201)
+      const xmlSerieMal = await subir(
+        fAprobada.id,
+        S,
+        'cfdi.xml',
+        xmlCfdiDe('OTRA', '999', UUID_A),
+        'text/xml'
+      )
+      expect(xmlSerieMal.status).toBe(400)
+      const xmlFolioMal = await subir(
+        fAprobada.id,
+        S,
+        'cfdi.xml',
+        xmlCfdiDe(`PAGX${suffix % 100000}`, '999', UUID_A),
+        'text/xml'
+      )
+      expect(xmlFolioMal.status).toBe(400)
+      // Total/SubTotal del XML vs factura -> mismatch 400
+      const xmlTotalMal = await subir(
+        fAprobada.id,
+        S,
+        'cfdi.xml',
+        xmlCfdiDe(`PAGX${suffix % 100000}`, 'D2', UUID_A, { total: '999' }),
+        'text/xml'
+      )
+      expect(xmlTotalMal.status).toBe(400)
+      const xmlSubtotalMal = await subir(
+        fAprobada.id,
+        S,
+        'cfdi.xml',
+        xmlCfdiDe(`PAGX${suffix % 100000}`, 'D2', UUID_A, { subTotal: '999' }),
+        'text/xml'
+      )
+      expect(xmlSubtotalMal.status).toBe(400)
+      // RFC emisor/receptor + regímenes snapshot de la factura
+      await proveedor.update({ rfc: 'AAA010101AAA' })
+      await empresa.update({ rfc: 'BBB020202BBB' })
+      const [reg601] = await RegimenFiscal.findOrCreate({
+        where: { codigo: '601' },
+        defaults: { nombre: 'General de Ley Personas Morales' }
+      })
+      const [reg626] = await RegimenFiscal.findOrCreate({
+        where: { codigo: '626' },
+        defaults: { nombre: 'Régimen Simplificado de Confianza' }
+      })
+      await fAprobada.update({
+        regimen_fiscal_emisor_id: reg601.id,
+        regimen_fiscal_receptor_id: reg626.id
+      })
+      const xmlRfcOk = await subir(
+        fAprobada.id,
+        S,
+        'cfdi.xml',
+        xmlCfdiDe(`PAGX${suffix % 100000}`, 'D2', UUID_A, {
+          emisorRfc: 'AAA010101AAA',
+          receptorRfc: 'BBB020202BBB',
+          regEmisor: '601',
+          regReceptor: '626'
+        }),
+        'text/xml'
+      )
+      expect(xmlRfcOk.status).toBe(201)
+      const xmlRfcMal = await subir(
+        fAprobada.id,
+        S,
+        'cfdi.xml',
+        xmlCfdiDe(`PAGX${suffix % 100000}`, 'D2', UUID_A, {
+          emisorRfc: 'XXX010101XXX',
+          receptorRfc: 'BBB020202BBB',
+          regEmisor: '601',
+          regReceptor: '626'
+        }),
+        'text/xml'
+      )
+      expect(xmlRfcMal.status).toBe(400)
+      const xmlRegMal = await subir(
+        fAprobada.id,
+        S,
+        'cfdi.xml',
+        xmlCfdiDe(`PAGX${suffix % 100000}`, 'D2', UUID_A, {
+          emisorRfc: 'AAA010101AAA',
+          receptorRfc: 'BBB020202BBB',
+          regEmisor: '603',
+          regReceptor: '626'
+        }),
+        'text/xml'
+      )
+      expect(xmlRegMal.status).toBe(400)
+      // Forma de pago SAT: 99 con PUE -> 400; 99 con PPD -> 201; clave inexistente -> 400
+      const serieOk = `PAGX${suffix % 100000}`
+      const xmlPue99 = await subir(
+        fAprobada.id,
+        S,
+        'cfdi.xml',
+        xmlCfdiDe(serieOk, 'D2', UUID_A, { formaPago: '99', metodoPago: 'PUE' }),
+        'text/xml'
+      )
+      expect(xmlPue99.status).toBe(400)
+      const xmlPpd99 = await subir(
+        fAprobada.id,
+        S,
+        'cfdi.xml',
+        xmlCfdiDe(serieOk, 'D2', UUID_A, { formaPago: '99', metodoPago: 'PPD' }),
+        'text/xml'
+      )
+      expect(xmlPpd99.status).toBe(201)
+      const xmlFormaMal = await subir(
+        fAprobada.id,
+        S,
+        'cfdi.xml',
+        xmlCfdiDe(serieOk, 'D2', UUID_A, { formaPago: '07', metodoPago: 'PUE' }),
+        'text/xml'
+      )
+      expect(xmlFormaMal.status).toBe(400)
+      // Cruce con método de la orden (Transferencia -> clave 03)
+      const centroCruce = await CentroCosto.create({
+        empresa_id: empresa.id,
+        clave: `XCR${suffix % 10000}`,
+        nombre: `Cruce Centro ${suffix}`
+      })
+      const solCruce = await SolicitudCompra.create({
+        folio: `SOL-XCR-${suffix}`,
+        fecha_solicitud: '2026-12-10',
+        solicitante_id: admin.id,
+        empresa_id: empresa.id,
+        centro_costo_id: centroCruce.id,
+        tipo: 'material',
+        descripcion: `Adj Emp sol cruce ${suffix}`
+      })
+      const cotCruce = await Cotizacion.create({
+        solicitud_id: solCruce.id,
+        proveedor_id: proveedor.id,
+        tipo_cambio_mxn: 1
+      })
+      const metodoTransferencia = await MetodoPago.findOne({ where: { nombre: 'Transferencia' } })
+      await MetodoPagoClaveSat.findOrCreate({
+        where: { metodo_pago_id: metodoTransferencia.id, clave_sat: '03' }
+      })
+      const ordenCruce = await OrdenCompra.create({
+        folio: `OC-XCR-${suffix}`,
+        solicitud_id: solCruce.id,
+        proveedor_id: proveedor.id,
+        cotizacion_id: cotCruce.id,
+        metodo_pago_id: metodoTransferencia.id,
+        fecha_orden: '2026-12-12',
+        tipo_cambio_mxn: 1,
+        elaborado_por: admin.id
+      })
+      const fConOrden = await crearFactura({
+        estado: 'aprobada',
+        uuid_cfdi: UUID_B,
+        ordenCompraId: ordenCruce.id
+      })
+      const xmlCruceMal = await subir(
+        fConOrden.id,
+        S,
+        'cfdi.xml',
+        xmlCfdiDe(`PAGX${suffix % 100000}`, fConOrden.folio, UUID_B, {
+          formaPago: '01',
+          metodoPago: 'PUE'
+        }),
+        'text/xml'
+      )
+      expect(xmlCruceMal.status).toBe(400)
+      const xmlCruceOk = await subir(
+        fConOrden.id,
+        S,
+        'cfdi.xml',
+        xmlCfdiDe(`PAGX${suffix % 100000}`, fConOrden.folio, UUID_B, {
+          formaPago: '03',
+          metodoPago: 'PUE'
+        }),
+        'text/xml'
+      )
+      expect(xmlCruceOk.status).toBe(201)
 
       // cancelada no acepta adjuntos
       expect((await subir(fCancelada.id, S, 'x.pdf', pdfBytes, 'application/pdf')).status).toBe(409)

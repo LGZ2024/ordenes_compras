@@ -37,6 +37,7 @@
               <th>Fecha</th>
               <th>Monto</th>
               <th>Método</th>
+              <th>Factura(s)</th>
               <th>Estado</th>
               <th>Acciones</th>
             </tr>
@@ -55,6 +56,9 @@
       <dialog id="pago-dialog" class="dlg"><form id="pago-form" method="dialog"><div class="dlg-header"><h3>Nuevo pago</h3><button type="button" class="dlg-close" aria-label="Cerrar">&times;</button></div><div class="dlg-body">
           
           <p class="leyenda-campos">* Campo obligatorio</p>
+          <label class="req">Empresa
+            <select id="pago-empresa" required></select>
+          </label>
           <label class="req">Proveedor
             <select id="pago-proveedor" required></select>
           </label>
@@ -149,6 +153,9 @@
           <h4>Comprobantes del pago</h4>
           <p class="adjuntos-ayuda">Estado de cuenta o imagen/PDF de la transferencia que respalda este pago.</p>
           <div id="pago-documentos"></div>
+          <div style="margin-top:8px">
+            <button type="button" class="adjunto-btn adjunto-btn-primary" id="pago-enviar-comprobante" style="display:none">Enviar comprobante al proveedor</button>
+          </div>
           <div id="pago-subir-wrap" class="adjunto-dropzone">
             <i class="fa fa-cloud-upload" aria-hidden="true"></i>
             <span class="adjunto-drop-text">PDF, XML o imagen (máx. 10 MB)</span>

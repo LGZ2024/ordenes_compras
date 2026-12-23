@@ -11,6 +11,7 @@
       <h1>Facturas de proveedor</h1>
 
       <div class="view-toolbar">
+        <select id="facturas-empresa" aria-label="Empresa"></select>
         <input type="search" id="facturas-search" placeholder="Buscar folio..." autocomplete="off">
         <select id="facturas-size" class="pag-size" aria-label="Registros por página">
           <option value="10" selected>10</option>
@@ -37,6 +38,7 @@
             <tr>
               <th>Folio</th>
               <th>Proveedor</th>
+              <th>Empresa</th>
               <th>Orden</th>
               <th>Total</th>
               <th>Pagado</th>
@@ -167,26 +169,26 @@
               <label class="full req">Orden de compra
                 <select id="factura-orden" required></select>
               </label>
-              <label class="opt">Régimen fiscal emisor (proveedor)
-                <select id="factura-regimen-emisor" class="form-control">
+              <label>Régimen fiscal emisor (proveedor)
+                <select id="factura-regimen-emisor" class="form-control" disabled>
                   <option value="">Sin régimen</option>
                 </select>
               </label>
-              <label class="opt">Régimen fiscal receptor (empresa)
-                <select id="factura-regimen-receptor" class="form-control">
+              <label>Régimen fiscal receptor (empresa)
+                <select id="factura-regimen-receptor" class="form-control" disabled>
                   <option value="">Sin régimen</option>
                 </select>
               </label>
-              <label class="opt">Moneda
+              <label>Moneda (orden)
                 <input type="text" id="factura-moneda" class="form-control" readonly placeholder="Se asigna al elegir la orden">
               </label>
-              <label class="opt">Tipo de cambio
+              <label>Tipo de cambio (orden)
                 <input type="text" id="factura-tc" class="form-control" readonly placeholder="—">
               </label>
-              <label class="opt">Método de pago (orden)
+              <label>Método de pago (orden)
                 <input type="text" id="factura-metodo" class="form-control" readonly placeholder="Se asigna al elegir la orden">
               </label>
-              <label class="opt">Condición de pago (orden)
+              <label>Condición de pago (orden)
                 <input type="text" id="factura-condicion" class="form-control" readonly placeholder="Se asigna al elegir la orden">
               </label>
               <label class="req"><span>Serie CFDI <span class="help-tip help-tip-start" tabindex="0" aria-label="Ayuda Serie CFDI" data-tip="En el XML: atributo Serie del nodo Comprobante. En el PDF viene impreso antes del folio.">?</span></span>

@@ -69,24 +69,11 @@
   const load = async () => {
     const seq = (loadSeq += 1)
     await decimalesListos
-    if (!state.empresaId) {
-      tbody.innerHTML = ''
-      window.paginacion.actualizar({
-        infoId: 'pagos-page',
-        prevId: 'pagos-prev',
-        nextId: 'pagos-next',
-        page: 1,
-        total: 0,
-        limit: state.limit
-      })
-      state.total = 0
-      return
-    }
     const params = new URLSearchParams({
       page: state.page,
-      limit: state.limit,
-      empresa_id: state.empresaId
+      limit: state.limit
     })
+    if (state.empresaId) params.set('empresa_id', state.empresaId)
     if (state.search) params.set('search', state.search)
     if (state.estado) params.set('estado', state.estado)
     const data = await readJson(await window.apiFetch(`/api/pagos?${params}`))
@@ -114,6 +101,16 @@
         <td>${escapeHtml(row.fecha_pago ? new Date(row.fecha_pago).toLocaleDateString('es-MX') : '')}</td>
         <td>${money(row.monto, row.moneda, row.decimales_moneda)}</td>
         <td>${escapeHtml(row.metodoPago?.nombre || '—')}</td>
+        <td>${escapeHtml(
+          row.estado === 'cancelado' || !(row.aplicaciones || []).length
+            ? '—'
+            : row.aplicaciones
+                .map(
+                  (a) =>
+                    `${a.factura.serie}-${a.factura.folio} (${money(a.monto_aplicado, row.moneda, row.decimales_moneda)})`
+                )
+                .join(' · ')
+        )}</td>
         <td>${window.estadoPill(ESTADOS[row.estado] || row.estado, ESTADO_TONOS[row.estado])}</td>
         <td><button type="button" data-ver="${row.id}">Ver</button></td>
       </tr>`
@@ -256,6 +253,7 @@
 
   const openCreate = async () => {
     form.reset()
+    document.getElementById('pago-empresa').value = state.empresaId ? String(state.empresaId) : ''
     document.getElementById('pago-monto').readOnly = false
     document.getElementById('pago-seleccionado-alta').textContent = 'Sin archivos seleccionados'
     pintarPreviewFactura('pago-factura-preview', null)
@@ -275,7 +273,7 @@
     const moneda = document.getElementById('pago-moneda').value || 'MXN'
     const tcVal = document.getElementById('pago-tc').value
     const payload = {
-      empresa_id: state.empresaId,
+      empresa_id: Number(document.getElementById('pago-empresa').value),
       proveedor_id: Number(document.getElementById('pago-proveedor').value),
       fecha_pago: document.getElementById('pago-fecha').value,
       monto: Number(document.getElementById('pago-monto').value),
@@ -356,12 +354,13 @@
   document
     .getElementById('pago-proveedor')
     ?.addEventListener('change', () => fillFacturasAlta().catch(() => {}))
+  document.getElementById('pago-empresa')?.addEventListener('change', (event) => {
+    state.empresaId = event.target.value ? Number(event.target.value) : null
+    empresaSelect.value = event.target.value
+    fillFacturasAlta().catch(() => {})
+  })
   document.getElementById('pago-cancelar').addEventListener('click', () => dialog.close())
   document.getElementById('pagos-nuevo').addEventListener('click', () => {
-    if (!state.empresaId) {
-      toast('Selecciona una empresa primero', false)
-      return
-    }
     openCreate().catch((error) => toast(error.message, false))
   })
 
@@ -412,6 +411,8 @@
 
     const puedeSubir = esBorrador || r.estado === 'procesado'
     document.getElementById('pago-subir-wrap').style.display = puedeSubir ? '' : 'none'
+    const btnEnviar = document.getElementById('pago-enviar-comprobante')
+    if (btnEnviar) btnEnviar.style.display = r.estado === 'procesado' ? '' : 'none'
     const docsPago = r.documentos || []
     document.getElementById('pago-documentos').innerHTML = docsPago.length
       ? docsPago
@@ -637,6 +638,33 @@
     }
   })
 
+  document.getElementById('pago-enviar-comprobante')?.addEventListener('click', async () => {
+    const r = state.detalle
+    if (!r) return
+    const correo = r.proveedor?.correo
+    if (!correo) {
+      toast(
+        'El proveedor no tiene correo registrado: captura su correo antes de enviar el comprobante',
+        false
+      )
+      return
+    }
+    if (!confirm(`Enviar el comprobante del pago ${r.folio} al correo ${correo}?`)) return
+    const btn = document.getElementById('pago-enviar-comprobante')
+    btn.disabled = true
+    try {
+      await readJson(
+        await window.apiFetch(`/api/pagos/${r.id}/enviar-comprobante`, { method: 'POST' })
+      )
+      toast('Comprobante enviado al proveedor')
+      await pintarDetalle(r.id)
+    } catch (error) {
+      toast(error.message, false)
+    } finally {
+      btn.disabled = false
+    }
+  })
+
   document
     .querySelector('#pago-aplicaciones-tabla tbody')
     .addEventListener('click', async (event) => {
@@ -723,13 +751,12 @@
     .apiFetch('/api/empresas/opciones')
     .then(readJson)
     .then(async (data) => {
-      empresaSelect.innerHTML = data.data
-        .map((e) => `<option value="${e.id}">${escapeHtml(e.nombre)}</option>`)
-        .join('')
-      if (data.data.length) {
-        state.empresaId = data.data[0].id
-        empresaSelect.value = String(data.data[0].id)
-      }
+      empresaSelect.innerHTML =
+        '<option value="">Todas las empresas</option>' +
+        data.data.map((e) => `<option value="${e.id}">${escapeHtml(e.nombre)}</option>`).join('')
+      document.getElementById('pago-empresa').innerHTML =
+        '<option value="">Selecciona una empresa</option>' +
+        data.data.map((e) => `<option value="${e.id}">${escapeHtml(e.nombre)}</option>`).join('')
       await load()
     })
     .catch((error) => toast(error.message, false))

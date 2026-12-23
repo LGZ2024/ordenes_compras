@@ -29,6 +29,43 @@
     return data
   }
 
+  const FORMAS_SAT = {
+    '01': 'Efectivo',
+    '02': 'Cheque nominativo',
+    '03': 'Transferencia electrónica de fondos',
+    '04': 'Tarjeta de crédito',
+    '05': 'Monedero electrónico',
+    '06': 'Dinero electrónico',
+    '08': 'Vales de despensa',
+    '10': 'Vales de gasolina',
+    '12': 'Dación en pago',
+    '13': 'Pago por subrogación',
+    '14': 'Pago por consignación',
+    '15': 'Condonación',
+    '17': 'Compensación',
+    '23': 'Novación',
+    '24': 'Confusión',
+    '25': 'Remisión de deuda',
+    '26': 'Prescripción o caducidad',
+    '27': 'A satisfacción del acreedor',
+    '28': 'Tarjeta de débito',
+    '29': 'Tarjeta de servicios',
+    '30': 'Aplicación de anticipos',
+    '99': 'Por definir'
+  }
+
+  const fillClavesSat = () => {
+    document.getElementById('metodo-claves-sat').innerHTML = Object.entries(FORMAS_SAT)
+      .map(
+        ([cod, nom]) =>
+          `<label class="checkbox opt"><input type="checkbox" value="${cod}"> ${cod} — ${escapeHtml(nom)}</label>`
+      )
+      .join('')
+  }
+
+  const clavesSatSeleccionadas = () =>
+    [...document.querySelectorAll('#metodo-claves-sat input:checked')].map((cb) => cb.value)
+
   const load = async () => {
     const params = new URLSearchParams({ page: state.page, limit: state.limit })
     if (state.search) params.set('search', state.search)
@@ -53,6 +90,7 @@
         (row) => `
       <tr>
         <td>${escapeHtml(row.nombre)}</td>
+        <td>${escapeHtml((row.claves_sat || []).join(', '))}</td>
         <td>${row.activo ? 'Sí' : 'No'}</td>
         <td>
           <button type="button" data-edit="${row.id}">Editar</button>
@@ -75,6 +113,9 @@
     document.getElementById('metodo-id').value = metodo.data.id
     document.getElementById('metodo-nombre').value = metodo.data.nombre
     document.getElementById('metodo-activo').checked = metodo.data.activo
+    document.querySelectorAll('#metodo-claves-sat input').forEach((cb) => {
+      cb.checked = (metodo.data.claves_sat || []).includes(cb.value)
+    })
     dialog.showModal()
   }
 
@@ -83,7 +124,8 @@
     const id = document.getElementById('metodo-id').value
     const payload = {
       nombre: document.getElementById('metodo-nombre').value,
-      activo: document.getElementById('metodo-activo').checked
+      activo: document.getElementById('metodo-activo').checked,
+      claves_sat: clavesSatSeleccionadas()
     }
 
     try {
@@ -152,5 +194,6 @@
     }
   })
 
+  fillClavesSat()
   load().catch((error) => toast(error.message, false))
 })()

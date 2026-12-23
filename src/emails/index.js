@@ -3,6 +3,7 @@ import nodemailer from 'nodemailer'
 import logger from '../shared/utils/logger.js'
 import { ValidationError } from '../shared/utils/CustomError.js'
 import { ordenCompraTemplate } from './templates/ordenCompra.template.js'
+import { pagoTemplate } from './templates/pago.template.js'
 
 const createTransporter = () => {
   const transporter = nodemailer.createTransport({
@@ -62,7 +63,8 @@ const sendMail = async (message) => {
 
 const validateEmailData = (type, data) => {
   const requiredFields = {
-    ordenCompra: ['email', 'folio', 'data']
+    ordenCompra: ['email', 'folio', 'data'],
+    pago: ['email', 'folio', 'data']
   }
 
   const fields = requiredFields[type] || []
@@ -76,7 +78,8 @@ const validateEmailData = (type, data) => {
 }
 
 const templateFns = {
-  ordenCompra: ordenCompraTemplate
+  ordenCompra: ordenCompraTemplate,
+  pago: pagoTemplate
 }
 
 export const enviarCorreo = async (params) => {

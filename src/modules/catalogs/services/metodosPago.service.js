@@ -1,8 +1,29 @@
 import { Op } from 'sequelize'
+import sequelize from '../../../db/db.js'
 import { MetodoPago } from '../../../models/metodos_pago.js'
+import { MetodoPagoClaveSat } from '../../../models/metodos_pago_claves_sat.js'
+import { FORMAS_PAGO_SAT } from '../../../shared/utils/documentosArchivo.js'
 import { parseListQuery } from '../../../shared/utils/listQuery.js'
 import { toConflict } from '../../../shared/utils/toConflict.js'
 import { NotFoundError, ValidationError } from '../../../shared/utils/CustomError.js'
+
+const clavesSatInclude = [{ model: MetodoPagoClaveSat, as: 'clavesSat', attributes: ['clave_sat'] }]
+
+const normalizarClavesSat = (claves) => {
+  if (claves === undefined) return undefined
+  const unicas = [...new Set((claves || []).map((c) => String(c).trim().padStart(2, '0')))]
+  for (const clave of unicas) {
+    if (!(clave in FORMAS_PAGO_SAT)) {
+      throw new ValidationError(`La clave SAT "${clave}" no existe en el catálogo c_FormaPago`)
+    }
+  }
+  return unicas
+}
+
+const conClavesSat = (metodo) => {
+  const { clavesSat, ...resto } = metodo?.toJSON ? metodo.toJSON() : metodo
+  return { ...resto, claves_sat: (clavesSat || []).map((c) => c.clave_sat) }
+}
 
 export async function assertMetodoPagoActivo(metodoPagoId, transaction) {
   if (metodoPagoId == null) return
@@ -26,48 +47,84 @@ export async function listMetodosPago(query = {}) {
     where.nombre = { [Op.like]: `%${query.search}%` }
   }
 
-  const { rows, count } = await MetodoPago.findAndCountAll({ where, order, limit, offset })
-  return { rows, count, page, limit }
+  const { rows, count } = await MetodoPago.findAndCountAll({
+    where,
+    order,
+    limit,
+    offset,
+    include: clavesSatInclude
+  })
+  return { rows: rows.map(conClavesSat), count, page, limit }
 }
 
 export async function getMetodoPago(id) {
-  const metodo = await MetodoPago.findByPk(id)
+  const metodo = await MetodoPago.findByPk(id, { include: clavesSatInclude })
   if (!metodo) throw new NotFoundError('Método de pago no encontrado', { id })
-  return metodo
+  return conClavesSat(metodo)
 }
 
 export async function createMetodoPago(data) {
+  const { claves_sat, ...datos } = data
+  const claves = normalizarClavesSat(claves_sat)
   try {
-    return await MetodoPago.create(data)
+    const id = await sequelize.transaction(async (transaction) => {
+      const metodo = await MetodoPago.create(datos, { transaction })
+      if (claves?.length) {
+        await MetodoPagoClaveSat.bulkCreate(
+          claves.map((clave_sat) => ({ metodo_pago_id: metodo.id, clave_sat })),
+          { transaction }
+        )
+      }
+      return metodo.id
+    })
+    return getMetodoPago(id)
   } catch (error) {
     throw toConflict(error, 'El método de pago ya existe')
   }
 }
 
 export async function updateMetodoPago(id, data) {
-  const metodo = await getMetodoPago(id)
-  Object.assign(metodo, data)
-  metodo.updated_at = new Date()
+  const { claves_sat, ...datos } = data
+  const claves = normalizarClavesSat(claves_sat)
   try {
-    await metodo.save()
-    return metodo
+    await sequelize.transaction(async (transaction) => {
+      const metodo = await MetodoPago.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE })
+      if (!metodo) throw new NotFoundError('Método de pago no encontrado', { id })
+      Object.assign(metodo, datos)
+      metodo.updated_at = new Date()
+      await metodo.save({ transaction })
+      if (claves !== undefined) {
+        await MetodoPagoClaveSat.destroy({ where: { metodo_pago_id: id }, transaction })
+        if (claves.length) {
+          await MetodoPagoClaveSat.bulkCreate(
+            claves.map((clave_sat) => ({ metodo_pago_id: id, clave_sat })),
+            { transaction }
+          )
+        }
+      }
+    })
   } catch (error) {
+    if (error instanceof NotFoundError) throw error
     throw toConflict(error, 'El método de pago ya existe')
   }
+  return getMetodoPago(id)
 }
 
 export async function deactivateMetodoPago(id) {
-  const metodo = await getMetodoPago(id)
+  const metodo = await MetodoPago.findByPk(id)
+  if (!metodo) throw new NotFoundError('Método de pago no encontrado', { id })
   metodo.activo = false
   metodo.updated_at = new Date()
   await metodo.save()
-  return metodo
+  return getMetodoPago(id)
 }
 
 export async function metodosPagoOpciones() {
-  return MetodoPago.findAll({
+  const rows = await MetodoPago.findAll({
     where: { activo: true },
     order: [['nombre', 'ASC']],
-    attributes: ['id', 'nombre']
+    attributes: ['id', 'nombre'],
+    include: clavesSatInclude
   })
+  return rows.map(conClavesSat)
 }

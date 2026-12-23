@@ -36,6 +36,7 @@ import { Empresa } from '../../../models/empresas.js'
 import { RegimenFiscal } from '../../../models/regimenes_fiscales.js'
 import { CondicionPago } from '../../../models/condiciones_pago.js'
 import { MetodoPago } from '../../../models/metodos_pago.js'
+import { MetodoPagoClaveSat } from '../../../models/metodos_pago_claves_sat.js'
 import { UnidadMedida } from '../../../models/unidades_medidas.js'
 import { assertCantidadPorUnidad } from '../../../shared/utils/cantidadPorUnidad.js'
 
@@ -61,6 +62,7 @@ const facturaInclude = [
     as: 'proveedor',
     attributes: ['id', 'razon_social', 'rfc']
   },
+  { model: Empresa, as: 'empresa', attributes: ['id', 'nombre'] },
   {
     model: RegimenFiscal,
     as: 'regimenFiscalEmisor',
@@ -574,7 +576,12 @@ export async function opcionesOrdenes(userId) {
     ],
     include: [
       { model: CondicionPago, as: 'condicionPago', attributes: ['id', 'nombre', 'dias_credito'] },
-      { model: MetodoPago, as: 'metodoPago', attributes: ['id', 'nombre'] },
+      {
+        model: MetodoPago,
+        as: 'metodoPago',
+        attributes: ['id', 'nombre'],
+        include: [{ model: MetodoPagoClaveSat, as: 'clavesSat', attributes: ['clave_sat'] }]
+      },
       {
         model: SolicitudCompra,
         as: 'solicitud',
@@ -650,6 +657,7 @@ export async function opcionesOrdenes(userId) {
     tipo_cambio_mxn: Number(orden.tipo_cambio_mxn),
     metodo_pago_id: orden.metodo_pago_id || null,
     metodo_pago_nombre: orden.metodoPago?.nombre || null,
+    metodo_claves_sat: (orden.metodoPago?.clavesSat || []).map((c) => c.clave_sat),
     condicion_pago: orden.condicionPago?.nombre || null,
     condicion_dias_credito: orden.condicionPago?.dias_credito ?? null,
     fecha_orden: orden.fecha_orden,

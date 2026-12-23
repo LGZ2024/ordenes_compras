@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { Op } from 'sequelize'
 import sequelize from '../../../db/db.js'
 import { Pago } from '../../../models/pagos.js'
@@ -14,7 +15,15 @@ import { RegimenFiscal } from '../../../models/regimenes_fiscales.js'
 import { parseListQuery } from '../../../shared/utils/listQuery.js'
 import { toConflict } from '../../../shared/utils/toConflict.js'
 import { assertEmpresaAsignada, empresaScope } from '../../../shared/utils/empresaAccess.js'
-import { ConflictError, NotFoundError, ValidationError } from '../../../shared/utils/CustomError.js'
+import {
+  ConflictError,
+  InternalServerError,
+  NotFoundError,
+  ValidationError
+} from '../../../shared/utils/CustomError.js'
+import { rutaAbsolutaDe } from '../../../shared/utils/documentosArchivo.js'
+import { generarPagoPdf } from '../../../emails/pagoPdf.js'
+import { enviarCorreo } from '../../../emails/index.js'
 import { resolverMonedaYTipoCambio } from '../../catalogs/services/monedas.service.js'
 import { MetodoPago } from '../../../models/metodos_pago.js'
 import { assertMetodoPagoActivo } from '../../catalogs/services/metodosPago.service.js'
@@ -22,7 +31,11 @@ import { assertMetodoPagoActivo } from '../../catalogs/services/metodosPago.serv
 const usuarioAttrs = ['id', 'usuario', 'nombre_completo']
 const pagoIncludeBase = [
   { model: Empresa, as: 'empresa', attributes: ['id', 'nombre'] },
-  { model: Proveedor, as: 'proveedor', attributes: ['id', 'razon_social', 'cuenta_bancaria'] },
+  {
+    model: Proveedor,
+    as: 'proveedor',
+    attributes: ['id', 'razon_social', 'cuenta_bancaria', 'correo', 'rfc']
+  },
   { model: Usuario, as: 'procesadoPor', attributes: usuarioAttrs },
   { model: Usuario, as: 'canceladoPor', attributes: usuarioAttrs },
   { model: Usuario, as: 'creadoPor', attributes: usuarioAttrs },
@@ -201,7 +214,16 @@ export async function listPagos(query, userId) {
     order,
     limit,
     offset,
-    include: pagoIncludeBase
+    distinct: true,
+    include: [
+      ...pagoIncludeBase,
+      {
+        model: AplicacionPago,
+        as: 'aplicaciones',
+        attributes: ['id', 'monto_aplicado'],
+        include: [{ model: FacturaProveedor, as: 'factura', attributes: ['id', 'serie', 'folio'] }]
+      }
+    ]
   })
   return { rows, count, page, limit }
 }
@@ -367,6 +389,83 @@ export async function procesarPago(id, userId) {
     await writeHistorial(pago.id, anterior, 'procesado', userId, 'Pago procesado', transaction)
     return getPago(pago.id, userId, transaction)
   })
+}
+
+export async function enviarComprobantePago(id, userId) {
+  const pago = await getPago(id, userId)
+  if (pago.estado !== 'procesado') {
+    throw new ConflictError('Solo se puede enviar el comprobante de un pago procesado')
+  }
+  if (!pago.proveedor?.correo) {
+    throw new ValidationError('El proveedor no tiene correo registrado')
+  }
+  const aplicaciones = []
+  for (const a of pago.aplicaciones || []) {
+    const factura = a.factura
+    let saldoRestante = null
+    if (factura) {
+      const rows = await AplicacionPago.findAll({
+        where: { factura_id: factura.id },
+        include: [{ model: Pago, as: 'pago', attributes: ['estado'] }]
+      })
+      const aplicado = rows
+        .filter((r) => r.pago?.estado !== 'cancelado')
+        .reduce((acc, r) => acc + Number(r.monto_aplicado || 0), 0)
+      saldoRestante = Math.round((Number(factura.total || 0) - aplicado) * 10000) / 10000
+    }
+    aplicaciones.push({
+      factura: factura ? `${factura.serie}-${factura.folio}` : '—',
+      total: factura?.total ?? null,
+      montoAplicado: a.monto_aplicado,
+      saldoRestante
+    })
+  }
+  const data = {
+    folio: pago.folio,
+    fechaPago: pago.fecha_pago ? String(pago.fecha_pago).slice(0, 10) : '',
+    proveedor: pago.proveedor?.razon_social || '',
+    proveedorRfc: pago.proveedor?.rfc || '',
+    empresa: pago.empresa?.nombre || '',
+    monto: pago.monto,
+    moneda: pago.moneda,
+    decimalesMoneda: pago.decimales_moneda,
+    tipoCambioMxn: pago.tipo_cambio_mxn,
+    metodoPago: pago.metodoPago?.nombre || '',
+    referenciaBancaria: pago.referencia_bancaria || '',
+    aplicaciones
+  }
+  const pdf = await generarPagoPdf(data)
+  const adjuntos = [{ filename: `Pago-${pago.folio}.pdf`, content: pdf }]
+  const docsPdf = await PagoDocumento.findAll({ where: { pago_id: pago.id, tipo: 'pdf' } })
+  for (const doc of docsPdf) {
+    try {
+      const content = await readFile(rutaAbsolutaDe(doc.ruta))
+      adjuntos.push({ filename: doc.nombre_original, content })
+    } catch {
+      // Comprobante no legible en disco: se omite, el resumen siempre va adjunto
+    }
+  }
+  let resultado
+  try {
+    resultado = await enviarCorreo({
+      type: 'pago',
+      email: pago.proveedor.correo,
+      folio: pago.folio,
+      nombre: pago.proveedor.razon_social,
+      data,
+      attachments: adjuntos
+    })
+  } catch (error) {
+    throw new InternalServerError(`No se pudo enviar el comprobante al proveedor: ${error.message}`)
+  }
+  await writeHistorial(
+    pago.id,
+    pago.estado,
+    pago.estado,
+    userId,
+    'Comprobante de pago enviado al proveedor'
+  )
+  return { success: true, messageId: resultado.messageId }
 }
 
 export async function cancelarPago(id, motivo, userId) {

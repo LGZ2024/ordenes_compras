@@ -9,6 +9,7 @@
     limit: 10,
     total: 0,
     estado: '',
+    empresaId: '',
     search: '',
     opciones: [],
     regimenes: [],
@@ -127,9 +128,9 @@
       'factura-uuid',
       'factura-fecha-emision',
       'factura-fecha-vencimiento',
-      'factura-emision-tipo',
-      'factura-regimen-emisor',
-      'factura-regimen-receptor'
+      'factura-emision-tipo'
+      // Régimen emisor/receptor: snapshot de proveedor/empresa vía la orden.
+      // Siempre deshabilitados (HTML): se muestran, no se editan en la factura.
     ]
     ids.forEach((id) => {
       document.getElementById(id).disabled = !editable
@@ -146,6 +147,7 @@
     await decimalesListos
     const params = new URLSearchParams({ page: state.page, limit: state.limit })
     if (state.estado) params.set('estado', state.estado)
+    if (state.empresaId) params.set('empresa_id', state.empresaId)
     if (state.search) params.set('search', state.search)
     const response = await readJson(await window.apiFetch(`/api/facturas?${params}`))
     const data = response
@@ -171,6 +173,7 @@
       <tr>
         <td><code>${escapeHtml(`${f.serie || ''}-${f.folio || ''}`)}</code></td>
         <td>${escapeHtml(f.proveedor?.razon_social || '—')}</td>
+        <td>${escapeHtml(f.empresa?.nombre || '—')}</td>
         <td>${escapeHtml(f.ordenCompra?.folio || '—')}</td>
         <td>${money(f.total, f.moneda, f.decimales_moneda)}</td>
         <td>${money(f.aplicado, f.moneda, f.decimales_moneda)}</td>
@@ -404,6 +407,9 @@
 
     setEditable(true)
     document.getElementById('factura-orden').disabled = false
+    // La zona de XML se activa hasta elegir la orden
+    document.getElementById('factura-archivo').disabled = true
+    document.getElementById('factura-subir-wrap').style.opacity = '0.6'
     document.getElementById('factura-guardar').hidden = false
     document.getElementById('factura-editar').hidden = true
     document.getElementById('factura-acciones').innerHTML = ''
@@ -420,6 +426,9 @@
       canManage && ['borrador', 'pendiente_revision', 'aprobada'].includes(r.estado)
     document.getElementById('factura-subir-wrap').style.display = puedeSubir ? '' : 'none'
     document.getElementById('factura-subir').style.display = puedeSubir ? '' : 'none'
+    const archivoInput = document.getElementById('factura-archivo')
+    if (archivoInput) archivoInput.disabled = !puedeSubir
+    document.getElementById('factura-subir-wrap').style.opacity = puedeSubir ? '' : '0.6'
     const docs = r.documentos || []
     if (!docs.length) {
       cont.innerHTML =
@@ -636,8 +645,11 @@
     state.opcion = state.opciones.find((o) => String(o.id) === event.target.value) || null
     renderLineas(state.opcion)
     aplicarMonedaFactura(state.opcion)
-    // Régimen por defecto: emisor = proveedor, receptor = empresa (editables en el select)
+    // Régimen por defecto: emisor = proveedor, receptor = empresa (snapshot, no editable)
     aplicarRegimenesDesdeOrden(state.opcion)
+    const archivoInput = document.getElementById('factura-archivo')
+    archivoInput.disabled = !state.opcion
+    document.getElementById('factura-subir-wrap').style.opacity = state.opcion ? '' : '0.6'
   })
   tbody.addEventListener('click', (event) => {
     const pagarBtn = event.target.closest('[data-pagar]')
@@ -650,6 +662,70 @@
       openEdit(button.dataset.ver).catch((error) => toast(error.message, false))
     }
   })
+  // Al elegir/soltar el XML se precargan serie/folio/UUID si están vacíos
+  const rellenarDesdeXml = async (file) => {
+    if (!file || !/\.xml$/i.test(file.name)) return
+    try {
+      const doc = new DOMParser().parseFromString(await file.text(), 'text/xml')
+      const todos = [...doc.getElementsByTagName('*')]
+      const comp = todos.find((n) => n.localName === 'Comprobante')
+      const timbre = todos.find((n) => n.localName === 'TimbreFiscalDigital')
+      const serieEl = document.getElementById('factura-serie')
+      const folioEl = document.getElementById('factura-folio')
+      const uuidEl = document.getElementById('factura-uuid')
+      let llenados = 0
+      if (comp?.getAttribute('Serie') && !serieEl.value.trim()) {
+        serieEl.value = comp.getAttribute('Serie')
+        llenados += 1
+      }
+      if (comp?.getAttribute('Folio') && !folioEl.value.trim()) {
+        folioEl.value = comp.getAttribute('Folio')
+        llenados += 1
+      }
+      if (timbre?.getAttribute('UUID') && !uuidEl.value.trim()) {
+        uuidEl.value = timbre.getAttribute('UUID')
+        llenados += 1
+      }
+      const fechaEl = document.getElementById('factura-fecha-emision')
+      const fechaXml = comp?.getAttribute('Fecha')
+      if (fechaXml && !fechaEl.value) {
+        fechaEl.value = fechaXml.slice(0, 10)
+        llenados += 1
+      }
+      if (llenados) toast('Serie, folio, UUID y fecha cargados del XML')
+      // Aviso informativo: valor unitario del XML vs precio de la orden (puede diferir)
+      const ordenConceptos = state.opcion?.conceptos || []
+      let difieren = 0
+      todos
+        .filter((n) => n.localName === 'Concepto')
+        .forEach((n, idx) => {
+          const vu = Number(n.getAttribute('ValorUnitario'))
+          const ref = Number(ordenConceptos[idx]?.precio_unitario)
+          if (Number.isFinite(vu) && Number.isFinite(ref) && Math.abs(vu - ref) > 0.01) {
+            difieren += 1
+          }
+        })
+      if (difieren) {
+        toast(`El valor unitario del XML difiere de la orden en ${difieren} concepto(s)`, false)
+      }
+      const formaPago = comp?.getAttribute('FormaPago')?.padStart(2, '0')
+      const metodoPagoXml = comp?.getAttribute('MetodoPago')?.toUpperCase()
+      if (formaPago === '99' && metodoPagoXml === 'PUE') {
+        toast('La forma de pago 99 (Por definir) no es válida con método PUE', false)
+      } else if (formaPago && metodoPagoXml === 'PUE') {
+        const aceptadas = state.opcion?.metodo_claves_sat
+        if (aceptadas?.length && !aceptadas.includes(formaPago)) {
+          toast(
+            `La forma de pago ${formaPago} no coincide con el método de la orden (${state.opcion.metodo_pago_nombre})`,
+            false
+          )
+        }
+      }
+    } catch {
+      // XML no legible en el navegador: el backend valida al subir
+    }
+  }
+
   const setupDropzoneFactura = () => {
     const wrap = document.getElementById('factura-subir-wrap')
     const input = document.getElementById('factura-archivo')
@@ -663,7 +739,10 @@
           ? archivos[0].name
           : `${archivos.length} archivos seleccionados`
     }
-    input.addEventListener('change', refrescar)
+    input.addEventListener('change', () => {
+      refrescar()
+      ;[...(input.files || [])].forEach((f) => rellenarDesdeXml(f))
+    })
     wrap.addEventListener('dragover', (e) => {
       e.preventDefault()
       wrap.classList.add('drag')
@@ -675,6 +754,7 @@
       if (e.dataTransfer.files?.length) {
         input.files = e.dataTransfer.files
         refrescar()
+        ;[...(input.files || [])].forEach((f) => rellenarDesdeXml(f))
       }
     })
   }
@@ -783,6 +863,18 @@
     state.page = 1
     load().catch((error) => toast(error.message, false))
   })
+  const fillFiltroEmpresas = async () => {
+    const opciones = await readJson(await window.apiFetch('/api/empresas/opciones'))
+    document.getElementById('facturas-empresa').innerHTML =
+      '<option value="">Todas las empresas</option>' +
+      opciones.data.map((e) => `<option value="${e.id}">${escapeHtml(e.nombre)}</option>`).join('')
+  }
+  document.getElementById('facturas-empresa').addEventListener('change', (event) => {
+    state.empresaId = event.target.value
+    state.page = 1
+    load().catch((error) => toast(error.message, false))
+  })
+  fillFiltroEmpresas().catch((error) => toast(error.message, false))
   document.getElementById('facturas-prev').addEventListener('click', () => {
     if (state.page > 1) {
       state.page -= 1

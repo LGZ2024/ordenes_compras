@@ -57,6 +57,11 @@ pagosRouter.delete(
 )
 pagosRouter.post('/:id/procesar', requirePermission('pagos:gestionar'), pagosController.procesar)
 pagosRouter.post(
+  '/:id/enviar-comprobante',
+  requirePermission('pagos:gestionar'),
+  pagosController.enviarComprobante
+)
+pagosRouter.post(
   '/:id/documentos',
   requirePermission('pagos:gestionar'),
   pagoDocumentosController.subir

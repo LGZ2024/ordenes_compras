@@ -31,6 +31,7 @@
           <thead>
             <tr>
               <th>Nombre</th>
+              <th>Claves SAT</th>
               <th>Activo</th>
               <th>Acciones</th>
             </tr>
@@ -52,6 +53,10 @@
           <label class="req">Nombre
             <input type="text" id="metodo-nombre" required maxlength="100" placeholder="Transferencia">
           </label>
+          <fieldset class="opt">
+            <legend>Claves SAT (c_FormaPago)</legend>
+            <div id="metodo-claves-sat" style="display:grid;grid-template-columns:1fr 1fr;gap:2px 12px"></div>
+          </fieldset>
           <label class="checkbox opt"><input type="checkbox" id="metodo-activo" checked> Activo</label>
 
         </div><div class="dlg-footer">

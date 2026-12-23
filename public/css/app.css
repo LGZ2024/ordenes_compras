@@ -1353,6 +1353,14 @@ label.opt {
   color: #842029;
 }
 
+/* Snapshot informativo (valores ya definidos en la orden): se muestra, no se edita */
+input[readonly].form-control,
+select[disabled].form-control {
+  background: #e9ecef;
+  color: #495057;
+  cursor: not-allowed;
+}
+
 .adjunto-nombre {
   flex: 1;
   min-width: 0;
@@ -1536,6 +1544,45 @@ dialog.dlg {
 dialog.dlg-sm {
   width: min(640px, 95vw);
   max-width: min(640px, 95vw);
+}
+
+dialog.dlg-wide {
+  width: min(1100px, 96vw);
+  max-width: min(1100px, 96vw);
+}
+
+/* Movimientos de presupuesto: el comentario (último td) envuelve en vez de recortarse */
+#movimientos-table {
+  table-layout: fixed;
+}
+
+#movimientos-table th:nth-child(1) {
+  width: 16%;
+}
+
+#movimientos-table th:nth-child(2) {
+  width: 15%;
+}
+
+#movimientos-table th:nth-child(3) {
+  width: 11%;
+}
+
+#movimientos-table th:nth-child(4) {
+  width: 12%;
+}
+
+#movimientos-table th:nth-child(5) {
+  width: 18%;
+}
+
+#movimientos-table th:nth-child(6) {
+  width: 28%;
+}
+
+#movimientos-table td:last-child {
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 
 dialog.dlg form {

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, unlink, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileTypeFromBuffer } from 'file-type'
+import { XMLParser } from 'fast-xml-parser'
 import { paths } from '../../config/paths.js'
 
 export const MAX_BYTES_DOCUMENTO = 10 * 1024 * 1024
@@ -33,6 +34,110 @@ export function extraerUuidXml(buffer) {
     .toString('utf8')
     .match(/UUID="([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})"/)
   return match ? match[1].toUpperCase() : null
+}
+
+// Catálogo c_FormaPago del SAT (Anexo 20): clave -> nombre
+export const FORMAS_PAGO_SAT = {
+  '01': 'Efectivo',
+  '02': 'Cheque nominativo',
+  '03': 'Transferencia electrónica de fondos',
+  '04': 'Tarjeta de crédito',
+  '05': 'Monedero electrónico',
+  '06': 'Dinero electrónico',
+  '08': 'Vales de despensa',
+  10: 'Vales de gasolina',
+  12: 'Dación en pago',
+  13: 'Pago por subrogación',
+  14: 'Pago por consignación',
+  15: 'Condonación',
+  17: 'Compensación',
+  23: 'Novación',
+  24: 'Confusión',
+  25: 'Remisión de deuda',
+  26: 'Prescripción o caducidad',
+  27: 'A satisfacción del acreedor',
+  28: 'Tarjeta de débito',
+  29: 'Tarjeta de servicios',
+  30: 'Aplicación de anticipos',
+  99: 'Por definir'
+}
+
+const parserCfdi = new XMLParser({
+  ignoreAttributes: false,
+  attributeNamePrefix: '@_',
+  parseTagValue: false,
+  trimValues: true
+})
+
+const buscarNodoLocal = (nodo, nombreLocal) => {
+  if (!nodo || typeof nodo !== 'object') return null
+  for (const [clave, valor] of Object.entries(nodo)) {
+    if (clave.split(':').pop() === nombreLocal) return valor
+  }
+  for (const valor of Object.values(nodo)) {
+    if (Array.isArray(valor)) {
+      for (const item of valor) {
+        const hit = buscarNodoLocal(item, nombreLocal)
+        if (hit) return hit
+      }
+    } else if (valor && typeof valor === 'object') {
+      const hit = buscarNodoLocal(valor, nombreLocal)
+      if (hit) return hit
+    }
+  }
+  return null
+}
+
+const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/
+
+// Serie/Folio del nodo Comprobante + UUID del TimbreFiscalDigital (con
+// fallback al UUID como atributo del nodo raíz, como en XMLs de prueba).
+export function extraerDatosCfdiXml(buffer) {
+  try {
+    const doc = parserCfdi.parse(buffer.toString('utf8'))
+    const comp = buscarNodoLocal(doc, 'Comprobante')
+    const timbre = buscarNodoLocal(doc, 'TimbreFiscalDigital')
+    const emisor = buscarNodoLocal(doc, 'Emisor')
+    const receptor = buscarNodoLocal(doc, 'Receptor')
+    const candidatos = [timbre?.['@_UUID'], comp?.['@_UUID']]
+    const uuidCrudo = candidatos.find((v) => typeof v === 'string' && UUID_RE.test(v.trim()))
+    const num = (v) => {
+      const n = Number(v)
+      return v != null && v !== '' && Number.isFinite(n) ? n : null
+    }
+    const texto = (v) => (v != null ? String(v).trim() || null : null)
+    return {
+      serie: texto(comp?.['@_Serie']),
+      folio: texto(comp?.['@_Folio']),
+      uuid: uuidCrudo ? uuidCrudo.trim().toUpperCase() : extraerUuidXml(buffer),
+      total: num(comp?.['@_Total']),
+      subTotal: num(comp?.['@_SubTotal']),
+      fecha: texto(comp?.['@_Fecha'])?.slice(0, 10) || null,
+      emisorRfc: texto(emisor?.['@_Rfc'])?.toUpperCase() || null,
+      emisorRegimen: texto(emisor?.['@_RegimenFiscal']),
+      receptorRfc: texto(receptor?.['@_Rfc'])?.toUpperCase() || null,
+      receptorRegimen: texto(
+        receptor?.['@_RegimenFiscalReceptor'] ?? receptor?.['@_RegimenFiscal']
+      ),
+      formaPago: texto(comp?.['@_FormaPago'])?.padStart(2, '0') || null,
+      metodoPago: texto(comp?.['@_MetodoPago'])?.toUpperCase() || null
+    }
+  } catch {
+    return {
+      serie: null,
+      folio: null,
+      uuid: extraerUuidXml(buffer),
+      total: null,
+      subTotal: null,
+      fecha: null,
+      emisorRfc: null,
+      emisorRegimen: null,
+      receptorRfc: null,
+      receptorRegimen: null,
+      formaPago: null,
+      metodoPago: null
+    }
+  }
 }
 
 export function nombreSeguro(name) {

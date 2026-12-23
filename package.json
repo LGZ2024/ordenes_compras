@@ -116,6 +116,7 @@
     "express": "5.2.1",
     "express-fileupload": "1.5.2",
     "express-rate-limit": "7.5.0",
+    "fast-xml-parser": "5.12.1",
     "file-type": "19.6.0",
     "glob": "9.3.5",
     "helmet": "8.2.0",

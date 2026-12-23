@@ -70,6 +70,7 @@ const ordenInclude = [
       'requiere_cotizacion'
     ],
     include: [
+      { model: Empresa, as: 'empresa', attributes: ['id', 'nombre'] },
       { model: Temporada, as: 'temporada', attributes: ['id', 'temporada'] },
       { model: CondicionPago, as: 'condicionPago', attributes: ['id', 'nombre'] },
       { model: MetodoPago, as: 'metodoPago', attributes: ['id', 'nombre'] }

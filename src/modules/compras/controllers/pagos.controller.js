@@ -5,6 +5,7 @@ import {
   getPago,
   listFacturasDisponibles,
   listPagos,
+  enviarComprobantePago,
   procesarPago,
   quitarAplicacion,
   updatePago
@@ -52,6 +53,14 @@ export const pagosController = {
 
   async procesar(req, res) {
     return updated(res, await procesarPago(req.params.id, req.currentUser.id), 'Pago procesado')
+  },
+
+  async enviarComprobante(req, res) {
+    return success(
+      res,
+      await enviarComprobantePago(req.params.id, req.currentUser.id),
+      'Comprobante enviado al proveedor'
+    )
   },
 
   async cancelar(req, res) {

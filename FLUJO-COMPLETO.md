@@ -724,6 +724,15 @@ Estados (ENUM): `borrador → pendiente_revision → aprobada`, con
 Reglas de captura (conciliación contra la orden, por **cantidades**):
 
 - Empresa, proveedor y moneda se heredan de la orden; el cliente no los envía.
+  En el formulario, moneda, tipo de cambio, método y condición de pago (de la
+  orden) y regímenes fiscales emisor/receptor (de proveedor/empresa) son
+  **snapshot informativo**: se muestran bloqueados, sin marca de opcional, y
+  no se pueden modificar desde la factura.
+- Forma de pago del XML (catálogo SAT `c_FormaPago`): la clave `99` (Por
+  definir) solo aplica con método `PPD` — con `PUE` se rechaza (hay que
+  indicar cómo se pagó). Con `PUE`, la clave además debe corresponder al
+  método de pago capturado en la orden (Transferencia→`03`, Efectivo→`01`,
+  Cheque→`02`, Tarjeta→`04`/`28`, Depósito→`01`/`03`).
 - Al crear/editar: cada línea ≤ cantidad ordenada del concepto, sin repetir
   conceptos. El `precio_unitario` lo captura el usuario **sin igualdad
   obligatoria** contra la orden (las diferencias de precio se absorben en el
@@ -734,11 +743,11 @@ Reglas de captura (conciliación contra la orden, por **cantidades**):
 - Unicidad anti-duplicado: `(empresa, proveedor, serie, folio)` y `uuid_cfdi`
   únicos. Si se sube el XML y trae UUID distinto al capturado → `400`; si la
   factura no tenía UUID, se le asigna desde el XML.
-- Impuestos: detalle capturado por línea (`traslado`/`retencion`, exento con
-  tasa 0); si una línea no trae detalle, hereda los impuestos de la orden.
-  Totales calculados por servidor. Documentos: solo PDF/XML reales por
-  contenido, ≤ 10 MB; subir se permite en `borrador`, `pendiente_revision` y
-  `aprobada`; borrar solo en `borrador`.
+- Impuestos: mandan los de la **orden** (el backend ignora el detalle que
+  mande el cliente; en el form solo se muestran como resumen). Totales
+  calculados por servidor. Documentos: solo PDF/XML reales por contenido,
+  ≤ 10 MB; subir se permite en `borrador`, `pendiente_revision` y `aprobada`;
+  borrar solo en `borrador`.
 
 ### 9.2 Efecto de aprobar la factura
 
@@ -778,6 +787,39 @@ Notas: aplicar en `borrador` ya **reserva** saldo (una factura con pagos
 parciales queda con saldo hasta liquidarla con el siguiente pago). `procesar`
 no cambia el estado de la factura: sigue `aprobada` con saldo derivado 0.
 Moneda distinta de MXN exige tipo de cambio.
+
+#### Pago parcial de una factura en dos pagos (ejemplo trabajado)
+
+Factura `FAC-0002` (proveedor MANO NEGRA, orden `OC-2026-0002`), total
+**$568.40 MXN**, saldo inicial $568.40. Se paga en dos pagos:
+
+**Pago 1 — parcial ($300.00)**
+
+1. Desde Facturas: botón **Pagar** (precarga empresa/proveedor/moneda y la
+   factura) — o en Pagos → *Nuevo pago*, eligiendo empresa en el formulario.
+2. Monto del pago: **300.00** → el campo *Monto a aplicar* se sincroniza (300).
+3. Eliges **FAC-0002** como factura a aplicar (opcional: adjuntas comprobante).
+4. Guardar → nace `borrador` → aplica $300 → como aplicó el **100 % del monto
+   del pago**, se procesa solo.
+5. Resultado: factura aplicada $300, **saldo $268.40**, sigue `aprobada`.
+
+**Pago 2 — resto ($268.40)**
+
+1. *Nuevo pago* → Monto **268.40**, factura **FAC-0002** (su saldo ya es 268.40).
+2. Guardar → aplica y procesa igual.
+3. Resultado: aplicado acumulado **$568.40**, **saldo $0** → factura liquidada
+   (sigue `aprobada` con saldo 0; ya no aparece en *facturas disponibles*).
+
+**Reglas que operan detrás:**
+
+- Un pago solo se **procesa** cuando la suma de sus aplicaciones = su monto total.
+- Una factura acumula aplicaciones de **muchos pagos**; cada aplicación en
+  `borrador` ya **reserva** saldo (los demás pagos ven el saldo reducido).
+- Cancelar un pago libera sus aplicaciones (el saldo de la factura se reabre);
+  quitar una aplicación solo en `borrador`.
+- Un solo pago también puede repartirse entre **varias facturas** (monto del
+  pago > monto a aplicar a una), quedando en `borrador` con saldo por aplicar
+  hasta completar.
 
 ---
 
