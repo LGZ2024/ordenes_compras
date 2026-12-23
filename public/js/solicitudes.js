@@ -301,13 +301,15 @@
   // (el servidor rechaza refs de otra empresa aunque el usuario tenga acceso a ambas).
   const refreshConceptoRefs = async () => {
     const filas = [...document.querySelectorAll('#solicitud-conceptos .accion-fila')]
+    let primerError = null
     await Promise.all(
       filas.map((row) =>
-        fillRefOptions(row, row.querySelector('[data-con-tipo]').value).catch((error) =>
-          toast(error.message, false)
-        )
+        fillRefOptions(row, row.querySelector('[data-con-tipo]').value).catch((error) => {
+          if (!primerError) primerError = error
+        })
       )
     )
+    if (primerError) throw primerError
   }
 
   // Distribución por centro de costo
@@ -1062,6 +1064,16 @@
 
   document.getElementById('solicitud-empresa').addEventListener('change', async (event) => {
     const previa = empresaPreviaId
+    const snapshotReparto = [...document.querySelectorAll('[data-con-reparto] .reparto-rows')].map(
+      (b) => b.innerHTML
+    )
+    const snapshotRefs = [...document.querySelectorAll('#solicitud-conceptos .accion-fila')].map(
+      (row) => {
+        const input = row.querySelector('[data-con-ref-input]')
+        const list = row.querySelector('datalist[data-con-ref-list]')
+        return input ? { value: input.value, html: list?.innerHTML || '' } : null
+      }
+    )
     try {
       const confirmado = await loadCentrosDistribucion(event.target.value)
       if (confirmado === false) {
@@ -1072,6 +1084,17 @@
       empresaPreviaId = event.target.value
     } catch (error) {
       event.target.value = previa
+      document.querySelectorAll('[data-con-reparto] .reparto-rows').forEach((box, i) => {
+        if (snapshotReparto[i] != null) box.innerHTML = snapshotReparto[i]
+      })
+      document.querySelectorAll('#solicitud-conceptos .accion-fila').forEach((row, i) => {
+        const snap = snapshotRefs[i]
+        if (!snap) return
+        const input = row.querySelector('[data-con-ref-input]')
+        const list = row.querySelector('datalist[data-con-ref-list]')
+        if (input) input.value = snap.value
+        if (list) list.innerHTML = snap.html
+      })
       toast(error.message, false)
     }
   })

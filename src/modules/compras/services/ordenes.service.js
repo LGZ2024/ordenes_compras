@@ -1606,7 +1606,7 @@ export async function enviarOrdenProveedor(ordenId, userId) {
     if (!ordenBloqueada) throw new NotFoundError('Orden no encontrada', { id: orden.id })
     if (ordenBloqueada.correo_enviado_at) {
       const edadMs = Date.now() - new Date(ordenBloqueada.correo_enviado_at).getTime()
-      if (edadMs < 120000) {
+      if (edadMs < 300000) {
         throw new ConflictError(
           'El correo se está enviando, espera un momento e inténtalo de nuevo'
         )

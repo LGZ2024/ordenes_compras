@@ -11563,6 +11563,7 @@ const servicio = (0,_adjuntos_service_js__WEBPACK_IMPORTED_MODULE_10__/* .crearS
     if (!entidad.fecha_emision && fecha) {
       const [anioF, mesF, diaF] = fecha.split('-').map(Number);
       const fechaReal = new Date(Date.UTC(anioF, mesF - 1, diaF));
+      fechaReal.setUTCFullYear(anioF);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || fechaReal.getUTCFullYear() !== anioF || fechaReal.getUTCMonth() !== mesF - 1 || fechaReal.getUTCDate() !== diaF) {
         throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_9__/* .ValidationError */ .yI('La fecha de emisión del XML no es válida');
       }
@@ -14741,7 +14742,7 @@ async function enviarOrdenProveedor(ordenId, userId) {
     });
     if (ordenBloqueada.correo_enviado_at) {
       const edadMs = Date.now() - new Date(ordenBloqueada.correo_enviado_at).getTime();
-      if (edadMs < 120000) {
+      if (edadMs < 300000) {
         throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ConflictError */ .fK('El correo se está enviando, espera un momento e inténtalo de nuevo');
       }
       return {
@@ -18200,7 +18201,7 @@ async function reservarPresupuestoSolicitud(solicitud, userId, transaction) {
   // Reserva con impuestos traslado persistidos (directa): base + Σ traslado
   // (exento importa 0; retenciones no suman, paridad con buildConceptosOrden).
   // Sin impuestos persistidos (con cotización) se reserva solo la base.
-  const impuestosTraslado = await _models_conceptos_solicitud_impuestos_js__WEBPACK_IMPORTED_MODULE_14__/* .ConceptoSolicitudImpuesto */ .W.findAll({
+  const impuestosTraslado = solicitud.requiere_cotizacion ? [] : await _models_conceptos_solicitud_impuestos_js__WEBPACK_IMPORTED_MODULE_14__/* .ConceptoSolicitudImpuesto */ .W.findAll({
     where: {
       concepto_solicitud_id: conceptosConPrecio.map(concepto => concepto.id),
       tipo_impuesto: 'traslado'
@@ -18211,7 +18212,7 @@ async function reservarPresupuestoSolicitud(solicitud, userId, transaction) {
   const trasladoPorConcepto = new Map();
   // Con cotización los impuestos viven en la cotización: el traslado persistido
   // en la solicitud (residual legacy) no suma a la reserva
-  for (const imp of solicitud.requiere_cotizacion ? [] : impuestosTraslado) {
+  for (const imp of impuestosTraslado) {
     trasladoPorConcepto.set(imp.concepto_solicitud_id, (trasladoPorConcepto.get(imp.concepto_solicitud_id) || 0) + Number(imp.importe));
   }
   const fecha = solicitud.fecha_requerida || solicitud.fecha_solicitud;
@@ -19744,7 +19745,7 @@ async function registrarTraspasoDirecto(data, userId) {
     if (almacenDestino.id === almacenOrigen.id) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_12__/* .ValidationError */ .yI('El almacén destino debe ser distinto del origen');
     }
-    await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_11__/* .assertEmpresaAsignada */ .Ky)(almacenDestino.empresa_id, userId);
+    await (0,_shared_utils_empresaAccess_js__WEBPACK_IMPORTED_MODULE_11__/* .assertEmpresaAsignada */ .Ky)(almacenDestino.empresa_id, userId, transaction);
     // Pre-lock ordenado de ambas existencias: traspasos inversos concurrentes
     // (A→B y B→A) adquieren los locks en el mismo orden y no se deadlockean
     const paresExistencia = [{
@@ -24328,6 +24329,15 @@ async function detectarDocumento(buffer) {
       let fin = -1;
       let comilla = null;
       for (let i = 9; i < resto.length; i += 1) {
+        if (resto.startsWith('<!--', i)) {
+          const finComentario = resto.indexOf('-->', i + 4);
+          if (finComentario === -1) {
+            fin = -2;
+            break;
+          }
+          i = finComentario + 2;
+          continue;
+        }
         const ch = resto[i];
         if (comilla) {
           if (ch === comilla) comilla = null;
@@ -24338,7 +24348,7 @@ async function detectarDocumento(buffer) {
           break;
         }
       }
-      if (fin === -1) return null;
+      if (fin < 0) return null;
       resto = resto.slice(fin + 1).trimStart();
       continue;
     }

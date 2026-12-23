@@ -978,18 +978,20 @@ async function reservarPresupuestoSolicitud(solicitud, userId, transaction) {
   // Reserva con impuestos traslado persistidos (directa): base + Σ traslado
   // (exento importa 0; retenciones no suman, paridad con buildConceptosOrden).
   // Sin impuestos persistidos (con cotización) se reserva solo la base.
-  const impuestosTraslado = await ConceptoSolicitudImpuesto.findAll({
-    where: {
-      concepto_solicitud_id: conceptosConPrecio.map((concepto) => concepto.id),
-      tipo_impuesto: 'traslado'
-    },
-    attributes: ['concepto_solicitud_id', 'importe'],
-    transaction
-  })
+  const impuestosTraslado = solicitud.requiere_cotizacion
+    ? []
+    : await ConceptoSolicitudImpuesto.findAll({
+        where: {
+          concepto_solicitud_id: conceptosConPrecio.map((concepto) => concepto.id),
+          tipo_impuesto: 'traslado'
+        },
+        attributes: ['concepto_solicitud_id', 'importe'],
+        transaction
+      })
   const trasladoPorConcepto = new Map()
   // Con cotización los impuestos viven en la cotización: el traslado persistido
   // en la solicitud (residual legacy) no suma a la reserva
-  for (const imp of solicitud.requiere_cotizacion ? [] : impuestosTraslado) {
+  for (const imp of impuestosTraslado) {
     trasladoPorConcepto.set(
       imp.concepto_solicitud_id,
       (trasladoPorConcepto.get(imp.concepto_solicitud_id) || 0) + Number(imp.importe)

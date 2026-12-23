@@ -380,7 +380,7 @@ export async function registrarTraspasoDirecto(data, userId) {
     if (almacenDestino.id === almacenOrigen.id) {
       throw new ValidationError('El almacén destino debe ser distinto del origen')
     }
-    await assertEmpresaAsignada(almacenDestino.empresa_id, userId)
+    await assertEmpresaAsignada(almacenDestino.empresa_id, userId, transaction)
     // Pre-lock ordenado de ambas existencias: traspasos inversos concurrentes
     // (A→B y B→A) adquieren los locks en el mismo orden y no se deadlockean
     const paresExistencia = [

@@ -55,6 +55,15 @@ export async function detectarDocumento(buffer) {
       let fin = -1
       let comilla = null
       for (let i = 9; i < resto.length; i += 1) {
+        if (resto.startsWith('<!--', i)) {
+          const finComentario = resto.indexOf('-->', i + 4)
+          if (finComentario === -1) {
+            fin = -2
+            break
+          }
+          i = finComentario + 2
+          continue
+        }
         const ch = resto[i]
         if (comilla) {
           if (ch === comilla) comilla = null
@@ -68,7 +77,7 @@ export async function detectarDocumento(buffer) {
           break
         }
       }
-      if (fin === -1) return null
+      if (fin < 0) return null
       resto = resto.slice(fin + 1).trimStart()
       continue
     }

@@ -226,6 +226,7 @@ const servicio = crearServicioAdjuntos({
     if (!entidad.fecha_emision && fecha) {
       const [anioF, mesF, diaF] = fecha.split('-').map(Number)
       const fechaReal = new Date(Date.UTC(anioF, mesF - 1, diaF))
+      fechaReal.setUTCFullYear(anioF)
       if (
         !/^\d{4}-\d{2}-\d{2}$/.test(fecha) ||
         fechaReal.getUTCFullYear() !== anioF ||

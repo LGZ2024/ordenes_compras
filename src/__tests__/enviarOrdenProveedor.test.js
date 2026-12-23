@@ -115,7 +115,7 @@ describeDb('enviarOrdenProveedor', () => {
       expect(enviarCorreoMock).toHaveBeenCalledTimes(2)
       // con el reclamo ya confirmado (antiguo), reintentar es idempotente
       await OrdenCompra.update(
-        { correo_enviado_at: new Date(Date.now() - 120000) },
+        { correo_enviado_at: new Date(Date.now() - 360000) },
         { where: { id: orden } }
       )
       const ok3 = await enviarOrdenProveedor(orden, user.id)
