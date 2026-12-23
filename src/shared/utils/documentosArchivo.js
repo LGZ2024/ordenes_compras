@@ -7,6 +7,20 @@ import { paths } from '../../config/paths.js'
 
 export const MAX_BYTES_DOCUMENTO = 10 * 1024 * 1024
 
+// Decodifica XML respetando el BOM (UTF-16BE se normaliza a LE antes de decodificar)
+const decodificarXml = (buffer) => {
+  if (buffer[0] === 0xfe && buffer[1] === 0xff) {
+    const swapped = Buffer.alloc(buffer.length - (buffer.length % 2))
+    for (let i = 0; i < swapped.length; i += 2) {
+      swapped[i] = buffer[i + 1]
+      swapped[i + 1] = buffer[i]
+    }
+    return swapped.toString('utf16le')
+  }
+  if (buffer[0] === 0xff && buffer[1] === 0xfe) return buffer.toString('utf16le')
+  return buffer.toString('utf8')
+}
+
 // Tipo por contenido real, nunca por extension ni mime declarado.
 export async function detectarDocumento(buffer) {
   let ft = null
@@ -18,28 +32,36 @@ export async function detectarDocumento(buffer) {
   if (ft?.mime === 'application/pdf') return { tipo: 'pdf', mime: 'application/pdf' }
   if (ft?.mime === 'image/png' || ft?.mime === 'image/jpeg')
     return { tipo: 'imagen', mime: ft.mime }
-  const esUtf16 =
-    (buffer[0] === 0xff && buffer[1] === 0xfe) || (buffer[0] === 0xfe && buffer[1] === 0xff)
-  let texto = buffer.subarray(0, esUtf16 ? 4096 : 2048).toString(esUtf16 ? 'utf16le' : 'utf8')
+  let texto = decodificarXml(buffer.subarray(0, 4096))
   if (texto.charCodeAt(0) === 0xfeff) texto = texto.slice(1)
   let resto = texto.trimStart()
   // Saltar PI, comentarios y DOCTYPE previos a la raíz
   for (;;) {
     if (resto.startsWith('<?')) {
       const fin = resto.indexOf('?>')
-      if (fin === -1) break
+      if (fin === -1) return null
       resto = resto.slice(fin + 2).trimStart()
       continue
     }
     if (resto.startsWith('<!--')) {
       const fin = resto.indexOf('-->')
-      if (fin === -1) break
+      if (fin === -1) return null
       resto = resto.slice(fin + 3).trimStart()
       continue
     }
     if (/^<!doctype/i.test(resto)) {
-      const fin = resto.indexOf('>')
-      if (fin === -1) break
+      // Saltar el DOCTYPE completo (el subconjunto interno trae '>' propios)
+      let profundidad = 0
+      let fin = -1
+      for (let i = 9; i < resto.length; i += 1) {
+        if (resto[i] === '[') profundidad += 1
+        else if (resto[i] === ']') profundidad -= 1
+        else if (resto[i] === '>' && profundidad === 0) {
+          fin = i
+          break
+        }
+      }
+      if (fin === -1) return null
       resto = resto.slice(fin + 1).trimStart()
       continue
     }
@@ -118,7 +140,7 @@ const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0
 // fallback al UUID como atributo del nodo raíz, como en XMLs de prueba).
 export function extraerDatosCfdiXml(buffer) {
   try {
-    const doc = parserCfdi.parse(buffer.toString('utf8'))
+    const doc = parserCfdi.parse(decodificarXml(buffer))
     const comp = buscarNodoLocal(doc, 'Comprobante')
     const timbre = buscarNodoLocal(doc, 'TimbreFiscalDigital')
     const emisor = buscarNodoLocal(doc, 'Emisor')
@@ -134,7 +156,7 @@ export function extraerDatosCfdiXml(buffer) {
     return {
       serie: texto(comp?.['@_Serie']),
       folio: texto(comp?.['@_Folio']),
-      uuid: uuidCrudo ? uuidCrudo.trim().toUpperCase() : extraerUuidXml(buffer),
+      uuid: uuidCrudo ? uuidCrudo.trim().toUpperCase() : null,
       total: num(comp?.['@_Total']),
       subTotal: num(comp?.['@_SubTotal']),
       fecha: texto(comp?.['@_Fecha'])?.slice(0, 10) || null,

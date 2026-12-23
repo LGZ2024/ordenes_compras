@@ -711,7 +711,10 @@ export async function updateSolicitud(id, data, userId) {
     const revalidarGuardados =
       !requiereLocked &&
       (eraConCotizacion || data.requiere_cotizacion !== undefined || data.moneda !== undefined)
-    if (!data.conceptos && (revalidarGuardados || data.tipo !== undefined)) {
+    if (
+      !data.conceptos &&
+      (revalidarGuardados || data.tipo !== undefined || (requiereLocked && !eraConCotizacion))
+    ) {
       // Sin conceptos nuevos: revalida los guardados (update→directa) y el tipo efectivo.
       const guardados = await ConceptoSolicitud.findAll({
         where: { solicitud_id: actual.id },

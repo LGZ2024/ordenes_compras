@@ -367,6 +367,7 @@
       })
     } catch (error) {
       toast(error.message, false)
+      return false
     }
   }
 

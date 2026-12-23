@@ -1606,12 +1606,12 @@ export async function enviarOrdenProveedor(ordenId, userId) {
     if (!ordenBloqueada) throw new NotFoundError('Orden no encontrada', { id: orden.id })
     if (ordenBloqueada.correo_enviado_at) {
       const edadMs = Date.now() - new Date(ordenBloqueada.correo_enviado_at).getTime()
-      if (edadMs < 30000) {
+      if (edadMs < 120000) {
         throw new ConflictError(
           'El correo se está enviando, espera un momento e inténtalo de nuevo'
         )
       }
-      return 'yaEnviada'
+      return { reclamo: 'yaEnviada', anterior: ordenBloqueada.estado }
     }
     if (!['generada', 'enviada'].includes(ordenBloqueada.estado)) {
       throw new ConflictError('Solo se puede enviar la orden en estado generada o enviada')
@@ -1648,9 +1648,9 @@ export async function enviarOrdenProveedor(ordenId, userId) {
         transaction
       )
     }
-    return 'enviando'
+    return { reclamo: 'enviando', anterior }
   })
-  if (reclamo === 'yaEnviada') {
+  if (reclamo.reclamo === 'yaEnviada') {
     return { success: true, alreadySent: true }
   }
 
@@ -1673,7 +1673,11 @@ export async function enviarOrdenProveedor(ordenId, userId) {
           transaction,
           lock: transaction.LOCK.UPDATE
         })
-        if (ordenBloqueada && ordenBloqueada.estado === 'enviada') {
+        if (
+          ordenBloqueada &&
+          reclamo.anterior === 'generada' &&
+          ordenBloqueada.estado === 'enviada'
+        ) {
           ordenBloqueada.estado = 'generada'
           ordenBloqueada.correo_enviado_at = null
           ordenBloqueada.updated_at = new Date()
@@ -1687,12 +1691,21 @@ export async function enviarOrdenProveedor(ordenId, userId) {
             'Correo al proveedor fallido: la orden regresa a generada para reintentar',
             transaction
           )
+        } else if (ordenBloqueada && reclamo.anterior === 'enviada') {
+          // Ya venía marcada enviada por el envío interno: solo liberar el reclamo
+          ordenBloqueada.correo_enviado_at = null
+          ordenBloqueada.updated_at = new Date()
+          await ordenBloqueada.save({ transaction })
         }
         const solicitud = await SolicitudCompra.findByPk(orden.solicitud_id, {
           transaction,
           lock: transaction.LOCK.UPDATE
         })
-        if (solicitud && solicitud.estado === 'enviada_proveedor') {
+        if (
+          reclamo.anterior === 'generada' &&
+          solicitud &&
+          solicitud.estado === 'enviada_proveedor'
+        ) {
           solicitud.estado = 'orden_generada'
           solicitud.updated_at = new Date()
           await solicitud.save({ transaction })
@@ -1721,24 +1734,32 @@ export async function enviarOrdenProveedor(ordenId, userId) {
           : '')
     )
   }
-  await sequelize.transaction(async (transaction) => {
-    const ordenBloqueada = await OrdenCompra.findByPk(orden.id, {
-      transaction,
-      lock: transaction.LOCK.UPDATE,
-      attributes: ['id', 'correo_enviado_at']
+  await sequelize
+    .transaction(async (transaction) => {
+      const ordenBloqueada = await OrdenCompra.findByPk(orden.id, {
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+        attributes: ['id', 'correo_enviado_at']
+      })
+      if (ordenBloqueada?.correo_enviado_at) {
+        await writeHistorialOrden(
+          'orden_compra',
+          orden.id,
+          'enviada',
+          'enviada',
+          userId,
+          'Correo enviado al proveedor',
+          transaction
+        )
+      }
     })
-    if (ordenBloqueada?.correo_enviado_at) {
-      await writeHistorialOrden(
-        'orden_compra',
-        orden.id,
-        'enviada',
-        'enviada',
-        userId,
-        'Correo enviado al proveedor',
-        transaction
-      )
-    }
-  })
+    .catch((histError) => {
+      // El correo ya salió: si el historial falla se loguea y no se reporta error
+      logger.error('No se pudo registrar el envío del correo en el historial de la orden', {
+        ordenId: orden.id,
+        error: histError.message
+      })
+    })
   return { success: true, messageId: resultado.messageId }
 }
 

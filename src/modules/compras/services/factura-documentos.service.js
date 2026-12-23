@@ -62,6 +62,9 @@ const servicio = crearServicioAdjuntos({
     if (entidad.folio && !folio) {
       throw new ValidationError('El XML no contiene el folio del comprobante')
     }
+    if (entidad.fecha_emision && !fecha) {
+      throw new ValidationError('El XML no contiene la fecha de emisión')
+    }
     if (Number.isNaN(total)) {
       throw new ValidationError('El total del XML no es un número válido')
     }
@@ -221,7 +224,14 @@ const servicio = crearServicioAdjuntos({
       cambio = true
     }
     if (!entidad.fecha_emision && fecha) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || Number.isNaN(Date.parse(fecha))) {
+      const [anioF, mesF, diaF] = fecha.split('-').map(Number)
+      const fechaReal = new Date(Date.UTC(anioF, mesF - 1, diaF))
+      if (
+        !/^\d{4}-\d{2}-\d{2}$/.test(fecha) ||
+        fechaReal.getUTCFullYear() !== anioF ||
+        fechaReal.getUTCMonth() !== mesF - 1 ||
+        fechaReal.getUTCDate() !== diaF
+      ) {
         throw new ValidationError('La fecha de emisión del XML no es válida')
       }
       entidad.fecha_emision = fecha

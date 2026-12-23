@@ -495,6 +495,13 @@ export async function enviarComprobantePago(id, userId) {
         continue
       }
       const content = await readFile(rutaAbsolutaDe(doc.ruta_relativa))
+      if (bytesAdjuntos + content.length > 25 * 1024 * 1024) {
+        logger.warn('Comprobante PDF omitido del envío por límite de tamaño', {
+          pagoId: pago.id,
+          documentoId: doc.id
+        })
+        continue
+      }
       bytesAdjuntos += content.length
       adjuntos.push({ filename: doc.nombre_original, content })
     } catch (error) {
@@ -518,6 +525,7 @@ export async function enviarComprobantePago(id, userId) {
   } catch (error) {
     throw new InternalServerError(`No se pudo enviar el comprobante al proveedor: ${error.message}`)
   }
+  let historialRegistrado = true
   await sequelize.transaction(async (transaction) => {
     const actual = await Pago.findByPk(pago.id, {
       transaction,
@@ -525,6 +533,7 @@ export async function enviarComprobantePago(id, userId) {
       attributes: ['id', 'estado']
     })
     if (actual?.estado !== 'procesado') {
+      historialRegistrado = false
       logger.warn('El pago dejó de estar procesado durante el envío; no se registra el envío', {
         pagoId: pago.id
       })
@@ -539,7 +548,16 @@ export async function enviarComprobantePago(id, userId) {
       transaction
     )
   })
-  return { success: true, messageId: resultado.messageId }
+  return {
+    success: true,
+    messageId: resultado.messageId,
+    ...(historialRegistrado
+      ? {}
+      : {
+          advertencia:
+            'El pago cambió de estado durante el envío: el correo salió pero no quedó registrado en el historial'
+        })
+  }
 }
 
 export async function cancelarPago(id, motivo, userId) {

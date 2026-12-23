@@ -101,21 +101,27 @@ export const generarOrdenPdf = (orden) =>
     let y = encabezadoTabla(doc.y)
     doc.font('Helvetica').fontSize(10)
     for (const concepto of orden.conceptos) {
-      if (y > margenInferior() - 24) {
+      const descripcionFila = concepto.unidad
+        ? `${concepto.descripcion} (${concepto.unidad})`
+        : concepto.descripcion
+      const celdas = [
+        [descripcionFila, 40, 200],
+        [String(concepto.cantidad), 245, 50],
+        [money(concepto.precioUnitario, moneda, decimalesMoneda), 300, 75],
+        [money(concepto.impuestos ?? 0, moneda, decimalesMoneda), 380, 80],
+        [money(concepto.total, moneda, decimalesMoneda), 465, 85]
+      ]
+      // Alto de fila = alto máximo de todas las celdas (no solo la descripción)
+      const altoFila = Math.max(
+        ...celdas.map(([txt, , w]) => doc.heightOfString(txt, { width: w }))
+      )
+      if (y + altoFila > margenInferior() - 24) {
         doc.addPage()
         y = encabezadoTabla(doc.page.margins.top)
         doc.font('Helvetica').fontSize(10)
       }
-      const descripcionFila = concepto.unidad
-        ? `${concepto.descripcion} (${concepto.unidad})`
-        : concepto.descripcion
-      doc.text(descripcionFila, 40, y, { width: 200 })
-      doc.text(String(concepto.cantidad), 245, y, { width: 50 })
-      doc.text(money(concepto.precioUnitario, moneda, decimalesMoneda), 300, y, { width: 75 })
-      doc.text(money(concepto.impuestos ?? 0, moneda, decimalesMoneda), 380, y, { width: 80 })
-      doc.text(money(concepto.total, moneda, decimalesMoneda), 465, y, { width: 85 })
-      // Avanzar según la altura real si la descripción se parte en varias líneas
-      y += Math.max(18, doc.heightOfString(descripcionFila, { width: 200 }) + 2)
+      for (const [txt, x, w] of celdas) doc.text(txt, x, y, { width: w })
+      y += Math.max(18, altoFila + 2)
     }
 
     if (y > margenInferior() - 110) {

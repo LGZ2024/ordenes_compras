@@ -740,7 +740,8 @@ export async function cancelarSolicitudInventario(id, motivo, userId) {
             cantidad: pendiente,
             costo_unitario_mxn: mov.costo_unitario_mxn,
             solicitud_inventario_detalle_id: mov.solicitud_inventario_detalle_id,
-            etapa_solicitud: 'surtido',
+            // etapa null: el unique (detalle, etapa) ya lo ocupa el surtido original
+            etapa_solicitud: null,
             centro_costo_id: null,
             usuario_id: userId,
             comentario: 'Reverso por cancelación de traspaso en tránsito'

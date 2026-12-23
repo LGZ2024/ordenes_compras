@@ -1,5 +1,9 @@
 # Plan quirúrgico — resolver los 64 hallazgos de la re-auditoría (2026-12-23)
 
+> **Estado (2026-12-23): COMPLETADO.** Fases 1–7 aplicadas; suite completa
+> 265/265, lint y build verdes, SW v204. Migración nueva al desplegar:
+> `20261218220000-add-correo-enviado-at-ordenes.cjs`.
+
 Base: re-auditoría 6 frentes (64 nuevos: 0 críticos, 11 altos, 23 medios, 30 bajos).
 Suite al partir: 265/265 verde (los hallazgos viven en huecos de cobertura).
 

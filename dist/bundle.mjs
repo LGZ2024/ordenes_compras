@@ -1758,31 +1758,21 @@ const generarOrdenPdf = orden => new Promise((resolve, reject) => {
   let y = encabezadoTabla(doc.y);
   doc.font('Helvetica').fontSize(10);
   for (const concepto of orden.conceptos) {
-    if (y > margenInferior() - 24) {
+    const descripcionFila = concepto.unidad ? `${concepto.descripcion} (${concepto.unidad})` : concepto.descripcion;
+    const celdas = [[descripcionFila, 40, 200], [String(concepto.cantidad), 245, 50], [money(concepto.precioUnitario, moneda, decimalesMoneda), 300, 75], [money(concepto.impuestos ?? 0, moneda, decimalesMoneda), 380, 80], [money(concepto.total, moneda, decimalesMoneda), 465, 85]];
+    // Alto de fila = alto máximo de todas las celdas (no solo la descripción)
+    const altoFila = Math.max(...celdas.map(([txt,, w]) => doc.heightOfString(txt, {
+      width: w
+    })));
+    if (y + altoFila > margenInferior() - 24) {
       doc.addPage();
       y = encabezadoTabla(doc.page.margins.top);
       doc.font('Helvetica').fontSize(10);
     }
-    const descripcionFila = concepto.unidad ? `${concepto.descripcion} (${concepto.unidad})` : concepto.descripcion;
-    doc.text(descripcionFila, 40, y, {
-      width: 200
+    for (const [txt, x, w] of celdas) doc.text(txt, x, y, {
+      width: w
     });
-    doc.text(String(concepto.cantidad), 245, y, {
-      width: 50
-    });
-    doc.text(money(concepto.precioUnitario, moneda, decimalesMoneda), 300, y, {
-      width: 75
-    });
-    doc.text(money(concepto.impuestos ?? 0, moneda, decimalesMoneda), 380, y, {
-      width: 80
-    });
-    doc.text(money(concepto.total, moneda, decimalesMoneda), 465, y, {
-      width: 85
-    });
-    // Avanzar según la altura real si la descripción se parte en varias líneas
-    y += Math.max(18, doc.heightOfString(descripcionFila, {
-      width: 200
-    }) + 2);
+    y += Math.max(18, altoFila + 2);
   }
   if (y > margenInferior() - 110) {
     doc.addPage();
@@ -7680,7 +7670,7 @@ const normalizarClavesSat = claves => {
   if (claves === undefined) return undefined;
   const unicas = [...new Set((claves || []).map(c => String(c).trim().padStart(2, '0')))];
   for (const clave of unicas) {
-    if (!(clave in _shared_utils_documentosArchivo_js__WEBPACK_IMPORTED_MODULE_4__/* .FORMAS_PAGO_SAT */ .GT)) {
+    if (!Object.hasOwn(_shared_utils_documentosArchivo_js__WEBPACK_IMPORTED_MODULE_4__/* .FORMAS_PAGO_SAT */ .GT, clave)) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_7__/* .ValidationError */ .yI(`La clave SAT "${clave}" no existe en el catálogo c_FormaPago`);
     }
   }
@@ -11440,6 +11430,9 @@ const servicio = (0,_adjuntos_service_js__WEBPACK_IMPORTED_MODULE_10__/* .crearS
     if (entidad.folio && !folio) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_9__/* .ValidationError */ .yI('El XML no contiene el folio del comprobante');
     }
+    if (entidad.fecha_emision && !fecha) {
+      throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_9__/* .ValidationError */ .yI('El XML no contiene la fecha de emisión');
+    }
     if (Number.isNaN(total)) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_9__/* .ValidationError */ .yI('El total del XML no es un número válido');
     }
@@ -11568,7 +11561,9 @@ const servicio = (0,_adjuntos_service_js__WEBPACK_IMPORTED_MODULE_10__/* .crearS
       cambio = true;
     }
     if (!entidad.fecha_emision && fecha) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || Number.isNaN(Date.parse(fecha))) {
+      const [anioF, mesF, diaF] = fecha.split('-').map(Number);
+      const fechaReal = new Date(Date.UTC(anioF, mesF - 1, diaF));
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || fechaReal.getUTCFullYear() !== anioF || fechaReal.getUTCMonth() !== mesF - 1 || fechaReal.getUTCDate() !== diaF) {
         throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_9__/* .ValidationError */ .yI('La fecha de emisión del XML no es válida');
       }
       entidad.fecha_emision = fecha;
@@ -14746,10 +14741,13 @@ async function enviarOrdenProveedor(ordenId, userId) {
     });
     if (ordenBloqueada.correo_enviado_at) {
       const edadMs = Date.now() - new Date(ordenBloqueada.correo_enviado_at).getTime();
-      if (edadMs < 30000) {
+      if (edadMs < 120000) {
         throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ConflictError */ .fK('El correo se está enviando, espera un momento e inténtalo de nuevo');
       }
-      return 'yaEnviada';
+      return {
+        reclamo: 'yaEnviada',
+        anterior: ordenBloqueada.estado
+      };
     }
     if (!['generada', 'enviada'].includes(ordenBloqueada.estado)) {
       throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .ConflictError */ .fK('Solo se puede enviar la orden en estado generada o enviada');
@@ -14774,9 +14772,12 @@ async function enviarOrdenProveedor(ordenId, userId) {
       });
       await writeHistorialOrden('solicitud', solicitud.id, 'orden_generada', 'enviada_proveedor', userId, 'Orden enviada al proveedor', transaction);
     }
-    return 'enviando';
+    return {
+      reclamo: 'enviando',
+      anterior
+    };
   });
-  if (reclamo === 'yaEnviada') {
+  if (reclamo.reclamo === 'yaEnviada') {
     return {
       success: true,
       alreadySent: true
@@ -14803,7 +14804,7 @@ async function enviarOrdenProveedor(ordenId, userId) {
         transaction,
         lock: transaction.LOCK.UPDATE
       });
-      if (ordenBloqueada && ordenBloqueada.estado === 'enviada') {
+      if (ordenBloqueada && reclamo.anterior === 'generada' && ordenBloqueada.estado === 'enviada') {
         ordenBloqueada.estado = 'generada';
         ordenBloqueada.correo_enviado_at = null;
         ordenBloqueada.updated_at = new Date();
@@ -14811,12 +14812,19 @@ async function enviarOrdenProveedor(ordenId, userId) {
           transaction
         });
         await writeHistorialOrden('orden_compra', orden.id, 'enviada', 'generada', userId, 'Correo al proveedor fallido: la orden regresa a generada para reintentar', transaction);
+      } else if (ordenBloqueada && reclamo.anterior === 'enviada') {
+        // Ya venía marcada enviada por el envío interno: solo liberar el reclamo
+        ordenBloqueada.correo_enviado_at = null;
+        ordenBloqueada.updated_at = new Date();
+        await ordenBloqueada.save({
+          transaction
+        });
       }
       const solicitud = await _models_solicitudes_compras_js__WEBPACK_IMPORTED_MODULE_10__/* .SolicitudCompra */ .P.findByPk(orden.solicitud_id, {
         transaction,
         lock: transaction.LOCK.UPDATE
       });
-      if (solicitud && solicitud.estado === 'enviada_proveedor') {
+      if (reclamo.anterior === 'generada' && solicitud && solicitud.estado === 'enviada_proveedor') {
         solicitud.estado = 'orden_generada';
         solicitud.updated_at = new Date();
         await solicitud.save({
@@ -14842,6 +14850,12 @@ async function enviarOrdenProveedor(ordenId, userId) {
     if (ordenBloqueada?.correo_enviado_at) {
       await writeHistorialOrden('orden_compra', orden.id, 'enviada', 'enviada', userId, 'Correo enviado al proveedor', transaction);
     }
+  }).catch(histError => {
+    // El correo ya salió: si el historial falla se loguea y no se reporta error
+    _shared_utils_logger_js__WEBPACK_IMPORTED_MODULE_29__/* ["default"] */ .A.error('No se pudo registrar el envío del correo en el historial de la orden', {
+      ordenId: orden.id,
+      error: histError.message
+    });
   });
   return {
     success: true,
@@ -15659,6 +15673,13 @@ async function enviarComprobantePago(id, userId) {
         continue;
       }
       const content = await (0,node_fs_promises__WEBPACK_IMPORTED_MODULE_0__.readFile)((0,_shared_utils_documentosArchivo_js__WEBPACK_IMPORTED_MODULE_18__/* .rutaAbsolutaDe */ .Fw)(doc.ruta_relativa));
+      if (bytesAdjuntos + content.length > 25 * 1024 * 1024) {
+        _shared_utils_logger_js__WEBPACK_IMPORTED_MODULE_21__/* ["default"] */ .A.warn('Comprobante PDF omitido del envío por límite de tamaño', {
+          pagoId: pago.id,
+          documentoId: doc.id
+        });
+        continue;
+      }
       bytesAdjuntos += content.length;
       adjuntos.push({
         filename: doc.nombre_original,
@@ -15685,6 +15706,7 @@ async function enviarComprobantePago(id, userId) {
   } catch (error) {
     throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_17__/* .InternalServerError */ .PO(`No se pudo enviar el comprobante al proveedor: ${error.message}`);
   }
+  let historialRegistrado = true;
   await _db_db_js__WEBPACK_IMPORTED_MODULE_2__/* ["default"] */ .A.transaction(async transaction => {
     const actual = await _models_pagos_js__WEBPACK_IMPORTED_MODULE_3__/* .Pago */ .Y.findByPk(pago.id, {
       transaction,
@@ -15692,6 +15714,7 @@ async function enviarComprobantePago(id, userId) {
       attributes: ['id', 'estado']
     });
     if (actual?.estado !== 'procesado') {
+      historialRegistrado = false;
       _shared_utils_logger_js__WEBPACK_IMPORTED_MODULE_21__/* ["default"] */ .A.warn('El pago dejó de estar procesado durante el envío; no se registra el envío', {
         pagoId: pago.id
       });
@@ -15701,7 +15724,10 @@ async function enviarComprobantePago(id, userId) {
   });
   return {
     success: true,
-    messageId: resultado.messageId
+    messageId: resultado.messageId,
+    ...(historialRegistrado ? {} : {
+      advertencia: 'El pago cambió de estado durante el envío: el correo salió pero no quedó registrado en el historial'
+    })
   };
 }
 async function cancelarPago(id, motivo, userId) {
@@ -17892,7 +17918,7 @@ async function updateSolicitud(id, data, userId) {
       transaction
     });
     const revalidarGuardados = !requiereLocked && (eraConCotizacion || data.requiere_cotizacion !== undefined || data.moneda !== undefined);
-    if (!data.conceptos && (revalidarGuardados || data.tipo !== undefined)) {
+    if (!data.conceptos && (revalidarGuardados || data.tipo !== undefined || requiereLocked && !eraConCotizacion)) {
       // Sin conceptos nuevos: revalida los guardados (update→directa) y el tipo efectivo.
       const guardados = await _models_conceptos_solicituds_js__WEBPACK_IMPORTED_MODULE_4__/* .ConceptoSolicitud */ .i.findAll({
         where: {
@@ -20690,7 +20716,8 @@ async function cancelarSolicitudInventario(id, motivo, userId) {
           cantidad: pendiente,
           costo_unitario_mxn: mov.costo_unitario_mxn,
           solicitud_inventario_detalle_id: mov.solicitud_inventario_detalle_id,
-          etapa_solicitud: 'surtido',
+          // etapa null: el unique (detalle, etapa) ya lo ocupa el surtido original
+          etapa_solicitud: null,
           centro_costo_id: null,
           usuario_id: userId,
           comentario: 'Reverso por cancelación de traspaso en tránsito'
@@ -24234,6 +24261,20 @@ var paths = __webpack_require__(1566);
 
 const MAX_BYTES_DOCUMENTO = 10 * 1024 * 1024;
 
+// Decodifica XML respetando el BOM (UTF-16BE se normaliza a LE antes de decodificar)
+const decodificarXml = buffer => {
+  if (buffer[0] === 0xfe && buffer[1] === 0xff) {
+    const swapped = Buffer.alloc(buffer.length - buffer.length % 2);
+    for (let i = 0; i < swapped.length; i += 2) {
+      swapped[i] = buffer[i + 1];
+      swapped[i + 1] = buffer[i];
+    }
+    return swapped.toString('utf16le');
+  }
+  if (buffer[0] === 0xff && buffer[1] === 0xfe) return buffer.toString('utf16le');
+  return buffer.toString('utf8');
+};
+
 // Tipo por contenido real, nunca por extension ni mime declarado.
 async function detectarDocumento(buffer) {
   let ft = null;
@@ -24250,27 +24291,34 @@ async function detectarDocumento(buffer) {
     tipo: 'imagen',
     mime: ft.mime
   };
-  const esUtf16 = buffer[0] === 0xff && buffer[1] === 0xfe || buffer[0] === 0xfe && buffer[1] === 0xff;
-  let texto = buffer.subarray(0, esUtf16 ? 4096 : 2048).toString(esUtf16 ? 'utf16le' : 'utf8');
+  let texto = decodificarXml(buffer.subarray(0, 4096));
   if (texto.charCodeAt(0) === 0xfeff) texto = texto.slice(1);
   let resto = texto.trimStart();
   // Saltar PI, comentarios y DOCTYPE previos a la raíz
   for (;;) {
     if (resto.startsWith('<?')) {
       const fin = resto.indexOf('?>');
-      if (fin === -1) break;
+      if (fin === -1) return null;
       resto = resto.slice(fin + 2).trimStart();
       continue;
     }
     if (resto.startsWith('<!--')) {
       const fin = resto.indexOf('-->');
-      if (fin === -1) break;
+      if (fin === -1) return null;
       resto = resto.slice(fin + 3).trimStart();
       continue;
     }
     if (/^<!doctype/i.test(resto)) {
-      const fin = resto.indexOf('>');
-      if (fin === -1) break;
+      // Saltar el DOCTYPE completo (el subconjunto interno trae '>' propios)
+      let profundidad = 0;
+      let fin = -1;
+      for (let i = 9; i < resto.length; i += 1) {
+        if (resto[i] === '[') profundidad += 1;else if (resto[i] === ']') profundidad -= 1;else if (resto[i] === '>' && profundidad === 0) {
+          fin = i;
+          break;
+        }
+      }
+      if (fin === -1) return null;
       resto = resto.slice(fin + 1).trimStart();
       continue;
     }
@@ -24345,7 +24393,7 @@ const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0
 // fallback al UUID como atributo del nodo raíz, como en XMLs de prueba).
 function extraerDatosCfdiXml(buffer) {
   try {
-    const doc = parserCfdi.parse(buffer.toString('utf8'));
+    const doc = parserCfdi.parse(decodificarXml(buffer));
     const comp = buscarNodoLocal(doc, 'Comprobante');
     const timbre = buscarNodoLocal(doc, 'TimbreFiscalDigital');
     const emisor = buscarNodoLocal(doc, 'Emisor');
@@ -24361,7 +24409,7 @@ function extraerDatosCfdiXml(buffer) {
     return {
       serie: texto(comp?.['@_Serie']),
       folio: texto(comp?.['@_Folio']),
-      uuid: uuidCrudo ? uuidCrudo.trim().toUpperCase() : extraerUuidXml(buffer),
+      uuid: uuidCrudo ? uuidCrudo.trim().toUpperCase() : null,
       total: num(comp?.['@_Total']),
       subTotal: num(comp?.['@_SubTotal']),
       fecha: texto(comp?.['@_Fecha'])?.slice(0, 10) || null,

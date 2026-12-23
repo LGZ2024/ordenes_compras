@@ -13,7 +13,7 @@ const normalizarClavesSat = (claves) => {
   if (claves === undefined) return undefined
   const unicas = [...new Set((claves || []).map((c) => String(c).trim().padStart(2, '0')))]
   for (const clave of unicas) {
-    if (!(clave in FORMAS_PAGO_SAT)) {
+    if (!Object.hasOwn(FORMAS_PAGO_SAT, clave)) {
       throw new ValidationError(`La clave SAT "${clave}" no existe en el catálogo c_FormaPago`)
     }
   }

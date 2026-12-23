@@ -496,6 +496,7 @@
     state.opcion = {
       id: r.ordenCompra?.id,
       metodo_claves_sat: r.ordenCompra?.metodoPago?.clavesSat?.map((c) => c.clave_sat) || [],
+      metodo_pago_nombre: r.ordenCompra?.metodoPago?.nombre || '',
       conceptos: (r.conceptos || []).map((c) => ({
         id: c.concepto_orden_id,
         descripcion:
@@ -707,8 +708,9 @@
       todos
         .filter((n) => n.localName === 'Concepto')
         .forEach((n, idx) => {
-          if (n.getAttribute('ValorUnitario') == null) return
-          const vu = Number(n.getAttribute('ValorUnitario'))
+          const vuRaw = n.getAttribute('ValorUnitario')
+          if (vuRaw == null || vuRaw.trim() === '') return
+          const vu = Number(vuRaw)
           const ref = Number(ordenConceptos[idx]?.precio_unitario)
           if (Number.isFinite(vu) && Number.isFinite(ref) && Math.abs(vu - ref) > 0.01) {
             difieren += 1
@@ -754,6 +756,7 @@
     })
     wrap.addEventListener('dragover', (e) => {
       e.preventDefault()
+      if (input.disabled) return
       wrap.classList.add('drag')
     })
     wrap.addEventListener('dragleave', () => wrap.classList.remove('drag'))
