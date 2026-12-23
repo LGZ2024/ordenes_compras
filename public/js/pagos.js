@@ -218,7 +218,9 @@
     )
   }
 
+  let fillAltaSeq = 0
   const fillFacturasAlta = async () => {
+    const seq = (fillAltaSeq += 1)
     pintarPreviewFactura('pago-factura-preview', null)
     const select = document.getElementById('pago-factura-aplicar')
     select.innerHTML = '<option value="">Cargando…</option>'
@@ -235,6 +237,7 @@
           `/api/pagos/facturas-disponibles?empresa_id=${state.empresaId}&proveedor_id=${proveedorId}&moneda=${moneda}`
         )
       )
+      if (seq !== fillAltaSeq) return
       state.facturasAlta = data.data
       select.innerHTML =
         '<option value="">Sin aplicar todavía</option>' +
@@ -245,10 +248,18 @@
           )
           .join('')
     } catch (error) {
+      if (seq !== fillAltaSeq) return
       select.innerHTML = '<option value="">Sin aplicar todavía</option>'
       state.facturasAlta = []
       throw error
     }
+  }
+
+  // Fecha local del negocio (no UTC): hoy en huso del usuario
+  const hoyLocal = () => {
+    const f = new Date()
+    const pad = (n) => String(n).padStart(2, '0')
+    return `${f.getFullYear()}-${pad(f.getMonth() + 1)}-${pad(f.getDate())}`
   }
 
   const openCreate = async () => {
@@ -257,7 +268,7 @@
     document.getElementById('pago-monto').readOnly = false
     document.getElementById('pago-seleccionado-alta').textContent = 'Sin archivos seleccionados'
     pintarPreviewFactura('pago-factura-preview', null)
-    document.getElementById('pago-fecha').value = new Date().toISOString().slice(0, 10)
+    document.getElementById('pago-fecha').value = hoyLocal()
     await loadProveedoresMonedas()
     await fillFacturasAlta().catch(() => {})
     dialog.showModal()
@@ -357,7 +368,9 @@
   document.getElementById('pago-empresa')?.addEventListener('change', (event) => {
     state.empresaId = event.target.value ? Number(event.target.value) : null
     empresaSelect.value = event.target.value
+    state.page = 1
     fillFacturasAlta().catch(() => {})
+    load().catch((error) => toast(error.message, false))
   })
   document.getElementById('pago-cancelar').addEventListener('click', () => dialog.close())
   document.getElementById('pagos-nuevo').addEventListener('click', () => {

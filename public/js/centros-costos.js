@@ -60,6 +60,7 @@
         <td>${row.id}</td>
         <td>${escapeHtml(row.clave)}</td>
         <td>${escapeHtml(row.nombre)}</td>
+        <td>${escapeHtml(row.empresa?.nombre || '—')}</td>
         <td>${row.activo ? 'Sí' : 'No'}</td>
         <td>
           <button type="button" data-edit="${row.id}">Editar</button>

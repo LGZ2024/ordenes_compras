@@ -300,13 +300,20 @@
     state.rows = data.data
   }
 
+  // Fecha local del negocio (no UTC): hoy en huso del usuario
+  const hoyLocal = () => {
+    const f = new Date()
+    const pad = (n) => String(n).padStart(2, '0')
+    return `${f.getFullYear()}-${pad(f.getMonth() + 1)}-${pad(f.getDate())}`
+  }
+
   const openCreate = async () => {
     state.preview = null
     form.reset()
     document.getElementById('orden-quote-info').innerHTML = ''
     document.getElementById('orden-directa-pago').innerHTML = ''
     document.getElementById('orden-conceptos').innerHTML = ''
-    document.getElementById('orden-fecha').value = new Date().toISOString().slice(0, 10)
+    document.getElementById('orden-fecha').value = hoyLocal()
     const opciones = await readJson(await window.apiFetch('/api/ordenes/opciones-solicitudes'))
     state.opciones = opciones.data
     const select = document.getElementById('orden-solicitud')

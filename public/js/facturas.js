@@ -495,6 +495,7 @@
     }))
     state.opcion = {
       id: r.ordenCompra?.id,
+      metodo_claves_sat: r.ordenCompra?.metodoPago?.clavesSat?.map((c) => c.clave_sat) || [],
       conceptos: (r.conceptos || []).map((c) => ({
         id: c.concepto_orden_id,
         descripcion:
@@ -643,6 +644,13 @@
 
   document.getElementById('factura-orden').addEventListener('change', (event) => {
     state.opcion = state.opciones.find((o) => String(o.id) === event.target.value) || null
+    // Cambiar de orden limpia archivos y precarga de un XML anterior
+    document.getElementById('factura-archivo').value = ''
+    document.getElementById('factura-seleccionado').textContent = 'Sin archivos seleccionados'
+    document.getElementById('factura-serie').value = ''
+    document.getElementById('factura-folio').value = ''
+    document.getElementById('factura-uuid').value = ''
+    document.getElementById('factura-fecha-emision').value = ''
     renderLineas(state.opcion)
     aplicarMonedaFactura(state.opcion)
     // Régimen por defecto: emisor = proveedor, receptor = empresa (snapshot, no editable)
@@ -699,6 +707,7 @@
       todos
         .filter((n) => n.localName === 'Concepto')
         .forEach((n, idx) => {
+          if (n.getAttribute('ValorUnitario') == null) return
           const vu = Number(n.getAttribute('ValorUnitario'))
           const ref = Number(ordenConceptos[idx]?.precio_unitario)
           if (Number.isFinite(vu) && Number.isFinite(ref) && Math.abs(vu - ref) > 0.01) {
@@ -739,9 +748,9 @@
           ? archivos[0].name
           : `${archivos.length} archivos seleccionados`
     }
-    input.addEventListener('change', () => {
+    input.addEventListener('change', async () => {
       refrescar()
-      ;[...(input.files || [])].forEach((f) => rellenarDesdeXml(f))
+      for (const f of input.files || []) await rellenarDesdeXml(f)
     })
     wrap.addEventListener('dragover', (e) => {
       e.preventDefault()
@@ -751,10 +760,13 @@
     wrap.addEventListener('drop', (e) => {
       e.preventDefault()
       wrap.classList.remove('drag')
+      if (input.disabled) return
       if (e.dataTransfer.files?.length) {
         input.files = e.dataTransfer.files
         refrescar()
-        ;[...(input.files || [])].forEach((f) => rellenarDesdeXml(f))
+        ;(async () => {
+          for (const f of input.files || []) await rellenarDesdeXml(f)
+        })()
       }
     })
   }
@@ -874,7 +886,8 @@
     state.page = 1
     load().catch((error) => toast(error.message, false))
   })
-  fillFiltroEmpresas().catch((error) => toast(error.message, false))
+  // Sin toast: si el usuario no puede ver opciones, el filtro queda solo con "Todas"
+  fillFiltroEmpresas().catch(() => {})
   document.getElementById('facturas-prev').addEventListener('click', () => {
     if (state.page > 1) {
       state.page -= 1

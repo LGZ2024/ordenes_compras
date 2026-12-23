@@ -77,6 +77,10 @@ const modelConfig = {
     type: DataTypes.DATE,
     allowNull: true
   },
+  correo_enviado_at: {
+    type: DataTypes.DATE,
+    allowNull: true
+  },
   facturacion_cerrada_por: {
     type: DataTypes.INTEGER,
     allowNull: true

@@ -34,9 +34,9 @@ const conceptoSchema = z
     producto_id: idSchema.nullish(),
     servicio_id: idSchema.nullish(),
     descripcion: z.string().trim().min(1),
-    cantidad: withMaxDecimals(z.number().positive(), 2, 'cantidad'),
+    cantidad: withMaxDecimals(z.number().positive().max(9999999999.99), 2, 'cantidad'),
     precio_unitario: withMaxDecimals(
-      z.number().positive('precio_unitario debe ser mayor a 0'),
+      z.number().positive('precio_unitario debe ser mayor a 0').max(9999999999.9999),
       4,
       'precio_unitario'
     ),

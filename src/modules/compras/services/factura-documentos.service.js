@@ -55,18 +55,41 @@ const servicio = crearServicioAdjuntos({
     if (entidad.folio && folio && String(entidad.folio).trim() !== folio) {
       throw new ValidationError('El folio del XML no coincide con la factura')
     }
-    if (total != null && entidad.total != null && Math.abs(total - Number(entidad.total)) > 0.02) {
+    // El XML debe traer los campos contra los que se contrasta: omitirlos no salta la validación
+    if (entidad.serie && !serie) {
+      throw new ValidationError('El XML no contiene la serie del comprobante')
+    }
+    if (entidad.folio && !folio) {
+      throw new ValidationError('El XML no contiene el folio del comprobante')
+    }
+    if (Number.isNaN(total)) {
+      throw new ValidationError('El total del XML no es un número válido')
+    }
+    if (Number.isNaN(subTotal)) {
+      throw new ValidationError('El subtotal del XML no es un número válido')
+    }
+    if (entidad.total != null && total == null) {
+      throw new ValidationError('El XML no contiene el total del comprobante')
+    }
+    if (entidad.subtotal != null && subTotal == null) {
+      throw new ValidationError('El XML no contiene el subtotal del comprobante')
+    }
+    if (
+      total != null &&
+      entidad.total != null &&
+      Math.round(Math.abs(total - Number(entidad.total)) * 100) > 2
+    ) {
       throw new ValidationError('El total del XML no coincide con el total de la factura')
     }
     if (
       subTotal != null &&
       entidad.subtotal != null &&
-      Math.abs(subTotal - Number(entidad.subtotal)) > 0.02
+      Math.round(Math.abs(subTotal - Number(entidad.subtotal)) * 100) > 2
     ) {
       throw new ValidationError('El subtotal del XML no coincide con el de la factura')
     }
     const normRfc = (v) => (v ? String(v).trim().toUpperCase() : null)
-    if (emisorRfc || receptorRfc) {
+    if (entidad.proveedor_id || entidad.empresa_id) {
       const [proveedor, empresa] = await Promise.all([
         entidad.proveedor_id
           ? Proveedor.findByPk(entidad.proveedor_id, { attributes: ['rfc'], transaction })
@@ -75,6 +98,12 @@ const servicio = crearServicioAdjuntos({
           ? Empresa.findByPk(entidad.empresa_id, { attributes: ['rfc'], transaction })
           : null
       ])
+      if (proveedor?.rfc && !emisorRfc) {
+        throw new ValidationError('El XML no contiene el RFC del emisor')
+      }
+      if (empresa?.rfc && !receptorRfc) {
+        throw new ValidationError('El XML no contiene el RFC del receptor')
+      }
       if (proveedor?.rfc && emisorRfc && normRfc(proveedor.rfc) !== emisorRfc) {
         throw new ValidationError('El RFC del emisor no coincide con el proveedor de la factura')
       }
@@ -82,7 +111,7 @@ const servicio = crearServicioAdjuntos({
         throw new ValidationError('El RFC del receptor no coincide con la empresa de la factura')
       }
     }
-    if (emisorRegimen || receptorRegimen) {
+    if (entidad.regimen_fiscal_emisor_id || entidad.regimen_fiscal_receptor_id) {
       const [regEmisor, regReceptor] = await Promise.all([
         entidad.regimen_fiscal_emisor_id
           ? RegimenFiscal.findByPk(entidad.regimen_fiscal_emisor_id, {
@@ -97,6 +126,12 @@ const servicio = crearServicioAdjuntos({
             })
           : null
       ])
+      if (regEmisor?.codigo && !emisorRegimen) {
+        throw new ValidationError('El XML no contiene el régimen fiscal del emisor')
+      }
+      if (regReceptor?.codigo && !receptorRegimen) {
+        throw new ValidationError('El XML no contiene el régimen fiscal del receptor')
+      }
       if (regEmisor?.codigo && emisorRegimen && String(regEmisor.codigo).trim() !== emisorRegimen) {
         throw new ValidationError(
           'El régimen fiscal del emisor del XML no coincide con el de la factura'
@@ -115,12 +150,18 @@ const servicio = crearServicioAdjuntos({
     // Forma de pago SAT (c_FormaPago) + consistencia con el método de pago.
     // Regla SAT: la clave 99 (Por definir) solo aplica con PPD; con PUE ya se
     // pagó y debe indicarse cómo. El PAC no lo valida, el SAT lo marca.
-    if (formaPago && !(formaPago in FORMAS_PAGO_SAT)) {
+    if (!formaPago) {
+      throw new ValidationError('El XML no contiene la forma de pago (FormaPago)')
+    }
+    if (!Object.hasOwn(FORMAS_PAGO_SAT, formaPago)) {
       throw new ValidationError(
         `La forma de pago "${formaPago}" del XML no es una clave SAT válida`
       )
     }
-    if (metodoPago && !['PUE', 'PPD'].includes(metodoPago)) {
+    if (!metodoPago) {
+      throw new ValidationError('El XML no contiene el método de pago (MetodoPago)')
+    }
+    if (!['PUE', 'PPD'].includes(metodoPago)) {
       throw new ValidationError('El método de pago del XML debe ser PUE o PPD')
     }
     if (formaPago === '99' && metodoPago === 'PUE') {
@@ -150,20 +191,39 @@ const servicio = crearServicioAdjuntos({
         )
       }
     }
+    // Fecha de emisión del XML contra la capturada (mismo día)
+    if (entidad.fecha_emision && fecha) {
+      const fechaEntidad =
+        entidad.fecha_emision instanceof Date
+          ? entidad.fecha_emision.toISOString().slice(0, 10)
+          : String(entidad.fecha_emision).slice(0, 10)
+      if (fechaEntidad !== fecha) {
+        throw new ValidationError('La fecha de emisión del XML no coincide con la factura')
+      }
+    }
     let cambio = false
     if (!entidad.uuid_cfdi) {
       entidad.uuid_cfdi = uuidXml
       cambio = true
     }
     if (!entidad.serie && serie) {
+      if (serie.length > 20) {
+        throw new ValidationError('La serie del XML excede el largo permitido')
+      }
       entidad.serie = serie
       cambio = true
     }
     if (!entidad.folio && folio) {
+      if (folio.length > 20) {
+        throw new ValidationError('El folio del XML excede el largo permitido')
+      }
       entidad.folio = folio
       cambio = true
     }
     if (!entidad.fecha_emision && fecha) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || Number.isNaN(Date.parse(fecha))) {
+        throw new ValidationError('La fecha de emisión del XML no es válida')
+      }
       entidad.fecha_emision = fecha
       cambio = true
     }

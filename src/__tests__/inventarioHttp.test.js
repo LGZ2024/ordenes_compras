@@ -745,14 +745,18 @@ describeDb('inventario entradas desde recepcion', () => {
       })
       expect(Number(ex.cantidad_existente)).toBe(9)
 
-      // traspaso directo a almacén de otra empresa: sale del origen y entra al destino al costo promedio
-      const traspasoOk = await postMovDirecto('traspasos-directos', {
+      // traspaso directo a almacén de otra empresa: sin asignación destino -> 403 (tenant)
+      const traspasoBase = {
         almacen_origen_id: almacen.id,
         almacen_destino_id: almacenB.id,
         producto_id: productoControl.id,
         cantidad: 3,
         comentario: 'mover a planta B'
-      })
+      }
+      const traspasoSinAcceso = await postMovDirecto('traspasos-directos', traspasoBase)
+      expect(traspasoSinAcceso.status).toBe(403)
+      await UsuarioEmpresa.create({ usuario_id: admin.id, empresa_id: empresaB.id })
+      const traspasoOk = await postMovDirecto('traspasos-directos', traspasoBase)
       expect(traspasoOk.status).toBe(201)
       const traspasoData = (await traspasoOk.json()).data
       expect(traspasoData.salida.tipo).toBe('salida')

@@ -342,7 +342,7 @@
       const confirmado = confirm(
         'Cambiar la empresa reemplazará la distribución de centros de costo de los conceptos. ¿Continuar?'
       )
-      if (!confirmado) return
+      if (!confirmado) return false
     }
     if (!empresaId) {
       centrosDisponibles = []
@@ -575,6 +575,14 @@
     return select.value
   }
 
+  // Fecha local del negocio (no UTC): hoy en huso del usuario
+  const hoyLocal = () => {
+    const f = new Date()
+    const pad = (n) => String(n).padStart(2, '0')
+    return `${f.getFullYear()}-${pad(f.getMonth() + 1)}-${pad(f.getDate())}`
+  }
+
+  let empresaPreviaId = ''
   const fillEmpresas = async (selectedId) => {
     const opciones = await readJson(await window.apiFetch('/api/empresas/opciones'))
     const select = document.getElementById('solicitud-empresa')
@@ -582,13 +590,14 @@
       .map((e) => `<option value="${e.id}">${escapeHtml(e.nombre)}</option>`)
       .join('')
     if (selectedId) select.value = String(selectedId)
+    empresaPreviaId = select.value
     return select.value
   }
 
   const openCreate = async () => {
     form.reset()
     document.getElementById('solicitud-id').value = ''
-    document.getElementById('solicitud-fecha').value = new Date().toISOString().slice(0, 10)
+    document.getElementById('solicitud-fecha').value = hoyLocal()
     const titulo = document.querySelector('#solicitud-dialog .dlg-header h3')
     if (titulo) titulo.textContent = 'Nueva solicitud de compra'
     const conceptosCont = document.getElementById('solicitud-conceptos')
@@ -1051,8 +1060,14 @@
     .addEventListener('click', () => addConceptoRow())
 
   document.getElementById('solicitud-empresa').addEventListener('change', async (event) => {
+    const previa = empresaPreviaId
     try {
-      await loadCentrosDistribucion(event.target.value)
+      const confirmado = await loadCentrosDistribucion(event.target.value)
+      if (confirmado === false) {
+        event.target.value = previa
+        return
+      }
+      empresaPreviaId = event.target.value
       await refreshConceptoRefs()
     } catch (error) {
       toast(error.message, false)

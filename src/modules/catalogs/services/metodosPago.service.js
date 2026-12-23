@@ -52,6 +52,7 @@ export async function listMetodosPago(query = {}) {
     order,
     limit,
     offset,
+    distinct: true,
     include: clavesSatInclude
   })
   return { rows: rows.map(conClavesSat), count, page, limit }

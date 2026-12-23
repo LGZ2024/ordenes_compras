@@ -88,7 +88,12 @@ const facturaInclude = [
     ],
     include: [
       { model: CondicionPago, as: 'condicionPago', attributes: ['id', 'nombre', 'dias_credito'] },
-      { model: MetodoPago, as: 'metodoPago', attributes: ['id', 'nombre'] }
+      {
+        model: MetodoPago,
+        as: 'metodoPago',
+        attributes: ['id', 'nombre'],
+        include: [{ model: MetodoPagoClaveSat, as: 'clavesSat', attributes: ['clave_sat'] }]
+      }
     ]
   },
   {
@@ -884,21 +889,20 @@ const findPresupuestosDestino = async (solicitud, centroCostoId, transaction) =>
     anio,
     activo: true
   }
-  let filas = await PresupuestoCentroCosto.findAll({
+  const exactas = await PresupuestoCentroCosto.findAll({
     where: { ...base, mes },
     order: [['id', 'ASC']],
     transaction,
     lock: transaction.LOCK.UPDATE
   })
-  if (!filas.length && mes !== 0) {
-    filas = await PresupuestoCentroCosto.findAll({
-      where: { ...base, mes: 0 },
-      order: [['id', 'ASC']],
-      transaction,
-      lock: transaction.LOCK.UPDATE
-    })
-  }
-  return filas
+  if (mes === 0) return exactas
+  const anuales = await PresupuestoCentroCosto.findAll({
+    where: { ...base, mes: 0 },
+    order: [['id', 'ASC']],
+    transaction,
+    lock: transaction.LOCK.UPDATE
+  })
+  return [...exactas, ...anuales]
 }
 
 const aplicarCostoReal = async (factura, orden, userId, transaction) => {

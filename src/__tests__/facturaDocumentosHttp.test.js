@@ -172,10 +172,10 @@ describeDb('factura documentos HTTP', () => {
       })
     }
     const pdfBytes = Buffer.from('%PDF-1.4 fake-pdf-bytes')
-    const xmlDe = (uuid) =>
-      `<?xml version="1.0" encoding="UTF-8"?><Comprobante UUID="${uuid}" Total="80"/>`
+    const xmlDe = (uuid, serie, folio) =>
+      `<?xml version="1.0" encoding="UTF-8"?><Comprobante Serie="${serie}" Folio="${folio}" Fecha="2026-12-10T10:00:00" SubTotal="80" Total="80" FormaPago="03" MetodoPago="PUE" UUID="${uuid}"/>`
     const xmlCfdiDe = (serie, folio, uuid, extra = {}) =>
-      `<?xml version="1.0" encoding="UTF-8"?><cfdi:Comprobante Serie="${serie}" Folio="${folio}" Fecha="${extra.fecha || '2026-12-10T10:00:00'}" SubTotal="${extra.subTotal ?? '80'}" Total="${extra.total ?? '80'}" FormaPago="${extra.formaPago || ''}" MetodoPago="${extra.metodoPago || ''}"><cfdi:Emisor Rfc="${extra.emisorRfc || ''}" RegimenFiscal="${extra.regEmisor || ''}"/><cfdi:Receptor Rfc="${extra.receptorRfc || ''}" RegimenFiscalReceptor="${extra.regReceptor || ''}"/><cfdi:Complemento><cfdi:TimbreFiscalDigital UUID="${uuid}"/></cfdi:Complemento></cfdi:Comprobante>`
+      `<?xml version="1.0" encoding="UTF-8"?><cfdi:Comprobante Serie="${serie}" Folio="${folio}" Fecha="${extra.fecha || '2026-12-10T10:00:00'}" SubTotal="${extra.subTotal ?? '80'}" Total="${extra.total ?? '80'}" FormaPago="${extra.formaPago || '03'}" MetodoPago="${extra.metodoPago || 'PUE'}"><cfdi:Emisor Rfc="${extra.emisorRfc || ''}" RegimenFiscal="${extra.regEmisor || ''}"/><cfdi:Receptor Rfc="${extra.receptorRfc || ''}" RegimenFiscalReceptor="${extra.regReceptor || ''}"/><cfdi:Complemento><cfdi:TimbreFiscalDigital UUID="${uuid}"/></cfdi:Complemento></cfdi:Comprobante>`
 
     try {
       const S = await login(admin)
@@ -234,11 +234,23 @@ describeDb('factura documentos HTTP', () => {
       expect((await trav.json()).data.nombre_original).toBe('evil.pdf')
 
       // XML match contra uuid capturado
-      const xmlOk = await subir(fAprobada.id, S, 'cfdi.xml', xmlDe(UUID_A), 'text/xml')
+      const xmlOk = await subir(
+        fAprobada.id,
+        S,
+        'cfdi.xml',
+        xmlDe(UUID_A, `PAGX${suffix % 100000}`, 'D2'),
+        'text/xml'
+      )
       expect(xmlOk.status).toBe(201)
       expect((await xmlOk.json()).data.tipo).toBe('xml')
       // XML mismatch -> 400 y no queda documento nuevo
-      const xmlMal = await subir(fAprobada.id, S, 'cfdi.xml', xmlDe(UUID_B), 'text/xml')
+      const xmlMal = await subir(
+        fAprobada.id,
+        S,
+        'cfdi.xml',
+        xmlDe(UUID_B, `PAGX${suffix % 100000}`, 'D2'),
+        'text/xml'
+      )
       expect(xmlMal.status).toBe(400)
       const detAprobada = await (
         await fetch(`${base}/api/facturas/${fAprobada.id}`, { headers: S })
@@ -246,7 +258,13 @@ describeDb('factura documentos HTTP', () => {
       expect(detAprobada.data.documentos).toHaveLength(1)
 
       // XML rellena uuid vacio (normalizado mayusculas)
-      const xmlRellena = await subir(fSinUuid.id, S, 'cfdi.xml', xmlDe(UUID_C), 'text/xml')
+      const xmlRellena = await subir(
+        fSinUuid.id,
+        S,
+        'cfdi.xml',
+        xmlDe(UUID_C, `PAGX${suffix % 100000}`, 'D3'),
+        'text/xml'
+      )
       expect(xmlRellena.status).toBe(201)
       const detSinUuid = await (
         await fetch(`${base}/api/facturas/${fSinUuid.id}`, { headers: S })
@@ -351,11 +369,17 @@ describeDb('factura documentos HTTP', () => {
       expect(xmlRegMal.status).toBe(400)
       // Forma de pago SAT: 99 con PUE -> 400; 99 con PPD -> 201; clave inexistente -> 400
       const serieOk = `PAGX${suffix % 100000}`
+      const attrsRFC = {
+        emisorRfc: 'AAA010101AAA',
+        receptorRfc: 'BBB020202BBB',
+        regEmisor: '601',
+        regReceptor: '626'
+      }
       const xmlPue99 = await subir(
         fAprobada.id,
         S,
         'cfdi.xml',
-        xmlCfdiDe(serieOk, 'D2', UUID_A, { formaPago: '99', metodoPago: 'PUE' }),
+        xmlCfdiDe(serieOk, 'D2', UUID_A, { ...attrsRFC, formaPago: '99', metodoPago: 'PUE' }),
         'text/xml'
       )
       expect(xmlPue99.status).toBe(400)
@@ -363,7 +387,7 @@ describeDb('factura documentos HTTP', () => {
         fAprobada.id,
         S,
         'cfdi.xml',
-        xmlCfdiDe(serieOk, 'D2', UUID_A, { formaPago: '99', metodoPago: 'PPD' }),
+        xmlCfdiDe(serieOk, 'D2', UUID_A, { ...attrsRFC, formaPago: '99', metodoPago: 'PPD' }),
         'text/xml'
       )
       expect(xmlPpd99.status).toBe(201)
@@ -371,7 +395,7 @@ describeDb('factura documentos HTTP', () => {
         fAprobada.id,
         S,
         'cfdi.xml',
-        xmlCfdiDe(serieOk, 'D2', UUID_A, { formaPago: '07', metodoPago: 'PUE' }),
+        xmlCfdiDe(serieOk, 'D2', UUID_A, { ...attrsRFC, formaPago: '07', metodoPago: 'PUE' }),
         'text/xml'
       )
       expect(xmlFormaMal.status).toBe(400)
@@ -419,6 +443,7 @@ describeDb('factura documentos HTTP', () => {
         S,
         'cfdi.xml',
         xmlCfdiDe(`PAGX${suffix % 100000}`, fConOrden.folio, UUID_B, {
+          ...attrsRFC,
           formaPago: '01',
           metodoPago: 'PUE'
         }),
@@ -430,6 +455,7 @@ describeDb('factura documentos HTTP', () => {
         S,
         'cfdi.xml',
         xmlCfdiDe(`PAGX${suffix % 100000}`, fConOrden.folio, UUID_B, {
+          ...attrsRFC,
           formaPago: '03',
           metodoPago: 'PUE'
         }),

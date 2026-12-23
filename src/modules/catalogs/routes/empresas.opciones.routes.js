@@ -22,8 +22,10 @@ empresasOpcionesRouter.get(
     'pagos:gestionar',
     'cotizaciones:gestionar',
     'ordenes:gestionar',
+    'ordenes:aprobar',
     'recepciones:gestionar',
-    'facturas:gestionar'
+    'facturas:gestionar',
+    'facturas:aprobar'
   ]),
   async (req, res) => {
     return success(res, await empresasOpciones(req.currentUser.id))

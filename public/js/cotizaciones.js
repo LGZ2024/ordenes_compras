@@ -419,6 +419,13 @@
     select.appendChild(option)
   }
 
+  // Fecha local del negocio (no UTC): hoy en huso del usuario
+  const hoyLocal = () => {
+    const f = new Date()
+    const pad = (n) => String(n).padStart(2, '0')
+    return `${f.getFullYear()}-${pad(f.getMonth() + 1)}-${pad(f.getDate())}`
+  }
+
   const openForm = async (cot = null) => {
     form.reset()
     proveedorRefs = { producto: [], servicio: [] }
@@ -430,7 +437,7 @@
       : 'Nueva cotización'
     document.getElementById('cotizacion-fecha').value = editando
       ? cot.fecha_cotizacion || ''
-      : new Date().toISOString().slice(0, 10)
+      : hoyLocal()
     document.getElementById('cotizacion-renglones').innerHTML = ''
     document.getElementById('cotizacion-conceptos').innerHTML = ''
 

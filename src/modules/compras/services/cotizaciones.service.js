@@ -480,15 +480,30 @@ export async function nuevaVersionCotizacion(id, userId) {
   }
 }
 
+const cargarCotizacionConLockOrdenado = async (id, transaction) => {
+  const previa = await Cotizacion.findByPk(id, {
+    attributes: ['id', 'solicitud_id'],
+    transaction
+  })
+  if (!previa) throw new NotFoundError('Cotización no encontrada', { id })
+  await SolicitudCompra.findByPk(previa.solicitud_id, {
+    attributes: ['id'],
+    transaction,
+    lock: transaction.LOCK.UPDATE
+  })
+  const cotizacion = await Cotizacion.findByPk(id, {
+    include: cotizacionInclude,
+    transaction,
+    lock: transaction.LOCK.UPDATE
+  })
+  if (!cotizacion) throw new NotFoundError('Cotización no encontrada', { id })
+  return cotizacion
+}
+
 export async function updateCotizacion(id, data, userId) {
   return sequelize.transaction(async (transaction) => {
     // Re-read + lock dentro de tx: un cambio de estado concurrente →409 (T1 TOCTOU)
-    const cotizacion = await Cotizacion.findByPk(id, {
-      include: cotizacionInclude,
-      transaction,
-      lock: transaction.LOCK.UPDATE
-    })
-    if (!cotizacion) throw new NotFoundError('Cotización no encontrada', { id })
+    const cotizacion = await cargarCotizacionConLockOrdenado(id, transaction)
     await assertEmpresaAsignada(cotizacion.solicitud.empresa_id, userId)
     if (cotizacion.estado !== 'borrador') {
       throw new ConflictError('Solo se puede editar una cotización en borrador')
@@ -717,12 +732,7 @@ export async function seleccionarCotizacion(id, userId) {
 
 export async function rechazarCotizacion(id, userId) {
   return sequelize.transaction(async (transaction) => {
-    const cotizacion = await Cotizacion.findByPk(id, {
-      include: cotizacionInclude,
-      transaction,
-      lock: transaction.LOCK.UPDATE
-    })
-    if (!cotizacion) throw new NotFoundError('Cotización no encontrada', { id })
+    const cotizacion = await cargarCotizacionConLockOrdenado(id, transaction)
     await assertEmpresaAsignada(cotizacion.solicitud.empresa_id, userId)
     if (!['borrador', 'recibida'].includes(cotizacion.estado)) {
       throw new ConflictError('Solo se puede rechazar una cotización en borrador o recibida')
@@ -746,12 +756,7 @@ export async function rechazarCotizacion(id, userId) {
 
 export async function recibirCotizacion(id, userId) {
   return sequelize.transaction(async (transaction) => {
-    const cotizacion = await Cotizacion.findByPk(id, {
-      include: cotizacionInclude,
-      transaction,
-      lock: transaction.LOCK.UPDATE
-    })
-    if (!cotizacion) throw new NotFoundError('Cotización no encontrada', { id })
+    const cotizacion = await cargarCotizacionConLockOrdenado(id, transaction)
     await assertEmpresaAsignada(cotizacion.solicitud.empresa_id, userId)
     if (cotizacion.estado !== 'borrador') {
       throw new ConflictError('Solo se puede recibir una cotización en borrador')

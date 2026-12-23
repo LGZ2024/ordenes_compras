@@ -56,7 +56,7 @@ export const pagosController = {
   },
 
   async enviarComprobante(req, res) {
-    return success(
+    return updated(
       res,
       await enviarComprobantePago(req.params.id, req.currentUser.id),
       'Comprobante enviado al proveedor'

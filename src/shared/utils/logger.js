@@ -21,6 +21,12 @@ class Logger {
         clearInterval(this.metricsInterval)
         this.metricsInterval = null
       }
+      try {
+        this.logger.close()
+      } catch {
+        // ya cerrado: salir igual
+      }
+      process.exit(0)
     }
     process.on('SIGTERM', cleanup)
     process.on('SIGINT', cleanup)

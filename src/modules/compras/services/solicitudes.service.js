@@ -1,5 +1,6 @@
 import { Op } from 'sequelize'
 import sequelize from '../../../db/db.js'
+import { round4Exact } from '../../../shared/utils/decimalExacto.js'
 import { SolicitudCompra } from '../../../models/solicitudes_compras.js'
 import { ConceptoSolicitud } from '../../../models/conceptos_solicituds.js'
 import { SolicitudAprobacion } from '../../../models/solicitud_aprobaciones.js'
@@ -696,6 +697,15 @@ export async function updateSolicitud(id, data, userId) {
     actual.decimales_moneda = decimalesLocked
     actual.tipo_cambio_mxn = tipoCambioLocked
     actual.temporada_id = temporadaLocked
+    if (
+      actual.fecha_requerida &&
+      actual.fecha_solicitud &&
+      actual.fecha_requerida < actual.fecha_solicitud
+    ) {
+      throw new ValidationError(
+        'La fecha requerida no puede ser anterior a la fecha de la solicitud'
+      )
+    }
     actual.updated_at = new Date()
     await actual.save({ transaction })
     const revalidarGuardados =
@@ -708,6 +718,14 @@ export async function updateSolicitud(id, data, userId) {
         transaction
       })
       assertTipoCoincide(actual.tipo, guardados)
+      if (requiereLocked && !eraConCotizacion && guardados.length) {
+        // Al pasar a con-cotización sin conceptos nuevos, los impuestos
+        // traslado previos ya no aplican: se borran para no sumarlos a la reserva
+        await ConceptoSolicitudImpuesto.destroy({
+          where: { concepto_solicitud_id: guardados.map((g) => g.id) },
+          transaction
+        })
+      }
       if (revalidarGuardados) {
         assertPreciosDirecta(guardados)
         await assertCatalogoPropio(guardados, actual.empresa_id, transaction)
@@ -996,8 +1014,21 @@ async function reservarPresupuestoSolicitud(solicitud, userId, transaction) {
     }
   }
 
+  // Todo centro distribuido exige presupuesto configurado, incluso si el
+  // concepto no aporta monto a reservar (precio nulo en con-cotización)
+  const centrosDistribuidos = new Set()
+  for (const dists of distsPorConcepto.values()) {
+    for (const d of dists) centrosDistribuidos.add(d.centro_costo_id)
+  }
+  for (const centroCostoId of centrosDistribuidos) {
+    await assertPresupuestoConfigurado(
+      { empresaId: solicitud.empresa_id, centroCostoId, anio, mes },
+      transaction
+    )
+  }
+
   for (const [centroCostoId, monto] of totalesPorCentro) {
-    const redondeado = Math.round(monto * 100) / 100
+    const redondeado = round4Exact(monto, 2)
     if (redondeado > 0) {
       await assertPresupuestoConfigurado(
         { empresaId: solicitud.empresa_id, centroCostoId, anio, mes },
@@ -1035,6 +1066,7 @@ export async function setDistribuciones(id, data, userId) {
       lock: transaction.LOCK.UPDATE
     })
     if (!actual) throw new NotFoundError('Solicitud no encontrada', { id })
+    await assertEmpresaAsignada(actual.empresa_id, userId, transaction)
     if (actual.estado !== 'pendiente_revision') {
       throw new ConflictError(
         'La distribucion solo puede cambiarse mientras la solicitud esta pendiente'

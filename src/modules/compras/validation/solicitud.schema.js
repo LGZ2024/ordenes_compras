@@ -20,7 +20,7 @@ const impuestoSolicitudSchema = z
     codigo_impuesto: z.string().trim().min(1).max(10),
     tipo_impuesto: z.enum(['traslado', 'retencion']),
     tipo_factor: z.enum(['tasa', 'cuota', 'exento']),
-    tasa_cuota: z.number().min(0).nullable().optional()
+    tasa_cuota: z.number().min(0).max(1000).nullable().optional()
   })
   .superRefine((impuesto, ctx) => {
     if (impuesto.tipo_factor === 'exento') {

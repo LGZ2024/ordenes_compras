@@ -18,10 +18,34 @@ export async function detectarDocumento(buffer) {
   if (ft?.mime === 'application/pdf') return { tipo: 'pdf', mime: 'application/pdf' }
   if (ft?.mime === 'image/png' || ft?.mime === 'image/jpeg')
     return { tipo: 'imagen', mime: ft.mime }
-  let texto = buffer.subarray(0, 2048).toString('utf8')
+  const esUtf16 =
+    (buffer[0] === 0xff && buffer[1] === 0xfe) || (buffer[0] === 0xfe && buffer[1] === 0xff)
+  let texto = buffer.subarray(0, esUtf16 ? 4096 : 2048).toString(esUtf16 ? 'utf16le' : 'utf8')
   if (texto.charCodeAt(0) === 0xfeff) texto = texto.slice(1)
-  texto = texto.trimStart()
-  if (texto.startsWith('<?xml') || texto.startsWith('<Comprobante')) {
+  let resto = texto.trimStart()
+  // Saltar PI, comentarios y DOCTYPE previos a la raíz
+  for (;;) {
+    if (resto.startsWith('<?')) {
+      const fin = resto.indexOf('?>')
+      if (fin === -1) break
+      resto = resto.slice(fin + 2).trimStart()
+      continue
+    }
+    if (resto.startsWith('<!--')) {
+      const fin = resto.indexOf('-->')
+      if (fin === -1) break
+      resto = resto.slice(fin + 3).trimStart()
+      continue
+    }
+    if (/^<!doctype/i.test(resto)) {
+      const fin = resto.indexOf('>')
+      if (fin === -1) break
+      resto = resto.slice(fin + 1).trimStart()
+      continue
+    }
+    break
+  }
+  if (resto.startsWith('<')) {
     const mime =
       ft?.mime === 'application/xml' || ft?.mime === 'text/xml' ? ft.mime : 'application/xml'
     return { tipo: 'xml', mime }
@@ -72,7 +96,7 @@ const parserCfdi = new XMLParser({
 const buscarNodoLocal = (nodo, nombreLocal) => {
   if (!nodo || typeof nodo !== 'object') return null
   for (const [clave, valor] of Object.entries(nodo)) {
-    if (clave.split(':').pop() === nombreLocal) return valor
+    if (clave.split(':').pop() === nombreLocal) return Array.isArray(valor) ? valor[0] : valor
   }
   for (const valor of Object.values(nodo)) {
     if (Array.isArray(valor)) {
@@ -102,8 +126,9 @@ export function extraerDatosCfdiXml(buffer) {
     const candidatos = [timbre?.['@_UUID'], comp?.['@_UUID']]
     const uuidCrudo = candidatos.find((v) => typeof v === 'string' && UUID_RE.test(v.trim()))
     const num = (v) => {
-      const n = Number(v)
-      return v != null && v !== '' && Number.isFinite(n) ? n : null
+      if (v == null || v === '') return null
+      const s = String(v).trim()
+      return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : NaN
     }
     const texto = (v) => (v != null ? String(v).trim() || null : null)
     return {
@@ -116,9 +141,8 @@ export function extraerDatosCfdiXml(buffer) {
       emisorRfc: texto(emisor?.['@_Rfc'])?.toUpperCase() || null,
       emisorRegimen: texto(emisor?.['@_RegimenFiscal']),
       receptorRfc: texto(receptor?.['@_Rfc'])?.toUpperCase() || null,
-      receptorRegimen: texto(
-        receptor?.['@_RegimenFiscalReceptor'] ?? receptor?.['@_RegimenFiscal']
-      ),
+      receptorRegimen:
+        texto(receptor?.['@_RegimenFiscalReceptor']) || texto(receptor?.['@_RegimenFiscal']),
       formaPago: texto(comp?.['@_FormaPago'])?.padStart(2, '0') || null,
       metodoPago: texto(comp?.['@_MetodoPago'])?.toUpperCase() || null
     }
@@ -126,7 +150,7 @@ export function extraerDatosCfdiXml(buffer) {
     return {
       serie: null,
       folio: null,
-      uuid: extraerUuidXml(buffer),
+      uuid: null,
       total: null,
       subTotal: null,
       fecha: null,

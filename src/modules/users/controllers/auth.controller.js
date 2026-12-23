@@ -1,5 +1,5 @@
-import crypto from 'node:crypto'
 import { login } from '../services/auth.service.js'
+import { emitirTokenCsrf } from '../../../shared/middleware/csrf.js'
 import { Usuario } from '../../../models/usuarios.js'
 import { safeUsuario } from '../utils/safeUsuario.js'
 import { envs } from '../../../config/env.mjs'
@@ -15,7 +15,7 @@ export const authController = {
       maxAge: 8 * 60 * 60 * 1000
     })
     // Rotar CSRF al autenticar (evita fijación del token pre-login)
-    res.cookie('csrf_token', crypto.randomBytes(32).toString('hex'), {
+    res.cookie('csrf_token', emitirTokenCsrf(), {
       httpOnly: false,
       sameSite: 'strict',
       secure: envs.MODE === 'production',

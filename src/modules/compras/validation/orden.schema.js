@@ -65,7 +65,7 @@ export const createOrdenSchema = z.object({
       z.object({
         concepto_cotizacion_id: idSchema,
         // decimal(12,2) en DB: valores con más decimales divergían de los totales
-        cantidad: z.number().positive().multipleOf(0.01),
+        cantidad: z.number().positive().max(9999999999.99).multipleOf(0.01),
         impuestos: impuestosOrdenSchema
       })
     )
@@ -87,7 +87,7 @@ export const createOrdenDirectaSchema = z.object({
     .array(
       z.object({
         concepto_solicitud_id: idSchema,
-        cantidad: z.number().positive().multipleOf(0.01),
+        cantidad: z.number().positive().max(9999999999.99).multipleOf(0.01),
         impuestos: impuestosOrdenSchema
       })
     )
@@ -103,7 +103,7 @@ export const updateOrdenSchema = z
       .array(
         z.object({
           concepto_cotizacion_id: idSchema,
-          cantidad: z.number().positive().multipleOf(0.01),
+          cantidad: z.number().positive().max(9999999999.99).multipleOf(0.01),
           impuestos: impuestosOrdenSchema
         })
       )

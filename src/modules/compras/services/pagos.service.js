@@ -24,6 +24,7 @@ import {
 import { rutaAbsolutaDe } from '../../../shared/utils/documentosArchivo.js'
 import { generarPagoPdf } from '../../../emails/pagoPdf.js'
 import { enviarCorreo } from '../../../emails/index.js'
+import logger from '../../../shared/utils/logger.js'
 import { resolverMonedaYTipoCambio } from '../../catalogs/services/monedas.service.js'
 import { MetodoPago } from '../../../models/metodos_pago.js'
 import { assertMetodoPagoActivo } from '../../catalogs/services/metodosPago.service.js'
@@ -120,6 +121,25 @@ const aEscalado = (n, dec) => Math.round(Number(n || 0) * escalaMoneda(dec))
 const desdeEscalado = (n, dec) => n / escalaMoneda(dec)
 const eqMonto = (a, b, dec = 2) => aEscalado(a, dec) === aEscalado(b, dec)
 
+// Fechas DATEONLY llegan como Date UTC medianoche: slice ISO conserva el día
+// Rechaza montos no representables exactos a la escala de la moneda
+// (p. ej. 0.004 en una moneda de 2 decimales): escalarlos los convertiría en 0
+// o en otro valor, y un pago así se procesaría "aplicado" sin aplicar nada.
+const assertMontoRepresentable = (monto, dec, campo = 'monto') => {
+  const escalado = aEscalado(monto, dec)
+  if (escalado <= 0 || desdeEscalado(escalado, dec) !== Number(monto)) {
+    throw new ValidationError(
+      `El ${campo} no es válido para la moneda indicada: debe ser mayor a 0 con máximo ${dec} decimales`
+    )
+  }
+}
+
+const formatearFecha = (valor) => {
+  if (!valor) return ''
+  const f = valor instanceof Date ? valor : new Date(valor)
+  return Number.isNaN(f.getTime()) ? String(valor).slice(0, 10) : f.toISOString().slice(0, 10)
+}
+
 const writeHistorial = (pagoId, anterior, nuevo, userId, comentario, transaction) =>
   HistorialEstado.create(
     {
@@ -179,7 +199,7 @@ const saldoFacturaEscalado = async (factura, transaction, dec) => {
 const cargarPagoConLock = async (id, userId, transaction) => {
   const pago = await Pago.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE })
   if (!pago) throw new NotFoundError('Pago no encontrado', { id })
-  await assertEmpresaAsignada(pago.empresa_id, userId)
+  await assertEmpresaAsignada(pago.empresa_id, userId, transaction)
   return pago
 }
 
@@ -237,6 +257,7 @@ export async function createPago(data, userId) {
 
   const { tipo_cambio_mxn: tipoCambio, decimales: decimalesMoneda } =
     await resolverMonedaYTipoCambio(data.moneda || 'MXN')
+  assertMontoRepresentable(data.monto, decimalesMoneda)
   const moneda = String(data.moneda || 'MXN')
     .trim()
     .toUpperCase()
@@ -281,6 +302,7 @@ export async function updatePago(id, data, userId) {
     }
     if (data.monto !== undefined) {
       const dec = decMoneda(pago.decimales_moneda)
+      assertMontoRepresentable(data.monto, dec)
       const aplicado = await aplicadoDePago(pago.id, transaction, dec)
       if (aEscalado(data.monto, dec) < aplicado) {
         throw new ConflictError('El monto no puede ser menor al total aplicado')
@@ -327,18 +349,25 @@ export async function aplicarPago(id, data, userId) {
     if (existente) {
       throw new ConflictError('La factura ya está aplicada en este pago')
     }
-    const dec = decMoneda(pago.decimales_moneda, decMoneda(factura.decimales_moneda))
-    const montoEsc = aEscalado(data.monto_aplicado, dec)
-    const saldoFactura = await saldoFacturaEscalado(factura, transaction, dec)
-    const saldoPago = aEscalado(pago.monto, dec) - (await aplicadoDePago(pago.id, transaction, dec))
-    if (montoEsc > saldoFactura || montoEsc > saldoPago) {
+    const decPago = decMoneda(pago.decimales_moneda, decMoneda(factura.decimales_moneda))
+    const decFactura =
+      factura.decimales_moneda != null ? decMoneda(factura.decimales_moneda) : decPago
+    assertMontoRepresentable(data.monto_aplicado, decPago, 'monto a aplicar')
+    if (decFactura !== decPago) {
+      assertMontoRepresentable(data.monto_aplicado, decFactura, 'monto a aplicar')
+    }
+    const montoEscFactura = aEscalado(data.monto_aplicado, decFactura)
+    const saldoFactura = await saldoFacturaEscalado(factura, transaction, decFactura)
+    const saldoPago =
+      aEscalado(pago.monto, decPago) - (await aplicadoDePago(pago.id, transaction, decPago))
+    if (montoEscFactura > saldoFactura || aEscalado(data.monto_aplicado, decPago) > saldoPago) {
       throw new ConflictError('La aplicación excede el saldo de la factura o del pago')
     }
     await AplicacionPago.create(
       {
         pago_id: pago.id,
         factura_id: factura.id,
-        monto_aplicado: desdeEscalado(montoEsc, dec),
+        monto_aplicado: desdeEscalado(aEscalado(data.monto_aplicado, decPago), decPago),
         created_by: userId
       },
       { transaction }
@@ -376,6 +405,7 @@ export async function procesarPago(id, userId) {
       throw new ConflictError('Solo se puede procesar un pago en borrador')
     }
     const dec = decMoneda(pago.decimales_moneda)
+    assertMontoRepresentable(pago.monto, dec)
     const aplicado = await aplicadoDePago(pago.id, transaction, dec)
     if (!eqMonto(desdeEscalado(aplicado, dec), pago.monto, dec)) {
       throw new ConflictError('El pago debe estar aplicado completamente para procesarse')
@@ -392,6 +422,19 @@ export async function procesarPago(id, userId) {
 }
 
 export async function enviarComprobantePago(id, userId) {
+  // Recheck bajo lock: un cancelar concurrente no debe recibir comprobante
+  await sequelize.transaction(async (transaction) => {
+    const bloqueado = await Pago.findByPk(id, {
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+      attributes: ['id', 'estado', 'empresa_id']
+    })
+    if (!bloqueado) throw new NotFoundError('Pago no encontrado', { id })
+    await assertEmpresaAsignada(bloqueado.empresa_id, userId, transaction)
+    if (bloqueado.estado !== 'procesado') {
+      throw new ConflictError('Solo se puede enviar el comprobante de un pago procesado')
+    }
+  })
   const pago = await getPago(id, userId)
   if (pago.estado !== 'procesado') {
     throw new ConflictError('Solo se puede enviar el comprobante de un pago procesado')
@@ -422,7 +465,7 @@ export async function enviarComprobantePago(id, userId) {
   }
   const data = {
     folio: pago.folio,
-    fechaPago: pago.fecha_pago ? String(pago.fecha_pago).slice(0, 10) : '',
+    fechaPago: formatearFecha(pago.fecha_pago),
     proveedor: pago.proveedor?.razon_social || '',
     proveedorRfc: pago.proveedor?.rfc || '',
     empresa: pago.empresa?.nombre || '',
@@ -436,13 +479,30 @@ export async function enviarComprobantePago(id, userId) {
   }
   const pdf = await generarPagoPdf(data)
   const adjuntos = [{ filename: `Pago-${pago.folio}.pdf`, content: pdf }]
-  const docsPdf = await PagoDocumento.findAll({ where: { pago_id: pago.id, tipo: 'pdf' } })
-  for (const doc of docsPdf) {
+  const docsPdf = await PagoDocumento.findAll({
+    where: { pago_id: pago.id, tipo: 'pdf' },
+    order: [['created_at', 'ASC']]
+  })
+  let bytesAdjuntos = pdf.length
+  for (const doc of docsPdf.slice(0, 10)) {
     try {
-      const content = await readFile(rutaAbsolutaDe(doc.ruta))
+      const tamano = Number(doc.tamano_bytes || 0)
+      if (tamano && bytesAdjuntos + tamano > 25 * 1024 * 1024) {
+        logger.warn('Comprobante PDF omitido del envío por límite de tamaño', {
+          pagoId: pago.id,
+          documentoId: doc.id
+        })
+        continue
+      }
+      const content = await readFile(rutaAbsolutaDe(doc.ruta_relativa))
+      bytesAdjuntos += content.length
       adjuntos.push({ filename: doc.nombre_original, content })
-    } catch {
-      // Comprobante no legible en disco: se omite, el resumen siempre va adjunto
+    } catch (error) {
+      logger.warn('No se pudo adjuntar comprobante PDF del pago', {
+        pagoId: pago.id,
+        documentoId: doc.id,
+        error: error.message
+      })
     }
   }
   let resultado
@@ -458,13 +518,27 @@ export async function enviarComprobantePago(id, userId) {
   } catch (error) {
     throw new InternalServerError(`No se pudo enviar el comprobante al proveedor: ${error.message}`)
   }
-  await writeHistorial(
-    pago.id,
-    pago.estado,
-    pago.estado,
-    userId,
-    'Comprobante de pago enviado al proveedor'
-  )
+  await sequelize.transaction(async (transaction) => {
+    const actual = await Pago.findByPk(pago.id, {
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+      attributes: ['id', 'estado']
+    })
+    if (actual?.estado !== 'procesado') {
+      logger.warn('El pago dejó de estar procesado durante el envío; no se registra el envío', {
+        pagoId: pago.id
+      })
+      return
+    }
+    await writeHistorial(
+      pago.id,
+      pago.estado,
+      pago.estado,
+      userId,
+      'Comprobante de pago enviado al proveedor',
+      transaction
+    )
+  })
   return { success: true, messageId: resultado.messageId }
 }
 
@@ -524,6 +598,73 @@ export async function listFacturasDisponibles(query, userId) {
         ]
       })
     }
+  }
+  if (!porFacturaId) {
+    // Agregación SQL: saldo y límite resueltos en BD (sin cargar en memoria
+    // todas las aplicaciones de todas las facturas del proveedor)
+    const searchLike = query.search ? `%${String(query.search).trim()}%` : null
+    const [candidatas] = await sequelize.query(
+      `SELECT fp.id AS id,
+              CAST(fp.total AS DECIMAL(20,4)) - COALESCE(SUM(CASE WHEN p.id IS NOT NULL THEN ap.monto_aplicado ELSE 0 END), 0) AS saldo
+       FROM facturas_proveedor fp
+       LEFT JOIN aplicaciones_pago ap ON ap.factura_id = fp.id
+       LEFT JOIN pagos p ON p.id = ap.pago_id AND p.estado <> 'cancelado'
+       WHERE fp.empresa_id IN (:scopeIds)
+         AND fp.estado = 'aprobada'
+         AND fp.proveedor_id = :proveedorId
+         AND ${query.moneda === 'MXN' ? "(fp.moneda = 'MXN' OR fp.moneda IS NULL)" : 'fp.moneda = :moneda'}
+         ${searchLike ? 'AND (fp.serie LIKE :search OR fp.folio LIKE :search)' : ''}
+       GROUP BY fp.id, fp.fecha_vencimiento, fp.total
+       HAVING saldo > 0
+       ORDER BY fp.fecha_vencimiento ASC, fp.id ASC
+       LIMIT :limit`,
+      {
+        replacements: {
+          scopeIds: scope.ids,
+          proveedorId: Number(query.proveedor_id),
+          moneda: query.moneda,
+          search: searchLike,
+          limit
+        }
+      }
+    )
+    if (!candidatas.length) return []
+    const saldoPorId = new Map(candidatas.map((r) => [String(r.id), Number(r.saldo)]))
+    const hidratadas = await FacturaProveedor.findAll({
+      where: { id: candidatas.map((r) => r.id) },
+      include: [
+        {
+          model: OrdenCompra,
+          as: 'ordenCompra',
+          attributes: [
+            'id',
+            'folio',
+            'metodo_pago_id',
+            'moneda',
+            'tipo_cambio_mxn',
+            'condicion_pago_id'
+          ],
+          include: [
+            {
+              model: CondicionPago,
+              as: 'condicionPago',
+              attributes: ['id', 'nombre', 'dias_credito']
+            },
+            { model: MetodoPago, as: 'metodoPago', attributes: ['id', 'nombre'] }
+          ]
+        },
+        {
+          model: RegimenFiscal,
+          as: 'regimenFiscalEmisor',
+          attributes: ['id', 'codigo', 'nombre']
+        }
+      ]
+    })
+    const porId = new Map(hidratadas.map((f) => [String(f.id), f]))
+    return candidatas
+      .map((r) => porId.get(String(r.id)))
+      .filter(Boolean)
+      .map((f) => ({ ...f.toJSON(), saldo: saldoPorId.get(String(f.id)) }))
   }
   const facturas = await FacturaProveedor.findAll({
     where: {

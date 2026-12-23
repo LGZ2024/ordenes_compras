@@ -82,9 +82,6 @@ export async function createAlmacen(data, userId) {
 
 export async function updateAlmacen(id, data, userId) {
   const almacen = await getAlmacen(id, userId)
-  if (data.empresa_id !== undefined) {
-    await assertEmpresaAsignada(data.empresa_id, userId)
-  }
   const activoEfectivo = data.activo ?? almacen.activo
   if (data.es_default === true && !activoEfectivo) {
     throw new ValidationError('Un almacén inactivo no puede ser el default')

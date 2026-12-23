@@ -281,8 +281,13 @@
 
   document.getElementById('ajuste-tipo')?.addEventListener('change', aplicarTipoAjuste)
 
+  let ajusteEnviando = false
   form.addEventListener('submit', async (event) => {
     event.preventDefault()
+    if (ajusteEnviando) return
+    ajusteEnviando = true
+    const submitBtn = form.querySelector('button[type="submit"]')
+    if (submitBtn) submitBtn.disabled = true
     const ajusteTipo = document.getElementById('ajuste-tipo').value
     const payload = {
       almacen_id: Number(document.getElementById('ajuste-almacen').value),
@@ -304,13 +309,22 @@
       await load()
     } catch (error) {
       toast(error.message, false)
+    } finally {
+      ajusteEnviando = false
+      const submitBtn = form.querySelector('button[type="submit"]')
+      if (submitBtn) submitBtn.disabled = false
     }
   })
 
   document.getElementById('ajuste-cancelar').addEventListener('click', () => dialog.close())
 
+  let salidaEnviando = false
   salidaForm.addEventListener('submit', async (event) => {
     event.preventDefault()
+    if (salidaEnviando) return
+    salidaEnviando = true
+    const submitBtnSalida = salidaForm.querySelector('button[type="submit"]')
+    if (submitBtnSalida) submitBtnSalida.disabled = true
     const payload = {
       almacen_id: Number(document.getElementById('salida-almacen').value),
       producto_id: Number(document.getElementById('salida-producto').value),
@@ -327,6 +341,10 @@
       await load()
     } catch (error) {
       toast(error.message, false)
+    } finally {
+      salidaEnviando = false
+      const submitBtnSalida = salidaForm.querySelector('button[type="submit"]')
+      if (submitBtnSalida) submitBtnSalida.disabled = false
     }
   })
 

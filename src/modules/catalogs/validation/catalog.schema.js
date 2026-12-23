@@ -74,7 +74,16 @@ export const updateUnidadMedidaSchema = createUnidadMedidaSchema
 export const createMetodoPagoSchema = z.object({
   nombre: z.string().trim().transform(capitalizar).pipe(z.string().min(1).max(100)),
   activo: z.boolean().optional(),
-  claves_sat: z.array(z.string().trim().max(2)).max(22).optional()
+  claves_sat: z
+    .array(
+      z
+        .string()
+        .trim()
+        .transform(aMayusculas)
+        .pipe(z.string().regex(/^\d{2}$/))
+    )
+    .max(22)
+    .optional()
 })
 
 export const updateMetodoPagoSchema = createMetodoPagoSchema

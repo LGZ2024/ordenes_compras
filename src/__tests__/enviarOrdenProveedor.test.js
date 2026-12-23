@@ -110,7 +110,14 @@ describeDb('enviarOrdenProveedor', () => {
       expect(ok2).toEqual({ success: true, messageId: 'mock-message-id' })
       expect(enviarCorreoMock).toHaveBeenCalledTimes(2)
 
-      // segundo envío sobre estado 'enviada' -> idempotente, sin reenviar
+      // segundo envío inmediato (reclamo vigente <30s) -> 409 en curso, sin reenviar
+      await expect(enviarOrdenProveedor(orden, user.id)).rejects.toThrow(/enviando/)
+      expect(enviarCorreoMock).toHaveBeenCalledTimes(2)
+      // con el reclamo ya confirmado (antiguo), reintentar es idempotente
+      await OrdenCompra.update(
+        { correo_enviado_at: new Date(Date.now() - 120000) },
+        { where: { id: orden } }
+      )
       const ok3 = await enviarOrdenProveedor(orden, user.id)
       expect(ok3).toEqual({ success: true, alreadySent: true })
       expect(enviarCorreoMock).toHaveBeenCalledTimes(2)

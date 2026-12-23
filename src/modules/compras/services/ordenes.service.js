@@ -317,7 +317,6 @@ const buildConceptosOrden = async (
     const precioInt = BigInt(Math.round(Number(cc.precio_unitario) * 10000))
     const base4 = (cantInt * precioInt + 50n) / 100n
     const base = Number(base4) / 10000
-    const ratio = Number(item.cantidad) / Number(cc.cantidad)
     // Impuestos capturados en la orden (payload) tienen prioridad; en edición sin
     // payload se conservan/prorratean los propios de la orden; sin ninguno, los de la cotización.
     const propiosImpuestos = !Array.isArray(item.impuestos)
@@ -338,7 +337,9 @@ const buildConceptosOrden = async (
     let retencionesSum = 0
     const detalle = []
     for (const imp of ccImpuestos) {
-      const baseCalculada = payloadImpuestos ? base : round4(Number(imp.base) * ratio)
+      const baseCalculada = payloadImpuestos
+        ? base
+        : mulDivRound(Number(imp.base), Number(item.cantidad), Number(cc.cantidad))
       let importe = 0
       if (imp.tipo_factor === 'tasa') {
         importe = mulDivRound(baseCalculada, Number(imp.tasa_cuota), 100)
@@ -907,18 +908,18 @@ export async function createOrdenDesdeSolicitudDirecta(data, userId) {
   const cantidadPorSolicitud = new Map(
     (data.conceptos || []).map((c) => [Number(c.concepto_solicitud_id), Number(c.cantidad)])
   )
-  if ((data.conceptos || []).length) {
-    const conocidos = new Set(conceptosCotizacion.map((c) => Number(c.concepto_solicitud_id)))
-    const pedidos = (data.conceptos || []).map((c) => Number(c.concepto_solicitud_id))
-    if (new Set(pedidos).size !== pedidos.length) {
-      throw new ValidationError('No se puede repetir un concepto en la orden directa')
-    }
-    if (pedidos.some((id) => !conocidos.has(id))) {
-      throw new ValidationError('Un concepto indicado no pertenece a la solicitud')
-    }
-  }
   let ordenCreada
   try {
+    if ((data.conceptos || []).length) {
+      const conocidos = new Set(conceptosCotizacion.map((c) => Number(c.concepto_solicitud_id)))
+      const pedidos = (data.conceptos || []).map((c) => Number(c.concepto_solicitud_id))
+      if (new Set(pedidos).size !== pedidos.length) {
+        throw new ValidationError('No se puede repetir un concepto en la orden directa')
+      }
+      if (pedidos.some((id) => !conocidos.has(id))) {
+        throw new ValidationError('Un concepto indicado no pertenece a la solicitud')
+      }
+    }
     ordenCreada = await createOrden(
       {
         cotizacion_id: cotizacionInterna.id,
@@ -960,6 +961,15 @@ export async function createOrdenDesdeSolicitudDirecta(data, userId) {
               sol.estado = solicitudEstadoPreInterna
               sol.updated_at = new Date()
               await sol.save({ transaction })
+              await writeHistorialOrden(
+                'solicitud',
+                sol.id,
+                'proveedor_seleccionado',
+                solicitudEstadoPreInterna,
+                userId,
+                'Reversión por falla al crear la orden directa',
+                transaction
+              )
             }
           }
         })
@@ -1215,7 +1225,7 @@ const compromisoPresupuestal = async (orden, userId, transaction) => {
   const anio = Number(String(fechaRef).slice(0, 4))
   const mes = Number(String(fechaRef).slice(5, 7))
   for (const [centroCostoId, monto] of totales) {
-    const redondeado = Math.round(monto * 100) / 100
+    const redondeado = round4Exact(monto, 2)
     if (redondeado > 0) {
       await assertPresupuestoConfigurado(
         { empresaId: orden.solicitud.empresa_id, centroCostoId, anio, mes },
@@ -1585,29 +1595,39 @@ export async function enviarOrdenProveedor(ordenId, userId) {
   const data = await construirDatosOrden(orden)
   const pdf = await generarOrdenPdf(data)
 
-  // Idempotencia bajo lock: solo desde 'generada' se marca 'enviada' en una tx corta
-  // y el SMTP va fuera, ya commiteado. Si ya estaba 'enviada' se devuelve el estado
-  // actual sin reenviar (dos clics concurrentes nunca duplican el correo).
-  const yaEnviada = await sequelize.transaction(async (transaction) => {
+  // Reclamo idempotente con marca persistida: correo_enviado_at se fija como
+  // reclamo antes del SMTP. El estado 'enviada' por sí solo ya no implica
+  // correo enviado (también lo marca el envío interno /enviar).
+  const reclamo = await sequelize.transaction(async (transaction) => {
     const ordenBloqueada = await OrdenCompra.findByPk(orden.id, {
       transaction,
       lock: transaction.LOCK.UPDATE
     })
     if (!ordenBloqueada) throw new NotFoundError('Orden no encontrada', { id: orden.id })
-    if (ordenBloqueada.estado === 'enviada') return true
-    if (ordenBloqueada.estado !== 'generada') {
+    if (ordenBloqueada.correo_enviado_at) {
+      const edadMs = Date.now() - new Date(ordenBloqueada.correo_enviado_at).getTime()
+      if (edadMs < 30000) {
+        throw new ConflictError(
+          'El correo se está enviando, espera un momento e inténtalo de nuevo'
+        )
+      }
+      return 'yaEnviada'
+    }
+    if (!['generada', 'enviada'].includes(ordenBloqueada.estado)) {
       throw new ConflictError('Solo se puede enviar la orden en estado generada o enviada')
     }
+    const anterior = ordenBloqueada.estado
     ordenBloqueada.estado = 'enviada'
+    ordenBloqueada.correo_enviado_at = new Date()
     ordenBloqueada.updated_at = new Date()
     await ordenBloqueada.save({ transaction })
     await writeHistorialOrden(
       'orden_compra',
       orden.id,
-      'generada',
+      anterior,
       'enviada',
       userId,
-      'Correo enviado al proveedor',
+      'Orden marcada como enviada para envío de correo',
       transaction
     )
     const solicitud = await SolicitudCompra.findByPk(ordenBloqueada.solicitud_id, {
@@ -1628,9 +1648,9 @@ export async function enviarOrdenProveedor(ordenId, userId) {
         transaction
       )
     }
-    return false
+    return 'enviando'
   })
-  if (yaEnviada) {
+  if (reclamo === 'yaEnviada') {
     return { success: true, alreadySent: true }
   }
 
@@ -1655,6 +1675,7 @@ export async function enviarOrdenProveedor(ordenId, userId) {
         })
         if (ordenBloqueada && ordenBloqueada.estado === 'enviada') {
           ordenBloqueada.estado = 'generada'
+          ordenBloqueada.correo_enviado_at = null
           ordenBloqueada.updated_at = new Date()
           await ordenBloqueada.save({ transaction })
           await writeHistorialOrden(
@@ -1700,6 +1721,24 @@ export async function enviarOrdenProveedor(ordenId, userId) {
           : '')
     )
   }
+  await sequelize.transaction(async (transaction) => {
+    const ordenBloqueada = await OrdenCompra.findByPk(orden.id, {
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+      attributes: ['id', 'correo_enviado_at']
+    })
+    if (ordenBloqueada?.correo_enviado_at) {
+      await writeHistorialOrden(
+        'orden_compra',
+        orden.id,
+        'enviada',
+        'enviada',
+        userId,
+        'Correo enviado al proveedor',
+        transaction
+      )
+    }
+  })
   return { success: true, messageId: resultado.messageId }
 }
 

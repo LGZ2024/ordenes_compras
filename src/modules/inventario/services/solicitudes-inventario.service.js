@@ -12,8 +12,17 @@ import { InventarioExistencia } from '../../../models/inventario_existencias.js'
 import { HistorialEstado } from '../../../models/historial_estados.js'
 import { parseListQuery } from '../../../shared/utils/listQuery.js'
 import { toConflict } from '../../../shared/utils/toConflict.js'
-import { assertEmpresaAsignada, empresaScope } from '../../../shared/utils/empresaAccess.js'
-import { ConflictError, NotFoundError, ValidationError } from '../../../shared/utils/CustomError.js'
+import {
+  assertEmpresaAsignada,
+  empresaIdsDeUsuario,
+  empresaScope
+} from '../../../shared/utils/empresaAccess.js'
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  ValidationError
+} from '../../../shared/utils/CustomError.js'
 import { descontarExistenciaEnTx } from './inventario.service.js'
 import { sumarExistencia } from './existencias.service.js'
 import { assertCantidadPorUnidad } from '../../../shared/utils/cantidadPorUnidad.js'
@@ -143,7 +152,7 @@ export async function getSolicitudInventario(id, userId, transaction) {
     transaction
   })
   if (!solicitud) throw new NotFoundError('Solicitud de inventario no encontrada', { id })
-  await assertEmpresaAsignada(solicitud.empresa_id, userId)
+  await assertAccesoSolicitud(solicitud, userId, transaction)
   const historial = await loadHistorial(id, transaction)
   return { ...solicitud.toJSON(), historial }
 }
@@ -156,7 +165,19 @@ export async function listSolicitudesInventario(query, userId) {
     defaultSort: [['id', 'DESC']]
   })
   if (scope.vacio) return { rows: [], count: 0, page, limit }
-  where.empresa_id = scope.ids
+  // Acceso por origen o destino (traspaso inter-empresa lo operan ambas partes);
+  // la empresa destino se deriva del almacén destino (no hay columna propia)
+  const almacenesDestino = await Almacen.findAll({
+    where: { empresa_id: scope.ids },
+    attributes: ['id']
+  })
+  const orScope = { [Op.or]: [{ empresa_id: scope.ids }] }
+  if (almacenesDestino.length) {
+    orScope[Op.or].push({ almacen_destino_id: almacenesDestino.map((a) => a.id) })
+  }
+  where[Op.and] = where[Op.and]
+    ? [...(Array.isArray(where[Op.and]) ? where[Op.and] : [where[Op.and]]), orScope]
+    : [orScope]
   if (query.search) where.folio = { [Op.like]: `%${escapeLike(query.search)}%` }
 
   const { rows, count } = await SolicitudInventario.findAndCountAll({
@@ -307,6 +328,21 @@ const cargarConLock = async (id, userId, transaction) => {
   return solicitud
 }
 
+// Acceso a la solicitud: asignado a la empresa origen o a la destino
+// (en un traspaso inter-empresa ambas partes operan la misma solicitud)
+const assertAccesoSolicitud = async (solicitud, userId, transaction) => {
+  const ids = await empresaIdsDeUsuario(userId, transaction)
+  if (ids.includes(Number(solicitud.empresa_id))) return
+  if (solicitud.almacen_destino_id) {
+    const destino = await Almacen.findByPk(solicitud.almacen_destino_id, {
+      attributes: ['empresa_id'],
+      transaction
+    })
+    if (destino && ids.includes(Number(destino.empresa_id))) return
+  }
+  throw new ForbiddenError('Empresa no asignada')
+}
+
 const revalidarReferencias = async (solicitud, transaction) => {
   const origen = await Almacen.findByPk(solicitud.almacen_origen_id, { transaction })
   if (!origen?.activo) throw new ValidationError('El almacén origen está inactivo')
@@ -433,9 +469,12 @@ export async function despacharSolicitudInventario(id, body, userId) {
     }
 
     await revalidarReferencias(solicitud, transaction)
+    // Despachar es acción del origen (ya validado en cargarConLock); el ingreso
+    // al destino lo autoriza quien recibe (assert en recibirSolicitudInventario)
     const almacenOrigen = await Almacen.findByPk(solicitud.almacen_origen_id, { transaction })
     const productos = await cargarProductos(detalles, transaction)
 
+    lineas.sort((a, b) => a.detalle.producto_id - b.detalle.producto_id)
     for (const { detalle, cantidad } of lineas) {
       const producto = productos.get(detalle.producto_id)
       assertCantidadPorUnidad(producto, cantidad)
@@ -505,9 +544,9 @@ export async function despacharSolicitudInventario(id, body, userId) {
       solicitud.tipo === 'traspaso'
         ? 'en_transito'
         : solicitud.tipo === 'ajuste'
-          ? // Ajuste: completada cuando todas las líneas presentes se procesaron
-            // (la cantidad es existencia deseada, no compara contra lo solicitado).
-            lineas.length
+          ? // Ajuste: completada solo si se procesaron TODOS los detalles (un
+            // omitido nunca se contó); la cantidad es existencia deseada.
+            lineas.length === detalles.length
             ? 'completada'
             : 'completada_parcial'
           : detalles.every(
@@ -534,7 +573,12 @@ export async function despacharSolicitudInventario(id, body, userId) {
 
 export async function recibirSolicitudInventario(id, body, userId) {
   return sequelize.transaction(async (transaction) => {
-    const solicitud = await cargarConLock(id, userId, transaction)
+    const solicitud = await SolicitudInventario.findByPk(id, {
+      transaction,
+      lock: transaction.LOCK.UPDATE
+    })
+    if (!solicitud) throw new NotFoundError('Solicitud de inventario no encontrada', { id })
+    await assertAccesoSolicitud(solicitud, userId, transaction)
     if (solicitud.tipo !== 'traspaso' || solicitud.estado !== 'en_transito') {
       throw new ConflictError('Solo se puede recibir un traspaso en tránsito')
     }
@@ -560,6 +604,14 @@ export async function recibirSolicitudInventario(id, body, userId) {
         cantidad: pedido.has(detalle.id) ? pedido.get(detalle.id) : 0
       }
     })
+    for (const { detalle, cantidadSurtida } of lineas) {
+      if (cantidadSurtida > 0 && !pedido.has(detalle.id)) {
+        throw new ValidationError(
+          'Debes especificar la cantidad recibida para cada detalle despachado'
+        )
+      }
+    }
+    lineas.sort((a, b) => a.detalle.producto_id - b.detalle.producto_id)
     const productosRecibir = await cargarProductos(detalles, transaction)
     for (const { detalle, cantidad, cantidadSurtida } of lineas) {
       assertCantidadPorUnidad(productosRecibir.get(detalle.producto_id), cantidad)
@@ -574,11 +626,13 @@ export async function recibirSolicitudInventario(id, body, userId) {
       throw new ValidationError('Debe recibir al menos un detalle')
     }
 
-    await revalidarReferencias(solicitud, transaction)
+    // Al recibir solo se revalida el destino: origen/productos ya descontaron
+    // el surtido y desactivarlos a mitad del tránsito no debe bloquear la recepción
     const almacenDestino = await Almacen.findByPk(solicitud.almacen_destino_id, { transaction })
     if (!almacenDestino?.activo) {
       throw new ValidationError('El almacén destino está inactivo')
     }
+    await assertEmpresaAsignada(almacenDestino.empresa_id, userId, transaction)
     for (const { detalle, surtido, cantidad } of lineas) {
       if (cantidad <= 0) continue
       await MovimientoInventario.create(
@@ -645,9 +699,62 @@ export async function cancelarSolicitudInventario(id, motivo, userId) {
           transaction
         })
       : 0
-    // en_transito: se cancela sin recepción; el stock ya descontado en el surtido no regresa.
     if (solicitud.estado !== 'en_transito' && conMovimientos > 0) {
       throw new ConflictError('La solicitud ya tiene movimientos; no se puede cancelar')
+    }
+    if (solicitud.estado === 'en_transito') {
+      // Reverso del surtido: reingresa a origen lo despachado y aún no recibido
+      const detalleIds = detalles.map((d) => d.id)
+      const surtidos = detalleIds.length
+        ? await MovimientoInventario.findAll({
+            where: { solicitud_inventario_detalle_id: detalleIds, etapa_solicitud: 'surtido' },
+            transaction
+          })
+        : []
+      const recepciones = detalleIds.length
+        ? await MovimientoInventario.findAll({
+            where: {
+              solicitud_inventario_detalle_id: detalleIds,
+              etapa_solicitud: 'recepcion_traspaso'
+            },
+            transaction
+          })
+        : []
+      const recibidoPorDetalle = new Map()
+      for (const m of recepciones) {
+        recibidoPorDetalle.set(
+          m.solicitud_inventario_detalle_id,
+          (recibidoPorDetalle.get(m.solicitud_inventario_detalle_id) || 0) + Number(m.cantidad || 0)
+        )
+      }
+      for (const mov of surtidos) {
+        const pendiente =
+          Number(mov.cantidad || 0) -
+          (recibidoPorDetalle.get(mov.solicitud_inventario_detalle_id) || 0)
+        if (pendiente <= 0) continue
+        await MovimientoInventario.create(
+          {
+            almacen_id: solicitud.almacen_origen_id,
+            producto_id: mov.producto_id,
+            tipo: 'entrada',
+            cantidad: pendiente,
+            costo_unitario_mxn: mov.costo_unitario_mxn,
+            solicitud_inventario_detalle_id: mov.solicitud_inventario_detalle_id,
+            etapa_solicitud: 'surtido',
+            centro_costo_id: null,
+            usuario_id: userId,
+            comentario: 'Reverso por cancelación de traspaso en tránsito'
+          },
+          { transaction }
+        )
+        await sumarExistencia(
+          solicitud.almacen_origen_id,
+          mov.producto_id,
+          pendiente,
+          transaction,
+          mov.costo_unitario_mxn != null ? Number(mov.costo_unitario_mxn) : null
+        )
+      }
     }
     const anterior = solicitud.estado
     solicitud.estado = 'cancelada'

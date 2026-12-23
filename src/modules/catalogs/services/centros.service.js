@@ -64,9 +64,6 @@ export async function createCentroCosto(data, userId) {
 
 export async function updateCentroCosto(id, data, userId) {
   const centro = await getCentroCosto(id, userId)
-  if (data.empresa_id !== undefined) {
-    await assertEmpresaAsignada(data.empresa_id, userId)
-  }
   Object.assign(centro, data)
   centro.updated_at = new Date()
   try {
@@ -91,6 +88,6 @@ export async function centrosOpciones(userId, empresaId) {
   return CentroCosto.findAll({
     where: { empresa_id: scope.ids, activo: true },
     order: [['nombre', 'ASC']],
-    attributes: ['id', 'clave', 'nombre']
+    attributes: ['id', 'clave', 'nombre', 'empresa_id']
   })
 }

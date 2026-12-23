@@ -143,7 +143,7 @@ describeDb('solicitudes internas de inventario HTTP', () => {
     }
 
     const solicitante = await makeUser('invsol-sol', ['inventario:solicitar'], [empresa.id])
-    const gestor = await makeUser('invsol-ges', ['inventario:gestionar'], [empresa.id])
+    const gestor = await makeUser('invsol-ges', ['inventario:gestionar'], [empresa.id, empresaB.id])
     const limited = await makeUser('invsol-lim', [], [empresa.id])
     const foraneo = await makeUser('invsol-for', ['inventario:solicitar'], [empresaB.id])
 
