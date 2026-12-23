@@ -32,7 +32,7 @@ export async function detectarDocumento(buffer) {
   if (ft?.mime === 'application/pdf') return { tipo: 'pdf', mime: 'application/pdf' }
   if (ft?.mime === 'image/png' || ft?.mime === 'image/jpeg')
     return { tipo: 'imagen', mime: ft.mime }
-  let texto = decodificarXml(buffer.subarray(0, 4096))
+  let texto = decodificarXml(buffer.subarray(0, 65536))
   if (texto.charCodeAt(0) === 0xfeff) texto = texto.slice(1)
   let resto = texto.trimStart()
   // Saltar PI, comentarios y DOCTYPE previos a la raíz
@@ -53,10 +53,17 @@ export async function detectarDocumento(buffer) {
       // Saltar el DOCTYPE completo (el subconjunto interno trae '>' propios)
       let profundidad = 0
       let fin = -1
+      let comilla = null
       for (let i = 9; i < resto.length; i += 1) {
-        if (resto[i] === '[') profundidad += 1
-        else if (resto[i] === ']') profundidad -= 1
-        else if (resto[i] === '>' && profundidad === 0) {
+        const ch = resto[i]
+        if (comilla) {
+          if (ch === comilla) comilla = null
+          continue
+        }
+        if (ch === '"' || ch === "'") comilla = ch
+        else if (ch === '[') profundidad += 1
+        else if (ch === ']') profundidad -= 1
+        else if (ch === '>' && profundidad === 0) {
           fin = i
           break
         }
@@ -73,13 +80,6 @@ export async function detectarDocumento(buffer) {
     return { tipo: 'xml', mime }
   }
   return null
-}
-
-export function extraerUuidXml(buffer) {
-  const match = buffer
-    .toString('utf8')
-    .match(/UUID="([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})"/)
-  return match ? match[1].toUpperCase() : null
 }
 
 // Catálogo c_FormaPago del SAT (Anexo 20): clave -> nombre

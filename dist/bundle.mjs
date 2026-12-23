@@ -265,7 +265,7 @@ _server_server_mjs__WEBPACK_IMPORTED_MODULE_0__ = __webpack_async_dependencies_r
 
 
 
-const env =  false || 'development';
+const env = "production" || 0;
 const config = {
   ..._deploy_config_mjs__WEBPACK_IMPORTED_MODULE_3__/* ["default"] */ .A.common,
   ..._deploy_config_mjs__WEBPACK_IMPORTED_MODULE_3__/* ["default"] */ .A[env]
@@ -354,7 +354,7 @@ const versionAtLeast = (current, minimum) => {
 const envPath = external_path_["default"].resolve(process.cwd(), '.env');
 const validateNodeVersion = () => {
   const currentVersion = process.version;
-  const isDevelopment = undefined === 'development';
+  const isDevelopment = "production" === 'development';
   if (isDevelopment && !versionAtLeast(currentVersion, '21.6.2')) {
     console.warn('⚠️  Advertencia: Desarrollo requiere Node.js v21.6.2, pero se está usando', currentVersion);
     // throw new Error('Desarrollo requiere Node.js v21.6.2')
@@ -367,7 +367,7 @@ const validateNodeVersion = () => {
 
 // Configuración según el entorno
 const getEnvironmentConfig = () => {
-  const isDevelopment = undefined === 'development';
+  const isDevelopment = "production" === 'development';
   return {
     nodeVersion: isDevelopment ? '21.6.2' : '24.0.1',
     pool: {
@@ -400,7 +400,7 @@ loadEnvVars();
 // este es un objeto que guarda nuestas variables de entorno para utilizarlas en nuestro proyecto
 const envs = {
   PORT: parseInt(process.env.PORT),
-  MODE:  false || 'development',
+  MODE: "production" || 0,
   CORS_ORIGINS: (process.env.CORS_ORIGINS ?? ( false ? 0 : '')).split(',').map(origin => origin.trim()).filter(Boolean),
   DB_CONFIG: {
     host: process.env.DB_HOST,
@@ -14799,6 +14799,7 @@ async function enviarOrdenProveedor(ordenId, userId) {
   } catch (error) {
     // Compensación: el correo no salió, la orden regresa a 'generada' para reintentar
     let compensacionFallida = null;
+    let revirtioOrden = false;
     await _db_db_js__WEBPACK_IMPORTED_MODULE_1__/* ["default"] */ .A.transaction(async transaction => {
       const ordenBloqueada = await _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_2__/* .OrdenCompra */ .r.findByPk(orden.id, {
         transaction,
@@ -14811,6 +14812,7 @@ async function enviarOrdenProveedor(ordenId, userId) {
         await ordenBloqueada.save({
           transaction
         });
+        revirtioOrden = true;
         await writeHistorialOrden('orden_compra', orden.id, 'enviada', 'generada', userId, 'Correo al proveedor fallido: la orden regresa a generada para reintentar', transaction);
       } else if (ordenBloqueada && reclamo.anterior === 'enviada') {
         // Ya venía marcada enviada por el envío interno: solo liberar el reclamo
@@ -14824,7 +14826,7 @@ async function enviarOrdenProveedor(ordenId, userId) {
         transaction,
         lock: transaction.LOCK.UPDATE
       });
-      if (reclamo.anterior === 'generada' && solicitud && solicitud.estado === 'enviada_proveedor') {
+      if (revirtioOrden && solicitud && solicitud.estado === 'enviada_proveedor') {
         solicitud.estado = 'orden_generada';
         solicitud.updated_at = new Date();
         await solicitud.save({
@@ -14832,12 +14834,22 @@ async function enviarOrdenProveedor(ordenId, userId) {
         });
         await writeHistorialOrden('solicitud', solicitud.id, 'enviada_proveedor', 'orden_generada', userId, 'Reversión por correo fallido al proveedor', transaction);
       }
-    }).catch(compError => {
+    }).catch(async compError => {
       compensacionFallida = compError;
       _shared_utils_logger_js__WEBPACK_IMPORTED_MODULE_29__/* ["default"] */ .A.error('No se pudo revertir la orden tras fallar el correo al proveedor', {
         ordenId: orden.id,
         error: compError.message
       });
+      // Best-effort: liberar el reclamo para que el reintento pueda reenviar
+      await _models_ordenes_compra_js__WEBPACK_IMPORTED_MODULE_2__/* .OrdenCompra */ .r.update({
+        correo_enviado_at: null
+      }, {
+        where: {
+          id: orden.id
+        }
+      }).then(() => {
+        compensacionFallida = null;
+      }).catch(() => {});
     });
     throw new _shared_utils_CustomError_js__WEBPACK_IMPORTED_MODULE_25__/* .InternalServerError */ .PO(`No se pudo enviar el correo al proveedor: ${error.message}` + (compensacionFallida ? '. Además falló la reversión automática: la orden quedó marcada como enviada y podría no haberse enviado; revísala manualmente antes de reenviar.' : ''));
   }
@@ -15277,7 +15289,7 @@ const assertMontoRepresentable = (monto, dec, campo = 'monto') => {
 const formatearFecha = valor => {
   if (!valor) return '';
   const f = valor instanceof Date ? valor : new Date(valor);
-  return Number.isNaN(f.getTime()) ? String(valor).slice(0, 10) : f.toISOString().slice(0, 10);
+  return Number.isNaN(f.getTime()) ? '' : f.toISOString().slice(0, 10);
 };
 const writeHistorial = (pagoId, anterior, nuevo, userId, comentario, transaction) => _models_historial_estados_js__WEBPACK_IMPORTED_MODULE_11__/* .HistorialEstado */ .c.create({
   entidad: 'pago',
@@ -18197,7 +18209,9 @@ async function reservarPresupuestoSolicitud(solicitud, userId, transaction) {
     transaction
   });
   const trasladoPorConcepto = new Map();
-  for (const imp of impuestosTraslado) {
+  // Con cotización los impuestos viven en la cotización: el traslado persistido
+  // en la solicitud (residual legacy) no suma a la reserva
+  for (const imp of solicitud.requiere_cotizacion ? [] : impuestosTraslado) {
     trasladoPorConcepto.set(imp.concepto_solicitud_id, (trasladoPorConcepto.get(imp.concepto_solicitud_id) || 0) + Number(imp.importe));
   }
   const fecha = solicitud.fecha_requerida || solicitud.fecha_solicitud;
@@ -18373,7 +18387,7 @@ const impuestoSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   codigo_impuesto: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().min(1).max(10),
   tipo_impuesto: zod__WEBPACK_IMPORTED_MODULE_0__.z.enum(['traslado', 'retencion']),
   tipo_factor: zod__WEBPACK_IMPORTED_MODULE_0__.z.enum(['tasa', 'cuota', 'exento']),
-  tasa_cuota: withMaxDecimals(zod__WEBPACK_IMPORTED_MODULE_0__.z.number().min(0), 8, 'tasa_cuota').nullable().optional(),
+  tasa_cuota: withMaxDecimals(zod__WEBPACK_IMPORTED_MODULE_0__.z.number().min(0).max(1000), 8, 'tasa_cuota').nullable().optional(),
   // El servidor deriva la base (cantidad × precio); si viene, se ignora
   base: zod__WEBPACK_IMPORTED_MODULE_0__.z.number().min(0).optional()
 }).superRefine((impuesto, ctx) => {
@@ -18555,7 +18569,7 @@ const impuestoDirectoSchema = zod__WEBPACK_IMPORTED_MODULE_0__.z.object({
   codigo_impuesto: zod__WEBPACK_IMPORTED_MODULE_0__.z.string().trim().min(1).max(10),
   tipo_impuesto: zod__WEBPACK_IMPORTED_MODULE_0__.z.enum(['traslado', 'retencion']),
   tipo_factor: zod__WEBPACK_IMPORTED_MODULE_0__.z.enum(['tasa', 'cuota', 'exento']),
-  tasa_cuota: withMaxDecimals(zod__WEBPACK_IMPORTED_MODULE_0__.z.number().min(0), 8, 'tasa_cuota').nullable().optional()
+  tasa_cuota: withMaxDecimals(zod__WEBPACK_IMPORTED_MODULE_0__.z.number().min(0).max(1000), 8, 'tasa_cuota').nullable().optional()
 }).superRefine((impuesto, ctx) => {
   if (impuesto.tipo_factor === 'exento') {
     if (impuesto.tasa_cuota != null) {
@@ -23184,9 +23198,11 @@ const secreto = () => {
   if (process.env.CSRF_SECRET || process.env.SECRET_JWT_KEY) {
     return process.env.CSRF_SECRET || process.env.SECRET_JWT_KEY;
   }
-  if (false) // removed by dead control flow
-{}
-  return 'csrf-dev-secret-no-usar-en-produccion';
+  if (true) {
+    throw new Error('CSRF_SECRET o SECRET_JWT_KEY requerido en producción');
+  }
+  // removed by dead control flow
+
 };
 
 // Token firmado: random.firmaHMAC. Sin firma, una cookie fijada desde un
@@ -23212,7 +23228,7 @@ function csrfProtection(req, res, next) {
     res.cookie(CSRF_COOKIE, token, {
       httpOnly: false,
       sameSite: 'strict',
-      secure: undefined === 'production',
+      secure: "production" === 'production',
       maxAge: 8 * 60 * 60 * 1000
     });
     return next();
@@ -23484,7 +23500,7 @@ const loginLimiter = __WEBPACK_EXTERNAL_MODULE_express_rate_limit_c965cf1c_defau
     const usuario = String(req.body?.user ?? req.body?.username ?? '').trim().toLowerCase();
     return `${req.ip || 'unknown'}${usuario ? `:${usuario}` : ''}`;
   },
-  skip: () => undefined === 'test',
+  skip: () => "production" === 'test',
   message: {
     error: 'Demasiados intentos de inicio de sesión, intente más tarde',
     message: 'Demasiados intentos de inicio de sesión, intente más tarde'
@@ -23504,7 +23520,7 @@ const loginLimiter = __WEBPACK_EXTERNAL_MODULE_express_rate_limit_c965cf1c_defau
 const createLimiter = __WEBPACK_EXTERNAL_MODULE_express_rate_limit_c965cf1c_default__({
   windowMs: 15 * 60 * 1000,
   max:  false ? 0 : 10,
-  skip: () => undefined === 'test',
+  skip: () => "production" === 'test',
   message: {
     error: 'Demasiados intentos de inicio de sesión, intente más tarde',
     message: 'Demasiados intentos de inicio de sesión, intente más tarde'
@@ -24238,8 +24254,6 @@ __webpack_require__.d(__webpack_exports__, {
   Fw: () => (/* binding */ rutaAbsolutaDe)
 });
 
-// UNUSED EXPORTS: extraerUuidXml
-
 ;// external "node:crypto"
 
 // EXTERNAL MODULE: external "node:fs/promises"
@@ -24291,7 +24305,7 @@ async function detectarDocumento(buffer) {
     tipo: 'imagen',
     mime: ft.mime
   };
-  let texto = decodificarXml(buffer.subarray(0, 4096));
+  let texto = decodificarXml(buffer.subarray(0, 65536));
   if (texto.charCodeAt(0) === 0xfeff) texto = texto.slice(1);
   let resto = texto.trimStart();
   // Saltar PI, comentarios y DOCTYPE previos a la raíz
@@ -24312,8 +24326,14 @@ async function detectarDocumento(buffer) {
       // Saltar el DOCTYPE completo (el subconjunto interno trae '>' propios)
       let profundidad = 0;
       let fin = -1;
+      let comilla = null;
       for (let i = 9; i < resto.length; i += 1) {
-        if (resto[i] === '[') profundidad += 1;else if (resto[i] === ']') profundidad -= 1;else if (resto[i] === '>' && profundidad === 0) {
+        const ch = resto[i];
+        if (comilla) {
+          if (ch === comilla) comilla = null;
+          continue;
+        }
+        if (ch === '"' || ch === "'") comilla = ch;else if (ch === '[') profundidad += 1;else if (ch === ']') profundidad -= 1;else if (ch === '>' && profundidad === 0) {
           fin = i;
           break;
         }
@@ -24332,10 +24352,6 @@ async function detectarDocumento(buffer) {
     };
   }
   return null;
-}
-function extraerUuidXml(buffer) {
-  const match = buffer.toString('utf8').match(/UUID="([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})"/);
-  return match ? match[1].toUpperCase() : null;
 }
 
 // Catálogo c_FormaPago del SAT (Anexo 20): clave -> nombre
@@ -24627,11 +24643,11 @@ class Logger {
         this.metricsInterval = null;
       }
       try {
-        this.logger.close();
+        this.logger.end(() => process.exit(0));
+        setTimeout(() => process.exit(0), 500).unref?.();
       } catch {
-        // ya cerrado: salir igual
+        process.exit(0);
       }
-      process.exit(0);
     };
     process.on('SIGTERM', cleanup);
     process.on('SIGINT', cleanup);

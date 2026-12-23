@@ -987,7 +987,9 @@ async function reservarPresupuestoSolicitud(solicitud, userId, transaction) {
     transaction
   })
   const trasladoPorConcepto = new Map()
-  for (const imp of impuestosTraslado) {
+  // Con cotización los impuestos viven en la cotización: el traslado persistido
+  // en la solicitud (residual legacy) no suma a la reserva
+  for (const imp of solicitud.requiere_cotizacion ? [] : impuestosTraslado) {
     trasladoPorConcepto.set(
       imp.concepto_solicitud_id,
       (trasladoPorConcepto.get(imp.concepto_solicitud_id) || 0) + Number(imp.importe)

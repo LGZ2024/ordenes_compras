@@ -674,8 +674,10 @@
   // Al elegir/soltar el XML se precargan serie/folio/UUID si están vacíos
   const rellenarDesdeXml = async (file) => {
     if (!file || !/\.xml$/i.test(file.name)) return
+    const ordenAlIniciar = document.getElementById('factura-orden').value
     try {
       const doc = new DOMParser().parseFromString(await file.text(), 'text/xml')
+      if (document.getElementById('factura-orden').value !== ordenAlIniciar) return
       const todos = [...doc.getElementsByTagName('*')]
       const comp = todos.find((n) => n.localName === 'Comprobante')
       const timbre = todos.find((n) => n.localName === 'TimbreFiscalDigital')

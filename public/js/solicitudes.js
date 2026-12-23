@@ -1068,9 +1068,10 @@
         event.target.value = previa
         return
       }
-      empresaPreviaId = event.target.value
       await refreshConceptoRefs()
+      empresaPreviaId = event.target.value
     } catch (error) {
+      event.target.value = previa
       toast(error.message, false)
     }
   })

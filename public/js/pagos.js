@@ -666,10 +666,10 @@
     const btn = document.getElementById('pago-enviar-comprobante')
     btn.disabled = true
     try {
-      await readJson(
+      const resp = await readJson(
         await window.apiFetch(`/api/pagos/${r.id}/enviar-comprobante`, { method: 'POST' })
       )
-      toast('Comprobante enviado al proveedor')
+      toast(resp.data?.advertencia || 'Comprobante enviado al proveedor', !resp.data?.advertencia)
       await pintarDetalle(r.id)
     } catch (error) {
       toast(error.message, false)

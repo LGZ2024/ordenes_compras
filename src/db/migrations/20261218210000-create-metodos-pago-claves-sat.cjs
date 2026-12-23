@@ -28,11 +28,11 @@ module.exports = {
           defaultValue: Sequelize.NOW
         }
       })
-      if (!(await existeConstraint('uq_metodo_clave_sat'))) {
-        await sequelize.query(
-          'ALTER TABLE `metodos_pago_claves_sat` ADD CONSTRAINT `uq_metodo_clave_sat` UNIQUE (`metodo_pago_id`, `clave_sat`)'
-        )
-      }
+    }
+    if (!(await existeConstraint('uq_metodo_clave_sat'))) {
+      await sequelize.query(
+        'ALTER TABLE `metodos_pago_claves_sat` ADD CONSTRAINT `uq_metodo_clave_sat` UNIQUE (`metodo_pago_id`, `clave_sat`)'
+      )
     }
     if (!(await existeConstraint('fk_claves_sat_metodo'))) {
       await sequelize.query(

@@ -1667,6 +1667,7 @@ export async function enviarOrdenProveedor(ordenId, userId) {
   } catch (error) {
     // Compensación: el correo no salió, la orden regresa a 'generada' para reintentar
     let compensacionFallida = null
+    let revirtioOrden = false
     await sequelize
       .transaction(async (transaction) => {
         const ordenBloqueada = await OrdenCompra.findByPk(orden.id, {
@@ -1682,6 +1683,7 @@ export async function enviarOrdenProveedor(ordenId, userId) {
           ordenBloqueada.correo_enviado_at = null
           ordenBloqueada.updated_at = new Date()
           await ordenBloqueada.save({ transaction })
+          revirtioOrden = true
           await writeHistorialOrden(
             'orden_compra',
             orden.id,
@@ -1701,11 +1703,7 @@ export async function enviarOrdenProveedor(ordenId, userId) {
           transaction,
           lock: transaction.LOCK.UPDATE
         })
-        if (
-          reclamo.anterior === 'generada' &&
-          solicitud &&
-          solicitud.estado === 'enviada_proveedor'
-        ) {
+        if (revirtioOrden && solicitud && solicitud.estado === 'enviada_proveedor') {
           solicitud.estado = 'orden_generada'
           solicitud.updated_at = new Date()
           await solicitud.save({ transaction })
@@ -1720,12 +1718,18 @@ export async function enviarOrdenProveedor(ordenId, userId) {
           )
         }
       })
-      .catch((compError) => {
+      .catch(async (compError) => {
         compensacionFallida = compError
         logger.error('No se pudo revertir la orden tras fallar el correo al proveedor', {
           ordenId: orden.id,
           error: compError.message
         })
+        // Best-effort: liberar el reclamo para que el reintento pueda reenviar
+        await OrdenCompra.update({ correo_enviado_at: null }, { where: { id: orden.id } })
+          .then(() => {
+            compensacionFallida = null
+          })
+          .catch(() => {})
       })
     throw new InternalServerError(
       `No se pudo enviar el correo al proveedor: ${error.message}` +

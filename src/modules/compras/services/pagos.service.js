@@ -137,7 +137,7 @@ const assertMontoRepresentable = (monto, dec, campo = 'monto') => {
 const formatearFecha = (valor) => {
   if (!valor) return ''
   const f = valor instanceof Date ? valor : new Date(valor)
-  return Number.isNaN(f.getTime()) ? String(valor).slice(0, 10) : f.toISOString().slice(0, 10)
+  return Number.isNaN(f.getTime()) ? '' : f.toISOString().slice(0, 10)
 }
 
 const writeHistorial = (pagoId, anterior, nuevo, userId, comentario, transaction) =>

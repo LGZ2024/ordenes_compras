@@ -12,7 +12,7 @@ const impuestoSchema = z
     codigo_impuesto: z.string().trim().min(1).max(10),
     tipo_impuesto: z.enum(['traslado', 'retencion']),
     tipo_factor: z.enum(['tasa', 'cuota', 'exento']),
-    tasa_cuota: withMaxDecimals(z.number().min(0), 8, 'tasa_cuota').nullable().optional(),
+    tasa_cuota: withMaxDecimals(z.number().min(0).max(1000), 8, 'tasa_cuota').nullable().optional(),
     // El servidor deriva la base (cantidad × precio); si viene, se ignora
     base: z.number().min(0).optional()
   })

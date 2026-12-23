@@ -22,11 +22,11 @@ class Logger {
         this.metricsInterval = null
       }
       try {
-        this.logger.close()
+        this.logger.end(() => process.exit(0))
+        setTimeout(() => process.exit(0), 500).unref?.()
       } catch {
-        // ya cerrado: salir igual
+        process.exit(0)
       }
-      process.exit(0)
     }
     process.on('SIGTERM', cleanup)
     process.on('SIGINT', cleanup)
